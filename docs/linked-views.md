@@ -8,6 +8,34 @@ has 1,312 transmitted and 736 clipped rays. Sample 1,312 is the first loss.
 Its path ends on the front sphere just outside the clear radius. At that
 azimuth the ray is displaced in x alone, so its projected height is zero.
 
+## Follow a rejected ray
+
+Choose **736 rejected** or **Details → Rejected**. Move with ↑ or ↓,
+**Page Up** or **Page Down**. **Home** and **End** move to the first
+and last failures. Moving the focus outline lets you browse without
+changing the prescription selection. Press **Enter** or **Space** to
+select a ray. A click on a row or on a failed segment in the layout
+also selects it. Look for the blue stripe on the failing surface.
+**Ray path** lists the coordinates up to the last intersection.
+
+![Ray 2047 selected on the clipped singlet with the failing front surface highlighted](screenshots/rejected-ray.png)
+
+On the singlet, **End** then **Enter** selects ID 2047. Its front
+intersection is at y = −1.909676 mm and z = 0.249647 mm. Check it
+independently with launch radius r = 5 √(127.5 / 128) mm,
+y = r sin(2π × 15 / 16) and spherical sag z = 50 − √(50² − r²) mm.
+The sample IDs start at zero. Rings 0 through 81 fit inside 4 mm.
+The other 46 rings account for 46 × 16 = 736 losses.
+
+For a second check, use two planes in air with 20 mm gaps and clear
+semi-diameters of 10 and 4 mm. Retain the same on-axis 10 mm beam,
+launch z = −20 mm and sampling. The same IDs now fail at **S2**.
+Click the incoming clipped path for ID 1412. Both views select S2.
+Increase the beam diameter to 26 mm. This ray now fails at S1.
+The previous ray selection clears because it no longer describes the
+same failure. If you are editing a cell, its draft keeps the table
+selection while the layout shows the failure from the last valid trace.
+
 ## Reading the geometry
 
 The [view model](../prototypes/workbench/src/optics.rs) uses double
