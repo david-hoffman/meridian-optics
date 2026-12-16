@@ -69,6 +69,10 @@ draft. At narrow widths switch between **Lens** and **Plots**. Results are
 tagged with revision and sample counts. During a pending calculation the
 previous plot can remain visible. Use **Cancel** and **Retry** to test it.
 
+In a prescription cell or a typed file path, the insertion point stays
+visible while the field has focus. Hold Shift and use the arrow keys to
+select text. See the [idle CPU checks](../../docs/idle.md) for both themes.
+
 ## Inspect a dense spot
 
 **Sampled** means the plot draws [representative hits](../../docs/dense-plots.md).

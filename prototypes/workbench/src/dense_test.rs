@@ -146,6 +146,8 @@ fn dense_response_time() {
     println!("pinned after focus first paint {:.3} ms", elapsed_ms(start));
     series(&mut b, "pinned", true, false);
     series(&mut b, "pinned resize", true, true);
+    b.plots.lock_range_for_test(20.);
+    series(&mut b, "pinned clipped resize", true, true);
     let d = b.display.as_ref().unwrap();
     assert!(d.frame.reprojected);
     assert_eq!(d.views.spots.len(), n * n);

@@ -1,6 +1,6 @@
 //! Linked plots for one complete CPU result. Geometry remains in physical
 //! units until the final projection into egui points. See docs/workbench.md.
-use crate::optics::{self, Bounds, Transform, Views};
+use crate::optics::{self, Bounds, GRID_SIDE, Transform, Views};
 use eframe::egui::{
     self, Align, Align2, Button, Color32 as Color, CursorIcon, FontId, Layout, Painter, Pos2, Rect,
     RichText, Sense, Shape, Ui, Vec2, pos2, vec2,
@@ -29,7 +29,7 @@ struct Reference {
     revision: u64,
     gap_mm: f64,
     radius_um: Option<f64>,
-    points: Arc<Vec<optics::Spot>>,
+    points: Arc<optics::Spots>,
     layer: Layer,
     extent: f64,
 }
@@ -253,6 +253,11 @@ impl Plots {
     /// A hidden viewport cannot receive the matching pointer-up event.
     pub fn cancel_drag(&mut self) -> bool {
         self.drag.take().is_some()
+    }
+
+    #[cfg(test)]
+    pub(super) fn lock_range_for_test(&mut self, limit: f64) {
+        self.range_um = Some(limit);
     }
 
     fn fit_limit(&self, v: &Views) -> f64 {
@@ -1194,13 +1199,10 @@ fn visible(viewport: Rect, p: Pos2) -> bool {
 // Dense plots keep one actual launch per occupied cell. The physical grid
 // stays fixed across resizes. Only clipped views need another full scan
 // when their transform changes, to count every offscreen sample exactly.
-const DISPLAY_SIDE: usize = 256;
-const MAX_MARKS: usize = DISPLAY_SIDE * DISPLAY_SIDE;
 
 #[derive(Default)]
 struct Layer {
-    source: Weak<Vec<optics::Spot>>,
-    overview: Vec<usize>,
+    source: Weak<optics::Spots>,
     frame: Option<Projected>,
 }
 
@@ -1235,7 +1237,7 @@ impl Projected {
 impl Layer {
     fn prepare(
         &mut self,
-        spots: &Arc<Vec<optics::Spot>>,
+        spots: &Arc<optics::Spots>,
         extent: f64,
         limit: f64,
         viewport: Rect,
@@ -1247,30 +1249,15 @@ impl Layer {
         let source = Arc::downgrade(spots);
         if !self.source.ptr_eq(&source) {
             self.source = source;
-            self.overview.clear();
             self.frame = None;
-            if spots.len() > MAX_MARKS {
-                let mut seen = vec![false; MAX_MARKS];
-                let cell = |v: f64| {
-                    (((v / extent + 1.) * (DISPLAY_SIDE / 2) as f64) as usize).min(DISPLAY_SIDE - 1)
-                };
-                for (slot, s) in spots.iter().enumerate() {
-                    let [x, y] = s.xy_um.map(cell);
-                    let key = y * DISPLAY_SIDE + x;
-                    if !seen[key] {
-                        self.overview.push(slot);
-                        seen[key] = true;
-                    }
-                }
-            }
         }
         if self
             .frame
             .as_ref()
             .is_none_or(|f| f.viewport != viewport || f.transform != *t)
         {
-            let width = viewport.width().ceil().clamp(1., DISPLAY_SIDE as f32) as usize;
-            let height = viewport.height().ceil().clamp(1., DISPLAY_SIDE as f32) as usize;
+            let width = viewport.width().ceil().clamp(1., GRID_SIDE as f32) as usize;
+            let height = viewport.height().ceil().clamp(1., GRID_SIDE as f32) as usize;
             let mut occupied = vec![false; width * height];
             let mut mesh = egui::Mesh::default();
             let mut outside = 0;
@@ -1292,11 +1279,11 @@ impl Layer {
                 }
             };
             if limit >= extent
-                && !self.overview.is_empty()
+                && !spots.overview.is_empty()
                 && visible(viewport, project(t, [-extent; 2]))
                 && visible(viewport, project(t, [extent; 2]))
             {
-                for &slot in &self.overview {
+                for &slot in &spots.overview {
                     add(&spots[slot]);
                 }
             } else {
@@ -1326,12 +1313,17 @@ mod tests {
     fn dense_plot_shares_actual_hits_and_invalidates_on_focus_or_scale_changes() {
         let side = 257;
         let raw = Arc::new(
-            (0..side * side)
-                .map(|i| optics::Spot {
-                    id: i as u64,
-                    xy_um: [(i % side) as f64 - 128., (i / side) as f64 - 128.],
-                })
-                .collect::<Vec<_>>(),
+            optics::Spots::new(
+                (0..side * side)
+                    .map(|i| optics::Spot {
+                        id: i as u64,
+                        xy_um: [(i % side) as f64 - 128., (i / side) as f64 - 128.],
+                    })
+                    .collect::<Vec<_>>(),
+                128.,
+                &|| Ok(()),
+            )
+            .unwrap(),
         );
         let pin = raw.clone();
         let rect = Rect::from_min_size(pos2(32., 20.), vec2(600., 600.));
@@ -1348,7 +1340,7 @@ mod tests {
         let mesh = {
             let view = layer.prepare(&raw, 128., 128., rect, &t(128.), MINT);
             assert_eq!(view.outside, 0);
-            assert!(view.marks.len() <= DISPLAY_SIDE * DISPLAY_SIDE);
+            assert!(view.marks.len() <= GRID_SIDE * GRID_SIDE);
             assert!(view.marks.len() < raw.len());
             for &(pos, id) in &view.marks {
                 assert_eq!(pos, project(&t(128.), raw[id as usize].xy_um));
@@ -1364,10 +1356,17 @@ mod tests {
             clipped.nearest(rect.center()),
             Some((side * side / 2) as u64)
         );
-        let new = Arc::new(vec![optics::Spot {
-            id: 91,
-            xy_um: [0., 0.],
-        }]);
+        let new = Arc::new(
+            optics::Spots::new(
+                vec![optics::Spot {
+                    id: 91,
+                    xy_um: [0., 0.],
+                }],
+                1.,
+                &|| Ok(()),
+            )
+            .unwrap(),
+        );
         let changed = layer.prepare(&new, 1., 64., rect, &t(64.), MINT);
         assert_eq!(changed.marks.len(), 1);
         assert!(!changed.sampled);

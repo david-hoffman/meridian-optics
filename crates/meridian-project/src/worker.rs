@@ -46,10 +46,18 @@ pub struct Frame {
     pub reprojected: bool,
 }
 
-pub struct Completion {
+pub struct Completion<T = Arc<Frame>> {
     pub ticket: Ticket,
     pub design: Arc<Design>,
-    pub result: Result<Arc<Frame>, JobError>,
+    pub result: Result<T, JobError>,
+}
+
+// Prepared output is caller-defined. As with the wake callback, keep a
+// panic in its destructor from taking the worker down on a stale result.
+fn discard<T>(old: Option<Completion<T>>) {
+    if let Some(job) = old {
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(job)));
+    }
 }
 
 struct Request {
@@ -168,52 +176,58 @@ fn compute(request: &Request, cache: &mut Option<Cache>) -> Result<Arc<Frame>, J
     Ok(frame)
 }
 
-#[derive(Default)]
-struct State {
+struct State<T> {
     // The running task holds its own Arc. The slot holds only the latest
     // request, even if the user makes many edits while a trace winds down.
     current: Option<Arc<Request>>,
     pending: bool,
-    ready: Option<Completion>,
+    ready: Option<Completion<T>>,
     stop: bool,
 }
 
-impl State {
-    fn replace(&mut self, next: Option<Arc<Request>>) {
+impl<T> State<T> {
+    fn replace(&mut self, next: Option<Arc<Request>>) -> Option<Completion<T>> {
         if let Some(old) = self.current.take() {
             old.cancel.store(true, Ordering::Relaxed);
         }
-        self.ready = None;
         self.pending = next.is_some();
         self.current = next;
+        self.ready.take()
     }
 
-    fn publish(&mut self, job: &Arc<Request>, result: Result<Arc<Frame>, JobError>) -> bool {
-        // This allocation owns the snapshot, all settings and the request ID.
-        // Pointer identity also distinguishes retries of exactly the same job.
-        if !self
-            .current
-            .as_ref()
-            .is_some_and(|now| Arc::ptr_eq(now, job))
-        {
-            return false;
-        }
-        self.ready = Some(Completion {
+    // Return rejected or evicted outputs to be dropped outside the mutex.
+    // A caller-supplied result can own large buffers or run custom Drop code.
+    fn publish(
+        &mut self,
+        job: &Arc<Request>,
+        result: Result<T, JobError>,
+    ) -> Option<Completion<T>> {
+        let done = Completion {
             ticket: job.ticket.clone(),
             design: job.design.clone(),
             result,
-        });
-        true
+        };
+        // This allocation owns the snapshot, all settings and the request ID.
+        // Pointer identity also distinguishes retries of exactly the same job.
+        if self.ready.is_some()
+            || !self
+                .current
+                .as_ref()
+                .is_some_and(|now| Arc::ptr_eq(now, job))
+        {
+            return Some(done);
+        }
+        self.ready = Some(done);
+        None
     }
 }
 
-#[derive(Default)]
-struct Shared {
-    state: Mutex<State>,
+struct Shared<T> {
+    state: Mutex<State<T>>,
     work: Condvar,
 }
 
-impl Shared {
+impl<T> Shared<T> {
     fn next(&self) -> Option<Arc<Request>> {
         let mut state = self
             .work
@@ -226,8 +240,8 @@ impl Shared {
 
 /// One sleeping CPU thread, one pending request and one completion slot.
 /// Drop cancels any work and joins the thread.
-pub struct SpotWorker {
-    shared: Arc<Shared>,
+pub struct SpotWorker<T = Arc<Frame>> {
+    shared: Arc<Shared<T>>,
     thread: Option<JoinHandle<()>>,
     serial: u64,
 }
@@ -236,15 +250,45 @@ impl SpotWorker {
     /// Call wake on the worker thread when a result is ready. It should
     /// request a repaint and return promptly. Always get data through poll.
     pub fn new(wake: impl Fn() + Send + 'static) -> io::Result<Self> {
+        Self::with_output(wake, |_, frame, _| Ok(frame))
+    }
+}
+
+impl<T: Send + 'static> SpotWorker<T> {
+    /// Prepare a typed result on the same worker before publishing it.
+    /// Long passes must call check regularly. Replacement, cancellation and
+    /// panic handling cover preparation just as they cover the trace.
+    pub fn with_output(
+        wake: impl Fn() + Send + 'static,
+        mut prepare: impl FnMut(
+            Arc<Design>,
+            Arc<Frame>,
+            &dyn Fn() -> Result<(), JobError>,
+        ) -> Result<T, JobError>
+        + Send
+        + 'static,
+    ) -> io::Result<Self> {
         let mut cache = None;
-        Self::start(wake, move |request| compute(request, &mut cache))
+        Self::start(wake, move |request| {
+            let frame = compute(request, &mut cache)?;
+            request.check()?;
+            prepare(request.design.clone(), frame, &|| request.check())
+        })
     }
 
     fn start(
         wake: impl Fn() + Send + 'static,
-        mut execute: impl FnMut(&Request) -> Result<Arc<Frame>, JobError> + Send + 'static,
+        mut execute: impl FnMut(&Request) -> Result<T, JobError> + Send + 'static,
     ) -> io::Result<Self> {
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared {
+            state: Mutex::new(State {
+                current: None,
+                pending: false,
+                ready: None,
+                stop: false,
+            }),
+            work: Condvar::new(),
+        });
         let worker = shared.clone();
         let thread = thread::Builder::new()
             .name("meridian-spot".into())
@@ -253,10 +297,12 @@ impl SpotWorker {
                     // Keep the next edit usable if a calculation unwinds.
                     let result = catch_unwind(AssertUnwindSafe(|| execute(&request)))
                         .unwrap_or_else(|_| Err("spot calculation panicked".into()));
-                    let published = worker.state.lock().unwrap().publish(&request, result);
-                    if published {
+                    let rejected = worker.state.lock().unwrap().publish(&request, result);
+                    if rejected.is_none() {
                         // Never call application code while holding the mutex.
                         let _ = catch_unwind(AssertUnwindSafe(&wake));
+                    } else {
+                        discard(rejected);
                     }
                 }
             })?;
@@ -284,14 +330,16 @@ impl SpotWorker {
             design: Arc::new(design.clone()),
             cancel: AtomicBool::new(false),
         });
-        self.shared.state.lock().unwrap().replace(Some(request));
+        let evicted = self.shared.state.lock().unwrap().replace(Some(request));
         self.shared.work.notify_one();
+        discard(evicted);
         ticket
     }
 
     /// Discard uncollected successes and errors, even after a wake signal.
     pub fn cancel(&mut self) {
-        self.shared.state.lock().unwrap().replace(None);
+        let evicted = self.shared.state.lock().unwrap().replace(None);
+        discard(evicted);
     }
 
     /// True until the latest request is collected or cancelled.
@@ -300,7 +348,7 @@ impl SpotWorker {
     }
 
     /// Collect the current request once. Never wait for computation.
-    pub fn poll(&mut self) -> Option<Completion> {
+    pub fn poll(&mut self) -> Option<Completion<T>> {
         let mut state = self.shared.state.lock().unwrap();
         let ready = state.ready.take()?;
         state.current = None;
@@ -308,14 +356,15 @@ impl SpotWorker {
     }
 }
 
-impl Drop for SpotWorker {
+impl<T> Drop for SpotWorker<T> {
     fn drop(&mut self) {
-        {
+        let evicted = {
             let mut state = self.shared.state.lock().unwrap();
-            state.replace(None);
             state.stop = true;
-        }
+            state.replace(None)
+        };
         self.shared.work.notify_one();
+        discard(evicted);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -587,13 +636,101 @@ mod tests {
         ready.recv_timeout(TIMEOUT).unwrap();
         {
             let mut state = w.shared.state.lock().unwrap();
-            assert!(!state.publish(&old, Ok(old_frame)));
-            assert!(!state.publish(&old, Err("late error".into())));
+            assert!(state.publish(&old, Ok(old_frame)).is_some());
+            assert!(state.publish(&old, Err("late error".into())).is_some());
         }
         let done = w.poll().unwrap();
         assert_eq!(done.ticket, latest);
         assert!(done.result.is_ok());
         assert!(w.poll().is_none());
+    }
+
+    #[test]
+    fn rejected_and_evicted_payloads_drop_after_unlocking() {
+        struct Probe(std::sync::Weak<Shared<Probe>>, mpsc::Sender<bool>);
+        impl Drop for Probe {
+            fn drop(&mut self) {
+                let shared = self.0.upgrade().unwrap();
+                self.1.send(shared.state.try_lock().is_ok()).unwrap();
+                panic!("test destructor panic");
+            }
+        }
+
+        let (entered, painting) = mpsc::channel();
+        let (finish, release) = mpsc::channel();
+        let (wake, ready) = mpsc::channel();
+        let (resume, paused) = mpsc::channel();
+        let (notify, dropped) = mpsc::channel();
+        let mut worker = SpotWorker::with_output(
+            move || {
+                wake.send(()).unwrap();
+                paused.recv_timeout(TIMEOUT).unwrap();
+            },
+            move |_, _, _| {
+                entered.send(()).unwrap();
+                Ok(release.recv_timeout(TIMEOUT).unwrap())
+            },
+        )
+        .unwrap();
+        for reject in [true, false] {
+            worker.submit(&singlet(), &[]);
+            painting.recv_timeout(TIMEOUT).unwrap();
+            if reject {
+                worker.cancel();
+            }
+            finish
+                .send(Probe(Arc::downgrade(&worker.shared), notify.clone()))
+                .unwrap();
+            if !reject {
+                ready.recv_timeout(TIMEOUT).unwrap();
+                worker.cancel();
+            }
+            assert!(dropped.recv_timeout(TIMEOUT).unwrap());
+        }
+        resume.send(()).unwrap();
+    }
+
+    #[test]
+    fn a_replaced_presentation_cannot_publish_on_a_matching_revision() {
+        let (wake, ready) = mpsc::channel();
+        let (started, paused) = mpsc::channel();
+        let (release, resume) = mpsc::channel();
+        let (observed, cancelled) = mpsc::channel();
+        let mut sequence = 0;
+        let mut worker = SpotWorker::with_output(
+            move || wake.send(()).unwrap(),
+            move |_, frame, check| {
+                sequence += 1;
+                if sequence <= 2 {
+                    started.send(sequence).unwrap();
+                    resume.recv_timeout(TIMEOUT).unwrap();
+                    observed
+                        .send(check().is_err_and(|e| e.is::<Cancelled>()))
+                        .unwrap();
+                }
+                // Even a non-cooperative preparer returning a stale success
+                // cannot replace the latest completion.
+                Ok((sequence, frame.report.revision))
+            },
+        )
+        .unwrap();
+        let d = singlet();
+        worker.submit(&d, &[]);
+        assert_eq!(paused.recv_timeout(TIMEOUT).unwrap(), 1);
+        assert!(worker.is_busy() && worker.poll().is_none());
+        worker.cancel();
+        release.send(()).unwrap();
+        assert!(cancelled.recv_timeout(TIMEOUT).unwrap());
+        worker.submit(&d, &[]);
+        assert_eq!(paused.recv_timeout(TIMEOUT).unwrap(), 2);
+        let latest = worker.submit(&d, &[]);
+        release.send(()).unwrap();
+        assert!(cancelled.recv_timeout(TIMEOUT).unwrap());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let job = worker.poll().unwrap();
+        assert_eq!(job.ticket, latest);
+        assert_eq!(job.result.unwrap(), (3, d.revision()));
+        assert!(ready.try_recv().is_err());
     }
 
     #[test]
@@ -621,7 +758,7 @@ mod tests {
         let (wake, ready) = mpsc::channel();
         let (start, started) = mpsc::channel();
         let (finish, finished) = mpsc::channel();
-        let mut w = SpotWorker::start(
+        let mut w: SpotWorker = SpotWorker::start(
             move || wake.send(()).unwrap(),
             move |r| {
                 start.send(()).unwrap();

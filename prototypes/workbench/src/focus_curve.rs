@@ -3,11 +3,12 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, pos2
 use meridian_core::Outcome;
 use meridian_project::{
     Design,
+    job::JobError,
     worker::{Exits, Frame},
 };
 use std::sync::{Arc, Weak};
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Curve {
     exits: Weak<Exits>,
     fit: Option<Fit>,
@@ -35,7 +36,11 @@ impl Sum {
 }
 
 impl Fit {
-    fn measure(design: &Design, frame: &Frame) -> Option<Self> {
+    fn measure(
+        design: &Design,
+        frame: &Frame,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<Option<Self>, JobError> {
         let rear = design.rear_z_m();
         let mut clearance = design
             .system()
@@ -49,7 +54,10 @@ impl Fit {
         let mut q = [0.; 2];
         let [mut flux, mut pp, mut pq, mut qq] = [const { Sum(0., 0.) }; 4];
         let exits = &frame.exits;
-        for (ray, &weight) in exits.results.iter().zip(&exits.pupil.weights) {
+        for (slot, (ray, &weight)) in exits.results.iter().zip(&exits.pupil.weights).enumerate() {
+            if slot % 4096 == 0 {
+                check()?;
+            }
             let Outcome::Transmitted {
                 position,
                 direction,
@@ -86,10 +94,10 @@ impl Fit {
             pq: pq.0 / flux.0,
             qq: qq.0 / flux.0,
         };
-        [fit.pp, fit.pq, fit.qq]
+        Ok([fit.pp, fit.pq, fit.qq]
             .into_iter()
             .all(f64::is_finite)
-            .then_some(fit)
+            .then_some(fit))
     }
 
     fn um(self, gap_m: f64) -> Option<f64> {
@@ -128,9 +136,26 @@ impl Chart {
 const LIMIT: &str = "Detector range exceeds plotting precision";
 
 impl Curve {
-    fn chart(&mut self, d: &Design, frame: &Arc<Frame>) -> Result<Chart, &'static str> {
+    // Keep the small fit for refocus jobs, never the exit bundle itself.
+    // Publish its identity only after the entire fit has completed.
+    pub fn prepare(
+        &mut self,
+        design: &Design,
+        frame: &Frame,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<(), JobError> {
+        let key = Arc::downgrade(&frame.exits);
+        if !self.exits.ptr_eq(&key) {
+            self.fit = Fit::measure(design, frame, check)?;
+            self.exits = key;
+        }
+        Ok(())
+    }
+
+    fn chart(&self, d: &Design, frame: &Arc<Frame>) -> Result<Chart, &'static str> {
         let a = frame.report.spot;
         if d.imaging().is_some()
+            || !self.exits.ptr_eq(&Arc::downgrade(&frame.exits))
             || d.revision() != frame.report.revision
             || a.current.is_some_and(|s| s.gap_m != d.gap_m())
         {
@@ -138,11 +163,6 @@ impl Curve {
         }
         if a.current.is_none() {
             return Err("No rays reached the detector");
-        }
-        let key = Arc::downgrade(&frame.exits);
-        if !self.exits.ptr_eq(&key) {
-            self.exits = key;
-            self.fit = Fit::measure(d, frame);
         }
         let fit = self.fit.ok_or(LIMIT)?;
         let now = d.gap_m();
@@ -177,7 +197,7 @@ impl Curve {
     }
 
     /// One click returns a proposed gap in mm, never a model mutation.
-    pub fn show(&mut self, ui: &mut egui::Ui, design: &Design, frame: &Arc<Frame>) -> Option<f64> {
+    pub fn show(&self, ui: &mut egui::Ui, design: &Design, frame: &Arc<Frame>) -> Option<f64> {
         let chart = match self.chart(design, frame) {
             Ok(chart) => chart,
             Err(msg) => {
@@ -410,6 +430,7 @@ mod tests {
             let mut p = input();
             p.surfaces[0].semi_diameter = clear;
             let (d, f) = run(&mut w, p);
+            c.prepare(&d, &f, &|| Ok(())).unwrap();
             let chart = c.chart(&d, &f).unwrap();
             for i in 0..=32 {
                 let g = chart.gap(i as f64 / 32.);
@@ -440,22 +461,34 @@ mod tests {
         let mut c = Curve::default();
         let mut p = input();
         let (d, f) = run(&mut w, p.clone());
+        c.prepare(&d, &f, &|| Ok(())).unwrap();
         let first = c.chart(&d, &f).unwrap();
         p.surfaces[1].gap = 49.8;
         let (d2, f2) = run(&mut w, p.clone());
         assert!(Arc::ptr_eq(&f.exits, &f2.exits));
+        c.prepare(&d2, &f2, &|| panic!("refocus measured a second fit"))
+            .unwrap();
         assert_eq!(c.chart(&d2, &f2).unwrap().fit, first.fit);
         assert!(c.chart(&d, &f2).is_err());
         for face in &mut p.surfaces {
             face.shape = Shape::Plane {};
         }
         let (d3, f3) = run(&mut w, p.clone());
+        assert!(c.chart(&d3, &f3).is_err());
+        assert!(
+            c.prepare(&d3, &f3, &|| Err(meridian_core::Cancelled.into()))
+                .is_err()
+        );
+        assert!(c.chart(&d3, &f3).is_err());
+        assert_eq!(c.chart(&d2, &f2).unwrap().fit, first.fit);
+        c.prepare(&d3, &f3, &|| Ok(())).unwrap();
         let flat = c.chart(&d3, &f3).unwrap();
         assert!(f3.report.spot.best.is_none());
         assert_eq!(flat.fit.qq, 0.);
         assert_eq!(flat.fit.um(flat.lo), flat.fit.um(flat.hi));
         p.surfaces[0].semi_diameter = 0.001;
         let (d4, f4) = run(&mut w, p);
+        c.prepare(&d4, &f4, &|| Ok(())).unwrap();
         assert!(c.chart(&d4, &f4).is_err());
     }
 
@@ -466,7 +499,9 @@ mod tests {
         p.surfaces[1].shape = Shape::Sphere { radius: 10. };
         p.surfaces[1].gap = 10.01;
         let (d, f) = run(&mut worker(), p);
-        let chart = Curve::default().chart(&d, &f).unwrap();
+        let mut curve = Curve::default();
+        curve.prepare(&d, &f, &|| Ok(())).unwrap();
+        let chart = curve.chart(&d, &f).unwrap();
         assert!(f.report.spot.best.is_none());
         assert!(chart.limited && chart.lo > 0.01 && chart.lo <= d.gap_m());
         assert!(chart.fit.um(chart.lo).unwrap() < chart.fit.um(chart.hi).unwrap());
@@ -509,7 +544,7 @@ mod tests {
             intercepts_m: vec![],
             reprojected: false,
         };
-        let fit = Fit::measure(&d, &frame).unwrap();
+        let fit = Fit::measure(&d, &frame, &|| Ok(())).unwrap().unwrap();
         for g in [0.05, 1., 2., 3.] {
             let want = (3. / 16. * (5. * (g - 2_f64).powi(2) + 20.)).sqrt();
             assert!((fit.um(g).unwrap() * 1e-6 - want).abs() < 1e-12);
@@ -522,7 +557,8 @@ mod tests {
         let (d, f) = run(&mut worker(), input());
         let ctx = egui::Context::default();
         let mut curve = Curve::default();
-        let mut step = |events| {
+        curve.prepare(&d, &f, &|| Ok(())).unwrap();
+        let step = |events| {
             let mut click = None;
             let out = ctx.run(
                 RawInput {

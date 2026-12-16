@@ -56,7 +56,7 @@ radius is the norm of an affine function, so the larger endpoint value
 bounds the whole interval. The graph allows 10% vertical headroom,
 using a 1 µm scale if both endpoints are exactly zero.
 
-One pass over the exits runs on the UI thread when a new bundle first
+The worker makes one cancellable pass over the exits when a new bundle
 appears. The cache holds a weak reference to the immutable exit allocation.
 A detector-only edit can reuse the same allocation and moments. Repaints
 and pointer motion then cost constant work independent of ray count.

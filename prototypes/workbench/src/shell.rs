@@ -63,6 +63,8 @@ impl Bench {
             Color::from_rgb(194, 225, 244)
         };
         v.selection.stroke.color = if self.dark { MINT } else { TEAL };
+        // Keep the insertion point visible without scheduling idle redraws.
+        v.text_cursor.blink = false;
         ctx.set_visuals(v);
         ctx.style_mut(|s| {
             s.spacing.item_spacing = vec2(7., 7.);
@@ -586,7 +588,7 @@ impl Bench {
             let choice = card(ui)
                 .show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
-                    ui.add_enabled_ui(enabled, |ui| self.curve.show(ui, &d.design, &d.frame))
+                    ui.add_enabled_ui(enabled, |ui| d.curve.show(ui, &d.design, &d.frame))
                         .inner
                 })
                 .inner;

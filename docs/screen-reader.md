@@ -59,3 +59,8 @@ requires a value for a live announcement. The workbench now supplies this
 value as well as the label on that platform. Leaving the focused gap cell
 does not re-enable an old announcement. Check [native tree
 results](../prototypes/workbench/macos/README.md) separately from speech.
+
+The hosted [Mac result](https://github.com/david-hoffman/meridian-optics/actions/runs/49734103941/job/153206909910)
+at `e644e0d` verified eight native cells and focus on the selected gap,
+its editor and the restored cell. The separate bundled probe repeated
+the same checks successfully. Neither probe started VoiceOver.
