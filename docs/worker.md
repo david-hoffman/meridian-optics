@@ -72,11 +72,19 @@ allocation that occupies the current slot. Even a retry with identical
 revision, geometry and settings has a distinct identity. The same check
 guards successes and failures.
 
-CPU tracing checks cancellation between rays. The worker checks again
-between groups of up to 4,096 detector intercepts. Pupil generation and
-the full spot fit each run to completion before the next cancellation
-check. These operations run on the worker thread. There is no fixed
-cancellation latency guarantee.
+CPU tracing checks cancellation between rays. U15 checks at most 4,096
+samples apart while generating the pupil and weights, fitting the spot
+and projecting detector intercepts. The limit holds even for one large
+ring or a fully blocked pupil. Both fresh traces and focus-only updates
+check during weight validation, the focus fit and each RMS pass. The
+checks preserve input order and the state of the compensated sums.
+Cancellation discards the partial result. A cancelled focus edit keeps
+the previous complete exits available for a retry.
+
+This bounds sample counts between checks. Elapsed time still depends
+on scheduling, allocation, releasing old frames and the cost of one ray
+through a long train. The separate imaging comparison job has its own
+cancellation behavior.
 
 Each worker caches one complete frame. The caller controls how many previous
 frames it pins. The project limits area sampling to 1,048,576 rays. Select
@@ -89,6 +97,8 @@ Full diagnostic exports use the CLI's streaming path writer.
 Run the following commands at the repository root.
 
 ```sh
+cargo test --locked -p meridian-core --lib interrupt
+cargo test --release --locked -p meridian-core --lib interrupt
 cargo test --locked -p meridian-project --lib worker::
 cargo test --release --locked -p meridian-project --lib worker::
 ```
@@ -101,3 +111,12 @@ failure after the latest result is ready, cancel after a wake, scrub through
 128 gaps at one revision, and close a busy worker. A clipped singlet checks
 the refocused report and every intercept against a fresh trace. A curved
 rear face checks that refocusing cannot expose a best plane inside the glass.
+
+U15 interrupts a cached fit after the first 4,096 of 16,384 samples in
+the weight pass, verifies cancellation and retries with the same exit
+allocation. The core tests interrupt each checkpoint for 8,229 samples
+arranged as a single ring and as 2,743 rings. The fit fixture uses exact
+binary inputs, clipped rays and unequal weights. Successful completion
+must reproduce the pre-U15 scalar bits for the current and fitted planes,
+both centroid components and both RMS radii. The tests also interrupt
+each pass of a fully blocked sample.

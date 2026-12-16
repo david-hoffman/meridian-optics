@@ -59,9 +59,9 @@ impl Design {
         if self.imaging().is_some() {
             return Err("use compare for a multi-field design".into());
         }
-        let check = || {
+        let check = || -> Result<(), JobError> {
             if cancel.load(Ordering::Relaxed) {
-                Err(meridian_core::Cancelled)
+                Err(meridian_core::Cancelled.into())
             } else {
                 Ok(())
             }
@@ -69,11 +69,12 @@ impl Design {
         check()?;
         let first_order = first_order::analyze(self.system(), self.beam_diameter_m())?;
         let sampling = self.prescription().analysis;
-        let pupil = spot::disk(
+        let pupil = spot::disk_checked(
             self.beam_diameter_m() / 2.0,
             self.launch_z_m(),
             sampling.rings,
             sampling.azimuths,
+            check,
         )?;
         let mut results = Vec::with_capacity(pupil.rays.len());
         let mut status_counts = BTreeMap::new();
@@ -96,7 +97,13 @@ impl Design {
             results.extend(batch);
         }
         check()?;
-        let mut spot = spot::analyze(&results, &pupil.weights, self.rear_z_m(), self.gap_m())?;
+        let mut spot = spot::analyze_checked(
+            &results,
+            &pupil.weights,
+            self.rear_z_m(),
+            self.gap_m(),
+            check,
+        )?;
         // The best sampled gap might intersect unsampled glass at the rim.
         spot.best = spot.best.filter(|fit| self.clears_optics(fit.gap_m));
         check()?;
