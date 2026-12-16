@@ -1,0 +1,135 @@
+"""Verify a completed smoke-orca.sh capture without replaying the recording."""
+import argparse
+from array import array
+from datetime import datetime
+from math import isfinite
+from pathlib import Path
+import re
+from statistics import median
+import sys
+import wave
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("route", choices=["keyboard", "focus"])
+parser.add_argument("directory", type=Path)
+args = parser.parse_args()
+root = args.directory
+
+# Each step names the key and any target utterances it should trigger.
+radius = ("Surface 1 · front · Stop · Radius mm.", "50. Press Enter to edit.")
+entry = "Row 1 · Clear semi-diameter entry 10 selected."
+best = "Detector gap 48.62540776710226 mm"
+route = {
+    "keyboard": [
+        ("Tab", *radius),
+        ("Return", "Row 1 · Radius entry 50 selected."),
+        ("0",),
+        ("Return", "row 1, Radius — use Plane for a flat surface"),
+        ("Escape", *radius),
+        ("Right",),
+        ("Down", "49.152542372881356. Press Enter to edit."),
+        ("ctrl+shift+f", "48.62540776710226. Press Enter to edit"),
+    ],
+    "focus": [
+        ("Tab",), ("Right",), ("Right",), ("Right",),
+        ("Return", entry), ("Escape",), ("Return", entry), ("Escape",),
+        ("ctrl+shift+f", best), ("ctrl+z",), ("ctrl+shift+f", best),
+    ],
+}[args.route]
+steps = [("Tab",)] * 9 + route
+
+with wave.open(str(root / "monitor.wav")) as recording:
+    if recording.getparams()[:3] != (1, 2, 22050):
+        sys.exit("Expected 22050 Hz mono signed 16-bit PCM")
+    pcm = array("h", recording.readframes(recording.getnframes()))
+    if len(pcm) != recording.getnframes():
+        sys.exit("Truncated recording")
+    if sys.byteorder != "little":
+        pcm.byteswap()
+
+# Each mark pairs wall time with raw bytes written so far at 44100 bytes/s.
+marks = [line.split(maxsplit=2) for line in (root / "events").read_text().splitlines()]
+if any(len(row) != 3 for row in marks):
+    sys.exit("Incomplete event record")
+actions = [action for _, _, action in marks]
+keys = ["key " + step[0] for step in steps] + ["finish"]
+# The first two captures also timestamped startup before the first Tab.
+if actions not in (keys, ["begin", "reader", "launch"] + keys):
+    sys.exit("Unexpected or incomplete key sequence")
+times, offsets = [], []
+last_bytes = 0
+for stamp, count, _ in marks:
+    try:
+        t, n = float(stamp), int(count)
+    except ValueError:
+        sys.exit("Invalid recorder mark")
+    if not isfinite(t) or (times and t <= times[-1]):
+        sys.exit("Invalid or unordered event time")
+    if not last_bytes < n <= 2 * len(pcm) or n % 2:
+        sys.exit("Invalid or unordered PCM byte count")
+    times.append(t)
+    offsets.append(t - n / 44100)
+    last_bytes = n
+epoch = median(offsets)
+duration = len(pcm) / 22050
+# The finish mark can lag the last written sample by up to the observed
+# timing spread. Its byte count must still fall inside the recording.
+events = [t - epoch for t in times[-len(keys):]]
+if max(offsets) - min(offsets) > 0.1 or not 0 <= times[0] - epoch < events[-2] <= duration:
+    sys.exit("Unstable or out-of-range recorder timestamps")
+
+targets = [(i, text) for i, step in enumerate(steps) for text in step[1:]]
+messages = [text for _, text in targets]
+requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'",
+                      (root / "orca.log").read_text())
+spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
+if [s for s in spoken if s in messages] != messages:
+    sys.exit("Unexpected Orca requests or order")
+
+# Pair each target with the triggering key and the dispatcher begin and end or stop.
+text = start = None
+previous = 0
+for line in (root / "speech.txt").read_text().splitlines():
+    try:
+        stamp, event = line.split("] ", 1)
+        stamp, micros = stamp[1:].split(" : ")
+        when = datetime.strptime(stamp, "%a %b %d %H:%M:%S %Y")
+        t = when.replace(microsecond=int(micros)).timestamp() - epoch
+    except (ValueError, OSError, OverflowError):
+        sys.exit("Invalid dispatcher time")
+    if t < previous:
+        sys.exit("Unordered dispatcher time")
+    previous = t
+    if "MSG before index marking: |" in line:
+        if text is not None:
+            sys.exit("Incomplete playback for " + text)
+        message = " ".join(line.split("|")[1].split())
+        if message in messages:
+            if not targets or targets[0][1] != message:
+                sys.exit("Unexpected dispatcher message or order")
+            i, text = targets.pop(0)
+    elif text is not None:
+        state = event.partition("INDEX MARK: __spd_")[2]
+        if t > duration:
+            sys.exit("Playback beyond the recording")
+        if state == "begin" and start is None and events[i] <= t < events[i + 1]:
+            start = t
+            continue
+        undo = keys[i + 1] == "key ctrl+z"
+        if start is None or start >= t or state != ("stopped" if undo else "end"):
+            sys.exit("Missing or unexpected playback state for " + text)
+        if undo and not events[i + 1] <= t < events[i + 2]:
+            sys.exit("Expected interruption during undo")
+        if not undo and t > events[i + 1]:
+            sys.exit("Expected completion before the next key")
+        # 441 samples = 20 ms. Compare each block's mean-square level to -45 dBFS.
+        signal = pcm[round(start * 22050):round(t * 22050)]
+        threshold = 441 * 32768**2 * 10**-4.5
+        active = sum(sum(x * x for x in signal[j:j+441]) > threshold
+                     for j in range(0, len(signal) - 440, 441))
+        print(f"{start:.2f}–{t:.2f} s  {state:7}  {active:3} active blocks  {text}")
+        if active < 30:
+            sys.exit("Insufficient audio for " + text)
+        text = start = None
+if targets or text is not None:
+    sys.exit("Missing playback events")

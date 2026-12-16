@@ -36,7 +36,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 checks synthesized speech. Verify audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -60,7 +60,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U44 | M2 | Done | U13 | Link a failed ray to its surface | Failed layout segments link to the first rejecting surface. A changed failure clears the stale ray. See docs/linked-views.md. #82. |
 | U45 | M2 | Done | U13 | Rejected rays by keyboard | X11 reached ID 2047 with End and Enter. Focus, activation and file dialogs tested separately. See docs/linked-views.md. #83. |
 | U46 | M2 | Done | U09,U43 | Rapid prescription clicks | Double-click editing requires the same cell and revision. Insert then a quick radius click copies the value without entering an edit. #84. |
-| U47 | M2 | Active | U30 | Synthesized feedback | Verify error, Escape, focus and interruption with Orca and a private virtual audio sink. Physical listening stays under U23. #85. |
+| U47 | M2 | Done | U30 | Synthesized feedback | Eight private Orca sessions verified radius errors, Escape, focus and interruptions. See docs/screen-reader.md. #85. |
 | U48 | M2 | Done | U08 | Linux CI package sources | Ubuntu 24.04 grid, workbench and GPU jobs passed with distribution sources only on PR #89. #90. |
 | U49 | M2 | Active | U42 | Linux build without the blur client | Verify pinned source, change notices, isolated locked graph, negative controls and runtime. Keep distribution on hold. #91. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
@@ -77,7 +77,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I10 | M3 | Done | I08,I09,U18 | Native spectral study | Inspect 1.1 fields, weighted spots, lines and diagnostics. Return to an unchanged editable lens. See docs/imaging-study.md. #78. |
 | I11 | M3 | Active | I10 | Paired spectral spots | Pin an immutable reference and compare compatible projects on shared axes. Check color displacement and failure states. #87. |
 | I12 | M3 | Active | I03,D10,D11 | Comparison inputs | Check sample grids, canonical unit conversions and exact ratios of weights before linking fields and wavelengths. #88. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I13 | M3 | Active | I03 | Reproducible study export | Write full coordinates, metrics and source files from immutable results. Check diagnostics, cancellation and collisions. Integrate I12 before paired export. #93. |
+| I14 | M3 | Open | I11,I12,I13 | Export from the workbench | Export a matching snapshot or pair in the background. Test cancellation, retry and preservation of the editable lens. #94. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |

@@ -1,4 +1,4 @@
-# Development state · 15 December 2026
+# Development state · 16 December 2026
 
 ## Current checkpoint
 
@@ -9,20 +9,18 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #89](https://github.com/david-hoffman/meridian-optics/pull/89),
-  `1ac912c`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #92](https://github.com/david-hoffman/meridian-optics/pull/92),
+  `69fcbbf`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U44 (#82) and U45 (#83) on `development/rejected-rays` link a failed
-  ray to its prescription row and provide keyboard navigation in the
-  [rejected list](docs/linked-views.md#follow-a-rejected-ray). Check
-  remote reviews and the latest CI before merging.
 * U49 (#91) will test an isolated Linux build without the unused KDE
   blur client. Follow [the protocol audit](docs/kde-blur.md) and keep
   the current release hold in place.
-* U47 (#85) tests synthesized Orca output in a private Linux audio session.
-  I11 (#87) will pin a study and link both plots at a common scale.
+* U47 (#85) on `development/orca-playback` verifies synthesized
+  [Orca playback](docs/screen-reader.md#u47--orca-speech-through-a-private-virtual-output)
+  in a private Linux audio session. Keep the captured sound and logs local.
+* I11 (#87) will pin a study and link both plots at a common scale.
   For I12 (#88) check compatibility with exact weight ratios and
   the canonical saved decimals across units. Formatting binary64 with
   the default Rust scientific formatter rounds some decimal ties
@@ -30,6 +28,11 @@ GPU decision. The Lab rows remain parked.
   Use the [independent field checks](docs/achromat.md) to compare RMS,
   energy radii, colors and centroid positions. Test incompatible projects,
   linked field changes and unresolved samples before relying on the pair.
+* For I13 (#93), bind each immutable design to its exact report. Never
+  pair by revision alone. Export zero-based field and line selection,
+  full metrics, area counts, coordinates, inputs and diagnostics to a
+  new directory. Validate against CLI bundles. I14 (#94) then adds
+  the background desktop command. Saved view settings remain open.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -545,7 +548,22 @@ scientific output.
    selected S1 on the clipped singlet. The [two-plane fixture](docs/linked-views.md)
    linked S2 at both 1280 × 820 and 770 × 600. A 26 mm beam moved the
    first loss to S1 and cleared the stale ray. A synthetic test navigated
-   a list of 1,048,576 IDs. Physical Mac input remains open under U01.
+   a list of 1,048,576 IDs. [PR #92](https://github.com/david-hoffman/meridian-optics/pull/92)
+   merged after independent review and all six CI checks passed.
+   Physical Mac input remains open under U01.
+
+29. U47 used Debian 13, Orca 48.1, Speech Dispatcher 0.12 and eSpeak NG
+   on a private PulseAudio null sink. Eight sessions reached the first
+   radius in ten Tab presses. The final two used `cee7b8c`. The invalid
+   radius message produced 133 active 20 ms blocks. Escape restored 50.
+   Undo stopped the first gap message after 1.29 s. Best RMS repeated
+   it to completion in 6.55 s. The verifier compares Orca text, dispatcher
+   events, keystrokes and recorded PCM activity above −45 dBFS.
+   Independent checks rejected 51 malformed trials. Each capture logged
+   one AT-SPI cache warning. No microphone, speakers, existing desktop or
+   external audio service was used. Pronunciation, intelligibility and
+   VoiceOver remain unverified under U23. The optional GPL test programs
+   are outside the application dependency graph.
 
 ## Resume from a fresh checkout
 
