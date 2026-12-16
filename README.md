@@ -50,4 +50,4 @@ make check
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)
 - [Contribution and agent handoff](AGENTS.md) · [MIT license](LICENSE)
 
-The headless workflow has been tested locally on x86-64 Linux. A GitHub Actions matrix is configured for Linux and macOS. A macOS run and native app packaging are still outstanding.
+The headless workflow passed Linux and macOS CI. The [native grid experiment](prototypes/grid/README.md) uses synthetic data. Desktop qualification and packaging are still open.

@@ -2,8 +2,8 @@
 
 ## Current checkpoint
 
-M1 headless design is in cross-platform qualification. Finish D06 before
-claiming this milestone. The [tracker](TRACKER.md) owns task state, and
+M1 passed both target CI platforms. M2 desktop toolkit qualification is
+active, alongside independent M3 glass and field work. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -11,7 +11,7 @@ GPU decision. The Lab rows remain parked.
 ## Working and verified locally
 
 * M1 passed `make check`, the license audit and locked release tests on
-  Debian 13 x86-64. There were 49 Rust checks including doctests and 10
+  Debian 13 x86-64. The final run had 50 Rust checks including doctests and 10
   Python tests. An independent reviewer repeated the offline build, checked
   malformed files and numerical boundary cases and approved the source.
 * M0 was green at `0d1a21f` on x86-64 Debian 13 with Rust 1.90.0. The fixed
@@ -48,16 +48,22 @@ before a routing decision under [the compute gates](docs/compute.md).
 
 ## Branches, issues and next steps
 
-* Base `main` at `0d1a21f`. Integration branch `development/m1-headless`.
-  [PR #11](https://github.com/david-hoffman/meridian-optics/pull/11)
-  failed the singlet export on Ubuntu and macOS at `95c3cae` despite a clean
-  offline Debian build. D09 (#12) replaces the platform-dependent radius
-  calculation with a shared compensated norm. Check both CI jobs against
-  the latest PR head before closing D09 and D06. Issues #1–4, #7 and #9
-  cover the rest of M1.
-* U01 (#5) is the first desktop gate. Test the isolated grid prototype,
-  qualify input methods, scaling, accessibility and real Mac behavior.
-  Record a toolkit decision before building U02 on it.
+* M1 [PR #11](https://github.com/david-hoffman/meridian-optics/pull/11)
+  merged into `main` as `821f7f7`. The original Ubuntu and macOS export
+  failure at `95c3cae` was resolved by the shared compensated norm in D09.
+  Both OSes passed the [push](https://github.com/david-hoffman/meridian-optics/actions/runs/49722653329)
+  and [PR](https://github.com/david-hoffman/meridian-optics/actions/runs/49722660402)
+  suites at `635d739`. The offline board passed Chromium checks in memory
+  at 390 and 1366 px, covering Ready, search, both presets and arrow keys.
+* U01 and U06 (#5) use branch `development/desktop-grid`. The isolated
+  [grid](prototypes/grid/README.md) passed four Rust tests, strict Clippy
+  and X11 smoke checks at 1× and 2×, including native clipboard, pointer,
+  draft recovery, accented text and focused-cell AT-SPI queries. The
+  accessibility client logged a cache warning. This synthetic grid has
+  no file or solver integration. Check the [current PRs](https://github.com/david-hoffman/meridian-optics/pulls)
+  and its desktop CI. Repeat on Wayland and macOS, verify candidate-list
+  input, speech and native dialogs before a toolkit decision. CI builds
+  alone cannot resolve those gates.
 * I01 (#8) and I02 (#10) can progress independently. Verify licensed glass
   records at F, d and C and check finite and infinite stop aiming against
   separate calculations. Only begin I03 comparisons after both pass.

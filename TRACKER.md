@@ -14,9 +14,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D04 | M1 | Done | D03 | First-order analysis | Matrix tests cover signed EFL, BFL, principal planes, f-number, afocal and immersed designs. See docs/first-order.md. #3. |
 | D08 | M1 | Done | D03 | Rotational symmetry on a pupil rim | Disk tests preserve the exact sampled radius across all azimuths. A 0.9375 mm rim and its adjacent interior float distinguish full annuli. #9. |
 | D05 | M1 | Done | D03,D08 | General spot and refocus | Weighted 2D centroid, flux, RMS, valid best gap, convergence, complete loss and a minimum inside glass checked. See docs/validation.md. #3. |
-| D09 | M1 | Active | D08 | Cross-platform pupil generation | Numerical error on the example at 95c3cae in both Ubuntu and macOS CI. Require full checks at the corrected commit. #12. |
-| D06 | M1 | Open | D04,D05,D09 | Reproduction command | Analyze and reopen a singlet, reject a bad radius, verify Linux and macOS clean checkouts. Local Linux passes. Check both CI jobs before closure. #4. |
-| U01 | M2 | Active | D01 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
+| D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
+| D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
+| U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
+| U01 | M2 | Active | D01,U06 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
 | U02 | M2 | Open | U01,D02 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
