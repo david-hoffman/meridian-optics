@@ -82,7 +82,14 @@ collector verifies the manifest, lockfile and each selected crates.io archive
 by SHA-256. It reads members directly, credits source authors and groups
 identical texts under numbered references. The combined file contains 258
 distinct texts and has SHA-256
-`7cdd39f66dbdee251f1df7ebac9d6ad8c19f430e8ac993ac992b75e9844c683b`.
+`a26b29985be8cbc77b5b2049c48566c2d4238770352128d5fc25f70d5d07d868`.
+
+For the two Linux Wayland protocol crates the collector also checks the
+selected client features and verifies the Git blob IDs of both versions of
+`server-decoration.xml`, `blur.xml` and the full LGPL 2.1 text. Both
+package entries now point to the shared license text. See the
+[protocol sources and binary checks](kde-blur.md#server-decoration)
+for what these checks establish.
 
 When changing dependencies, inspect the affected archives and features
 for new data, source headers, exceptions and upstream notices. Refresh the

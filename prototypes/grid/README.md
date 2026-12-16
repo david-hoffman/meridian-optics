@@ -67,6 +67,11 @@ cargo metadata --locked --format-version 1 --filter-platform x86_64-unknown-linu
 cargo metadata --locked --format-version 1 --filter-platform aarch64-apple-darwin
 ```
 
+The Linux graph also selects both Wayland protocol crates examined in
+the [server decoration audit](../../docs/kde-blur.md#server-decoration).
+Their XML includes LGPL-2.1-or-later credits. The binary inspection and
+notice collector cover the workbench. Review any grid binary separately.
+
 The [default font crate](https://docs.rs/crate/epaint_default_fonts/0.33.3/source/fonts/) embeds Hack, Ubuntu Light, Noto Emoji and the emoji icon font. Keep those fonts unmodified and include the original copyright and license notices, including Bitstream Vera, Ubuntu Font Licence, SIL OFL and MIT, with any redistributed binary. Bundle required dependency licenses and NOTICE material with packaged builds. This experiment distributes source only. Release packaging still needs a final review against the actual bundled files.
 
 See the [macOS frame checks](macos/README.md) for the automated window test and its input limitations.
