@@ -451,7 +451,7 @@ impl Bench {
             if ctx.input(|i| i.viewport().close_requested()) {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             }
-            self.panels(ctx);
+            self.panels(ctx, false);
             if let Some(r) = &mut self.recovery {
                 let item = r.poll();
                 if !r.loading {
@@ -507,8 +507,13 @@ impl Bench {
                 self.focus(FocusEdit::Cancel);
             }
         }
+        // Both the header and global commands run before the grid. Resolve
+        // its pending edits before letting a modal block their destination.
+        let grid_input = !self.blocked() && self.preview.is_none() && self.table.ordered_input(ctx);
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
-            if self.dirty() || self.blocked() {
+            if grid_input {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            } else if self.dirty() || self.blocked() {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 self.ask(ctx, Action::Quit);
             } else {
@@ -522,14 +527,20 @@ impl Bench {
         // Rebuild this frame if the later widgets change its data.
         let presented = self.presentation();
         let previewing = self.preview.is_some();
-        self.shortcuts(ctx);
+        if !grid_input {
+            self.shortcuts(ctx);
+        }
         if self.study.as_ref().is_some_and(|s| s.open) {
             // Deliver this frame's input to exactly one workspace.
             ctx.request_discard("Switch to imaging study");
             self.observe_editor(ctx);
             return;
         }
-        self.panels(ctx);
+        let skip_actions = grid_input && ctx.input(|i| i.pointer.any_released());
+        self.panels(ctx, skip_actions);
+        if skip_actions {
+            ctx.request_discard("Restore toolbar after delivering queued edits");
+        }
         self.show_beam(ctx);
         if !held {
             // A resize or a modal can remove the active slider before egui

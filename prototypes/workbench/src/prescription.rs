@@ -63,6 +63,24 @@ pub(super) fn units(editor: &Editor) -> &'static str {
     }
 }
 
+// TextEdit handles these directly, without a corresponding Text event.
+// Keep deletion and local history in the same order as pasted or typed text.
+fn draft_key(event: &Event) -> bool {
+    match event {
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => {
+            matches!(key, Key::Backspace | Key::Delete)
+                || modifiers.command && matches!(key, Key::Z | Key::Y)
+                || modifiers.ctrl && matches!(key, Key::H | Key::K | Key::U | Key::W)
+        }
+        _ => false,
+    }
+}
+
 fn accent(ui: &Ui) -> Color32 {
     if ui.visuals().dark_mode {
         Color32::from_rgb(93, 218, 200)
@@ -310,6 +328,7 @@ impl Table {
             let mut started = false;
             for (n, event) in i.events.iter().enumerate() {
                 match event {
+                    _ if self.editing() && draft_key(event) => started = true,
                     Event::Text(_)
                     | Event::Paste(_)
                     | Event::Cut
@@ -575,10 +594,15 @@ impl Table {
             {
                 later = events.split_off(i + 1);
                 keep_focus = events.iter().any(|e| {
-                    matches!(
-                        e,
-                        Event::Paste(_) | Event::Text(_) | Event::Copy | Event::Cut | Event::Ime(_)
-                    )
+                    draft_key(e)
+                        || matches!(
+                            e,
+                            Event::Paste(_)
+                                | Event::Text(_)
+                                | Event::Copy
+                                | Event::Cut
+                                | Event::Ime(_)
+                        )
                 });
             }
             finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);

@@ -209,7 +209,7 @@ impl Bench {
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
-        if self.blocked() || self.preview.is_some() || self.table.ordered_input(ctx) {
+        if self.blocked() || self.preview.is_some() {
             return;
         }
         let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
@@ -251,7 +251,7 @@ impl Bench {
         }
     }
 
-    fn header(&mut self, ctx: &Context, narrow: bool) {
+    fn header(&mut self, ctx: &Context, narrow: bool, skip_actions: bool) {
         // A cancelled draft can leave the revision unchanged. Retire
         // the save confirmation the first time we show Unsaved.
         let dirty = self.dirty();
@@ -349,6 +349,9 @@ impl Bench {
                     .inner_margin(egui::Margin::symmetric(15, 7)),
             )
             .show(ctx, |ui| {
+                if skip_actions {
+                    ui.disable();
+                }
                 ui.add_enabled_ui(!self.blocked() && self.preview.is_none(), |ui| {
                     ui.horizontal(|ui| {
                         ui.menu_button("File", |ui| {
@@ -821,9 +824,9 @@ impl Bench {
         }
     }
 
-    pub(super) fn panels(&mut self, ctx: &Context) {
+    pub(super) fn panels(&mut self, ctx: &Context, skip_actions: bool) {
         let narrow = ctx.content_rect().width() < 955.;
-        self.header(ctx, narrow);
+        self.header(ctx, narrow, skip_actions);
         if ((narrow && !self.show_plots) || self.blocked())
             && self.plots.cancel_drag()
             && self.preview.is_some()
