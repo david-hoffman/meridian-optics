@@ -6,6 +6,7 @@ mod imaging_export;
 pub mod job;
 #[cfg(unix)]
 pub mod recovery;
+pub mod saved_study;
 pub mod schema;
 mod spectrum;
 #[cfg(unix)]

@@ -66,6 +66,10 @@ pairs spanning binary64 exponent classes. The latter yielded 137,956
 matches and 280,498 differences. Both classifications agreed in every
 case tested.
 
+The [study export](study-export.md) validates the same constraints
+before writing paired coordinates. The display selection is recorded
+separately from the complete launch set.
+
 ## Encircled energy
 
 For detector intercepts rᵢ, transmitted weights wᵢ and the common transmitted centroid c, let ρᵢ = ‖rᵢ − c‖. For fraction u, the reported radius is the smallest sampled R satisfying

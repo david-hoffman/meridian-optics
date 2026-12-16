@@ -1,0 +1,140 @@
+use meridian_core::Cancelled;
+use meridian_project::{Design, comparison::SamplingMismatch, worker::ImagingSnapshot};
+use serde_json::Value;
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+};
+
+const CROWN: &str = include_str!("../../../examples/crown.json");
+const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
+static RUN: AtomicBool = AtomicBool::new(false);
+
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new() -> Self {
+        static SERIAL: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "meridian-study-{}-{}",
+            std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn snapshot(text: &str) -> ImagingSnapshot {
+    ImagingSnapshot::compute(Arc::new(Design::load(text, 7).unwrap()), &RUN).unwrap()
+}
+
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn exported_roles_reproduce_the_cli_without_changing_the_detector_or_sample_set() {
+    let scratch = Scratch::new();
+    let pair = scratch.0.join("Two lenses · 同");
+    let a = snapshot(CROWN);
+    let b = snapshot(ACHROMAT);
+    b.export_study(&pair, Some(&a), 3, Some(0), &RUN).unwrap();
+    let manifest = read(&pair.join("study.json"));
+    assert_eq!(manifest["format"], "meridian-study-1");
+    assert_eq!(manifest["index_base"], 0);
+    assert_eq!(manifest["field"], 3);
+    assert_eq!(manifest["line"], 0);
+    for (role, input) in [("reference", CROWN), ("current", ACHROMAT)] {
+        let path = pair.join(manifest[role].as_str().unwrap());
+        let expected = Design::load(input, 7).unwrap();
+        let cli = scratch.0.join(role);
+        expected.export_comparison(&cli, &RUN).unwrap();
+        assert_eq!(path, pair.join(role).join("summary.json"));
+        assert_eq!(read(&path)["revision"], 7);
+        let embedded = Design::load(&manifest["inputs"][role].to_string(), 1).unwrap();
+        assert_eq!(embedded.to_json(), expected.to_json());
+        for name in ["prescription.json", "summary.json", "rays.csv"] {
+            let from = fs::read(cli.join(name)).unwrap();
+            let to = fs::read(pair.join(role).join(name)).unwrap();
+            assert!(from == to, "Mismatch in {role} {name}");
+        }
+        let rays = fs::read_to_string(pair.join(role).join("rays.csv")).unwrap();
+        assert_eq!(rays.lines().count(), 1 + 4 * 3 * (512 + 1 + 21));
+    }
+    let csv = fs::read_to_string(pair.join(manifest["metrics"].as_str().unwrap())).unwrap();
+    assert_eq!(csv.lines().count(), 33);
+    assert!(csv.lines().nth(1).unwrap().starts_with("reference,0,"));
+    assert!(csv.lines().nth(17).unwrap().starts_with("current,0,"));
+
+    let single = scratch.0.join("single");
+    b.export_study(&single, None, 0, None, &RUN).unwrap();
+    assert!(!single.join("reference").exists());
+    let manifest = read(&single.join("study.json"));
+    assert!(manifest["reference"].is_null() && manifest["line"].is_null());
+    assert_eq!(
+        manifest["inputs"]["current"],
+        read(&single.join("current/prescription.json"))
+    );
+    assert_eq!(manifest["inputs"].get("reference"), Some(&Value::Null));
+    let one = fs::read_to_string(single.join("metrics.csv")).unwrap();
+    assert!(one.lines().skip(1).eq(csv.lines().skip(17)));
+}
+
+#[test]
+fn invalid_selection_cancel_and_collisions_cannot_publish_a_study() {
+    let scratch = Scratch::new();
+    let dir = scratch.0.join("study");
+    let project = snapshot(ACHROMAT);
+    let cancel = AtomicBool::new(true);
+    let error = project
+        .export_study(&dir, None, 2, None, &cancel)
+        .unwrap_err();
+    assert!(error.is::<Cancelled>());
+    assert!(!dir.exists());
+    for (field, line) in [(4, None), (0, Some(3)), (usize::MAX, Some(usize::MAX))] {
+        assert!(project.export_study(&dir, None, field, line, &RUN).is_err());
+        assert!(!dir.exists());
+    }
+    let mut changed = project.design().prescription().clone();
+    changed.wavelengths[0].weight = 1f64.next_up();
+    let reference =
+        ImagingSnapshot::compute(Arc::new(Design::compile(changed, 7).unwrap()), &RUN).unwrap();
+    let error = project
+        .export_study(&dir, Some(&reference), 0, None, &RUN)
+        .unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<SamplingMismatch>(),
+        Some(&SamplingMismatch::LineWeights)
+    );
+    assert!(!dir.exists());
+
+    fs::create_dir(&dir).unwrap();
+    let error = project.export_study(&dir, None, 0, None, &RUN).unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<io::Error>().unwrap().kind(),
+        io::ErrorKind::AlreadyExists
+    );
+    assert_eq!(dir.read_dir().unwrap().count(), 0);
+    let file = dir.join("study.json");
+    fs::write(&file, "untouched").unwrap();
+    for existing in [&dir, &file] {
+        assert!(project.export_study(existing, None, 0, None, &RUN).is_err());
+    }
+    #[cfg(unix)]
+    {
+        let alias = scratch.0.join("alias");
+        std::os::unix::fs::symlink(&dir, &alias).unwrap();
+        assert!(project.export_study(&alias, None, 0, None, &RUN).is_err());
+    }
+    assert_eq!(fs::read_to_string(file).unwrap(), "untouched");
+    assert_eq!(dir.read_dir().unwrap().count(), 1);
+}

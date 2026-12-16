@@ -47,6 +47,31 @@ pub struct Frame {
     pub reprojected: bool,
 }
 
+/// A completed comparison and the exact design that produced it.
+/// Cloning shares both allocations. Revision numbers can coincide across
+/// documents, so callers cannot assemble a snapshot from separate parts.
+#[derive(Clone)]
+pub struct ImagingSnapshot {
+    design: Arc<Design>,
+    report: Arc<Comparison>,
+}
+
+impl ImagingSnapshot {
+    /// Compute synchronously, returning no snapshot on cancellation or failure.
+    pub fn compute(design: Arc<Design>, cancel: &AtomicBool) -> Result<Self, JobError> {
+        let report = Arc::new(design.compare(cancel)?);
+        Ok(Self { design, report })
+    }
+
+    pub fn design(&self) -> &Arc<Design> {
+        &self.design
+    }
+
+    pub fn report(&self) -> &Arc<Comparison> {
+        &self.report
+    }
+}
+
 pub struct Completion<T = Arc<Frame>> {
     pub ticket: Ticket,
     pub design: Arc<Design>,
@@ -339,12 +364,26 @@ impl<T: Send + 'static> ComparisonWorker<T> {
         + Send
         + 'static,
     ) -> io::Result<Self> {
+        Self::with_snapshot(wake, move |snapshot, check| {
+            prepare(snapshot.design, snapshot.report, check)
+        })
+    }
+
+    /// Prepare a result while retaining the design and its comparison together.
+    /// Call `check` regularly to stop work when the request is replaced or cancelled.
+    pub fn with_snapshot(
+        wake: impl Fn() + Send + 'static,
+        mut prepare: impl FnMut(
+            ImagingSnapshot,
+            &dyn Fn() -> Result<(), JobError>,
+        ) -> Result<T, JobError>
+        + Send
+        + 'static,
+    ) -> io::Result<Self> {
         let queue = Queue::start("comparison", wake, move |request| {
-            let comparison = request.design.compare(&request.cancel)?;
+            let snapshot = ImagingSnapshot::compute(request.design.clone(), &request.cancel)?;
             request.check()?;
-            prepare(request.design.clone(), Arc::new(comparison), &|| {
-                request.check()
-            })
+            prepare(snapshot, &|| request.check())
         })?;
         Ok(Self { queue })
     }
@@ -878,6 +917,23 @@ mod tests {
     const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
 
     #[test]
+    fn imaging_snapshot_checks_cancellation_and_shares_both_allocations() {
+        let design = Arc::new(Design::load(CROWN, 7).unwrap());
+        let cancel = AtomicBool::new(true);
+        assert!(
+            ImagingSnapshot::compute(design.clone(), &cancel).is_err_and(|e| e.is::<Cancelled>())
+        );
+
+        cancel.store(false, Ordering::Relaxed);
+        let snapshot = ImagingSnapshot::compute(design.clone(), &cancel).unwrap();
+        let copy = snapshot.clone();
+        assert!(Arc::ptr_eq(snapshot.design(), &design));
+        assert!(Arc::ptr_eq(copy.design(), &design));
+        assert!(Arc::ptr_eq(copy.report(), snapshot.report()));
+        assert_eq!(copy.report().revision, design.revision());
+    }
+
+    #[test]
     fn comparison_matches_the_cli_calculation_and_retains_its_snapshot() {
         use crate::comparison::{LineReport, Sample};
         fn rays(line: &LineReport) -> impl Iterator<Item = &Sample> {
@@ -931,12 +987,12 @@ mod tests {
         let (resume, gate) = mpsc::channel();
         let (observe, cancelled) = mpsc::channel();
         let mut sequence = 0;
-        let mut worker = ComparisonWorker::with_output(
+        let mut worker = ComparisonWorker::with_snapshot(
             move || wake.send(()).unwrap(),
-            move |design, comparison, check| {
+            move |snapshot, check| {
                 sequence += 1;
                 if sequence <= 2 {
-                    enter.send(design.clone()).unwrap();
+                    enter.send(snapshot.clone()).unwrap();
                     gate.recv_timeout(TIMEOUT).unwrap();
                     observe
                         .send(check().is_err_and(|e| e.is::<Cancelled>()))
@@ -946,24 +1002,29 @@ mod tests {
                         return Err("obsolete error".into());
                     }
                 }
-                Ok((sequence, comparison.revision, design))
+                Ok((sequence, snapshot))
             },
         )
         .unwrap();
         let crown = Arc::new(Design::load(CROWN, 7).unwrap());
         let achromat = Arc::new(Design::load(ACHROMAT, 7).unwrap());
         worker.submit_shared(crown.clone());
-        assert!(Arc::ptr_eq(&paused.recv_timeout(TIMEOUT).unwrap(), &crown));
+        let first = paused.recv_timeout(TIMEOUT).unwrap();
+        assert!(Arc::ptr_eq(first.design(), &crown));
         for _ in 0..100 {
             worker.submit_shared(crown.clone());
         }
         let old = worker.submit_shared(achromat.clone());
         resume.send(()).unwrap();
         assert!(cancelled.recv_timeout(TIMEOUT).unwrap());
-        assert!(Arc::ptr_eq(
-            &paused.recv_timeout(TIMEOUT).unwrap(),
-            &achromat
-        ));
+        let second = paused.recv_timeout(TIMEOUT).unwrap();
+        assert!(Arc::ptr_eq(second.design(), &achromat));
+        // The two documents share a revision, but their detector gaps differ.
+        assert_ne!(crown.gap_m(), achromat.gap_m());
+        for snapshot in [&first, &second] {
+            let spot = snapshot.report().fields[0].combined.unwrap().spot;
+            assert_eq!(spot.current.unwrap().gap_m, snapshot.design().gap_m());
+        }
         assert!(worker.is_busy() && worker.poll().is_none());
         let latest = worker.submit_shared(achromat.clone());
         assert_ne!(old.id, latest.id);
@@ -972,9 +1033,11 @@ mod tests {
         ready.recv_timeout(TIMEOUT).unwrap();
         let done = worker.poll().unwrap();
         assert_eq!(done.ticket, latest);
-        let (count, revision, snapshot) = done.result.unwrap();
-        assert_eq!((count, revision), (3, 7));
-        assert!(Arc::ptr_eq(&snapshot, &achromat));
+        let (count, snapshot) = done.result.unwrap();
+        assert_eq!((count, snapshot.report().revision), (3, 7));
+        assert!(Arc::ptr_eq(snapshot.design(), &achromat));
+        assert!(Arc::ptr_eq(snapshot.design(), &done.design));
+        assert_eq!(snapshot.report().rms_radius_m, second.report().rms_radius_m);
         assert!(ready.try_recv().is_err());
     }
 

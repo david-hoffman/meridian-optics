@@ -33,14 +33,13 @@ GPU decision. The Lab rows remain parked.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
-  Verify the new paired-study.png on hosted macOS as well as Linux.
-* For I13 (#93), bind each immutable design to its exact report. Never
-  pair by revision alone. Export zero-based field and line selection,
-  full metrics, area counts, coordinates, inputs and diagnostics to a
-  new directory. Validate against CLI bundles. I14 (#94) then adds
-  the background desktop command. I15 (#98) should reopen study.json
-  using the embedded designs and selection. Recompute each result
-  without following file references or trusting exported metrics.
+  Verify the new paired-study.png on hosted macOS in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102).
+* I13 (#93) on `development/study-records` provides a [portable
+  record](docs/study-export.md) and a reader. Integrate it into I14
+  (#94) with a background export job, a new-folder requirement and
+  the U50 typed path control. I15 (#98) should restore the saved
+  selection with fresh calculations from the embedded designs. Keep
+  both roles together even if one is cancelled, invalid or superseded.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -637,6 +636,23 @@ scientific output.
    shortcut cannot alter a new selection before its first paint.
    Linux verification included 49 X11 captures and eight app-local
    probe frames. Repeat the latter on the Mac runner.
+
+34. I13 binds each design to its report inside ImagingSnapshot, writes
+   CLI-compatible role folders and 24 columns of metrics and records
+   the selection in study.json. The reader uses the embedded inputs
+   alone. It checks nested shapes, indices, roles and sampling, then
+   returns fresh revision-1 designs. Export assumes a trusted existing
+   parent and no simultaneous external changes. It cannot guarantee
+   cleanup after a crash. Linux checks reproduced all 672 files from
+   96 moved study records, including blocked and unresolved rows.
+   Ten CLI replays agreed across 7,009,223 bytes. Tests included two
+   8 MiB inputs, 258 duplicate-key mutations, concurrent writers,
+   cancellation, collisions and descriptor exhaustion. A directory
+   left behind at a four-descriptor limit prompted a cleanup fix.
+   The independent table reductions and their measured discrepancies
+   are in [the study format](docs/study-export.md). Debian 13 passed
+   176 workspace tests in each profile, 118 ordinary workbench tests,
+   19 X11 study frames and eight Linux app-local frames.
 
 ## Resume from a fresh checkout
 

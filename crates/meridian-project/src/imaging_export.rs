@@ -1,4 +1,7 @@
 //! Multi-field evidence at the original common detector. No implicit refocus.
+mod study;
+mod table;
+
 use crate::{
     Design,
     comparison::{Comparison, LineReport, Sample},
@@ -124,35 +127,46 @@ impl Design {
     ) -> Result<Comparison, JobError> {
         bundle(dir, |create| {
             let report = self.compare(cancel)?;
-            let mut out = BufWriter::new(create("rays.csv")?);
-            writeln!(
-                out,
-                "field,line,kind,ray_id,weight,target_x_m,target_y_m,status,failed_surface,sensor_x_m,sensor_y_m,fan_y_m"
-            )?;
-            for (i, f) in report.fields.iter().enumerate() {
-                for (j, l) in f.lines.iter().enumerate() {
-                    for (kind, samples) in [
-                        ("area", l.samples.as_slice()),
-                        ("chief", std::slice::from_ref(&l.chief)),
-                        ("fan", l.fan.as_slice()),
-                    ] {
-                        for s in samples {
-                            if cancel.load(Ordering::Relaxed) {
-                                return Err(Cancelled.into());
-                            }
-                            sample(&mut out, self, i, j, kind, s)?;
-                        }
-                    }
-                }
-            }
-            out.flush()?;
-            create("prescription.json")?.write_all(self.to_json().as_bytes())?;
-            let text = serde_json::to_string_pretty(&summary(self, &report))?;
-            if cancel.load(Ordering::Relaxed) {
-                return Err(Cancelled.into());
-            }
-            writeln!(create("summary.json")?, "{text}")?;
+            write_comparison(self, &report, cancel, create)?;
             Ok(report)
         })
     }
+}
+
+// Both the command-line export and the frozen study use this exact format.
+fn write_comparison(
+    design: &Design,
+    report: &Comparison,
+    cancel: &AtomicBool,
+    create: &mut dyn FnMut(&str) -> std::io::Result<std::fs::File>,
+) -> Result<(), JobError> {
+    let mut out = BufWriter::new(create("rays.csv")?);
+    writeln!(
+        out,
+        "field,line,kind,ray_id,weight,target_x_m,target_y_m,status,failed_surface,sensor_x_m,sensor_y_m,fan_y_m"
+    )?;
+    for (i, f) in report.fields.iter().enumerate() {
+        for (j, l) in f.lines.iter().enumerate() {
+            for (kind, samples) in [
+                ("area", l.samples.as_slice()),
+                ("chief", std::slice::from_ref(&l.chief)),
+                ("fan", l.fan.as_slice()),
+            ] {
+                for s in samples {
+                    if cancel.load(Ordering::Relaxed) {
+                        return Err(Cancelled.into());
+                    }
+                    sample(&mut out, design, i, j, kind, s)?;
+                }
+            }
+        }
+    }
+    out.flush()?;
+    create("prescription.json")?.write_all(design.to_json().as_bytes())?;
+    let text = serde_json::to_string_pretty(&summary(design, report))?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled.into());
+    }
+    writeln!(create("summary.json")?, "{text}")?;
+    Ok(())
 }
