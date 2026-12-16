@@ -24,6 +24,7 @@ def build(tmp):
     project = tmp / 'prototypes/workbench'
     src = project / 'src'
     (src / 'bin').mkdir(parents=True)
+    (project.parent / 'shared').symlink_to(ROOT.parent / 'shared', target_is_directory=True)
     for file in ('Cargo.toml', 'Cargo.lock'):
         shutil.copyfile(ROOT / file, project / file)
     for module in (ROOT / 'src').glob('*.rs'):

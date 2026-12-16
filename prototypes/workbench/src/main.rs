@@ -8,6 +8,8 @@ mod optics;
 mod plots;
 mod prescription;
 mod shell;
+#[path = "../../shared/system_fonts.rs"]
+mod system_fonts;
 
 use dialogs::{DialogResult, Dialogs};
 use eframe::egui::{self, Context, ViewportCommand};
@@ -63,6 +65,7 @@ struct Bench {
 
 impl Bench {
     fn new(ctx: &Context) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        system_fonts::install(ctx);
         let repaint = ctx.clone();
         let worker = SpotWorker::new(move || repaint.request_repaint())?;
         let design = Design::load(EXAMPLE, 1)?;

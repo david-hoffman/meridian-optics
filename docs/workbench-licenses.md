@@ -35,7 +35,7 @@ build and inspection of the final bundle still need to be done.
 3. **Dispatch attribution.** The [dispatch 0.2.0 archive](https://docs.rs/crate/dispatch/0.2.0/source/Cargo.toml.orig)
    declares MIT and names Steven Sheldon. It omits a separate license file.
    The notice file identifies the Cargo author and labels the shared MIT
-   text as a fallback. Confirm the original attribution with the
+   text as a fallback. See the [historical attribution review](dispatch.md) and the
    [upstream project](https://github.com/SSheldon/rust-dispatch/tree/82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748).
 
 ## Generate and check

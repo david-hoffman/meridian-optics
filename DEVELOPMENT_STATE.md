@@ -136,7 +136,7 @@ scientific output.
    Keep automatic routing disabled.
 
 6. U18 [PR #42](https://github.com/david-hoffman/meridian-optics/pull/42)
-   on `development/native-workbench` (#34) integrates the actual
+   merged as `7c4444c` after six green checks at `dfcff32`. It integrates the actual
    singlet. The [walkthrough](prototypes/workbench/README.md) opens
    the sample, edits a radius, checks 1,312 of 2,048 rays after clipping,
    restores full transmission, refocuses, undoes, redoes, saves, refuses
@@ -145,8 +145,9 @@ scientific output.
    for the [Mac frame check](prototypes/workbench/macos/README.md) passed
    at 1× and 2×. At `b7103e1` the Mac validated focus and undo before its
    642-point desktop prevented the 680-point resize. U28 (#46) requests
-   a 600-point height and retains the five-frame check. Check the rerun
-   and inspect its artifacts. Linux passed the original CI workflow.
+   a 600-point height. All five [arm64 runner frames](https://github.com/david-hoffman/meridian-optics/actions/runs/49728000269)
+   passed inspection on the rerun. With 2,048 rays Best RMS moved from
+   39.262813488 to 13.108175889 µm. Undo restored 39.262813488 µm.
 7. U13 and U20 (#23 and #36) include calibrated [linked views](docs/linked-views.md)
    and [through-focus RMS](docs/focus-curve.md). Independent reviewers
    checked 19,957 rays and 13,247 projections respectively. U19 and U21
@@ -154,17 +155,21 @@ scientific output.
    The number of rays affects initial view construction and drawing cost.
    Measure responsiveness on large documents before desktop qualification.
 8. U16 (#29) native GTK chooser tests passed in private X11 and Wayland
-   sessions. Test macOS file selection separately. U22–U24 (#39–#41)
-   cover actual candidate input, Orca and missing glyphs. No physical Mac
-   input or monitor transition has been verified. U17 (#33) checked
+   sessions. Test macOS file selection separately. On `development/native-input`,
+   U22 and U24 passed the [X11 IME exercise](docs/ime.md) with a local
+   Noto fallback. U23 [Orca results](docs/screen-reader.md) include a
+   keyboard-only stall on one of three launches. Reproduce that stall.
+   Physical Mac input and monitor transitions remain unverified. U17 (#33) checked
    [254 package records](docs/workbench-licenses.md). Keep binary releases
    on hold for KDE protocol obligations, Apple SDK terms and dispatch
-   attribution. The notice verifier and stricter release check are separate.
+   [attribution](docs/dispatch.md). The notice verifier and stricter release check are separate.
 
 9. U25 (#43) adds crash checkpoints for untitled designs and drafts.
    U26 (#44) measures dense plots. U27 (#45) caught a frame where the
    previous status remained visible after editing. The fix requests a
-   second layout pass before presentation. Verify under real load.
+   second layout pass before presentation. No stale status was observed
+   in the repeated Linux runs up to 1,048,576 rays. Investigate sustained
+   preview overhead and the debug overlay when dragging the detector.
 
 ## Resume from a fresh checkout
 
