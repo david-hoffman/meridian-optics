@@ -9,9 +9,10 @@ adapter. The [binary release review](workbench-licenses.md) remains open.
 ## U49 · Reproduce the private Linux build
 
 The [preparation tool](../prototypes/workbench/prepare_linux.py) creates
-a second, private source tree without the KDE blur client. The normal
-workbench still uses the original winit. The experiment removes one
-dependency and leaves both native display backends enabled.
+a second, private source tree. U49 excludes the KDE blur client. U65 also
+excludes the unused server-decoration client in the separate clipboard
+dependency. The normal build still uses the original packages. Both
+display backends stay enabled in the private variant.
 
 On Linux x86-64 use Python 3.11 or newer, GNU binutils and the pinned
 Rust toolchain. Begin at the repository root. Use a trusted checkout,
@@ -44,10 +45,65 @@ The last command requires the [X11 walkthrough dependencies](../prototypes/workb
 CI exercises the preparation and audit tests. Repeat the full diagnostic
 build separately after a dependency change.
 
+## U65 · Check the remaining decoration client
+
+The original U49 experiment still compiled the KDE server-decoration
+module from `wayland-protocols-misc` through the clipboard dependency.
+The linker could drop the unused code, so checking the final executable
+alone could miss this input. Use the preparation and audit commands
+above to check the current variant.
+
+The private copy comes from `wayland-protocols-misc` 0.3.12, archive
+SHA-256 `6e9567599ef23e09b8dad6e429e5738d4509dfc46b3b21f32841a304d16b29c8`.
+The tool verifies its [upstream revision and XML](#server-decoration).
+It drops the last module in `src/lib.rs` (lines 104–116), its
+`protocols/server-decoration.xml` and the upstream development lockfile.
+It marks the edited source and adds a change record. All ten other
+files match upstream. The MIT text and the three remaining XML credits
+cover GTK primary selection, virtual keyboard and input method v2.
+The private inventory omits only the removed XML, its Git credit and
+the accompanying LGPL supplement from the old misc record. The stock
+notices and all distribution holds remain in force.
+
+The active Linux graph has 224 packages. Three are Meridian crates,
+218 are registry packages and three are path overrides (U30, U49 and
+U65). The version and feature sets match U49 exactly. The audit compares
+all three compiler output rules and both input rules in the misc
+dependency file against the prepared Rust paths. The XML is read by a
+procedural macro and absent from that file. The source digest and an
+independent comparison against the original archive cover it.
+
+| Debian 13 amd64, Rust 1.90.0 | SHA-256 |
+| --- | --- |
+| Prepared misc tree | `7f416545887fe301a17a111c0f96bb887f7df9815d6feebae5e5ce0f7ae33835` |
+| Private notice inventory | `9fceaa87df9ec75d8d135eb6e7534e6c95884511c157faade1e8976293767cb7` |
+| Compiled misc library | `d53cb4f419f50ff3a8f09448588693a9804cbd68b1aa80957addf5e884a510a5` |
+| Private workbench | `906cc7a7c75cc8470b1b0b3dc7158070ed51675f60bb36fa47514fbc7f362175` |
+
+The clean release build used application sources from `3c2b250`, also
+checked against `cf484bc`. These build hashes identify the tested files.
+The tools pin source and inventory hashes across builds. In the stock
+release library a byte search found 73 occurrences of
+`org_kde_kwin_server_decoration`. The private library contained zero.
+Both retained names for the other three protocols. The unstripped
+private executable retained X11, Wayland and accessibility markers and
+passed the negative symbol and string checks.
+
+The private release passed 146 workbench tests, with two opt-in tests
+skipped. Fcitx Pinyin saved the exact singlet as `Étalon光学.json` on X11
+and as `lens光学.json` on Sway at 1× and 2×. Both Sway runs checked
+candidate cancellation, clipboard readback and AT-SPI focus. Reproduce
+with the [private input harness](path-entry.md#reproduce-the-check)
+and pass `--binary "$app"` to the native scripts. Recheck on a physical
+KWin desktop before qualifying the variant. These diagnostics assume
+trusted inputs and build tools. They cannot establish legal clearance.
+
+## Original U49 evidence
+
 ### Source and notices
 
 The tool checks the manifest, lockfile, project license, Rust toolchain
-specification, both patched packages and Linux dependency graph. It
+specification, the patched packages and Linux dependency graph. It
 reads the original winit 0.30.13 archive after verifying its SHA-256,
 applies fixed line ranges to five files and writes a new source copy.
 It does not modify the Cargo registry. The copy omits the blur client,
@@ -60,7 +116,7 @@ These were the original manifest, the four affected Wayland sources,
 LICENSE and the keyboard source. Cargo generated the packaged manifest.
 Each modified file carries a change header. The private winit directory
 includes `MERIDIAN-CHANGES.txt`, Apache-2.0 terms and the W3C keyboard
-credits. The diagnostic still reads the pinned Plasma archive to verify
+credits. The original diagnostic read the pinned Plasma archive to verify
 the LGPL text for the separate server-decoration protocol in
 `wayland-protocols-misc`.
 

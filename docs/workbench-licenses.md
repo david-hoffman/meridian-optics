@@ -41,7 +41,9 @@ remaining legacy windowing dependency and the options for its removal.
    references the generated types. The collector preserves the XML credits
    and LGPL text. The [Linux binary audit](kde-blur.md) found generated
    symbols and a live manager bind. A [private Linux build](kde-blur.md#u49--reproduce-the-private-linux-build)
-   omits the unused client. The default binary still includes it. Review
+   omits the unused client and the [separate server-decoration
+   input](kde-blur.md#u65--check-the-remaining-decoration-client).
+   The default build still selects both. Review
    source and relinking duties before any distribution. A notice
    alone cannot resolve that question.
 2. **Apple SDK-derived bindings.** The [objc2 maintainers](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)

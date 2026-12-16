@@ -9,6 +9,21 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* **Protect the prescription first.** U66 (#139), U67 (#141) and
+  U68 (#142) are in progress on `development/queued-actions`. In
+  `f3a77ef`, typing 57 over a 51 mm draft immediately before Open
+  could leave 51 after Keep editing. Escape in File or Trace details
+  could cancel a draft behind it. Provisional IME input could enter
+  the recovery journal and reach the lens via Apply. Check both
+  directions of Accessible Open, pasted values and deletion, overlay
+  focus, composition cancellation, recovery and the saved model.
+  Test these together before integration.
+* U65 (#137) on `development/linux-client-inputs` verifies the [second
+  KDE omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
+  Keep the current workbench graph intact. For U69 (#143), match
+  each package in the [Debian pilot](docs/debian-pilot.md) with
+  notices from the audited private build. U17 remains open.
+
 * In [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138) on `development/rapid-cell-entry`, U61 (#131) preserves [rapid
   input across cells](docs/long-prescription.md#u61--rapid-entry-across-cells).
   Recheck projects entered with an earlier build. On `4ba8088`,
@@ -40,7 +55,7 @@ GPU decision. The Lab rows remain parked.
 * G05 (#108) on `development/metal-sweep` passed the hosted Mac check
   in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112).
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
-  on `development/metal-evidence`. G02 and G03 still need matched
+  in [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140) on `development/metal-evidence`. G02 and G03 still need matched
   physical measurements. Automatic routing remains disabled.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
@@ -117,9 +132,11 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #101 is #102, #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138 and `development/metal-evidence`. These branches build on each
+#133, #134, #138, #140 and `development/linux-client-inputs`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
+Merge the private Linux preparation into `development/queued-actions`
+before opening the combined input changes for review.
 
 The older native jobs on #128 and #130 failed the same U55 identity
 check. Verify #124 at `e988ffc` and bring the corrected check forward
@@ -960,6 +977,18 @@ scientific output.
    All final IDs and statuses matched in order. The largest point
    displacement was 0.006850957 µm in that batch. No physical GPU
    performance or broader accuracy qualification follows from this run.
+
+52. U65 passed eight preparation, eight audit and two stock notice
+   tests. Independent review compared all 221 third-party inventory
+   records with U49. The only change was the verified misc record.
+   All 3,211 single-byte mutations of three compiler dependency files
+   failed as intended. The clean, offline Debian amd64 release used
+   the application at `3c2b250`. All 146 ordinary workbench tests
+   passed. Two optional tests were skipped. X11 and Sway at both
+   scales retained Pinyin, clipboard, accessibility and the saved
+   model. See [the private build](docs/kde-blur.md#u65--check-the-remaining-decoration-client)
+   for hashes and the scope of the evidence. No installation or
+   distribution decision follows from this experiment.
 
 ## Resume from a fresh checkout
 
