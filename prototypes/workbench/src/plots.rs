@@ -47,7 +47,7 @@ pub struct Plots {
     live: Layer,
     details: bool,
     tab: usize,
-    rejected: RejectedList,
+    detail_list: DetailList,
 }
 
 #[derive(Clone, Copy)]
@@ -701,6 +701,7 @@ impl Plots {
                     "Inspect samples and failed paths",
                 ) {
                     self.details = !self.details;
+                    self.detail_list.enter = self.details && self.tab != 3;
                 }
                 let pin = self.reference.is_some();
                 if control(
@@ -825,7 +826,7 @@ impl Plots {
                 .clicked()
             {
                 self.tab = 1;
-                self.rejected.enter = true;
+                self.detail_list.enter = true;
                 self.details = true;
             }
         } else {
@@ -1095,8 +1096,8 @@ impl Plots {
                         .iter()
                         .enumerate()
                     {
-                        if ui.selectable_value(&mut self.tab, i, *title).clicked() && i == 1 {
-                            self.rejected.enter = true;
+                        if ui.selectable_value(&mut self.tab, i, *title).clicked() {
+                            self.detail_list.enter = i != 3;
                         }
                     }
                 });
@@ -1137,92 +1138,135 @@ impl Plots {
                         });
                     return;
                 }
-                if self.tab == 1 {
-                    if let Some(ray) = self.rejected.show(ui, v.revision, &v.failed, self.selected_ray) {
-                        self.selected_ray = Some(ray.id);
-                        self.selected_surface = Some(ray.surface);
-                    }
-                    return;
-                }
-                let n = match self.tab {
-                    0 => v.spots.len(),
-                    _ => v.surfaces.len(),
-                };
-                if n == 0 {
-                    ui.label("No samples in this table");
-                    return;
-                }
-                ui.monospace(match self.tab {
-                    0 => "Ray ID           x             y",
-                    _ => "Surface    Vertex z     Clear radius",
-                });
-                egui::ScrollArea::vertical()
-                    .id_salt(("coordinates", self.tab))
-                    .max_height(280.)
-                    .show_rows(ui, 22., n, |ui, rows| {
-                        for i in rows {
-                            let (ray, row, value) = match self.tab {
-                                0 => {
-                                    let a = v.spots[i];
-                                    (
-                                        Some(a.id),
-                                        None,
-                                        format!(
-                                            "{:<8} {:>12.5} {:>12.5}",
-                                            a.id, a.xy_um[0], a.xy_um[1]
-                                        ),
-                                    )
-                                }
-                                _ => {
-                                    let face = &v.surfaces[i];
-                                    let z = face.points_mm[face.points_mm.len() / 2][0];
-                                    (
-                                        None,
-                                        Some(i),
-                                        format!(
-                                            "S{:<5} {:>11.5} {:>13.5}  {}",
-                                            i + 1,
-                                            z,
-                                            -face.points_mm[0][1],
-                                            face.id
-                                        ),
-                                    )
-                                }
-                            };
-                            let active = ray.map_or(self.selected_surface == row, |id| {
-                                self.selected_ray == Some(id)
-                            });
-                            if ui
-                                .selectable_label(active, RichText::new(value).monospace())
-                                .clicked()
-                            {
-                                self.selected_ray = ray;
-                                if row.is_some() {
-                                    self.selected_surface = row;
-                                }
-                            }
+                match self.tab {
+                    0 => {
+                        if let Some(id) = self.detail_list.detector(
+                            ui, v.revision, &v.spots, self.selected_ray,
+                        ) {
+                            self.selected_ray = Some(id);
                         }
-                    });
+                    }
+                    1 => {
+                        if let Some(ray) = self.detail_list.rejected(
+                            ui, v.revision, &v.failed, self.selected_ray,
+                        ) {
+                            self.selected_ray = Some(ray.id);
+                            self.selected_surface = Some(ray.surface);
+                        }
+                    }
+                    _ => {
+                        if let Some(row) = self.detail_list.layout(
+                            ui, v.revision, &v.surfaces, self.selected_surface,
+                        ) {
+                            self.selected_surface = Some(row);
+                            self.selected_ray = None;
+                        }
+                    }
+                }
             });
     }
 }
 
 #[derive(Default)]
-struct RejectedList {
+struct DetailList {
     enter: bool,
     focus: Option<(usize, egui::Id)>,
     offset: f32,
 }
 
-impl RejectedList {
-    fn show(
+impl DetailList {
+    fn detector(
+        &mut self,
+        ui: &mut Ui,
+        revision: u64,
+        rows: &[optics::Spot],
+        selected: Option<u64>,
+    ) -> Option<u64> {
+        self.show(
+            ui,
+            revision,
+            "Ray ID           x             y",
+            rows.len(),
+            |i| (rows[i].id, rows[i].xy_um.map(f64::to_bits)),
+            |i| {
+                let optics::Spot { id, xy_um: [x, y] } = rows[i];
+                (
+                    format!("{id:<8} {x:>12.5} {y:>12.5}"),
+                    format!("Ray {id} · x {x:.5} µm · y {y:.5} µm"),
+                    Some(id) == selected,
+                )
+            },
+        )
+        .map(|i| rows[i].id)
+    }
+
+    fn layout(
+        &mut self,
+        ui: &mut Ui,
+        revision: u64,
+        rows: &[optics::Face],
+        selected: Option<usize>,
+    ) -> Option<usize> {
+        self.show(
+            ui,
+            revision,
+            "Surface    Vertex z     Clear radius",
+            rows.len(),
+            |i| &rows[i].id,
+            |i| {
+                let face = &rows[i];
+                let z = face.points_mm[face.points_mm.len() / 2][0];
+                let h = -face.points_mm[0][1];
+                let n = i + 1;
+                (
+                    format!("S{n:<5} {z:>11.5} {h:>13.5}  {}", face.id),
+                    format!(
+                        "S{n} · {} · Vertex z {z:.5} mm · Clear radius {h:.5} mm",
+                        face.id
+                    ),
+                    Some(i) == selected,
+                )
+            },
+        )
+    }
+
+    fn rejected(
         &mut self,
         ui: &mut Ui,
         revision: u64,
         rows: &[optics::Rejected],
         selected: Option<u64>,
     ) -> Option<optics::Rejected> {
-        if rows.is_empty() {
+        self.show(
+            ui,
+            revision,
+            "Ray ID    Surface    Status",
+            rows.len(),
+            |i| (rows[i].id, rows[i].surface, rows[i].status),
+            |i| {
+                let ray = rows[i];
+                (
+                    format!("{:<8} S{:<8} {}", ray.id, ray.surface + 1, ray.status),
+                    format!("Ray {} · S{} · {}", ray.id, ray.surface + 1, ray.status),
+                    Some(ray.id) == selected,
+                )
+            },
+        )
+        .map(|i| rows[i])
+    }
+
+    // Only format visible rows. The key distinguishes replacements at the
+    // same index, including a new detector preview at the same revision.
+    fn show<K: std::hash::Hash>(
+        &mut self,
+        ui: &mut Ui,
+        revision: u64,
+        heading: &str,
+        count: usize,
+        key: impl Fn(usize) -> K,
+        row: impl Fn(usize) -> (String, String, bool),
+    ) -> Option<usize> {
+        if count == 0 {
             if let Some((_, id)) = self.focus {
                 ui.memory_mut(|m| m.surrender_focus(id));
             }
@@ -1230,32 +1274,32 @@ impl RejectedList {
             ui.label("No samples in this table");
             return None;
         }
-        ui.monospace("Ray ID    Surface    Status");
-        ui.small("↑ ↓   Home / End   Page Up / Down   ·   Enter or Space selects");
+        ui.monospace(heading);
+        ui.small(
+            "↑ ↓   Home / End   PgUp / PgDn   ·   Enter or Space selects   ·   End then Tab exits",
+        );
         // An even pitch stays representable through the millionth row.
         const PITCH: f32 = 28.;
         let height = ui.available_height().clamp(64., 280.);
         let row_height = PITCH - ui.spacing().item_spacing.y;
-        let base = ui.make_persistent_id(("rejections", revision));
-        let id = |i: usize| {
-            let ray = rows[i];
-            base.with((i, ray.id, ray.surface, ray.status))
-        };
+        let base = ui.make_persistent_id((heading, revision));
+        let id = |i: usize| base.with((i, key(i)));
         let mut target = std::mem::take(&mut self.enter).then_some(0);
         let mut activation = None;
-        if let Some((i, old)) = self.focus
+        if target.is_none()
+            && let Some((i, old)) = self.focus
             && ui.is_enabled()
             && ui.input(|s| s.focused)
             && ui.memory(|m| m.has_focus(old) && m.allows_interaction(ui.layer_id()))
         {
-            if i >= rows.len() || id(i) != old {
-                // The same screen slot may now contain an unrelated ray.
+            if i >= count || id(i) != old {
+                // A replacement at this index must not inherit an activation.
                 ui.memory_mut(|m| m.surrender_focus(old));
                 target = Some(0);
             } else {
                 let page = (height / PITCH).floor() as usize - 1;
-                let last = rows.len() - 1;
-                (target, activation) = Self::navigate(ui, rows, i, page);
+                let last = count - 1;
+                (target, activation) = Self::navigate(ui, last, i, page);
                 // A wheel or scrollbar can move the old widget outside the
                 // virtual range. Move focus to the nearest complete row.
                 if target.is_none() {
@@ -1283,21 +1327,20 @@ impl RejectedList {
         }
         // Own the offset even on return from an empty result. ScrollArea
         // otherwise remembers the previous table's last position.
-        let maximum = (rows.len() as f32 * PITCH - height).max(0.);
+        let maximum = (count as f32 * PITCH - height).max(0.);
         let area = egui::ScrollArea::vertical()
-            .id_salt("rejected")
+            .id_salt(heading)
             .max_height(height)
             .animated(false)
             .vertical_scroll_offset(self.offset.min(maximum));
         let mut reveal = None;
-        let out = area.show_rows(ui, row_height, rows.len(), |ui, range| {
+        let out = area.show_rows(ui, row_height, count, |ui, range| {
             for i in range {
-                let ray = rows[i];
                 let key = id(i);
                 let (_, rect) = ui.allocate_space(vec2(ui.available_width(), row_height));
                 let response = ui.interact(rect, key, Sense::click());
                 if response.clicked() {
-                    activation = Some(ray);
+                    activation = Some(i);
                 }
                 if response.clicked() || target == Some(i) {
                     response.request_focus();
@@ -1309,14 +1352,9 @@ impl RejectedList {
                         reveal = Some(rect);
                     }
                 }
-                Self::paint_row(
-                    ui,
-                    response,
-                    ray,
-                    i + 1,
-                    rows.len(),
-                    Some(ray.id) == selected,
-                );
+                let (value, title, active) = row(i);
+                let caption = format!("{title} · {} of {count}", i + 1);
+                Self::paint_row(ui, response, value, caption, active);
             }
         });
         self.offset = out.state.offset.y;
@@ -1329,13 +1367,12 @@ impl RejectedList {
 
     fn navigate(
         ui: &Ui,
-        rows: &[optics::Rejected],
+        last: usize,
         current: usize,
         page: usize,
-    ) -> (Option<usize>, Option<optics::Rejected>) {
+    ) -> (Option<usize>, Option<usize>) {
         let mut target = None;
         let mut activation = None;
-        let last = rows.len() - 1;
         // Preserve event order, including End and Enter in one frame.
         ui.input_mut(|s| {
             s.events.retain(|event| {
@@ -1361,7 +1398,7 @@ impl RejectedList {
                     Key::PageUp => at.saturating_sub(page),
                     Key::PageDown => (at + page).min(last),
                     Key::Enter | Key::Space => {
-                        activation = Some(rows[at]);
+                        activation = Some(at);
                         at
                     }
                     _ => return true,
@@ -1373,30 +1410,16 @@ impl RejectedList {
         (target, activation)
     }
 
-    fn paint_row(
-        ui: &Ui,
-        response: egui::Response,
-        ray: optics::Rejected,
-        position: usize,
-        total: usize,
-        active: bool,
-    ) {
+    fn paint_row(ui: &Ui, response: egui::Response, value: String, caption: String, active: bool) {
         let rect = response.rect;
-        let caption = format!(
-            "Ray {} · S{} · {} · {} of {}",
-            ray.id,
-            ray.surface + 1,
-            ray.status,
-            position,
-            total
-        );
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &caption)
         });
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_selected(active);
             node.set_description(
-                "Move with arrows, Home, End or Page Up and Down. Press Enter or Space to select.",
+                "Move with arrows, Home, End or Page Up and Down. Press Enter or Space to select. \
+                 To leave the list, press End then Tab, or Home then Shift+Tab.",
             );
         });
         let paint = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
@@ -1413,7 +1436,6 @@ impl RejectedList {
             let blue = Theme::new(ui.visuals().dark_mode).blue;
             paint.rect_stroke(rect, 3., (1.5, blue), egui::StrokeKind::Inside);
         }
-        let value = format!("{:<8} S{:<8} {}", ray.id, ray.surface + 1, ray.status);
         paint.text(
             rect.left_center() + vec2(6., 0.),
             Align2::LEFT_CENTER,
@@ -1612,7 +1634,7 @@ mod tests {
     use meridian_project::worker::SpotWorker;
     use std::{sync::mpsc, time::Duration};
 
-    fn rejection_keys(keys: &[egui::Key]) -> Vec<Event> {
+    fn detail_keys(keys: &[egui::Key]) -> Vec<Event> {
         keys.iter()
             .map(|&key| Event::Key {
                 key,
@@ -1622,6 +1644,136 @@ mod tests {
                 modifiers: Modifiers::NONE,
             })
             .collect()
+    }
+
+    fn navigation_bench(layout: bool) -> (crate::Bench, egui::Context) {
+        use meridian_project::schema::{Medium::Constant, Shape::Plane};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut b = crate::Bench::new(&ctx).unwrap();
+        if layout {
+            let mut p = b.editor.design().prescription().clone();
+            p.analysis.rings = 2;
+            let mut air = p.surfaces[0].clone();
+            air.shape = Plane {};
+            air.medium = Constant { index: 1. };
+            air.gap = 0.125;
+            p.surfaces.splice(
+                ..0,
+                (1..=198).map(|i| {
+                    air.id = format!("air{i:03}");
+                    air.clone()
+                }),
+            );
+            b.load(Design::compile(p, 2).unwrap());
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while !b.current() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        (b, ctx)
+    }
+
+    #[test]
+    fn coordinate_tables_focus_scroll_and_link_only_on_activation() {
+        use egui::Key::{ArrowDown, End, Enter, Home, PageDown, Space, Tab};
+        use egui::accesskit::{Action, ActionRequest};
+        for layout in [false, true] {
+            let (mut b, ctx) = navigation_bench(layout);
+            let paint = |b: &mut crate::Bench, events| {
+                ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| b.paint(ctx),
+                )
+                .platform_output
+                .accesskit_update
+                .unwrap()
+            };
+            let open = |b: &mut crate::Bench, label| {
+                let target = paint(b, vec![])
+                    .nodes
+                    .into_iter()
+                    .find(|(_, n)| n.label() == Some(label))
+                    .unwrap()
+                    .0;
+                let focused = paint(
+                    b,
+                    vec![Event::AccessKitActionRequest(ActionRequest {
+                        target,
+                        action: Action::Focus,
+                        data: None,
+                    })],
+                );
+                assert_eq!(focused.focus, target);
+                paint(b, detail_keys(&[Enter]));
+            };
+            let focus = |b: &mut crate::Bench, events| {
+                paint(b, events);
+                let tree = paint(b, vec![]);
+                let (_, n) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+                let bounds = n.bounds().unwrap();
+                assert!(bounds.y0 >= 0. && bounds.y1 <= 820.);
+                (n.label().unwrap_or_default().to_string(), n.is_selected())
+            };
+            open(&mut b, "Details");
+            assert!(focus(&mut b, vec![]).0.starts_with("Ray 0 · "));
+            if layout {
+                open(&mut b, "Layout (mm)");
+                assert!(focus(&mut b, vec![]).0.starts_with("S1 · "));
+            }
+            let tab = |b: &mut crate::Bench, direction| {
+                // Scroll areas can themselves receive focus between named controls.
+                for _ in 0..4 {
+                    let mut key = detail_keys(&[Tab]);
+                    if let Event::Key { modifiers, .. } = &mut key[0] {
+                        *modifiers = direction;
+                    }
+                    let label = focus(b, key).0;
+                    if !label.is_empty() {
+                        return label;
+                    }
+                }
+                panic!("no named tab stop");
+            };
+            assert_eq!(tab(&mut b, Modifiers::SHIFT), "Ray path");
+            assert!(tab(&mut b, Modifiers::NONE).contains(" of "));
+            let next = focus(&mut b, detail_keys(&[ArrowDown]));
+            let page = focus(&mut b, detail_keys(&[PageDown]));
+            assert_ne!(next.0, page.0);
+            let last = if layout {
+                "S200 · rear"
+            } else {
+                "Ray 2047 · "
+            };
+            let (caption, selected) = focus(&mut b, detail_keys(&[End]));
+            assert!(caption.starts_with(last));
+            assert_eq!(selected, Some(false));
+            assert_eq!(b.table.selected_surface, Some(0));
+            assert_eq!(b.plots.selected_ray, None);
+            assert_eq!(focus(&mut b, detail_keys(&[Enter])), (caption, Some(true)));
+            if layout {
+                assert_eq!(b.plots.selected_surface, Some(199));
+                assert_eq!(b.table.selected_surface, Some(199));
+            } else {
+                assert_eq!(b.plots.selected_ray, Some(2047));
+                assert_eq!(b.table.selected_surface, Some(0));
+            }
+            assert!(!tab(&mut b, Modifiers::NONE).contains(" of "));
+            assert!(tab(&mut b, Modifiers::SHIFT).starts_with(last));
+            let second = focus(&mut b, detail_keys(&[Home, ArrowDown, Space]));
+            assert!(
+                second
+                    .0
+                    .starts_with(if layout { "S2 · " } else { "Ray 1 · " })
+            );
+            assert_eq!(second.1, Some(true));
+        }
     }
 
     #[test]
@@ -1638,13 +1790,13 @@ mod tests {
         for size in [vec2(422., 350.), vec2(258., 163.)] {
             let ctx = egui::Context::default();
             ctx.enable_accesskit();
-            let mut list = RejectedList {
+            let mut list = DetailList {
                 enter: true,
                 ..Default::default()
             };
             let mut paint = |keys: &[egui::Key]| {
                 let mut activated = None;
-                let events = rejection_keys(keys);
+                let events = detail_keys(keys);
                 let output = ctx.run(
                     RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
@@ -1653,7 +1805,7 @@ mod tests {
                     },
                     |ctx| {
                         egui::CentralPanel::default().show(ctx, |ui| {
-                            activated = list.show(ui, 2, &rows, None).or(activated);
+                            activated = list.rejected(ui, 2, &rows, None).or(activated);
                         });
                     },
                 );
@@ -1705,7 +1857,7 @@ mod tests {
     #[test]
     fn rejected_replacement_does_not_retarget_enter_or_claim_other_controls_keys() {
         let ctx = egui::Context::default();
-        let mut list = RejectedList {
+        let mut list = DetailList {
             enter: true,
             ..Default::default()
         };
@@ -1715,16 +1867,16 @@ mod tests {
             status: "clipped",
         };
         let lens = egui::Id::new("lens");
-        let paint = |list: &mut RejectedList, rows: &[optics::Rejected], key| {
+        let paint = |list: &mut DetailList, rows: &[optics::Rejected], key| {
             let mut pending = false;
             let _ = ctx.run(
                 RawInput {
-                    events: rejection_keys(&[key]),
+                    events: detail_keys(&[key]),
                     ..Default::default()
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        assert!(list.show(ui, 7, rows, None).is_none());
+                        assert!(list.rejected(ui, 7, rows, None).is_none());
                         pending = ui.input(|s| s.key_pressed(key));
                         ui.interact(ui.available_rect_before_wrap(), lens, Sense::click());
                     });
@@ -1777,13 +1929,13 @@ mod tests {
         bench.show_plots = true;
         bench.plots.details = true;
         bench.plots.tab = 1;
-        bench.plots.rejected.enter = true;
+        bench.plots.detail_list.enter = true;
         for _ in 0..3 {
             paint(&mut bench, vec![]);
         }
-        let (_, id) = bench.plots.rejected.focus.unwrap();
+        let (_, id) = bench.plots.detail_list.focus.unwrap();
         assert!(ctx.memory(|m| m.has_focus(id)));
-        let mut events = rejection_keys(&[Key::O, Key::End, Key::Enter]);
+        let mut events = detail_keys(&[Key::O, Key::End, Key::Enter]);
         if let Event::Key { modifiers, .. } = &mut events[0] {
             *modifiers = Modifiers::COMMAND | Modifiers::ALT;
         }

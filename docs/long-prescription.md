@@ -184,3 +184,54 @@ sent events without a delay or queued them while only the disposable
 application was paused. Saved prescriptions matched all expected fields
 after edits, undo and redo. The Rust tests determine which events share
 a single input pass. The desktop trials only observe the result.
+
+## U61 · Rapid entry across cells
+
+Select the front radius of the example singlet. Type **55**, press
+**Tab**, type **6** and press **Enter**. The radius should be 55 mm
+and the front gap should be 6 mm. One Undo restores only the 5 mm gap.
+The next Undo restores the 50 mm radius. Redo each step and save a
+copy. The other surface and all remaining prescription fields stay
+unchanged.
+
+![The front radius is 55 mm and the selected gap is 6 mm](screenshots/rapid-pair.png)
+
+Before this fix the workbench could join the digits as 556 mm and
+leave the gap at 5 mm. The error reached saved files and the trace.
+It affected eight of the sixteen ways to divide these five keystrokes
+between redraws. If you entered values rapidly in an earlier build,
+check each saved value against the original design.
+
+The grid now passes each group of input through the native text editor
+up to the next Tab, Enter or Escape. It finishes that edit before
+processing the next group. Undo and Redo follow the same order. Escape
+cancels the draft. An invalid entry such as a zero radius keeps its
+text and diagnostic, even if followed immediately by Tab and another
+number. The grid ignores the rest of that group on failure or when Tab
+would take it out of the grid. Complete the edit and repeat any file
+or beam shortcut pressed in the same redraw as typing. No input waits
+to be replayed into another document.
+
+From `prototypes/workbench` after the ordinary Linux debug build, run
+
+```sh
+cargo test --locked --offline -- prescription::tests
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --rapid-only
+```
+
+The X11 test queues input while its private child is paused, then
+resumes it. It checks the complete document after each edit sequence,
+Undo, Redo and cancellation. The Rust tests control individual frame
+boundaries. Independent Linux trials also covered metres, micrometres,
+rectangular paste, Shift+Tab and the unpaused window.
+
+### U63 · Know which values are saved
+
+After saving the 55 mm and 6 mm pair, start editing the radius again.
+As soon as **Unsaved** appears, the **Project saved** confirmation
+disappears. Enter zero and try Tab. The invalid draft stays editable.
+The plots still represent the last valid prescription. Escape cancels
+the draft and restores the saved status. File errors, recovery warnings
+and external change alerts remain visible when you start editing.
+
+![Unsaved radius draft with the zero still in the editor](screenshots/rapid-invalid.png)

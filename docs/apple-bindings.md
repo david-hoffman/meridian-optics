@@ -99,6 +99,17 @@ members of the eight reviewed archives against `ar -t`. Only the summary,
 tool versions and SHA-256 digests go to the log. The raw command and map
 contain private paths and are removed with the disposable application.
 
+A [hosted Apple Silicon trial](https://github.com/david-hoffman/meridian-optics/actions/runs/49765744702/job/153311594963)
+reached the ninth workbench frame, then failed the release output
+check. The test required two filenames to identify the same inode.
+[Cargo 1.90](https://github.com/rust-lang/cargo/blob/rust-1.90.0/crates/cargo-util/src/paths.rs#L642-L671)
+normally copies the executable on macOS to avoid a Gatekeeper race.
+It can fall back to a hard link on EAGAIN. The pilot checks both
+regular files and compares every byte. The reported binary SHA-256
+comes from that same comparison. A different map, duplicate output,
+unexpected filename, symlink or changed byte still fails verification.
+The native run must also confirm the linker tables and tool versions.
+
 * `input=yes` means the archive appeared as a driver argument. `unknown`
   means that attribution could not be made.
 * `objects` counts object rows for that archive. `live` and `dead` count

@@ -88,6 +88,9 @@ to the built-in example. Save your work before discarding any edits.
    available for repair while the previous design remains visible. Escape
    discards it. Arrow keys navigate, Enter edits and Tab advances. You can
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
+   [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
+   gives each committed value its own undo step. **Unsaved** also covers
+   a draft. Finish the edit before issuing a file or beam shortcut.
 4. Change the first semi-diameter to `4 mm`. The 10 mm beam overfills it.
    The calculated transmission is **64.06%** (1,312 of 2,048 sampled rays).
    Choose **Details**, then **Rejected**. Use **Home** and **Enter**
@@ -95,6 +98,8 @@ to the built-in example. Save your work before discarding any edits.
    highlights the surface where the ray failed. Follow its
    [path to the front aperture](../../docs/linked-views.md). A skew ray is
    projected onto the y–z plane, so its x displacement is hidden.
+   The same [keyboard controls](../../docs/linked-views.md#u62--browse-all-trace-records)
+   work for **Detector** and **Layout**. End then Tab leaves the list.
 5. Undo the aperture edit, set best focus again and choose **File → Save as**.
    Select a **new** name ending in `.json`. Reopen it and check the detector
    gap. Subsequent **Save** actions verify the existing file and leave
