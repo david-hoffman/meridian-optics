@@ -224,3 +224,14 @@ resumes it. It checks the complete document after each edit sequence,
 Undo, Redo and cancellation. The Rust tests control individual frame
 boundaries. Independent Linux trials also covered metres, micrometres,
 rectangular paste, Shift+Tab and the unpaused window.
+
+### U63 · Know which values are saved
+
+After saving the 55 mm and 6 mm pair, start editing the radius again.
+As soon as **Unsaved** appears, the **Project saved** confirmation
+disappears. Enter zero and try Tab. The invalid draft stays editable.
+The plots still represent the last valid prescription. Escape cancels
+the draft and restores the saved status. File errors, recovery warnings
+and external change alerts remain visible when you start editing.
+
+![Unsaved radius draft with the zero still in the editor](screenshots/rapid-invalid.png)

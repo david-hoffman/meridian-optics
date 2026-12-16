@@ -252,6 +252,12 @@ impl Bench {
     }
 
     fn header(&mut self, ctx: &Context, narrow: bool) {
+        // A cancelled draft can leave the revision unchanged. Retire
+        // the save confirmation the first time we show Unsaved.
+        let dirty = self.dirty();
+        if dirty && self.save_confirmation {
+            self.message("", false);
+        }
         egui::TopBottomPanel::top("title")
             .frame(
                 egui::Frame::new()
@@ -322,7 +328,7 @@ impl Bench {
                             self.theme(ctx);
                         }
                         ui.label(
-                            RichText::new(if self.dirty() {
+                            RichText::new(if dirty {
                                 "Unsaved"
                             } else if self.files.path().is_some() {
                                 "Saved"
@@ -505,7 +511,7 @@ impl Bench {
                         )
                         .on_hover_text(message);
                         if self.failed.is_none() && ui.small_button("Hide").clicked() {
-                            self.notice.clear();
+                            self.message("", false);
                         }
                     });
                 }

@@ -464,6 +464,7 @@ def rapid_entry(w):
     w.expect('55')
     queue('0', 'Tab', '6', '0', 'Return')
     w.capture('rapid-invalid')
+    verify_labels('Unsaved', absent=('Project saved',))
     w.key('ctrl+a')
     w.expect('0')
     w.key('Escape')

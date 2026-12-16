@@ -83,6 +83,7 @@ struct Bench {
     saved: String,
     notice: String,
     error: bool,
+    save_confirmation: bool,
     confirm: Option<Action>,
     quitting: bool,
     dark: bool,
@@ -135,6 +136,7 @@ impl Bench {
             saved: String::new(),
             notice: String::new(),
             error: false,
+            save_confirmation: false,
             confirm: None,
             quitting: false,
             dark: false,
@@ -204,6 +206,7 @@ impl Bench {
     fn message(&mut self, text: impl Into<String>, error: bool) {
         self.notice = text.into();
         self.error = error;
+        self.save_confirmation = false;
     }
 
     fn submit(&mut self) {
@@ -355,6 +358,7 @@ impl Bench {
                 Ok(FileEvent::Saved(text)) => {
                     self.saved = text;
                     self.message("Project saved", false);
+                    self.save_confirmation = true;
                 }
                 Ok(FileEvent::Recovery(p)) => {
                     self.message(format!("Recovery copy saved to {}", p.display()), false)
@@ -1791,6 +1795,34 @@ mod tests {
     }
 
     #[test]
+    fn a_radius_draft_expires_only_the_save_confirmation() {
+        let (mut b, ctx) = with_radius_selected();
+        let path = std::env::temp_dir().join(format!("meridian-draft-{}.json", std::process::id()));
+        b.files.save_as(&ctx, path.clone(), b.editor.design());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while b.files.busy() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        assert!(b.files.path().is_some());
+        std::fs::remove_file(path).unwrap();
+        let saved = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&saved, "Saved") && label(&saved, "Project saved"));
+
+        let draft = paint(&mut b, &ctx, true, vec![Event::Paste("0".into())]);
+        assert!(label(&draft, "Unsaved"));
+        assert!(!label(&draft, "Project saved"));
+        study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+        let pending = b.editor.draft().unwrap();
+        assert_eq!((pending.row, pending.column), (0, Column::Radius));
+        assert!(!pending.diagnostics.is_empty());
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        let cancelled = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&cancelled, "Saved") && !label(&cancelled, "Project saved"));
+    }
+
+    #[test]
     fn recovered_draft_is_pending_and_the_copy_stays_dirty_after_escape() {
         use meridian_project::recovery::DraftText;
         for text in ["-51", "0\t光学"] {
@@ -1810,7 +1842,11 @@ mod tests {
                     draft: Some(draft.clone()),
                 },
             );
-            paint(&mut b, &ctx, true, vec![]);
+            let restored = paint(&mut b, &ctx, true, vec![]);
+            assert!(label(
+                &restored,
+                "Recovered a copy. Use Save As to keep it."
+            ));
             assert_eq!(b.editor.design().to_json(), model.to_json());
             let pending = b.editor.draft().unwrap();
             assert_eq!(DraftText::from(pending), draft);
@@ -1821,6 +1857,8 @@ mod tests {
             assert!(b.files.path().is_none());
             b.save(&ctx, false, true);
             assert!(!b.dialogs.pending());
+            let blocked = paint(&mut b, &ctx, true, vec![]);
+            assert!(label(&blocked, "Apply or cancel the draft before saving"));
             paint(
                 &mut b,
                 &ctx,
