@@ -9,6 +9,7 @@ The first design problem is a centered imaging lens. These are reference cases a
 - Specify vertex spacing and medium **after** each surface. A clear semi-diameter is a radius. Keep physical clear apertures separate from the illuminated pupil. A stop limits the bundle, and its image through preceding optics defines the entrance pupil.
 - Intersect the specified surface branch nearest its vertex. On a sphere, use the cap containing the vertex. A ray approaching a negative-radius surface can encounter the unused hemisphere first. Test the aperture at the actual hit.
 - For a homogeneous segment of length `s`, add `n s` to the optical path length (OPL). Record endpoints. For wavefront error, also specify a reference sphere, pupil, wavelength, and removed terms. The [planar pupil reference](wavefront-reference.md) checks signed phase and disk-mode projections on a uniform aperture.
+- Normalize a point spread function by total energy. State the vacuum wavelength and the index of the image medium. Use the [clear circular pupil](diffraction-reference.md) to check the incoherent cutoff, units and energy lost to a finite crop.
 - Keep the launch ID and record where each ray first fails. Distinguish clipping, no forward intersection, total internal reflection (TIR) and invalid numerics. Exclude failed rays from spot statistics, report losses, and return an undefined metric if none survive.
 
 ## First benchmark · a symmetric singlet

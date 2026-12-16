@@ -77,8 +77,10 @@ GPU decision. The Lab rows remain parked.
   W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
   on `development/planar-phase` checks [signed phase and
   normalized disk modes](docs/wavefront-reference.md). Keep W01 and
-  W02 gated on I05. W06 (#129) is checking a uniform circular
-  pupil against independent integrals ahead of W03.
+  W02 gated on I05. W06 (#129) on `development/diffraction-reference`
+  checks the [ideal circular pupil](docs/diffraction-reference.md).
+  W03 still needs a traced pupil, spectral weights, sampling warnings
+  and a sign-sensitive example.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
   Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
@@ -100,7 +102,8 @@ GPU decision. The Lab rows remain parked.
   Run the optional Sway test serially.
   U60 (#127) on `development/debian-runtime` verified an [offline
   Debian installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
-  and added Wayland EGL and D-Bus to the pilot runtime dependencies.
+  and added Wayland EGL and D-Bus to the pilot runtime dependencies
+  in [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133).
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -111,8 +114,8 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130
-and U60. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
+#133 and W06. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -913,6 +916,17 @@ scientific output.
    daemon needs network access to prepare its public package cache.
    Hosted CI runs only the portable controls and prefix test. Physical
    desktop launch and redistribution approval remain open.
+
+49. W06 passed all five focused tests on Python 3.12.14 and 3.13.5.
+   Both produced the same JSON. A separate 160-digit disk-moment
+   calculation checked 1,025 radii, and an overlap series checked
+   1,081 frequencies. The maximum absolute discrepancies were below
+   1.4 × 10⁻¹⁵ for the signed amplitude, peak-relative intensity,
+   encircled fraction and MTF. The tests detected 16 independent
+   deliberate errors. The first dark radius is 2.4393398 µm with
+   83.77849% of energy inside. These are ideal paraxial values for
+   the specified 10 mm disk, 50 mm image distance, 500 nm vacuum
+   wavelength and index 1.25.
 
 ## Resume from a fresh checkout
 
