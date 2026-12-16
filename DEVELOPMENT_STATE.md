@@ -211,7 +211,7 @@ scientific output.
    isolation. Keep binaries private pending U17 and separate authorization
    for production publication.
 
-13. U30 (#49) on `development/accessible-redraw` fixes a [queued-writer
+13. U30 [PR #55](https://github.com/david-hoffman/meridian-optics/pull/55) merged as `06057e5` after ten green checks at `4472705`. It fixes a [queued-writer
    deadlock](docs/accessibility-lock.md) in the Linux adapter.
    Repeated private Orca tests, the integrated workbench and grid
    smoke tests, the driver regression and both platform dependency
@@ -219,6 +219,19 @@ scientific output.
    copy under the upstream MIT option with Chromium terms retained.
    Remove the override once the toolkit resolves the upstream fix.
    U23 still needs audible speech and improved field announcements.
+
+14. U26 and U29 on `development/dense-workbench` keep a [bounded
+   detector display](docs/dense-plots.md) and the complete scalar result.
+   The integrated workbench passed 46 regular tests in both build modes.
+   The separate timing test ran at both populations. A reviewer checked
+   72 single-pass slider moves, pinned selections and all visible marks
+   in a 66,049-ray case. The [native Linux run](docs/foreground.md)
+   measured Open, Best, Undo, Insert, Cancel and Retry with the actual
+   million-ray desktop. On this VM Cancel took 42 ms to acknowledge
+   and Retry took 848 ms. U34 (#56) is investigating the first-paint
+   and pinned resize outliers. U23 is testing repeated editor focus and
+   committed gap announcements. U32 and U33 need isolated install tests
+   against the audited source. Verify each on the appropriate OS.
 
 ## Resume from a fresh checkout
 

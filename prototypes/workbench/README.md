@@ -64,6 +64,15 @@ draft. At narrow widths switch between **Lens** and **Plots**. Results are
 tagged with revision and sample counts. During a pending calculation the
 previous plot can remain visible. Use **Cancel** and **Retry** to test it.
 
+## Inspect a dense spot
+
+**Sampled** means the plot draws [representative hits](../../docs/dense-plots.md).
+Choose **Details** for the displayed mark count and offscreen count.
+Use the table for any transmitted sample or failure, including rays that
+share a display cell. The RMS and transmission always use the full
+calculation. At high density the chart shows coverage. Counting or
+comparing the brightness of the marks does not measure optical flux.
+
 ## Reproduce the checks
 
 ```sh
@@ -90,4 +99,5 @@ dark mode and narrow windows. Focused AT-SPI queries returned the expected
 counts and radii despite a GetItems cache warning. The separate dialog tests
 used private X11 and Wayland sessions with the GTK portal. Further checks
 include speech, candidate input, physical monitor changes, native macOS
-dialogs, sustained dense workloads and installation on clean machines.
+dialogs and installation on clean machines. The optional
+[foreground runner](../../docs/foreground.md) measures dense workloads on Linux.

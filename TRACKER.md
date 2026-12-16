@@ -37,14 +37,15 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and values after U30. Check missing announcements, audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
-| U26 | M2 | Active | U12,U13,U15 | Dense workbench | Bound drawing and interaction cost for million-ray samples, preserve full results and record latency. #44. |
+| U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
 | U27 | M2 | Done | U12 | Edit frame consistency | Synchronize UI before presenting an edit. No stale status seen in repeated loaded runs at 16,384 to 1,048,576 rays. #45. |
 | U28 | M2 | Done | U10 | Hosted Mac resize | Hosted Mac captured and verified all five frames including 770 × 600 in PR #42. #46. |
-| U29 | M2 | Active | U27 | Sustained preview | Eliminate the debug overlay and second pass on sustained detector drags. Verify displayed targets and plot revisions. #48. |
+| U29 | M2 | Done | U27 | Sustained preview | Single-pass drags preserve target, thumb and plot revision. Linux X11 verified 140 sustained moves. See docs/dense-plots.md. #48. |
 | U30 | M2 | Done | U06 | Keyboard startup stall | A queued redraw exposed a recursive read. The corrected adapter passed forced contention and native Orca input. See docs/accessibility-lock.md. #49. |
 | U31 | M2 | Done | U11 | Project version integrity | Both cross-version saves fail without touching originals. Five CLI results agree with the independent pupil calculation. See docs/project-versions.md. #50. |
 | U32 | M2 | Active | U18 | Linux local installation | Stage a local build in a private root. Exercise launch, upgrade, rollback and removal without distributing binaries. #52. |
 | U33 | M2 | Active | U18 | macOS local application | Check a local app bundle, runtime dependencies and startup in a path with spaces. Keep binaries on the test runner. #53. |
+| U34 | M2 | Active | U26,U29 | First frame and resize | Profile million-ray collection and clipped resizing. Keep preparation responsive and preserve full detector results. #56. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

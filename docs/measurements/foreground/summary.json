@@ -1,0 +1,89 @@
+{
+  "started_utc": "2026-12-16T06:03:11.253916+00:00",
+  "quick": false,
+  "binary_sha256": "2a6eeb67815f2a117e77e6210d3f4693b46c80284a16f35b65f2862e38726dd9",
+  "machine": "x86_64",
+  "kernel": "6.18.64",
+  "python": "3.12.14",
+  "cpu_before": {
+    "usage_usec": 8868191177,
+    "user_usec": 7431029864,
+    "system_usec": 1437161312,
+    "nice_usec": 42511,
+    "nr_periods": 39726,
+    "nr_throttled": 10101,
+    "throttled_usec": 731408429,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "cases": [
+    {
+      "peak_kib": 182936,
+      "rays": 65536,
+      "actions_with_stale_samples": 0,
+      "longest_observed_stale_ms": 0,
+      "open_ms": 156.89,
+      "insert_ms": 250.41,
+      "undo_insert_ms": 121.05,
+      "retry_ms": 123.78,
+      "theme_ms": {
+        "median": 24.37,
+        "minimum": 19.86,
+        "maximum": 617.15
+      },
+      "best_ms": {
+        "median": 47.7,
+        "minimum": 45.79,
+        "maximum": 82.83
+      },
+      "undo_ms": {
+        "median": 44.32,
+        "minimum": 39.43,
+        "maximum": 405.94
+      },
+      "cancel": "cancelled",
+      "after_cancel_click_ms": 38.06
+    },
+    {
+      "peak_kib": 563528,
+      "rays": 1048576,
+      "actions_with_stale_samples": 0,
+      "longest_observed_stale_ms": 0,
+      "open_ms": 1488.13,
+      "insert_ms": 999.65,
+      "undo_insert_ms": 1149.51,
+      "retry_ms": 848.27,
+      "theme_ms": {
+        "median": 38.86,
+        "minimum": 29.21,
+        "maximum": 158.37
+      },
+      "best_ms": {
+        "median": 284.14,
+        "minimum": 216.38,
+        "maximum": 357.19
+      },
+      "undo_ms": {
+        "median": 300.0,
+        "minimum": 250.07,
+        "maximum": 533.91
+      },
+      "cancel": "cancelled",
+      "after_cancel_click_ms": 42.36
+    }
+  ],
+  "cpu.max": "400000 100000",
+  "memory.max": "17179869184",
+  "cpu_after": {
+    "usage_usec": 8928139137,
+    "user_usec": 7480665700,
+    "system_usec": 1447473437,
+    "nice_usec": 42511,
+    "nr_periods": 40053,
+    "nr_throttled": 10118,
+    "throttled_usec": 732055077,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "finished_utc": "2026-12-16T06:03:45.247637+00:00"
+}
