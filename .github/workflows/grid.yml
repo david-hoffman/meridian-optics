@@ -32,3 +32,16 @@ jobs:
           sudo apt-get install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri libxkbcommon-x11-0
           SCALE=1 ./smoke-x11.sh
           SCALE=2 ./smoke-x11.sh
+      - name: Exercise the running macOS grid and verify app-local frames
+        if: runner.os == 'macOS'
+        run: |
+          rustfmt --edition 2024 --check macos/probe.rs
+          python3 macos/smoke.py
+      - name: Keep the grid's own macOS frames for visual review
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-grid-frames
+          path: prototypes/grid/target/macos-smoke/
+          if-no-files-found: error
+          retention-days: 7
