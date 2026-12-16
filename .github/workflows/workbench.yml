@@ -85,6 +85,8 @@ jobs:
           AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py | tee "$RUNNER_TEMP/x11.log"
           capture=$(sed -n 's/^PNG evidence in //p' "$RUNNER_TEMP/x11.log")
           test -f "$capture/best-rms.png"
+          test -f "$capture/rapid-pair.png"
+          test -f "$capture/rapid-invalid.png"
           test -f "$capture/recovery-restored-draft.png"
           test -f "$capture/recovery-empty.png"
           test -f "$capture/beam-overfill.png"

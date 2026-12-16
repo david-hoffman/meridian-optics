@@ -11,6 +11,7 @@ Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
+Pass --rapid-only for queued multi-cell editing and history checks.
 Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
@@ -413,6 +414,59 @@ def wait_for(probe, reason):
             return result
         time.sleep(0.08)
     raise RuntimeError(reason)
+
+
+def rapid_entry(w):
+    # Queue keys only for our disposable app, as if it were redrawing
+    # slowly. Never signal a PID discovered through a window search.
+    app = w.process
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME'
+          and isinstance(app, subprocess.Popen) and app.pid > 1 and app.poll() is None,
+          'Rapid entry requires a private workbench child')
+    original = (HERE.parents[1] / 'examples/singlet.json').read_bytes()
+
+    def queue(*keys):
+        try:
+            app.send_signal(signal.SIGSTOP)
+            wait_for(lambda: os.waitid(os.P_PID, app.pid, os.WSTOPPED | os.WNOHANG),
+                     'Could not pause the private workbench')
+            command('xdotool', 'key', '--delay', '0', *keys)
+        finally:
+            app.send_signal(signal.SIGCONT)
+        time.sleep(0.5)
+
+    def saved(name, radius, gap):
+        destination = Path.cwd() / f'Rapid {name}.json'
+        w.path('ctrl+alt+s', destination)
+        wait_for(destination.is_file, 'Could not save ' + name)
+        expected = json.loads(original)
+        front = expected['surfaces'][0]
+        front['shape']['radius'] = radius
+        front['gap'] = gap
+        actual = json.loads(destination.read_bytes())
+        check(actual == expected, f'{name} changed the prescription, saw {actual["surfaces"]!r}')
+
+    w.click(*RADIUS_CELL)
+    w.expect('50')
+    queue('5', '5', 'Tab', '6', 'Return')
+    w.capture('rapid-pair')
+    saved('pair', 55, 6)
+    w.key('ctrl+z')
+    saved('undo gap', 55, 5)
+    w.key('ctrl+z')
+    saved('undo radius', 50, 5)
+    w.key('ctrl+shift+z', 'ctrl+shift+z')
+    saved('redo', 55, 6)
+
+    w.click(*RADIUS_CELL)
+    w.expect('55')
+    queue('0', 'Tab', '6', '0', 'Return')
+    w.capture('rapid-invalid')
+    w.key('ctrl+a')
+    w.expect('0')
+    w.key('Escape')
+    saved('cancel invalid', 55, 6)
+    print('Rapid entry preserved cell boundaries, history and invalid draft', flush=True)
 
 
 def interrupted_session(binary, shots):
@@ -1097,6 +1151,9 @@ def exercise(binary, shots, mode, ime):
     if mode == 'all':
         with session(binary, shots) as window:
             walkthrough(window)
+    if mode in ('all', 'rapid'):
+        with session(binary, shots) as window:
+            rapid_entry(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
@@ -1119,6 +1176,8 @@ def main():
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
+                      help='Enter multiple cells rapidly and verify the saved history')
     mode.add_argument('--paths-only', dest='mode', action='store_const', const='paths',
                       help='Only exercise typed Open and Save As paths')
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
