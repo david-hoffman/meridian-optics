@@ -118,6 +118,14 @@ A stationary plane must be forward of the rear vertex and every sampled exit. Th
 Run `cargo test --locked -p meridian-core imaging::` and `cargo test --locked -p meridian-project comparison::`. Repeat both with `--release`. The synthetic tests use a tolerance of 10⁻¹² for lengths in metres and percentages in percentage points. The [independent achromat calculation](achromat.md) checks a real multi-element example by fitting three separate detector projections.
 
 * **Weighted colors.** Six units of flux split equally at (±1, 3) and four at (±4, 8) have centroid (0, 5), squared RMS radius 13, EE50 √5 and EE80 5. Two lost units reduce transmitted flux to 10/12. Mirroring the field leaves outward distortion at +25% for ideal height ±4.
+* **Unequal weights.** For axial intercepts x = 1 and 0 m with weights
+  t = 2⁻⁶⁰ and 1, the exact centroid t/(1+t) rounds to t metres. Both
+  enclosed radii are t and the distortion at ideal x = t is zero to
+  binary64 precision. For x = 1, −13, 1 m with weights 13, 1, 14t,
+  the bright contributions cancel and the same formula holds. Check
+  cyclic permutations and unit changes across t = 2⁻²⁶ to 2⁻⁶⁰.
+  [Stable mean updates](spot.md#computation-and-checks) also apply to
+  the position and slope residuals in both directional fits.
 * **Rotated field.** Set T = (0.6, 0.8). Four equal rays have all sign combinations of transverse deviations ±(2 − g) along T and ±(4 − g)/2 along S around a moving centroid. Each variance vanishes at its own gap, 2 and 4 respectively. Minimizing their sum gives 2.4.
 * **Sampling.** A 5 mm radius collimated disk transmitted by a plane has continuum radius R√u at energy fraction u. With N equal-area midpoint annuli and integral Nu, the discrete radius is R√(u − 1/(2N)). For 10 to 160 rings with eight azimuths, each doubling must reduce the absolute error to less than 51% of its previous value at both thresholds.
 * **Cancellation.** Interrupt all 35 checks in a 13,033-ray fit and verify the pre-change scalar bits on retry. Exercise a cross-run one-ULP threshold, an 8,205-sample single ring, every check of a three-line comparison and its final handoff.

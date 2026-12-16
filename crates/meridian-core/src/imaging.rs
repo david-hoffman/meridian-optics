@@ -8,7 +8,7 @@ use std::{
 
 use crate::{
     Outcome, RayResult, radial_distance,
-    spot::{self, SpotError, Sum, factors},
+    spot::{self, Expansion, SpotError, Sum, factors},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +31,18 @@ fn project(v: [f64; 2], axis: [f64; 2]) -> f64 {
     v[0] * axis[0] + v[1] * axis[1]
 }
 
+// A product can vanish on rotation before the covariance is formed.
+// Keep exact zero factors and exact cancellation between normal terms.
+fn residual(v: [f64; 2], axis: [f64; 2]) -> Result<f64, SpotError> {
+    let mut sum = Sum::default();
+    sum.add_product(1., v[0], axis[0])?;
+    sum.add_product(1., v[1], axis[1])?;
+    if sum.value != 0. && !sum.value.is_normal() {
+        return Err(SpotError::Numerical);
+    }
+    Ok(sum.value)
+}
+
 fn difference(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [a[0] - b[0], a[1] - b[1]]
 }
@@ -50,47 +62,14 @@ impl Focus {
         }
         // A projection perpendicular to a family of rays may pick up a
         // spurious slope spread from rotating and rounding the components.
-        if (self.qq.value / flux).sqrt() <= 32.0 * f64::EPSILON * self.slope_scale {
+        if self.qq.rms(flux)? <= 32.0 * f64::EPSILON * self.slope_scale {
             return Ok(None);
         }
-        let gap = -self.pq.value / self.qq.value;
-        if !gap.is_finite() || !(rear_z_m + gap).is_finite() {
+        let gap = self.pq.stationary_gap(&self.qq)?;
+        if !(rear_z_m + gap).is_finite() {
             return Err(SpotError::Numerical);
         }
         Ok((gap > min_gap).then_some(gap))
-    }
-}
-
-// A rounded cumulative fraction can change the radius by an entire ring.
-// Keep the exact balance as nonoverlapping terms, smallest first. Each
-// ordered FastTwoSum retains the low part lost by the floating addition.
-#[derive(Default, Clone)]
-struct Balance(Vec<f64>);
-
-impl Balance {
-    fn add(&mut self, mut x: f64) {
-        let mut next = 0;
-        for i in 0..self.0.len() {
-            let mut y = self.0[i];
-            if x.abs() < y.abs() {
-                std::mem::swap(&mut x, &mut y);
-            }
-            let high = x + y;
-            let low = y - (high - x);
-            if low != 0.0 {
-                self.0[next] = low;
-                next += 1;
-            }
-            x = high;
-        }
-        self.0.truncate(next);
-        if x != 0.0 {
-            self.0.push(x);
-        }
-    }
-
-    fn reached(&self) -> bool {
-        self.0.last().is_none_or(|&x| x > 0.0)
     }
 }
 
@@ -119,7 +98,7 @@ fn encircled_energy<E: From<SpotError>>(
     };
     // Signs of 2 × prefix − total and 5 × prefix − 4 × total. Split
     // the factor 5 into 4 + 1 to avoid rounding the product itself.
-    let mut ee50 = Balance::default();
+    let mut ee50 = Expansion::default();
     // Balance is exact, so summing whole runs gives the same total.
     for chunk in points.chunks(CHECK_INTERVAL) {
         check()?;
@@ -127,10 +106,7 @@ fn encircled_energy<E: From<SpotError>>(
             ee50.add(-w * scale);
         }
     }
-    let mut ee80 = ee50.clone();
-    for part in &mut ee80.0 {
-        *part *= 4.0;
-    }
+    let mut ee80 = ee50.times_four();
     let mut half = None;
     let mut consumed = 0_usize;
     while let Some(mut head) = heads.peek_mut() {
@@ -149,13 +125,13 @@ fn encircled_energy<E: From<SpotError>>(
         let weight = w * scale;
         if half.is_none() {
             ee50.add(2.0 * weight);
-            if ee50.reached() {
+            if ee50.nonnegative() {
                 half = Some(radius);
             }
         }
         ee80.add(4.0 * weight);
         ee80.add(weight);
-        if ee80.reached() {
+        if ee80.nonnegative() {
             return Ok((half.ok_or(SpotError::Numerical)?, radius));
         }
     }
@@ -206,6 +182,12 @@ pub fn analyze_checked<E: From<SpotError>>(
         [0.0, 1.0]
     } else {
         let axis = ideal_height_m.map(|v| v / radius);
+        // Losing a component of the reference direction can hide a focus.
+        for k in 0..2 {
+            if ideal_height_m[k] != 0. && !axis[k].is_normal() {
+                return Err(SpotError::Numerical.into());
+            }
+        }
         let delta = difference(current.centroid_m, ideal_height_m);
         let percent = (project(delta, axis) / radius) * 100.0;
         if !percent.is_finite() {
@@ -259,18 +241,21 @@ pub fn analyze_checked<E: From<SpotError>>(
         let q = [direction[0] / direction[2], direction[1] / direction[2]];
         let p = std::array::from_fn(|k| q[k].mul_add(rear_z_m - position[2], position[k]));
         let (dp, dq) = (difference(p, mean_p), difference(q, mean_q));
-        let (a, b) = factors(&mut flux, w);
+        let (step, b) = factors(&mut flux, w);
         for (fit, axis) in [(&mut t, tangential), (&mut s, sagittal)] {
-            let slope = project(dq, axis);
-            fit.pq.add(b * slope * project(dp, axis));
-            fit.qq.add_square(b, slope)?;
+            if b != 0. {
+                let slope = residual(dq, axis)?;
+                let position = if slope == 0. { 0. } else { residual(dp, axis)? };
+                fit.pq.add_product(b, slope, position)?;
+                fit.qq.add_square(b, slope)?;
+            }
             for k in 0..2 {
                 fit.slope_scale = fit.slope_scale.max((q[k] * axis[k]).abs());
             }
         }
         for k in 0..2 {
-            mean_p[k] = a.mul_add(dp[k], mean_p[k]);
-            mean_q[k] = a.mul_add(dq[k], mean_q[k]);
+            mean_p[k] = step.update(mean_p[k], p[k], dp[k]);
+            mean_q[k] = step.update(mean_q[k], q[k], dq[k]);
         }
     }
     let (ee50, ee80) = encircled_energy(&mut points, spot.valid_flux, &mut check)?;
@@ -425,6 +410,87 @@ mod tests {
     }
 
     #[test]
+    fn light_ray_affects_energy_distortion_and_both_directional_fits() {
+        let t = 2f64.powi(-60);
+        let rays = [ray(0, [1., 0., 0.], [0.; 2]), ray(1, [0.; 3], [0.; 2])];
+        let a = analyze(&rays, &[t, 1.], 0., 1., [t, 0.]).unwrap();
+        assert_eq!((a.ee50_m, a.ee80_m), (Some(t), Some(t)));
+        assert_eq!(a.distortion_percent, Some(0.));
+
+        // In each axis the stationary pair has a common slope, so the
+        // unique moving ray must meet its weighted center at best focus.
+        // Swapping coordinates and slopes exercises both running means.
+        for (p, q, expected) in [(1., 0., t), (0., 1., 0.5)] {
+            let rays = [
+                ray(0, [p, -p, 0.], [q, -q]),
+                ray(1, [0.; 3], [0.; 2]),
+                ray(2, [q, -q, 0.], [p, -p]),
+            ];
+            let a = analyze(&rays, &[t, 1., 1.], 0., 1., [1., 0.]).unwrap();
+            assert_eq!(a.spot.best.unwrap().gap_m, expected);
+            assert_eq!(a.tangential_gap_m, Some(expected));
+            assert_eq!(a.sagittal_gap_m, Some(expected));
+        }
+    }
+
+    #[test]
+    fn a_faint_residual_survives_opposing_bright_rays() {
+        // In exact binary weights the bright pair contributes +13 and
+        // -13. Normalizing by 13 before multiplying would break the tie.
+        for exponent in [-26, -40, -52, -53, -60] {
+            let t = 2f64.powi(exponent);
+            // t/(1+t), retaining the correction when 1+t rounds to 1.
+            let center = t - t * t / (1. + t);
+            for scale in [2f64.powi(-1000), 1., 2f64.powi(1020)] {
+                let mut rays = [1., -13., 1.].map(|x| ray(0, [x, 1.1, 0.], [0.; 2]));
+                let mut weights = [13., 1., 14. * t].map(|w| scale * w);
+                for _ in 0..3 {
+                    let a = analyze(&rays, &weights, 0., 1., [center, 0.]).unwrap();
+                    assert_eq!(a.spot.current.unwrap().centroid_m, [center, 1.1]);
+                    assert_eq!(a.distortion_percent, Some(0.));
+                    rays.rotate_left(1);
+                    weights.rotate_left(1);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn identical_hits_keep_zero_radius_at_extreme_scales() {
+        for x in [f64::MIN_POSITIVE, 1.5, f64::MAX] {
+            let rays: [_; 4] = std::array::from_fn(|i| ray(i as u64, [x, 1., 0.], [0.; 2]));
+            let weights = [0.83, 1.66, 0.83 * 3., 2f64.powi(-80)];
+            let a = analyze(&rays, &weights, 0., 1., [0.; 2]).unwrap();
+            assert_eq!(a.spot.current.unwrap().centroid_m, [x, 1.]);
+            assert_eq!((a.ee50_m, a.ee80_m), (Some(0.), Some(0.)));
+        }
+    }
+
+    #[test]
+    fn constant_axis_stays_exact_even_with_transverse_spread() {
+        // The ±1 pair cancels. A spurious one-ulp shift in the constant
+        // coordinate would make EE50 nonzero despite the central majority.
+        let t = 41. / 101.;
+        let weights = [t, t, 3. * t, 2f64.powi(-80), 0.];
+        for x in [f64::MIN_POSITIVE, -f64::MIN_POSITIVE] {
+            for axis in 0..2 {
+                let mut center = [0.; 2];
+                center[axis] = x;
+                let mut rays = [1., -1., 0., 0., 0.].map(|y| {
+                    let mut p = [0.; 3];
+                    p[axis] = x;
+                    p[1 - axis] = y;
+                    ray(0, p, [0.; 2])
+                });
+                rays[4] = ray(4, [1., 1., 0.], [0.; 2]);
+                let a = analyze(&rays, &weights, 0., 1., [0.; 2]).unwrap();
+                assert_eq!(a.spot.current.unwrap().centroid_m, center);
+                assert_eq!((a.ee50_m, a.ee80_m), (Some(0.), Some(1.)));
+            }
+        }
+    }
+
+    #[test]
     fn independent_line_foci_in_a_rotated_field() {
         // The signed deviations along T and S are ±(2-g), ±(4-g)/2.
         // The centroid also moves, with slope 0.5 T − 0.25 S.
@@ -540,6 +606,75 @@ mod tests {
         let a = analyze(&rays, &[1.0; 3], 0.0, 2.0, [3.0, 4.0]).unwrap();
         assert_eq!(a.tangential_gap_m, None);
         near(a.sagittal_gap_m.unwrap(), 1.0);
+    }
+
+    #[test]
+    fn rotation_must_not_erase_a_forward_crossing() {
+        let x = 2f64.powi(-1000);
+        let u = 2f64.powi(-100);
+        // Projected height xu rounds to zero. The crossing xu/(u+u)
+        // is x/2, well inside the normal range.
+        let rays = [
+            ray(0, [x, 0., 0.], [-1., -u]),
+            ray(1, [-x, 0., 0.], [1., u]),
+        ];
+        for axis in [[u, 1.], [1., -u]] {
+            assert_eq!(
+                analyze(&rays, &[1.; 2], 0., 1., axis),
+                Err(SpotError::Numerical)
+            );
+        }
+        // Normalizing the ideal height can already lose its x component,
+        // hiding a tangential crossing at 2^500 × 2^-1100 = 2^-600.
+        let p = 2f64.powi(500);
+        let rays = [
+            ray(0, [p, 0., 0.], [0., -1.]),
+            ray(1, [-p, 0., 0.], [0., 1.]),
+        ];
+        assert_eq!(
+            analyze(&rays, &[1.; 2], 0., 1., [x, 1. / u]),
+            Err(SpotError::Numerical)
+        );
+
+        // The first sample has zero covariance weight. A parallel family
+        // needs no position projection even on later samples.
+        let parallel = [ray(0, [x, 0., 0.], [0.; 2]), ray(1, [x, 1., 0.], [0.; 2])];
+        let a = analyze(&parallel, &[1.; 2], 0., 1., [u, 1.]).unwrap();
+        assert_eq!((a.tangential_gap_m, a.sagittal_gap_m), (None, None));
+    }
+
+    #[test]
+    fn directional_covariance_is_checked_after_projection() {
+        let a = 2.0_f64.powi(-510);
+        let d = 2.0_f64.powi(-507);
+        let y = (-3. * a).next_up().next_up();
+        let rays = [
+            ray(0, [4. * a, y, 0.], [-d, -d / 2.]),
+            ray(1, [-4. * a, -y, 0.], [d, d / 2.]),
+        ];
+        // Both Cartesian terms and their sum are normal. Projection
+        // onto (3,4)/5 almost cancels the position difference.
+        let fit = spot::analyze(&rays, &[1.; 2], 0., 1.).unwrap();
+        assert!(fit.best.is_some());
+        for axis in [[3., 4.], [-4., 3.]] {
+            assert_eq!(
+                analyze(&rays, &[1.; 2], 0., 1., axis),
+                Err(SpotError::Numerical)
+            );
+        }
+    }
+
+    #[test]
+    fn tiny_crossing_must_not_split_into_two_line_foci() {
+        // Both projected radii vanish at 2^-60 m. Subnormal products
+        // used to put the reported T and S gaps on opposite sides.
+        let x = 2.0_f64.powi(-567);
+        let d = 2.0_f64.powi(-507);
+        let rays = [ray(0, [x, 0., 0.], [-d, 0.]), ray(1, [-x, 0., 0.], [d, 0.])];
+        assert_eq!(
+            analyze(&rays, &[1.; 2], 0., 1., [3., 4.]),
+            Err(SpotError::Numerical)
+        );
     }
 
     #[test]
