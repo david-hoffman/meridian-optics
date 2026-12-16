@@ -31,13 +31,15 @@ GPU decision. The Lab rows remain parked.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second
   KDE omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
-  U69 (#143) on `development/prepared-notices` verified [both private
+  U69 (#143) in [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151)
+  on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
   stays intact. U17 remains open.
 * U70 (#146) will compare the compiler inputs with the same release
-  link that produced the private Apple binary. W07 (#145) checks
-  signed shifts and transfer phase with independent pupil integration.
+  link that produced the private Apple binary. W07 (#145) on
+  `development/tilt-reference` checks [signed shifts and transfer
+  phase](docs/tilt-reference.md) with independent pupil integration.
 * In [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138) on `development/rapid-cell-entry`, U61 (#131) preserves [rapid
   input across cells](docs/long-prescription.md#u61--rapid-entry-across-cells).
   Recheck projects entered with an earlier build. On `4ba8088`,
@@ -107,8 +109,8 @@ GPU decision. The Lab rows remain parked.
   normalized disk modes](docs/wavefront-reference.md). Keep W01 and
   W02 gated on I05. W06 (#129) on `development/diffraction-reference`
   checks the [ideal circular pupil](docs/diffraction-reference.md) in [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134).
-  W03 still needs a traced pupil, spectral weights, sampling warnings
-  and a sign-sensitive example.
+  W03 still needs a traced pupil, spectral weights on physical axes,
+  sampling warnings and the comparison with the signed W07 fixture.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
   Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
@@ -144,14 +146,16 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147 and `development/prepared-notices`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151 and `development/tilt-reference`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
 The older native jobs on #128, #130 and #133 failed the same U55 identity
-check. The native job passed on #124 at `e988ffc`. Bring the fix forward
-through the stack. Retest each updated head. A retry of the same old
-source will still demand a hard link on macOS.
+check. The native job passed on #124 at `e988ffc`. The file comparison
+is now on #126 (`71237b6`), #128 (`d4288d3`), #130 (`2c93508`), #133
+(`fe4f819`) and #134 (`2e6060a`). Each passed the 12 local application
+tests and board checks. The merged tree of #134 into #138 matches
+#138. Confirm fresh Apple runs on the updated heads.
 
 The repository allows squash merges. After each parent lands, check
 its final tree against main, retarget the next PR to main and merge
@@ -1039,6 +1043,16 @@ scientific output.
    trial](docs/debian-pilot.md#prepared-release-trial). The ordinary
    release gate still rejects redistribution. No production packages
    were generated.
+
+56. W07 uses the W05 linear OPD and W06 physical scale. The (+1, −0.5)
+   µm displacement puts the phase at −π/2 on the 250 cycles/mm +x
+   axis. Integrating the pupil field and the complex overlap for
+   seven cases agreed to within 4 × 10⁻¹⁶ in normalized units on
+   Debian 13. Python 3.12 and 3.13 produced byte-identical examples.
+   Six integration refinements agreed with fourth-order convergence.
+   An independent reviewer checked 13 deliberate errors. See the
+   [scope and tolerances](docs/tilt-reference.md#accuracy-and-limits).
+   This analytic check has no traced-lens or combined-spectrum result.
 
 ## Resume from a fresh checkout
 

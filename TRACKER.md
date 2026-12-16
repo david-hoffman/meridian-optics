@@ -110,10 +110,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
-| W07 | M4 | Active | W05,W06 | Signed diffraction check | Verify tilt direction and complex transfer phase on physical axes against independent pupil integrals. #145. |
+| W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
-| W03 | M4 | Open | W02,W06 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |
