@@ -61,7 +61,12 @@ GPU decision. The Lab rows remain parked.
   asphere references. Keep W01 and W02 gated on I05.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
-  U53 (#113) extends the integrated workbench test to row 200 on macOS.
+  Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
+  U53 (#113) on `development/mac-long-lens` extends the integrated
+  window check to [row 200](docs/long-prescription.md#u53-integrated-window-check).
+  Verify the ninth capture, gap and save checks on hosted macOS.
+  U54 (#114) is investigating why a surface name click leaves the
+  keyboard without a focused cell. Clicking a radius still works.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -72,7 +77,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112 and U52. These branches build on each
+#106, #107, #109, #110, #112, #115 and U53. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -789,6 +794,18 @@ scientific output.
    Linux app-local frames passed. The two optional checks were skipped.
    During the U53 trial clicking a surface name moved selection without
    restoring keyboard focus. Track the fix separately as U54 (#114).
+
+41. U53 uses the generated 200-surface prescription in the real
+   workbench. Debian 13 passed the nine-frame harness, including the
+   restored study, invalid draft, exact final gap, undo, redo and save.
+   At 770 × 600 the worker returned 2.463196593810 and 3.768847229153 µm
+   RMS for the two gaps. An independent Linux replay at five viewport
+   and scale combinations checked the same values. Edited and original
+   bytes and the temporary file guard were reviewed independently.
+   The integrated test uses app-local events. The Mac job is required.
+   U50 was updated to the verified main commit following #100 and
+   includes the readback before submitting typed paths. Check its new
+   head `f03e451` on both platforms before merging #101.
 
 ## Resume from a fresh checkout
 

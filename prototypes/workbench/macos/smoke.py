@@ -145,6 +145,11 @@ def main():
                   flush=True)
         else:
             command.append('--construct')
+            long = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))
+            source = work / 'Long singlet.json'
+            original = long['fixture'](long['INITIAL'])
+            with source.open('xb') as stream:
+                stream.write(original)
         log = tmp / 'probe.txt'
         try:
             with log.open('w', encoding='utf-8') as stream:
@@ -163,6 +168,14 @@ def main():
         if not args.manual_native:
             check_constructed(work)
             check_export(work)
+            if source.read_bytes() != original:
+                raise RuntimeError('Editing row 200 changed the original fixture')
+            copy = json.loads((work / 'Long copy.json').read_bytes())
+            if copy != json.loads(long['fixture'](long['EDITED'])):
+                raise RuntimeError('Expected exactly the rear gap to change in the copy')
+            frames['row-200'] = capture(work, 'row-200')
+            if frames['row-200'] == frames['narrow']:
+                raise RuntimeError('Compact frame did not change for the long lens')
             frames['constructed'] = capture(work, 'constructed')
             frames['study'] = capture(work, 'study')
             frames['paired-study'] = capture(work, 'paired-study')
