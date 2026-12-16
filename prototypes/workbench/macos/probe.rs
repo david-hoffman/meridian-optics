@@ -52,6 +52,7 @@ enum Step {
     PasteLens,
     PastePair,
     PasteGap(&'static str),
+    SelectedRow(usize),
     RearGap(u64),
     InvalidGap,
     Choose(Key),
@@ -227,9 +228,10 @@ const CONSTRUCT: &[Step] = &[
     Paste(LONG),
     Submit(LONG),
     Reopened(LONG),
-    Find("Plane"),
+    Find("air002"),
     Pointer(true),
     Pointer(false),
+    SelectedRow(1),
     Press(Key::End),
     Press(Key::ArrowRight),
     Resize,
@@ -518,6 +520,10 @@ impl eframe::App for Probe {
                 assert_eq!(bench.editor.design().to_json(), before.to_json());
                 check_result(bench, "constructed");
                 println!("Imaging study returned to unsaved lens");
+            }
+            SelectedRow(index) => {
+                assert_eq!(self.bench.table.selected_surface, Some(*index));
+                assert!(!self.bench.table.editing() && !self.bench.dirty());
             }
             RearGap(revision) => {
                 if !self.bench.current() {

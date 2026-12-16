@@ -9,7 +9,8 @@ The interruption check kills one disposable child only after its checkpoint
 has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
-Pass --blank-only to build a singlet or --beam-only for beam editing.
+Pass --blank-only to build a singlet and navigate a 200-row example,
+or --beam-only for beam editing.
 Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
@@ -64,13 +65,15 @@ def read_labels():
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
 
-    focused = []
+    focused = {'entry': [], 'cell': []}
 
     def labels(node):
         yield node.get_name()
-        if (node.get_role() == Atspi.Role.ENTRY
+        role = node.get_role()
+        if (role in (Atspi.Role.ENTRY, Atspi.Role.TABLE_CELL)
                 and node.get_state_set().contains(Atspi.StateType.FOCUSED)):
-            focused.append([node.get_name(), node.get_description()])
+            kind = 'entry' if role == Atspi.Role.ENTRY else 'cell'
+            focused[kind].append([node.get_name(), node.get_description()])
         for i in range(node.get_child_count()):
             yield from labels(node.get_child_at_index(i))
 
@@ -78,11 +81,13 @@ def read_labels():
     print(json.dumps([list(labels(Atspi.get_desktop(0))), focused]))
 
 
-def verify_labels(*expected, entry=None, absent=()):
+def verify_labels(*expected, entry=None, cell=None, absent=()):
     if AT_SPI_PYTHON:
         labels, focused = json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
-        if entry:
-            check(list(entry) in focused, f'Expected focused entry {entry!r}, saw {focused!r}')
+        for role, target in [('entry', entry), ('cell', cell)]:
+            if target:
+                check(list(target) in focused[role],
+                      f'Expected focused {role} {target!r}, saw {focused!r}')
         unexpected = set(absent).intersection(labels)
         check(not unexpected, f'AT-SPI retained stale labels {unexpected!r}')
         missing = set(expected).difference(labels)
@@ -180,12 +185,18 @@ class Window:
 def walkthrough(w):
     light = w.capture('initial')
     verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1')
-    # Merely displaying a slider must preserve the stored detector bits.
-    w.gap(INITIAL)
+    # Selecting the name should focus the first value. Merely displaying
+    # the detector slider must preserve every bit of the stored gap.
+    w.click(81, 229)  # front
+    w.key('End', 'Right')
+    w.expect(INITIAL)
     w.click(*RADIUS_CELL)
     w.expect('50')
     w.key('Return', '0', 'Return')
     w.capture('invalid-radius')
+    w.key('ctrl+a')
+    w.expect('0')
+    w.click(81, 269)  # Another surface must leave the original draft active.
     w.key('ctrl+a')
     w.expect('0')
     w.key('Escape')
@@ -367,6 +378,23 @@ def build_singlet(w):
     verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1')
     check(path.read_bytes() == original, 'Unexpected write after Save As')
     print('Built singlet from one plane, verified exact prescription, focus and reopen', flush=True)
+
+    # Select by name with an existing radius selection, then navigate
+    # beyond the visible rows without another pointer event.
+    long_lens = Path.cwd() / 'long prescription.json'
+    command(sys.executable, '-B', HERE.parents[1] / 'tools/long_prescription.py',
+            '--write', long_lens)
+    w.path('ctrl+alt+o', long_lens)
+    w.click(*RADIUS_CELL)
+    w.expect('Plane')
+    w.click(81, 269)  # air002
+    verify_labels('Surface 2 · air002', cell=('Surface 2 · air002 · Radius mm',
+                                              'Plane. Press Enter to edit'))
+    w.key('End', 'Right')
+    w.expect(INITIAL)
+    w.capture('long-rear')
+    verify_labels('128 / 128 rays', 'Surface 200 · rear · Gap mm',
+                  cell=('Surface 200 · rear · Gap mm', f'{INITIAL}. Press Enter to edit'))
 
 
 def wait_for(probe, reason):
@@ -1076,7 +1104,7 @@ def main():
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
                       help='Only exercise the interrupted grid session')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
-                      help='Only build the singlet from a new one-plane project')
+                      help='Build the singlet from one plane and navigate the 200-row lens')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
                       help='Inspect, export and reopen imaging studies alongside an edited lens')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',

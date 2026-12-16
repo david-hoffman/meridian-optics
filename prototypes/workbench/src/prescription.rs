@@ -202,6 +202,7 @@ impl Table {
             return;
         }
         self.begin_text(ctx, value);
+        // Send typing or paste to the editor in this very input pass.
         ctx.memory_mut(|m| m.request_focus(self.draft_id()));
     }
 
@@ -222,9 +223,6 @@ impl Table {
     ) {
         self.select(draft.row, draft.column as usize);
         self.begin_text(ctx, draft.text);
-        // During restore the loading frame still contains the old document.
-        // Request focus only when the draft has an accessibility node.
-        self.focus_restored = true;
         // Recompute diagnostics without applying even a valid recovery.
         self.error = self
             .stage(editor)
@@ -254,6 +252,9 @@ impl Table {
         });
         state.store(ctx, id);
         self.draft = Some(value);
+        // A recovery can precede the first draft widget. A pointer click
+        // opening the editor can also clear focus as the widget appears.
+        self.focus_restored = true;
         self.composing = false;
         self.error = None;
         self.reveal = true;
@@ -290,21 +291,27 @@ impl Table {
 
     // Consume only this grid's keys. The native TextEdit keeps its clipboard,
     // caret, selection, IME and local undo/redo until the transaction ends.
-    fn input(&mut self, ctx: &Context, editor: &mut Editor) -> Option<Finish> {
+    fn input(
+        &mut self,
+        ctx: &Context,
+        editor: &mut Editor,
+        events: &mut Vec<Event>,
+        after_click: bool,
+    ) -> Option<Finish> {
         let selected = self.selected_surface?;
-        let editing = self.editing();
-        let active = ctx.memory(|m| m.focused());
-        if editing {
-            if active.is_some() && active != Some(self.draft_id()) {
+        if !after_click {
+            let active = ctx.memory(|m| m.focused());
+            if self.editing() {
+                if active.is_some() && active != Some(self.draft_id()) {
+                    return None;
+                }
+            } else if active != Some(cell_id(selected, self.col)) {
                 return None;
             }
-        } else if active != Some(cell_id(selected, self.col)) {
-            return None;
         }
         let count = editor.design().prescription().surfaces.len();
         let mut finish = None;
         let mut handled = false;
-        let mut events = ctx.input_mut(|i| std::mem::take(&mut i.events));
         events.retain(|event| {
             let row = self.selected_surface.unwrap();
             match event {
@@ -367,7 +374,6 @@ impl Table {
             handled = true;
             false
         });
-        ctx.input_mut(|i| i.events = events);
         if handled {
             ctx.memory_mut(|m| {
                 m.move_focus(egui::FocusDirection::None);
@@ -399,11 +405,42 @@ impl Table {
     pub fn show(&mut self, ui: &mut Ui, editor: &mut Editor) {
         self.sync_selection(editor);
         let enabled = ui.is_enabled() && (!editor.has_draft() || self.editing());
-        let mut finish = if enabled {
-            self.input(ui.ctx(), editor)
-        } else {
-            None
+        // Hold later events until egui has resolved the click. In particular,
+        // Enter would otherwise synthesize a click on the old focused cell.
+        let release = |e: &Event| {
+            matches!(
+                e,
+                Event::PointerButton {
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                }
+            )
         };
+        let mut later = Vec::new();
+        let mut finish = None;
+        let mut keep_focus = false;
+        if enabled {
+            let mut events = ui.input_mut(|i| std::mem::take(&mut i.events));
+            if let Some(i) = events.iter().position(release)
+                && (events[i + 1..].iter().any(release)
+                    || !self.editing()
+                    || ui
+                        .ctx()
+                        .interaction_snapshot(|s| s.clicked != Some(self.draft_id())))
+            {
+                later = events.split_off(i + 1);
+                keep_focus = events.iter().any(|e| {
+                    matches!(
+                        e,
+                        Event::Paste(_) | Event::Text(_) | Event::Copy | Event::Cut | Event::Ime(_)
+                    )
+                });
+            }
+            finish = self.input(ui.ctx(), editor, &mut events, false);
+            keep_focus &= self.editing() && ui.memory(|m| m.has_focus(self.draft_id()));
+            ui.input_mut(|i| i.events = events);
+        }
         let size = ui.available_size();
         let tight = size.y < self.height_for_pair();
         ScrollArea::both()
@@ -426,17 +463,33 @@ impl Table {
                         );
                     });
                 });
-                ui.add_enabled_ui(enabled && !self.editing(), |ui| self.toolbar(ui, editor));
+                let edit_clicked = ui
+                    .add_enabled_ui(enabled && !self.editing(), |ui| self.toolbar(ui, editor))
+                    .inner;
 
                 let height = if tight {
                     (size.y - self.overhead(true)).clamp(ROW, 2. * ROW)
                 } else {
                     (size.y - self.overhead(false)).max(ROW)
                 };
-                self.grid(ui, editor, height);
+                let selected = (self.selected_surface, self.col);
+                let grid_clicked = self.grid(ui, editor, height);
+                let clicked = enabled && (grid_clicked || edit_clicked);
+                // Only the actual hit may claim the tail. egui reports one
+                // click per pass, so do not guess between multiple releases.
+                if clicked && finish.is_none() && !later.is_empty() && !later.iter().any(release) {
+                    finish = self.input(ui.ctx(), editor, &mut later, true);
+                    ui.input_mut(|i| i.events.append(&mut later));
+                }
+                // Earlier rows may already have painted the old selection. Publish
+                // keyboard focus and selected state together in the accessibility tree.
+                if (self.selected_surface, self.col) != selected {
+                    ui.ctx()
+                        .request_discard("Synchronize the selected prescription cell");
+                }
                 let inline_error = tight && self.editing() && self.error.is_some();
                 if self.editing() {
-                    self.edit_bar(ui, editor, &mut finish, inline_error);
+                    self.edit_bar(ui, editor, &mut finish, inline_error, keep_focus || clicked);
                 } else if self.error.is_none() {
                     self.status(ui, editor);
                 }
@@ -455,8 +508,12 @@ impl Table {
                     }
                 }
             });
-        // Restore the visible cell after its interaction, so activating Lens
-        // cannot also start an edit or count as a click outside the cell.
+        // Leave other controls' input in this pass, never replay it in a later frame.
+        if !later.is_empty() {
+            ui.input_mut(|i| i.events.append(&mut later));
+        }
+        // Request focus after cell interactions. A click on Lens or the surface
+        // name would otherwise count as an outside click on the target cell.
         if enabled
             && !self.editing()
             && std::mem::take(&mut self.focus_restored)
@@ -481,7 +538,7 @@ impl Table {
             .map(|row| (row, editor.design().surface_id(row).into()));
     }
 
-    fn toolbar(&mut self, ui: &mut Ui, editor: &mut Editor) {
+    fn toolbar(&mut self, ui: &mut Ui, editor: &mut Editor) -> bool {
         let count = editor.design().prescription().surfaces.len();
         let row = self.selected_surface.unwrap_or(count - 1);
         let has = self.selected_surface.is_some();
@@ -489,33 +546,36 @@ impl Table {
             let button = |ui: &mut Ui, label: &str, enabled, help: &str| {
                 ui.add_enabled(enabled, egui::Button::new(label))
                     .on_disabled_hover_text(help)
-                    .on_hover_text(help).clicked()
+                    .on_hover_text(help)
             };
-            if button(ui, "+ Insert", true, "Insert a plane after the selection, inheriting the medium and aperture, with a new 5 mm gap.") {
+            if button(ui, "+ Insert", true, "Insert a plane after the selection, inheriting the medium and aperture, with a new 5 mm gap.").clicked() {
                 self.structure(editor, row, Command::Insert);
             }
             let stop = row == editor.design().stop();
-            if button(ui, "Delete", has && !stop, if stop { "Choose another stop before deleting this surface." } else { "Delete this surface and its following gap." }) {
+            if button(ui, "Delete", has && !stop, if stop { "Choose another stop before deleting this surface." } else { "Delete this surface and its following gap." }).clicked() {
                 self.structure(editor, row, Command::Delete);
             }
-            if button(ui, "Move up", has && row > 0, "Move the surface, medium and gap up one row.") {
+            if button(ui, "Move up", has && row > 0, "Move the surface, medium and gap up one row.").clicked() {
                 self.structure(editor, row, Command::Up);
             }
-            if button(ui, "Move down", has && row + 1 < count, "Move the surface, medium and gap down one row.") {
+            if button(ui, "Move down", has && row + 1 < count, "Move the surface, medium and gap down one row.").clicked() {
                 self.structure(editor, row, Command::Down);
             }
-            if button(ui, "Set stop", has && !stop, "Use the selected surface as the aperture stop.") {
+            if button(ui, "Set stop", has && !stop, "Use the selected surface as the aperture stop.").clicked() {
                 self.structure(editor, row, Command::Stop);
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                if button(ui, "Edit", has, "Edit the selected cell at full precision (Enter).") {
+                let edit = button(ui, "Edit", has, "Edit the selected cell at full precision (Enter).");
+                if edit.clicked() {
                     self.start(ui.ctx(), editor, row);
                 }
-            });
-        });
+                edit.clicked_by(egui::PointerButton::Primary)
+            }).inner
+        }).inner
     }
 
-    fn grid(&mut self, ui: &mut Ui, editor: &mut Editor, height: f32) {
+    fn grid(&mut self, ui: &mut Ui, editor: &mut Editor, height: f32) -> bool {
+        let mut clicked = false;
         let count = editor.design().prescription().surfaces.len();
         let scrolling = count as f32 * ROW > height;
         let width = ui.available_width() - if scrolling { 12. } else { 0. };
@@ -570,16 +630,17 @@ impl Table {
                 .show_rows(ui, ROW, count, |ui, rows| {
                     for row in rows {
                         let (r, _) = ui.allocate_exact_size(vec2(width, ROW), Sense::hover());
-                        self.row(ui, editor, r, row);
+                        clicked |= self.row(ui, editor, r, row);
                     }
                 })
                 .state
                 .offset
                 .y;
         });
+        clicked
     }
 
-    fn row(&mut self, ui: &mut Ui, editor: &mut Editor, rect: Rect, row: usize) {
+    fn row(&mut self, ui: &mut Ui, editor: &mut Editor, rect: Rect, row: usize) -> bool {
         let p = ui.painter();
         let selected = self.selected_surface == Some(row);
         let name = editor.design().surface_id(row).to_owned();
@@ -647,9 +708,15 @@ impl Table {
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &caption)
         });
-        if response.clicked() && !self.editing() && !editor.has_draft() {
-            self.select(row, self.col);
-            ui.memory_mut(|m| m.request_focus(cell_id(row, self.col)));
+        let mut clicked = response.clicked_by(egui::PointerButton::Primary);
+        if response.clicked() {
+            self.last_cell_click = None;
+            if self.editing() {
+                self.resume_edit();
+            } else if !editor.has_draft() {
+                self.select(row, self.col);
+                self.focus_restored = true;
+            }
             ui.ctx().request_repaint();
         }
         response.on_hover_text(&caption);
@@ -657,6 +724,8 @@ impl Table {
             let cell = bounds(rect, col + 1);
             let id = cell_id(row, col);
             let response = ui.interact(cell, id, Sense::click());
+            let primary = response.clicked_by(egui::PointerButton::Primary);
+            clicked |= primary;
             let value = editor.text(row, column).unwrap();
             let active = selected && col == self.col;
             let failed = editor.draft().is_some_and(|d| {
@@ -703,6 +772,9 @@ impl Table {
                 node.set_selected(active);
                 node.set_description(format!("{value}. Press Enter to edit"));
             });
+            if self.editing() && response.clicked() {
+                self.resume_edit();
+            }
             let focus =
                 ui.input(|input| input.has_accesskit_action_request(id, accesskit::Action::Focus));
             if !self.editing()
@@ -712,7 +784,7 @@ impl Table {
                 self.select(row, col);
                 response.request_focus();
                 // egui's double/triple-click count spans unrelated widgets.
-                if response.clicked_by(egui::PointerButton::Primary) {
+                if primary {
                     let target = id.with(editor.design().revision());
                     let now = ui.input(|i| i.time);
                     let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay);
@@ -729,6 +801,7 @@ impl Table {
             }
             response.on_hover_text(format!("{title}\n{value}"));
         }
+        clicked
     }
 
     fn status(&self, ui: &mut Ui, editor: &Editor) {
@@ -771,6 +844,7 @@ impl Table {
         editor: &mut Editor,
         finish: &mut Option<Finish>,
         inline_error: bool,
+        keep_focus: bool,
     ) {
         let row = self.selected_surface.unwrap();
         let col = self.column();
@@ -805,6 +879,18 @@ impl Table {
             ui.label(RichText::new(hint).color(muted(ui)));
         });
         let id = self.draft_id();
+        // A click outside the text box would normally clear focus before
+        // TextEdit reads its input. Keep the native caret, IME and undo.
+        // Change this policy for the text widget only.
+        let surrender = keep_focus.then(|| {
+            ui.memory_mut(|m| m.request_focus(id));
+            ui.ctx().options_mut(|o| {
+                std::mem::replace(
+                    &mut o.input_options.surrender_focus_on,
+                    egui::SurrenderFocusOn::Never,
+                )
+            })
+        });
         let text = self.draft.as_mut().unwrap();
         let response = if multiline {
             // Scroll long pastes inside the text field and keep Apply and Cancel below it.
@@ -835,6 +921,10 @@ impl Table {
                     .return_key(None),
             )
         };
+        if let Some(saved) = surrender {
+            ui.ctx()
+                .options_mut(|o| o.input_options.surrender_focus_on = saved);
+        }
         if ui.is_enabled() && std::mem::take(&mut self.focus_restored) {
             response.request_focus();
             ui.ctx().request_repaint();
@@ -960,6 +1050,34 @@ mod tests {
         }
     }
 
+    fn primary(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn command(k: Key) -> Event {
+        let mut event = key(k);
+        if let Event::Key { modifiers, .. } = &mut event {
+            *modifiers = Modifiers::COMMAND;
+        }
+        event
+    }
+
+    fn copied(out: &egui::FullOutput) -> Vec<&str> {
+        out.platform_output
+            .commands
+            .iter()
+            .filter_map(|cmd| match cmd {
+                egui::OutputCommand::CopyText(t) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
     struct Probe {
         ctx: Context,
         editor: Editor,
@@ -990,14 +1108,30 @@ mod tests {
                 .unwrap()
                 .rect
                 .center();
-            let mouse = |pressed| Event::PointerButton {
-                pos,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: Modifiers::NONE,
-            };
-            self.frame(vec![Event::PointerMoved(pos), mouse(true)]);
-            self.frame(vec![mouse(false)]);
+            self.click(pos);
+        }
+
+        fn button(&mut self, label: &str) -> (accesskit::NodeId, Pos2) {
+            let tree = self.frame(vec![]).platform_output.accesskit_update.unwrap();
+            let (id, node) = tree
+                .nodes
+                .iter()
+                .find(|(_, node)| node.label() == Some(label))
+                .unwrap();
+            assert_eq!(node.role(), accesskit::Role::Button);
+            let bounds = node.bounds().unwrap();
+            (
+                *id,
+                pos2(
+                    (bounds.x0 + bounds.x1) as f32 / 2.,
+                    (bounds.y0 + bounds.y1) as f32 / 2.,
+                ),
+            )
+        }
+
+        fn click(&mut self, pos: Pos2) -> egui::FullOutput {
+            self.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
+            self.frame(vec![primary(pos, false)])
         }
 
         fn frame(&mut self, mut events: Vec<Event>) -> egui::FullOutput {
@@ -1019,6 +1153,108 @@ mod tests {
                     self.table.show(ui, &mut self.editor);
                 });
             })
+        }
+    }
+
+    #[test]
+    fn surface_name_keeps_the_column_and_moves_keyboard_focus() {
+        let mut p = Probe::new();
+        p.click_cell(0, Column::Gap as usize);
+        let (_, rear) = p.button("Surface 2 · rear");
+        let tree = p.click(rear).platform_output.accesskit_update.unwrap();
+        let gap = detector_gap_id(&p.editor);
+        assert_eq!(tree.focus, accesskit::NodeId(gap.value()));
+        let mut selected = tree
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.is_selected() == Some(true));
+        let (id, cell) = selected.next().unwrap();
+        assert_eq!(*id, tree.focus);
+        assert_eq!(cell.role(), accesskit::Role::Cell);
+        assert!(selected.next().is_none());
+        let copied = p.frame(vec![Event::Copy]);
+        assert!(copied.platform_output.commands.iter().any(
+            |c| matches!(c, egui::OutputCommand::CopyText(value) if value == "49.152542372881356")
+        ));
+        p.frame(vec![key(Key::ArrowUp), key(Key::Enter)]);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!((draft.row, draft.column), (0, Column::Gap));
+    }
+
+    #[test]
+    fn accessible_surface_activation_interrupts_a_pointer_click_pair() {
+        let mut p = Probe::new();
+        let (front, _) = p.button("Surface 1 · front · Stop");
+        // Probe::new clicked the front radius. A row activation by assistive
+        // technology counts as a separate interaction even without a pointer.
+        p.frame(vec![Event::AccessKitActionRequest(
+            accesskit::ActionRequest {
+                action: accesskit::Action::Click,
+                target: front,
+                data: None,
+            },
+        )]);
+        assert!(p.ctx.memory(|m| m.has_focus(cell_id(0, 0))));
+        p.click_cell(0, 0);
+        assert!(!p.table.editing());
+    }
+
+    #[test]
+    fn other_surface_and_cell_clicks_leave_the_draft_ready_for_typing() {
+        let mut p = Probe::new();
+        p.frame(vec![Event::Paste("bad".into())]);
+        p.frame(vec![key(Key::Enter)]);
+        let (_, rear) = p.button("Surface 2 · rear");
+        p.click(rear);
+        assert!(p.ctx.memory(|m| m.has_focus(p.table.draft_id())));
+        p.click_cell(1, 1);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!(p.table.selected_surface, Some(0));
+        assert_eq!(draft.diagnostics.len(), 1);
+        p.frame(vec![Event::Text("5".into())]);
+        assert_eq!(p.editor.draft().unwrap().text, "bad5");
+        p.frame(vec![key(Key::Escape)]);
+        assert!(p.ctx.memory(|m| m.has_focus(cell_id(0, 0))));
+    }
+
+    #[test]
+    fn pointer_opened_drafts_accept_the_first_keystroke() {
+        for toolbar in [false, true] {
+            let mut p = Probe::new();
+            if toolbar {
+                let (_, edit) = p.button("Edit");
+                p.click(edit);
+            } else {
+                p.click_cell(0, 0);
+            }
+            assert!(p.table.editing());
+            assert!(
+                p.ctx.memory(|m| m.has_focus(p.table.draft_id())),
+                "toolbar={toolbar}"
+            );
+            p.frame(vec![Event::Text("51.125".into())]);
+            p.frame(vec![key(Key::Enter)]);
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "51.125");
+        }
+    }
+
+    #[test]
+    fn only_the_toolbar_edit_button_claims_coalesced_input() {
+        for label in ["Edit", "+ Insert"] {
+            let mut p = Probe::new();
+            let pos = p.button(label).1;
+            p.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
+            p.frame(vec![primary(pos, false), Event::Paste("47".into())]);
+            if label == "Edit" {
+                let d = p.editor.draft().unwrap();
+                assert_eq!(
+                    (d.row, d.column, d.text.as_str()),
+                    (0, Column::Radius, "47")
+                );
+            } else {
+                assert!(!p.editor.has_draft());
+                assert_eq!(p.editor.design().prescription().surfaces.len(), 3);
+            }
         }
     }
 
@@ -1113,11 +1349,7 @@ mod tests {
         )));
         p.frame(vec![Event::Text("0.048 m".into())]);
         assert_eq!(p.editor.draft().unwrap().text, "0.048 m");
-        let mut undo = key(Key::Z);
-        if let Event::Key { modifiers, .. } = &mut undo {
-            *modifiers = Modifiers::COMMAND;
-        }
-        p.frame(vec![undo]);
+        p.frame(vec![command(Key::Z)]);
         assert_eq!(p.editor.draft().unwrap().text, "49.152542372881356");
         p.frame(vec![key(Key::Escape)]);
         assert!(!p.editor.has_draft());
@@ -1344,6 +1576,28 @@ mod tests {
             model.surfaces.push(plane);
         }
         p.editor = Editor::new(Design::compile(model, 2).unwrap());
+        // Releasing the already selected name does not itself change the
+        // selection. Later keys must still publish the new row this frame.
+        let (_, front) = p.button("Surface 1 · front · Stop");
+        p.frame(vec![Event::PointerMoved(front), primary(front, true)]);
+        let tree = p
+            .frame(vec![
+                primary(front, false),
+                key(Key::End),
+                key(Key::ArrowRight),
+            ])
+            .platform_output
+            .accesskit_update
+            .unwrap();
+        assert_eq!(tree.focus, accesskit::NodeId(cell_id(199, 1).value()));
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(id, n)| *id == tree.focus && n.is_selected() == Some(true))
+        );
+        p.frame(vec![key(Key::Home), key(Key::ArrowLeft)]);
+        let (_, name) = p.button("Surface 2 · rear");
+        p.click(name);
         for dark in [false, true] {
             p.ctx.set_visuals(if dark {
                 egui::Visuals::dark()
@@ -1414,5 +1668,190 @@ mod tests {
             .memory_mut(|m| m.request_focus(Id::new("other-input")));
         p.frame(vec![Event::Paste("7".into())]);
         assert!(!p.table.editing());
+    }
+
+    #[test]
+    fn clipboard_order_uses_the_cell_selected_at_the_command() {
+        for name in [true, false] {
+            for after in [true, false] {
+                for paste in [true, false] {
+                    let mut p = Probe::new();
+                    let pos = if name {
+                        p.button("Surface 2 · rear").1
+                    } else {
+                        p.ctx.read_response(cell_id(1, 1)).unwrap().rect.center()
+                    };
+                    let (row, column, value, input) = match (after, name) {
+                        (false, _) => (0, Column::Radius, "50", "57"),
+                        (true, true) => (1, Column::Radius, "-50", "-77"),
+                        (true, false) => (1, Column::Gap, "49.152542372881356", "48"),
+                    };
+                    let command = if paste {
+                        Event::Paste(input.into())
+                    } else {
+                        Event::Copy
+                    };
+                    let mut events = vec![Event::PointerMoved(pos), primary(pos, true)];
+                    if name {
+                        p.frame(std::mem::take(&mut events));
+                    }
+                    let up = primary(pos, false);
+                    events.extend(if after { [up, command] } else { [command, up] });
+                    let out = p.frame(events);
+                    if paste {
+                        let d = p.editor.draft().unwrap();
+                        assert_eq!((d.row, d.column, d.text.as_str()), (row, column, input));
+                        p.frame(vec![key(Key::Enter)]);
+                        assert_eq!(p.editor.text(row, column).unwrap(), input);
+                        assert_eq!(p.editor.design().revision(), 2);
+                        assert!(p.editor.undo().unwrap());
+                        assert!(!p.editor.can_undo());
+                        assert_eq!(p.editor.text(row, column).unwrap(), value);
+                    } else {
+                        assert_eq!(p.table.selected_surface, Some(1));
+                        assert_eq!(
+                            p.table.column(),
+                            if name { Column::Radius } else { Column::Gap }
+                        );
+                        assert_eq!(copied(&out), [value]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn release_and_sign_start_one_edit_on_the_clicked_surface() {
+        let mut p = Probe::new();
+        let pos = p.button("Surface 2 · rear").1;
+        p.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
+        p.frame(vec![primary(pos, false), Event::Text("-".into())]);
+        p.frame(vec![Event::Text("29".into())]);
+        p.frame(vec![key(Key::Enter)]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "50");
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-29");
+
+        // Front renders first. Enter must not synthesize another activation
+        // of the previously focused rear cell while visiting it later.
+        let pos = p.button("Surface 1 · front · Stop").1;
+        p.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
+        p.frame(vec![
+            primary(pos, false),
+            Event::Paste("62".into()),
+            key(Key::Enter),
+        ]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "62");
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-29");
+    }
+
+    #[test]
+    fn released_cell_cannot_redirect_an_invalid_draft_or_its_undo() {
+        let mut p = Probe::new();
+        p.frame(vec![Event::Paste("0".into()), key(Key::Enter)]);
+        let draft_id = p.table.draft_id();
+        let pos = p.button("Surface 2 · rear").1;
+        p.frame(vec![command(Key::A)]);
+        p.frame(vec![
+            Event::PointerMoved(pos),
+            primary(pos, true),
+            primary(pos, false),
+            Event::Paste("55".into()),
+        ]);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!(
+            (draft.row, draft.column, draft.text.as_str()),
+            (0, Column::Radius, "55")
+        );
+        assert_eq!(p.table.draft_id(), draft_id);
+        // Both immediate changes share TextEdit's native local undo point.
+        p.frame(vec![command(Key::Z)]);
+        assert_eq!(p.editor.draft().unwrap().text, "50");
+        p.frame(vec![key(Key::Escape)]);
+        assert!(!p.editor.can_undo());
+        assert_eq!(p.editor.design().revision(), 1);
+    }
+
+    #[test]
+    fn another_control_or_header_cannot_paste_into_the_grid() {
+        for (overlay, disabled) in [(false, false), (true, false), (true, true)] {
+            let mut p = Probe::new();
+            let mut pos = p.button("Surface 2 · rear").1;
+            if !overlay {
+                pos.y -= 1.5 * ROW + 14.;
+            }
+            let mut text = String::new();
+            for events in [
+                vec![],
+                vec![],
+                vec![Event::PointerMoved(pos), primary(pos, true)],
+                vec![primary(pos, false), Event::Paste("77".into())],
+            ] {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, p.size)),
+                    events,
+                    ..Default::default()
+                };
+                let _ = p.ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        if disabled {
+                            ui.disable();
+                        }
+                        p.table.show(ui, &mut p.editor);
+                    });
+                    if overlay {
+                        egui::Area::new(Id::new("over-grid"))
+                            .order(egui::Order::Foreground)
+                            .fixed_pos(pos - vec2(8., 8.))
+                            .show(ctx, |ui| {
+                                ui.text_edit_singleline(&mut text);
+                            });
+                    }
+                });
+            }
+            assert_eq!(text, if overlay { "77" } else { "" });
+            assert!(!p.editor.has_draft());
+            assert_eq!(p.editor.design().revision(), 1);
+            assert_eq!(p.table.selected_surface, Some(0));
+        }
+    }
+
+    #[test]
+    fn ambiguous_releases_never_send_intervening_input_to_the_last_click() {
+        let mut p = Probe::new();
+        let rear = p.button("Surface 2 · rear").1;
+        let front = p.button("Surface 1 · front · Stop").1;
+        p.frame(vec![
+            Event::PointerMoved(rear),
+            primary(rear, true),
+            primary(rear, false),
+            Event::Paste("-77".into()),
+            key(Key::Enter),
+            Event::PointerMoved(front),
+            primary(front, true),
+            primary(front, false),
+        ]);
+        assert!(!p.editor.has_draft());
+        assert_eq!(p.editor.design().revision(), 1);
+
+        p.frame(vec![key(Key::Enter)]);
+        let entry = p
+            .ctx
+            .read_response(p.table.draft_id())
+            .unwrap()
+            .rect
+            .center();
+        p.frame(vec![
+            Event::PointerMoved(rear),
+            primary(rear, true),
+            primary(rear, false),
+            command(Key::A),
+            Event::Paste("66".into()),
+            key(Key::Enter),
+            Event::PointerMoved(entry),
+            primary(entry, true),
+            primary(entry, false),
+        ]);
+        assert_eq!(p.editor.draft().unwrap().text, "50");
+        assert_eq!(p.editor.design().revision(), 1);
     }
 }
