@@ -30,9 +30,13 @@ def build(tmp):
     for module in (ROOT / 'src').glob('*.rs'):
         if module.name != 'main.rs':
             (src / module.name).symlink_to(module)
-    # Compile the unaltered entry module as a temporary library. The real
-    # main function stays unused. Its probe child can inspect private state.
+    # Insert one test-only check before a returned choice can reach Files.
+    # A fast native response could arrive inside the very first update.
     original = (ROOT / 'src/main.rs').read_text(encoding='utf-8')
+    handoff = 'if let Some(choice) = self.dialogs.poll() {'
+    if original.count('self.dialogs.poll()') != 1 or original.count(handoff) != 1:
+        raise ValueError('Review the probe guard before testing changed dialog dispatch')
+    original = original.replace(handoff, handoff + '\n            probe::guard_shell_choice(&choice);')
     (src / 'lib.rs').write_text(
         '#![allow(dead_code)]\n' + original + '\npub mod probe;\n', encoding='utf-8')
     (src / 'probe.rs').symlink_to(ROOT / 'macos/probe.rs')
@@ -52,8 +56,11 @@ def build(tmp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--linux-control', action='store_true',
-                        help='exercise the probe on a private Linux test display')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--manual-native', action='store_true',
+                      help='on macOS, ask the operator to approve two fixture paths')
+    mode.add_argument('--linux-control', action='store_true',
+                      help='exercise the probe on a private Linux test display')
     args = parser.parse_args()
     expected = 'linux' if args.linux_control else 'darwin'
     if sys.platform != expected:
@@ -66,21 +73,34 @@ def main():
     with tempfile.TemporaryDirectory(dir=TARGET) as directory:
         tmp = Path(directory)
         build(tmp)
+        work = tmp
+        command = [TARGET / 'debug' / BINARY]
+        if args.manual_native:
+            work = tmp / 'Panel Files'
+            work.mkdir(mode=0o700)
+            command.append('--manual-native')
+            print('Wait for each Manual prompt before choosing a file.',
+                  flush=True)
         log = tmp / 'probe.txt'
         try:
             with log.open('w', encoding='utf-8') as stream:
                 print(host, file=stream, flush=True)
-                subprocess.run([TARGET / 'debug' / BINARY], cwd=tmp, stdout=stream,
-                               timeout=45, check=True)
+                subprocess.run(command, cwd=work, stdout=stream,
+                               timeout=240 if args.manual_native else 45, check=True)
         finally:
             report = log.read_text(encoding='utf-8')
             print(report, end='')
         if 'Workbench probe complete' not in report:
             raise RuntimeError('Window closed before all checks completed')
-        frames = {name: capture(tmp, name) for name in FRAMES}
+        if args.manual_native and not {'Native Save As verified', 'Native Open verified'}.issubset(
+                report.splitlines()):
+            raise RuntimeError('Missing manual native file results')
+        frames = {name: capture(work, name) for name in FRAMES}
         if frames['initial'] == frames['best-rms']:
             raise RuntimeError('Best RMS did not change the rendered workbench')
         output = TARGET / ('linux-control' if args.linux_control else 'macos-smoke')
+        if args.manual_native:
+            output = TARGET / 'macos-manual'
         output.mkdir(exist_ok=True)
         for name, png in frames.items():
             (output / f'{name}.png').write_bytes(png)

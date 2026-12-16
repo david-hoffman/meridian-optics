@@ -27,14 +27,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
-| U16 | M2 | Active | U11 | File dialogs | Linux GTK dialogs, native Mac cancellation and typed paths passed. Verify accepted native selection on Mac. #29. |
+| U16 | M2 | Blocked | U11 | File dialogs | Linux dialogs and native Mac cancellation passed. AppKit approval requires a person. Use macos/smoke.py --manual-native on a Mac. #29. |
 | U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and values after U30. Check missing announcements, audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Orca announced repeated edits and refocus. Verify audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -44,10 +44,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U30 | M2 | Done | U06 | Keyboard startup stall | A queued redraw exposed a recursive read. The corrected adapter passed forced contention and native Orca input. See docs/accessibility-lock.md. #49. |
 | U31 | M2 | Done | U11 | Project version integrity | Both cross-version saves fail without touching originals. Five CLI results agree with the independent pupil calculation. See docs/project-versions.md. #50. |
 | U32 | M2 | Done | U18 | Linux local installation | Debian private install, launch, upgrade, rollback and purge preserved three project files. See docs/debian-pilot.md. #52. |
-| U33 | M2 | Active | U18 | macOS local application | Check a local app bundle, runtime dependencies and startup in a path with spaces. Keep binaries on the test runner. #53. |
+| U33 | M2 | Done | U18 | macOS local application | Apple Silicon LaunchServices opened and quit a private release app. Five bundled probe frames passed in PR #60. #53. |
 | U34 | M2 | Active | U26,U29 | First frame and resize | Profile million-ray collection and clipped resizing. Keep preparation responsive and preserve full detector results. #56. |
 | U35 | M2 | Active | U18 | Idle and wake-up | Measure process CPU after an idle interval and check the keyboard response with and without an editing caret. #58. |
-| U36 | M2 | Active | U18 | Long prescriptions | Verify 200 surfaces in the integrated workbench with scrolling, cell focus, undo and file checks. #59. |
+| U36 | M2 | Done | U18 | Long prescriptions | 200 surfaces, last-row editing, resizing and exact saves passed X11 at both scales. See docs/long-prescription.md. #59. |
+| U37 | M2 | Active | U26 | Dense clipped plots | Keep exact counts and launch IDs when resizing clipped plots. Check edge rounding and memory. #61. |
+| U38 | M2 | Active | U18 | Idle text editing | Compare steady and animated carets under software rendering. Verify readability, input and CPU use in both themes. #62. |
+| U39 | M2 | Active | U09,U18,U31 | Incident beam diameter | Edit the launch disk diameter independently of clear radii. Check units, overfill, cache invalidation and undo. #63. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

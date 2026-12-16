@@ -23,4 +23,39 @@ Both runs that started with a click completed, one before and one after the thro
 
 ## Limits
 
-The logs verify the text Orca sent through Speech Dispatcher. Pronunciation, interruption at a natural speech rate, audible quality and independent use by a screen-reader user remain untested. The probe did not establish complete chart, file-dialog or platform coverage. Ctrl+Shift+F announced the changed gap when that cell had focus. When focus remained on the aperture, the new value was heard only after navigating back to the rear gap. The clear semi-diameter editor did not repeat its label on entry in either pointer-started run. The [fixed Linux build](accessibility-lock.md) passed the repeated startup sequence. Keep accessibility open for the missing announcements and a user walkthrough.
+The logs verify the text Orca sent through Speech Dispatcher. Pronunciation, interruption at a natural speech rate, audible quality and independent use by a screen-reader user remain untested. The probe did not establish complete chart, file-dialog or platform coverage. Ctrl+Shift+F announced the changed gap when that cell had focus. When focus remained on the aperture, the new value was heard only after navigating back to the rear gap. The clear semi-diameter editor did not repeat its label on entry in either pointer-started run. The [fixed Linux build](accessibility-lock.md) passed the repeated startup sequence. The following checks address both missing announcements.
+
+## Repeated edits and focus commands
+
+After the [U30 fix](accessibility-lock.md), reusing a removed editor's
+accessibility ID still caused Orca to ignore the next aperture editor as
+defunct. Each edit now receives a fresh node that persists through
+validation, text undo and IME entry. The previous text buffer is released.
+A persistent status node can announce a changed focus setting without
+moving focus to the last gap. If the gap cell already has focus, the cell
+itself supplies the announcement. The value comes directly from the
+prescription in the file's length unit. Round-tripping through metres
+had changed a 51 mm label to 51.00000000000001 mm.
+
+Three new Linux X11 runs used Orca 48.1, Speech Dispatcher 0.12.0 and the
+same private silent output described above. The integration build's
+SHA-256 was `ac46fd4795902779df417f2d6b959660fe93e089c2e514721f5a77c5db4e0d14`.
+
+* Opening the same aperture twice announced “Clear semi-diameter entry
+  10 selected” both times. With that cell selected, Best RMS, undo and
+  Best RMS again produced two “Detector gap 48.62540776710226 mm”
+  announcements before moving away.
+* The keyboard-only route read the radius error and recovery. At the rear
+  gap, Best RMS gave a single cell value. The separate status stayed silent.
+* Pointer entry and keyboard edits read the aperture label and new value.
+  Best RMS was announced while the aperture still had focus.
+
+All three runs logged the cache warning once. An independent AccessKit test
+compared 21 gap commits in m, mm and µm with stored decimal values. All
+matched. Audio quality, VoiceOver and independent user testing remain open.
+
+On macOS the pinned [adapter](https://docs.rs/crate/accesskit_macos/0.22.2/source/src/event.rs)
+requires a value for a live announcement. The workbench now supplies this
+value as well as the label on that platform. Leaving the focused gap cell
+does not re-enable an old announcement. Check [native tree
+results](../prototypes/workbench/macos/README.md) separately from speech.

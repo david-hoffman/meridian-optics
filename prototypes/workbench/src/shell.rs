@@ -679,6 +679,30 @@ impl Bench {
             self.gap_labels(&mut rows.readout);
         }
         self.status(&mut status, narrow);
+        // Keep the status node alive across undo. The focused gap cell
+        // announces its own value, so avoid repeating it there.
+        let design = self.editor.design();
+        let gap_id = super::prescription::detector_gap_id(&self.editor);
+        if ctx.memory(|m| m.has_focus(gap_id)) {
+            self.announced_gap = None;
+        }
+        let announce = self.announced_gap == Some(design.revision());
+        ctx.accesskit_node_builder(egui::Id::new("detector-gap-status"), |node| {
+            node.set_role(egui::accesskit::Role::Status);
+            // Read the stored decimal in the same units as the cell. An SI
+            // conversion here would turn e.g. 51 mm into 51.00000000000001.
+            let gap = design.prescription().surfaces.last().unwrap().gap;
+            let unit = super::prescription::units(&self.editor);
+            let text = format!("Detector gap {gap} {unit}");
+            // AT-SPI announces the label. AccessKit's macOS adapter
+            // requires a value to generate its live-region event.
+            #[cfg(target_os = "macos")]
+            node.set_value(text.clone());
+            node.set_label(text);
+            if announce {
+                node.set_live(egui::accesskit::Live::Polite);
+            }
+        });
     }
 
     pub(super) fn confirm_discard(&mut self, ctx: &Context) {

@@ -30,7 +30,9 @@ pub struct Table {
     col: usize,
     reveal: bool,
     offset: f32,
+    viewport: Option<(Id, f32)>,
     draft: Option<String>,
+    draft_pass: u64,
     composing: bool,
     focus_restored: bool,
     error: Option<String>,
@@ -52,7 +54,7 @@ enum Finish {
     Advance(bool),
 }
 
-fn units(editor: &Editor) -> &'static str {
+pub(super) fn units(editor: &Editor) -> &'static str {
     match editor.design().prescription().units.length {
         LengthUnit::M => "m",
         LengthUnit::Mm => "mm",
@@ -80,11 +82,18 @@ fn cell_id(row: usize, col: usize) -> Id {
     Id::new(("prescription-cell", row, col))
 }
 
-fn draft_id() -> Id {
-    Id::new("prescription-draft")
+pub(super) fn detector_gap_id(editor: &Editor) -> Id {
+    cell_id(
+        editor.design().prescription().surfaces.len() - 1,
+        Column::Gap as usize,
+    )
 }
 
 impl Table {
+    fn draft_id(&self) -> Id {
+        Id::new(("prescription-draft", self.draft_pass))
+    }
+
     pub fn editing(&self) -> bool {
         self.draft.is_some()
     }
@@ -192,7 +201,7 @@ impl Table {
             return;
         }
         self.begin_text(ctx, value);
-        ctx.memory_mut(|m| m.request_focus(draft_id()));
+        ctx.memory_mut(|m| m.request_focus(self.draft_id()));
     }
 
     pub fn restore_draft(
@@ -222,7 +231,18 @@ impl Table {
             CCursor::new(0),
             CCursor::new(value.chars().count()),
         )));
-        state.store(ctx, draft_id());
+        // Orca caches removed entries as defunct. Use a fresh node per edit,
+        // keeping the same ID through validation, IME and local undo.
+        self.draft_pass = ctx.cumulative_pass_nr();
+        let id = self.draft_id();
+        ctx.data_mut(|data| {
+            let key = Id::new("previous-prescription-draft");
+            if let Some(last) = data.get_temp::<Id>(key) {
+                data.remove::<egui::text_edit::TextEditState>(last);
+            }
+            data.insert_temp(key, id);
+        });
+        state.store(ctx, id);
         self.draft = Some(value);
         self.composing = false;
         self.error = None;
@@ -241,7 +261,7 @@ impl Table {
         } else {
             if let Err(err) = self.stage(editor).and_then(|()| editor.commit()) {
                 self.error = Some(err.to_string());
-                ctx.memory_mut(|m| m.request_focus(draft_id()));
+                ctx.memory_mut(|m| m.request_focus(self.draft_id()));
                 ctx.request_repaint();
                 return;
             }
@@ -265,7 +285,7 @@ impl Table {
         let editing = self.editing();
         let active = ctx.memory(|m| m.focused());
         if editing {
-            if active.is_some() && active != Some(draft_id()) {
+            if active.is_some() && active != Some(self.draft_id()) {
                 return None;
             }
         } else if active != Some(cell_id(selected, self.col)) {
@@ -342,7 +362,7 @@ impl Table {
             ctx.memory_mut(|m| {
                 m.move_focus(egui::FocusDirection::None);
                 if self.editing() {
-                    m.request_focus(draft_id());
+                    m.request_focus(self.draft_id());
                 } else {
                     m.request_focus(cell_id(self.selected_surface.unwrap(), self.col));
                 }
@@ -476,6 +496,19 @@ impl Table {
                 .max_height(height)
                 .min_scrolled_height(ROW)
                 .auto_shrink([false, true]);
+            // Keep a visible selection in view across resizes and pane
+            // switches. Preserve deliberate scrolling away from that row,
+            // even if a footer notice changes the height or the pane ID changes.
+            let viewport = (ui.id(), height);
+            if let Some((id, old_height)) = self.viewport.replace(viewport)
+                && (id, old_height) != viewport
+            {
+                scroll = scroll.vertical_scroll_offset(self.offset);
+                if let Some(row) = self.selected_surface {
+                    let top = row as f32 * ROW;
+                    self.reveal |= top < self.offset + old_height && top + ROW > self.offset;
+                }
+            }
             if std::mem::take(&mut self.reveal)
                 && let Some(row) = self.selected_surface
             {
@@ -693,6 +726,7 @@ impl Table {
             };
             ui.label(RichText::new(hint).color(muted(ui)));
         });
+        let id = self.draft_id();
         let text = self.draft.as_mut().unwrap();
         let response = if multiline {
             ScrollArea::vertical()
@@ -702,7 +736,7 @@ impl Table {
                 .show(ui, |ui| {
                     ui.add(
                         egui::TextEdit::multiline(text)
-                            .id(draft_id())
+                            .id(id)
                             .desired_rows(2)
                             .desired_width(f32::INFINITY)
                             .font(FontId::monospace(14.))
@@ -713,7 +747,7 @@ impl Table {
         } else {
             ui.add(
                 egui::TextEdit::singleline(text)
-                    .id(draft_id())
+                    .id(id)
                     .desired_width(f32::INFINITY)
                     .margin(6)
                     .font(FontId::monospace(14.))
@@ -724,7 +758,7 @@ impl Table {
             response.request_focus();
             ui.ctx().request_repaint();
         }
-        ui.ctx().accesskit_node_builder(draft_id(), |node| {
+        ui.ctx().accesskit_node_builder(id, |node| {
             node.set_label(label);
             if let Some(err) = &self.error {
                 node.set_invalid(accesskit::Invalid::True);
@@ -912,6 +946,41 @@ mod tests {
     }
 
     #[test]
+    fn each_edit_has_a_fresh_accessible_entry_and_releases_old_undo_state() {
+        let mut p = Probe::new();
+        let enter = |p: &mut Probe, label: &str| {
+            let tree = p
+                .frame(vec![key(Key::Enter)])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            let (_, node) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+            assert!(node.label().unwrap().contains(label));
+            assert_eq!(
+                p.ctx.data(|d| d.count::<egui::text_edit::TextEditState>()),
+                1
+            );
+            tree.focus
+        };
+        let radius = enter(&mut p, "Radius");
+        p.frame(vec![Event::Text("0".into()), key(Key::Enter)]);
+        assert_eq!(
+            p.frame(vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap()
+                .focus,
+            radius
+        );
+        p.frame(vec![key(Key::Escape)]);
+        p.frame(vec![key(Key::ArrowRight); 3]);
+        let aperture = enter(&mut p, "Clear semi-diameter");
+        assert_ne!(radius, aperture);
+        p.frame(vec![key(Key::Escape)]);
+        assert_ne!(aperture, enter(&mut p, "Clear semi-diameter"));
+    }
+
+    #[test]
     fn oversized_paste_preserves_the_recoverable_text() {
         let mut p = Probe::new();
         let oversized = || Event::Paste("x".repeat(meridian_project::MAX_BYTES + 1));
@@ -1065,6 +1134,47 @@ mod tests {
             assert!(focused.label().unwrap().contains("Surface 200"));
             assert!(focused.bounds().unwrap().y1 <= p.size.y as f64);
         }
+        // The workbench alternates between a side panel and central
+        // panel. Check both a new scroll area and a shorter existing one.
+        let resized = |p: &mut Probe, pane: &str, height| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(445., height))),
+                ..Default::default()
+            };
+            let _ = p.ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.push_id(pane, |ui| p.table.show(ui, &mut p.editor));
+                });
+            });
+        };
+        for (pane, height) in [("wide", 395.), ("compact", 395.), ("compact", 245.)] {
+            resized(&mut p, pane, height);
+            let cell = p.ctx.read_response(cell_id(199, 0)).unwrap();
+            assert!(cell.has_focus());
+            assert!(cell.interact_rect.expand(0.5).contains_rect(cell.rect));
+        }
+        // Deliberate scrolling away survives a height change and a pane switch.
+        p.frame(vec![]);
+        let pos = p.ctx.read_response(cell_id(199, 0)).unwrap().rect.center();
+        let before = p.table.offset;
+        p.frame(vec![
+            Event::PointerMoved(pos),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., 320.),
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+        for _ in 0..30 {
+            p.frame(vec![]);
+        }
+        let away = p.table.offset;
+        assert!(away < before - ROW);
+        p.size.y -= 34.;
+        p.frame(vec![]);
+        assert!((p.table.offset - away).abs() < 1.);
+        resized(&mut p, "compact", 245.);
+        assert!((p.table.offset - away).abs() < 1.);
         p.ctx
             .memory_mut(|m| m.request_focus(Id::new("other-input")));
         p.frame(vec![Event::Paste("7".into())]);
