@@ -88,6 +88,45 @@ difference between RMS spot radii. The singlet fails above 0.1 µm maximum
 point error or 0.05 µm RMS difference. The longer train has no agreed error
 budget and remains diagnostic.
 
+### G05 hosted Metal results
+
+The [hosted macOS job](https://github.com/david-hoffman/meridian-optics/actions/runs/49758968948/job/153314297787)
+at revision `1a689972562a3559acc9448da905ea59565a4eeb` ran the debug sweep
+with Rust 1.90.0 and wgpu 27.0.1. The probe reported `Apple Paravirtual device`,
+`IntegratedGpu` and `native_candidate=false`. This virtual run tests the
+shader path. Physical hardware and performance remain unverified. Automatic
+routing stays disabled.
+
+All **2,236,928 launches** matched CPU IDs and statuses in order after
+retry. The 2,236,916 definite device answers had zero status disagreements.
+No whole batch fell back. The final row had 12 CPU retries (0.001144% of
+that row), all in the [shader's aperture guard](src/trace.wgsl) (`rim`,
+code 12). The guard covers near-edge comparisons and possible cancellation.
+The log gives neither the surface nor the final outcomes of those 12 rays.
+The input, intersection, critical-angle and direction guards had zero retries.
+
+Launches include clipped rays. The three point-error columns use transmitted
+pairs after retry, with one-based ranks `ceil(0.50 × N)` and `ceil(0.95 × N)`
+among the N sorted displacements. ΔRMS is the absolute difference of the two
+weighted spot radii. All four error columns are in µm.
+
+| Scene | Launches | Chunks | CPU retries | p50 | p95 | Max | ΔRMS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| singlet_v1 | 256 | 1 | 0 | 0.000339376 | 0.001023363 | 0.001173606 | 0.000191789 |
+| singlet_v1 | 4,096 | 1 | 0 | 0.000356602 | 0.001284474 | 0.002172795 | 0.000201372 |
+| singlet_v1 | 65,536 | 4 | 0 | 0.000376562 | 0.001216221 | 0.002713572 | 0.000220924 |
+| singlet_v1 | 1,048,576 | 64 | 0 | 0.000374793 | 0.001189564 | 0.003120249 | 0.000202174 |
+| three_doublets_d_3deg_v1 | 256 | 1 | 0 | 0.000732136 | 0.002115311 | 0.003744790 | 0.000515692 |
+| three_doublets_d_3deg_v1 | 4,096 | 1 | 0 | 0.000719818 | 0.002188246 | 0.004396341 | 0.000601213 |
+| three_doublets_d_3deg_v1 | 65,536 | 4 | 0 | 0.000717638 | 0.002246497 | 0.005346622 | 0.000590654 |
+| three_doublets_d_3deg_v1 | 1,048,576 | 64 | 12 | 0.000718891 | 0.002233603 | 0.006850957 | 0.000582028 |
+
+All singlet rows passed the existing limits. The three-doublet values
+remain diagnostic. Check the [raw transcript](g05-metal.txt) offline with
+`python3 check_sweep.py Metal g05-metal.txt`. The checker validates printed
+results. The hosted job also required the executable to pass its checks
+before rounding.
+
 ### Software-only result
 
 Debian 13 x86-64 with Rust 1.90.0 release, wgpu 27.0.1, libvulkan1
