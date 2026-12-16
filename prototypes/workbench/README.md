@@ -97,7 +97,20 @@ to the built-in example. Save your work before discarding any edits.
 
 Use **File → Open by path** or **Save as by path** when no native file
 chooser is available. The keyboard shortcuts are Command/Control + Alt +
-O or S. On macOS use Option for Alt. Command/Control + Z undoes, Shift + Z
+O or S. On macOS use Option for Alt. Enter a full path or a path relative
+to the working directory. Spaces in a name are preserved. A typed path is
+limited to 4,096 UTF-8 bytes. A file system may enforce a smaller limit.
+The field rejects multiline paste, control characters and text direction
+overrides. If you see a warning, edit the text and check the full name.
+
+Confirm an input-method candidate first. Then press Enter again or activate
+the action button when the path is settled. An edit and Enter in the same
+frame cannot submit the new name. Escape cancels a pending composition
+first. Closing the dialog discards the text and its undo history.
+The [path checks](../../docs/path-entry.md) include recovery from an
+invalid paste and an example with Chinese characters.
+
+Command/Control + Z undoes, Shift + Z
 with the same modifier redoes. While editing a cell, undo first works on its
 draft. At narrow widths switch between **Lens** and **Plots**. Returning
 to **Lens** brings the selected cell into view and restores keyboard
@@ -144,7 +157,9 @@ clipboard, tests the workflow and prints the screenshot directory.
 The interruption test terminates only a test child after a checkpoint,
 restarts it and checks the restored draft, source and separate Save As.
 Use `python3 smoke-x11.py --recovery-only` for the interrupted grid edit.
-Use `--blank-only` to build the singlet from a plane and `--beam-only` for the diameter workflow. The optional Pinyin check
+Use `--blank-only` to build the singlet from a plane, `--paths-only` for
+typed Open and Save As, or `--beam-only` for the diameter workflow.
+The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well. See

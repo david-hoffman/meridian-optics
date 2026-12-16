@@ -2,6 +2,7 @@
 """Exercise a built workbench under a private X server and retain PNG evidence.
 
 Run cargo build --locked in prototypes/workbench, then python3 smoke-x11.py.
+Pass --paths-only to exercise typed project paths, optionally with --ime.
 Requires Linux, Xvfb, xauth, xdotool, xclip, dbus-run-session, ImageMagick
 and software OpenGL. No input goes to an existing display or clipboard.
 The interruption check kills one disposable child only after its checkpoint
@@ -159,9 +160,17 @@ class Window:
     def path(self, shortcut, file):
         self.key(shortcut)
         time.sleep(0.2)
-        self.paste(str(file))
-        self.key('Return')
+        self.submit_path(file)
         time.sleep(0.4)
+
+    def submit_path(self, path):
+        # PathEntry ignores Enter in a frame that changes the path. Wait for
+        # the field to copy back the full paste before sending Enter. A click
+        # after a dropped Enter would silently dismiss the open modal.
+        self.paste(str(path))
+        self.key('ctrl+a')
+        self.expect(str(path))
+        self.key('Return')
 
 
 def walkthrough(w):
@@ -646,35 +655,100 @@ def pinyin_session(enabled):
                     process.wait()
 
 
-def beam_pinyin(w):
-    def choose(method):
-        command('fcitx5-remote', '-s', method)
-        wait_for(lambda: command('fcitx5-remote', '-n') == method, 'No ' + method)
+def path_session(w, ime):
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Path test requires the disposable profile')
+    w.key('ctrl+alt+o')
+    for previous, shortcut, title, shot in [
+            ('Abandoned Open.json', 'ctrl+alt+s', 'Save project as', 'path-save-undo'),
+            ('Abandoned Save As.json', 'ctrl+alt+o', 'Open project', 'path-open-undo')]:
+        w.paste(previous)
+        time.sleep(1.1)  # egui records an undo checkpoint after one second of stable text.
+        w.key('Home')  # Repaint while the field is still focused.
+        w.key('Escape')
+        w.key(shortcut)
+        w.key('ctrl+z')
+        w.capture(shot)
+        w.key('Return')  # The fresh field must still be empty.
+        check(not Path(previous).exists(), 'Undo submitted a path from a cancelled dialog')
+        verify_labels(title, entry=('Project path', ''))
 
+    w.paste('Still open')
+    w.key('ctrl+a')
+    w.expect('Still open')
+    w.key('Escape')
+    w.key('ctrl+alt+s')
+    draft = 'Keep this path.json'
+    w.paste(draft)
+    w.key('ctrl+a')
+    w.paste('not permitted\nsecond line.json')
+    w.key('Return')
+    w.capture('path-rejected')
+    error = 'Use one line without control or direction override characters.'
+    verify_labels('Save project as', error, entry=('Project path', error))
+    w.key('ctrl+a')
+    w.expect(draft)
+    check(not Path(draft).exists(), 'Rejected paste submitted the previous path')
+
+    name = 'Étalon'
+    w.paste(name)
+    if ime:
+        pinyin(w, 'nihao', 'Escape')
+        verify_labels('Save project as', entry=('Project path', ''))
+        w.key('ctrl+a')
+        w.expect(name)
+        w.key('End')
+        pinyin(w, 'guangxue', '1')
+        name += '光学'
+        w.key('ctrl+a')
+        w.expect(name)
+        w.capture('path-ime')
+        w.key('End')
+    w.paste('.json')
+    destination = Path(name + '.json')
+    check(not destination.exists(), 'Path editing wrote without explicit confirmation')
+    # The X11 input method reports Disabled after Tab leaves the entry.
+    # Preserve button focus through that notification and Space's text event.
+    w.key('Tab', 'shift+space')
+    check(not destination.exists(), 'Modified Space activated the Save As button')
+    w.key('space')
+    wait_for(destination.is_file, 'Space on the focused Save As button did not save')
+    expected = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    check(json.loads(destination.read_bytes()) == expected, 'Saved the wrong lens')
+    w.capture('path-saved')
+    verify_labels(destination.name)
+    print('Project path undo, paste rejection and corrected Save As passed', flush=True)
+
+
+def choose_ime(method):
+    command('fcitx5-remote', '-s', method)
+    wait_for(lambda: command('fcitx5-remote', '-n') == method, 'No ' + method)
+
+
+def pinyin(w, keys, decision):
     def popup():
         result = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name',
                                  '^Fcitx5 Input Window$'], stdout=subprocess.PIPE, timeout=2)
         return result.returncode == 0 and result.stdout
 
+    choose_ime('pinyin')
+    w.key(*keys)
+    wait_for(popup, 'Pinyin candidate list missing')
+    w.key(decision)
+    wait_for(lambda: not popup(), 'Pinyin popup not dismissed')
+    choose_ime('keyboard-us')
+
+
+def beam_pinyin(w):
     w.key(BEAM_KEY)
-    choose('keyboard-us')
+    choose_ime('keyboard-us')
     w.key('8')
-    choose('pinyin')
-    w.key(*'nihao')
-    wait_for(popup, 'Pinyin popup missing')
-    w.key('Escape')
-    wait_for(lambda: not popup(), 'Popup not dismissed')
-    choose('keyboard-us')
+    pinyin(w, 'nihao', 'Escape')
     verify_labels('Incident beam', entry=(BEAM_ENTRY, ''))
     w.key('ctrl+a')
     w.expect('8')
     w.key('BackSpace')
-    choose('pinyin')
-    w.key(*'guangxue')
-    wait_for(popup, 'Pinyin candidate list missing')
-    w.key('1')
-    wait_for(lambda: not popup(), 'Candidate was not selected')
-    choose('keyboard-us')
+    pinyin(w, 'guangxue', '1')
     w.key('Return')
     verify_labels('Incident beam', entry=(BEAM_ENTRY, LENGTH_ERROR))
     w.key('ctrl+a')
@@ -803,9 +877,13 @@ def exercise(binary, shots, mode, ime):
             study_session(window)
     if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
-    if mode in ('all', 'beam'):
+    if mode in ('all', 'paths', 'beam'):
         with pinyin_session(ime == 'yes'):
-            beam_session(binary, shots, ime == 'yes')
+            if mode in ('all', 'paths'):
+                with session(binary, shots) as window:
+                    path_session(window, ime == 'yes')
+            if mode in ('all', 'beam'):
+                beam_session(binary, shots, ime == 'yes')
 
 
 def main():
@@ -813,6 +891,8 @@ def main():
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--paths-only', dest='mode', action='store_const', const='paths',
+                      help='Only exercise typed Open and Save As paths')
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
                       help='Only exercise the interrupted grid session')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
@@ -830,7 +910,7 @@ def main():
                 'import', 'identify']
     if args.ime:
         if args.mode in ('recovery', 'blank', 'study'):
-            parser.error('--ime requires the beam workflow')
+            parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:
         if not shutil.which(exe):

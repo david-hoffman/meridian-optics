@@ -63,7 +63,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U47 | M2 | Done | U30 | Synthesized feedback | Eight private Orca sessions verified radius errors, Escape, focus and interruptions. See docs/screen-reader.md. #85. |
 | U48 | M2 | Done | U08 | Linux CI package sources | Ubuntu 24.04 grid, workbench and GPU jobs passed with distribution sources only on PR #89. #90. |
 | U49 | M2 | Done | U42 | Linux build without the blur client | Isolated offline build passed X11, native Sway, protocol, source and notice checks. The distribution hold remains. See docs/kde-blur.md. #91. |
-| U50 | M2 | Active | U11 | Confirm file paths | Isolate undo and input methods across dialogs. Require a settled path before submission. Check paste, cancellation and retry. #97. |
+| U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -82,7 +82,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I14 | M3 | Open | I11,I12,I13,U50 | Export from the workbench | Export a matching snapshot or pair in the background. Test cancellation, retry and preservation of the editable lens. #94. |
 | I15 | M3 | Open | I11,I12,I13,I14 | Reopen an exported study | Recompute both plots and restore field and line from one portable study.json. Ignore saved results and external paths. #98. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
-| I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
+| I16 | M3 | Active | I03 | Independent ray records | Freeze expected rays separately from CLI results. Record signed differences, missing values, failures, paths and provenance. #99. |
+| I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |

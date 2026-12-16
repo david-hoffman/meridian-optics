@@ -6,6 +6,7 @@ mod dialogs;
 mod files;
 mod focus_curve;
 mod optics;
+mod path_entry;
 mod plots;
 mod prescription;
 mod restore;
