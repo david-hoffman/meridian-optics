@@ -44,6 +44,8 @@ impl From<&Draft> for DraftText {
 pub struct Recovered {
     pub design: Design,
     pub draft: Option<DraftText>,
+    /// Raw incident beam input, including an empty field. Mutually exclusive with draft.
+    pub beam_draft: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +93,7 @@ pub struct Entry {
     pub source: Option<PathBuf>,
     pub status: SourceStatus,
     pub name: String,
+    /// A grid edit or an incident beam field is pending.
     pub has_draft: bool,
     store: Store,
     path: PathBuf,
@@ -160,6 +163,12 @@ fn source_status(path: Option<&Path>, saved: Option<Stamp>) -> SourceStatus {
 // Length-delimited UTF-8 bodies avoid JSON escape expansion on a large paste.
 // The version pins the column ordinals to Radius, Gap, Medium, SemiDiameter.
 const MAGIC: &[u8] = b"MERIDIAN-RECOVERY-1\n";
+// Beam records alone use version 2. An older reader must reject the entire
+// record, even if the field is empty and the model itself is compatible.
+const BEAM_MAGIC: &[u8; MAGIC.len()] = b"MERIDIAN-RECOVERY-2\n";
+/// Maximum UTF-8 length of a single pending incident diameter.
+/// Unlike rectangular grid pastes, the field holds just one scalar.
+pub const MAX_BEAM_BYTES: usize = 4096;
 const MAX_HEADER: usize = 64 * 1024;
 const MAX_RECORD: usize = MAGIC.len() + MAX_HEADER + 1 + 2 * MAX_BYTES + 8;
 
@@ -171,6 +180,8 @@ struct Header {
     stamp: Option<Stamp>,
     model_len: usize,
     draft: Option<(usize, usize, usize)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    beam_len: Option<usize>,
 }
 
 fn validate_source(path: &Path) -> io::Result<()> {
@@ -194,18 +205,42 @@ fn checksum(data: &[u8]) -> [u8; 8] {
         .to_le_bytes()
 }
 
-fn encode(
-    design: &Design,
-    source: Option<&Path>,
-    draft: Option<&DraftText>,
-) -> io::Result<Vec<u8>> {
+enum Edit<'a> {
+    Grid(&'a DraftText),
+    Beam(&'a str),
+}
+
+fn require_incident_beam(design: &Design, bytes: usize) -> io::Result<()> {
+    if bytes > MAX_BEAM_BYTES {
+        return Err(invalid("beam field exceeds 4 KiB"));
+    }
+    let version = design.prescription().schema;
+    if version.major != 1 || version.minor != 0 {
+        return Err(invalid("beam draft requires a version 1.0 project"));
+    }
+    Ok(())
+}
+
+fn encode(design: &Design, source: Option<&Path>, edit: Option<Edit<'_>>) -> io::Result<Vec<u8>> {
     if let Some(p) = source {
         validate_source(p)?;
     }
-    if let Some(d) = draft
-        && (d.row >= design.prescription().surfaces.len() || d.text.len() > MAX_BYTES)
-    {
-        return Err(invalid("draft row or length out of bounds"));
+    let (draft, beam_len, text) = match edit {
+        Some(Edit::Grid(d)) => {
+            if d.row >= design.prescription().surfaces.len() {
+                return Err(invalid("draft row out of bounds"));
+            }
+            let column = Column::ALL.iter().position(|&c| c == d.column).unwrap();
+            (Some((d.row, column, d.text.len())), None, d.text.as_str())
+        }
+        Some(Edit::Beam(text)) => {
+            require_incident_beam(design, text.len())?;
+            (None, Some(text.len()), text)
+        }
+        None => (None, None, ""),
+    };
+    if text.len() > MAX_BYTES {
+        return Err(invalid("draft exceeds 8 MiB"));
     }
     let model = design.to_json();
     let header = Header {
@@ -218,27 +253,32 @@ fn encode(
         source: source.map(|p| p.as_os_str().as_bytes().to_vec()),
         stamp: source.and_then(|p| Stamp::source(p).ok()),
         model_len: model.len(),
-        draft: draft.map(|d| {
-            let column = Column::ALL.iter().position(|&c| c == d.column).unwrap();
-            (d.row, column, d.text.len())
-        }),
+        draft,
+        beam_len,
     };
-    let mut bytes = MAGIC.to_vec();
+    let mut bytes = if beam_len.is_some() {
+        BEAM_MAGIC
+    } else {
+        MAGIC
+    }
+    .to_vec();
     serde_json::to_writer(&mut bytes, &header)?;
     if bytes.len() > MAGIC.len() + MAX_HEADER || model.len() > MAX_BYTES {
         return Err(invalid("oversized recovery metadata or project"));
     }
     bytes.push(b'\n');
     bytes.extend_from_slice(model.as_bytes());
-    if let Some(draft) = draft {
-        bytes.extend_from_slice(draft.text.as_bytes());
-    }
+    bytes.extend_from_slice(text.as_bytes());
     bytes.extend_from_slice(&checksum(&bytes));
     Ok(bytes)
 }
 
 fn decode(bytes: &[u8], revision: u64) -> io::Result<(Header, Recovered)> {
-    if bytes.len() > MAX_RECORD || bytes.len() < MAGIC.len() + 8 || !bytes.starts_with(MAGIC) {
+    let beam = bytes.starts_with(BEAM_MAGIC);
+    if bytes.len() > MAX_RECORD
+        || bytes.len() < MAGIC.len() + 8
+        || !(beam || bytes.starts_with(MAGIC))
+    {
         return Err(invalid("unknown or invalid recovery format"));
     }
     let (record, check) = bytes.split_at(bytes.len() - 8);
@@ -253,6 +293,8 @@ fn decode(bytes: &[u8], revision: u64) -> io::Result<(Header, Recovered)> {
         .ok_or_else(|| invalid("invalid recovery header length"))?;
     let header: Header = serde_json::from_slice(&content[..end])?;
     if header.model_len > MAX_BYTES
+        || header.beam_len.is_some() != beam
+        || (beam && header.draft.is_some())
         || (header.source.is_none() && header.stamp.is_some())
         || serde_json::to_vec(&header)? != content[..end]
     {
@@ -269,24 +311,41 @@ fn decode(bytes: &[u8], revision: u64) -> io::Result<(Header, Recovered)> {
     if design.to_json().as_bytes() != model {
         return Err(invalid("noncanonical recovery project"));
     }
-    let draft = match header.draft {
-        Some((row, col, len))
-            if row < design.prescription().surfaces.len()
-                && len == text.len()
-                && len <= MAX_BYTES =>
+    if text.len() > MAX_BYTES {
+        return Err(invalid("draft exceeds 8 MiB"));
+    }
+    let text = std::str::from_utf8(text).map_err(Error::other)?;
+    let (draft, beam_draft) = match (header.draft, header.beam_len) {
+        (Some((row, col, len)), None)
+            if row < design.prescription().surfaces.len() && len == text.len() =>
         {
-            Some(DraftText {
-                row,
-                column: *Column::ALL
-                    .get(col)
-                    .ok_or_else(|| invalid("invalid draft column"))?,
-                text: std::str::from_utf8(text).map_err(Error::other)?.to_owned(),
-            })
+            let column = *Column::ALL
+                .get(col)
+                .ok_or_else(|| invalid("invalid draft column"))?;
+            (
+                Some(DraftText {
+                    row,
+                    column,
+                    text: text.to_owned(),
+                }),
+                None,
+            )
         }
-        None if text.is_empty() => None,
+        (None, Some(len)) if len == text.len() => {
+            require_incident_beam(&design, text.len())?;
+            (None, Some(text.to_owned()))
+        }
+        (None, None) if text.is_empty() => (None, None),
         _ => return Err(invalid("invalid draft position or length")),
     };
-    Ok((header, Recovered { design, draft }))
+    Ok((
+        header,
+        Recovered {
+            design,
+            draft,
+            beam_draft,
+        },
+    ))
 }
 
 // Check the path again after opening or locking. A name may have been replaced.
@@ -437,7 +496,7 @@ impl Store {
                 .chars()
                 .take(256)
                 .collect(),
-            has_draft: recovered.draft.is_some(),
+            has_draft: recovered.draft.is_some() || recovered.beam_draft.is_some(),
             store: self.clone(),
             path: path.to_owned(),
             stamp,
@@ -488,7 +547,18 @@ impl Journal {
         source: Option<&Path>,
         draft: Option<&DraftText>,
     ) -> io::Result<()> {
-        self.publish(&encode(design, source, draft)?, |_| Ok(()))
+        self.publish(&encode(design, source, draft.map(Edit::Grid))?, |_| Ok(()))
+    }
+
+    /// Checkpoint one possibly invalid incident beam edit separately from the
+    /// last valid version 1.0 design. Never submit a numeric value on restore.
+    pub fn checkpoint_beam(
+        &mut self,
+        design: &Design,
+        source: Option<&Path>,
+        text: &str,
+    ) -> io::Result<()> {
+        self.publish(&encode(design, source, Some(Edit::Beam(text)))?, |_| Ok(()))
     }
 
     fn publish(
@@ -759,16 +829,16 @@ mod tests {
         };
         for col in Column::ALL {
             draft.column = col;
-            let bytes = encode(&a, None, Some(&draft)).unwrap();
+            let bytes = encode(&a, None, Some(Edit::Grid(&draft))).unwrap();
             assert_eq!(decode(&bytes, 1).unwrap().1.draft.as_ref(), Some(&draft));
         }
         draft.row = usize::MAX;
-        assert!(encode(&a, None, Some(&draft)).is_err());
+        assert!(encode(&a, None, Some(Edit::Grid(&draft))).is_err());
         draft.row = 0;
         draft.text = "\0".repeat(MAX_BYTES);
-        assert!(encode(&a, None, Some(&draft)).is_ok());
+        assert!(encode(&a, None, Some(Edit::Grid(&draft))).is_ok());
         draft.text.push('\n');
-        assert!(encode(&a, None, Some(&draft)).is_err());
+        assert!(encode(&a, None, Some(Edit::Grid(&draft))).is_err());
         assert!(encode(&a, Some(Path::new("relative")), None).is_err());
         let mut bytes = encode(&a, None, None).unwrap();
         bytes[0] ^= 1;
@@ -884,5 +954,109 @@ mod tests {
         });
         drop(journal);
         assert_eq!(f.entry().restore(1).unwrap().design.to_json(), a.to_json());
+    }
+
+    #[test]
+    fn beam_journal_restores_only_the_verbatim_incident_field() {
+        let f = Fixture::new();
+        let design = Design::load(MODEL, 4).unwrap();
+        let source = f.0.root.join("original.json");
+        fs::write(&source, MODEL).unwrap();
+        for text in ["", "  −0 µm\t光学\r\n\0", "25 mm"] {
+            let mut journal = f.0.journal();
+            journal
+                .checkpoint_beam(&design, Some(&source), text)
+                .unwrap();
+            assert_eq!(f.0.scan().unwrap().active, 1);
+            drop(journal);
+            let entry = f.entry();
+            assert!(entry.has_draft);
+            assert_eq!(entry.status, SourceStatus::Unchanged);
+            let restored = entry.restore(42).unwrap();
+            assert_eq!(restored.design.revision(), 42);
+            assert_eq!(restored.design.to_json(), design.to_json());
+            assert!(restored.draft.is_none());
+            assert_eq!(restored.beam_draft.as_deref(), Some(text));
+            entry.discard().unwrap();
+        }
+        assert_eq!(fs::read_to_string(source).unwrap(), MODEL);
+    }
+
+    #[test]
+    fn beam_and_grid_replacements_keep_their_own_format() {
+        let f = Fixture::new();
+        let d = Design::load(MODEL, 0).unwrap();
+        let mut journal = f.0.journal();
+        let grid = DraftText {
+            row: 1,
+            column: Column::Gap,
+            text: "bad".into(),
+        };
+        for draft in [Some(&grid), None] {
+            journal.checkpoint_beam(&d, None, "").unwrap();
+            let previous = fs::read(&journal.path).unwrap();
+            assert!(!previous.starts_with(MAGIC));
+            let multi = Design::load(MULTI, 2).unwrap();
+            assert!(journal.checkpoint_beam(&multi, None, "8").is_err());
+            assert!(
+                journal
+                    .checkpoint_beam(&d, None, &"x".repeat(MAX_BEAM_BYTES + 1))
+                    .is_err()
+            );
+            assert!(
+                journal
+                    .checkpoint_beam(&d, None, &"x".repeat(MAX_BYTES + 1))
+                    .is_err()
+            );
+            assert_eq!(fs::read(&journal.path).unwrap(), previous);
+            journal.checkpoint(&d, None, draft).unwrap();
+            let bytes = fs::read(&journal.path).unwrap();
+            let (header, old) = decode(&bytes, 5).unwrap();
+            assert_eq!(old.draft.as_ref(), draft);
+            assert!(old.beam_draft.is_none());
+            let field = if draft.is_some() { "[1,1,3]" } else { "null" };
+            let body = if draft.is_some() { "bad" } else { "" };
+            let expected = format!(
+                "MERIDIAN-RECOVERY-1\n{{\"timestamp_ms\":{},\"source\":null,\"stamp\":null,\"model_len\":{},\"draft\":{field}}}\n{}{body}",
+                header.timestamp_ms,
+                d.to_json().len(),
+                d.to_json()
+            );
+            assert_eq!(&bytes[..bytes.len() - 8], expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn checksummed_beam_records_reject_inconsistent_metadata_and_payloads() {
+        let d = Design::load(MODEL, 0).unwrap();
+        let multi = Design::load(MULTI, 1).unwrap();
+        let record = |version, model: &Design, fields, text: &[u8]| {
+            let mut bytes = format!(
+                "MERIDIAN-RECOVERY-{version}\n{{\"timestamp_ms\":1,\"source\":null,\"stamp\":null,\"model_len\":{},{fields}}}\n{}",
+                model.to_json().len(), model.to_json()
+            ).into_bytes();
+            bytes.extend_from_slice(text);
+            bytes.extend_from_slice(&checksum(&bytes));
+            decode(&bytes, 2)
+        };
+        let beam = r#""draft":null,"beam_len":1"#;
+        assert_eq!(
+            record(2, &d, beam, b"X").unwrap().1.beam_draft.as_deref(),
+            Some("X")
+        );
+        assert!(record(1, &d, beam, b"X").is_err());
+        assert!(record(3, &d, beam, b"X").is_err());
+        assert!(record(2, &multi, beam, b"X").is_err());
+        assert!(record(2, &d, beam, b"").is_err());
+        assert!(record(2, &d, beam, b"XX").is_err());
+        assert!(record(2, &d, beam, &[0xff]).is_err());
+        assert!(record(2, &d, r#""draft":null"#, b"").is_err());
+        assert!(record(2, &d, r#""draft":[0,0,1],"beam_len":1"#, b"X").is_err());
+        let mut text = vec![0; MAX_BEAM_BYTES];
+        let fields = format!(r#""draft":null,"beam_len":{MAX_BEAM_BYTES}"#);
+        assert!(record(2, &d, &fields, &text).is_ok());
+        text.push(0);
+        let fields = format!(r#""draft":null,"beam_len":{}"#, text.len());
+        assert!(record(2, &d, &fields, &text).is_err());
     }
 }

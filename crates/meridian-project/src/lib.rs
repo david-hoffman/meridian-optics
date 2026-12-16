@@ -162,6 +162,18 @@ fn spectrum(p: &Prescription) -> Result<Vec<Wavelength>, DesignError> {
     Ok(wavelengths)
 }
 
+// Validate the radius in SI. Even a positive diameter can halve to zero.
+fn checked_beam_diameter(diameter: f64, scale: f64) -> Result<f64, DesignError> {
+    let beam_diameter_m = diameter * scale;
+    if !positive(beam_diameter_m * 0.5) {
+        return Err(invalid(
+            "object.beam_diameter",
+            "expected a positive finite beam radius",
+        ));
+    }
+    Ok(beam_diameter_m)
+}
+
 /// An immutable snapshot. Revision is assigned by the caller within one document.
 #[derive(Clone, Debug)]
 pub struct Design {
@@ -206,14 +218,8 @@ impl Design {
         let wavelengths = spectrum(&p)?;
         spectrum::validate(&p, &wavelengths)?;
         let scale = p.units.length.metres();
-        let beam_diameter_m = p.object.beam_diameter * scale;
+        let beam_diameter_m = checked_beam_diameter(p.object.beam_diameter, scale)?;
         let launch_z_m = p.object.launch_z * scale;
-        if !positive(beam_diameter_m * 0.5) {
-            return Err(invalid(
-                "object.beam_diameter",
-                "expected a positive finite beam radius",
-            ));
-        }
         if !positive(-launch_z_m) {
             return Err(invalid(
                 "object.launch_z",

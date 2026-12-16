@@ -7,7 +7,9 @@ and software OpenGL. No input goes to an existing display or clipboard.
 The interruption check kills one disposable child only after its checkpoint
 has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
-to also validate screen-reader output (requires gdbus and at-spi2-core).
+to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
+Pass --beam-only to isolate the beam workflow. Optional --ime also uses
+Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
 import argparse
 from contextlib import contextmanager, suppress
@@ -53,18 +55,25 @@ def read_labels():
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
 
+    focused = []
+
     def labels(node):
         yield node.get_name()
+        if (node.get_role() == Atspi.Role.ENTRY
+                and node.get_state_set().contains(Atspi.StateType.FOCUSED)):
+            focused.append([node.get_name(), node.get_description()])
         for i in range(node.get_child_count()):
             yield from labels(node.get_child_at_index(i))
 
     Atspi.init()
-    print(json.dumps(list(labels(Atspi.get_desktop(0)))))
+    print(json.dumps([list(labels(Atspi.get_desktop(0))), focused]))
 
 
-def verify_labels(*expected):
+def verify_labels(*expected, entry=None):
     if AT_SPI_PYTHON:
-        labels = json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
+        labels, focused = json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
+        if entry:
+            check(list(entry) in focused, f'Expected focused entry {entry!r}, saw {focused!r}')
         missing = set(expected).difference(labels)
         check(not missing, f'AT-SPI missing {missing!r}. Read {labels!r}')
         print('AT-SPI verified ' + ', '.join(expected), flush=True)
@@ -356,7 +365,200 @@ def session(binary, shots):
                 app.wait()
 
 
-def exercise(binary, shots, mode):
+BEAM_KEY = 'ctrl+shift+b'
+BEAM_ENTRY = 'Beam diameter (mm)'
+LENGTH_ERROR = 'expected a finite length in m, mm or µm'
+
+
+def beam_status(diameter, revision):
+    # Independent singlet reference. Sample each ring at radial height
+    # diameter/2 * sqrt((i + 0.5)/128) with the original detector gap.
+    rays, rms = {10: (2048, '39.263'), 8: (2048, '19.939'), 25: (1312, '338.045')}[diameter]
+    verify_labels(f'Beam {diameter:.3f} mm…', f'Revision {revision}',
+                  f'{rays} / 2048 rays', f'RMS {rms} µm')
+
+
+def beam_session(binary, shots, ime):
+    data = Path(os.environ['XDG_DATA_HOME'])
+    check(data == Path.cwd() / 'XDG_DATA_HOME' and Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Beam recovery test requires the disposable profile')
+    journal = data / 'meridian-optics/recovery-v1'
+    source = Path.cwd() / 'eight mm.json'
+    overfill = Path.cwd() / 'overfill.json'
+    copy = Path.cwd() / 'recovered beam.json'
+    raw = '−6.8e+ µm'
+
+    def checkpoint(original, skip=None):
+        for path in journal.glob('meridian-*.draft'):
+            if path == skip:
+                continue
+            with suppress(FileNotFoundError):
+                magic, meta, body = path.read_bytes().split(b'\n', 2)
+                header = json.loads(meta)
+                if magic != b'MERIDIAN-RECOVERY-2' or body[header['model_len']:-8] != raw.encode():
+                    continue
+                expected = list(os.fsencode(original)) if original else None
+                check(header['source'] == expected, 'Wrong source in beam checkpoint')
+                check(header['draft'] is None and header['beam_len'] == len(raw.encode()),
+                      'Beam draft metadata changed')
+                check(json.loads(body[:header['model_len']]) == model, 'Invalid beam changed model')
+                check(not ((path.stat().st_mode | journal.stat().st_mode) & 0o077),
+                      'Recovery data must be private')
+                return path
+
+    def save(w, path):
+        w.path('ctrl+alt+s', path)
+        wait_for(path.is_file, f'Could not save {path.name}')
+        return json.loads(path.read_bytes())
+
+    with session(binary, shots) as w:
+        w.key(BEAM_KEY)
+        w.expect('10')  # Automatically selected on entry
+        w.paste('0')
+        w.key('Return')
+        verify_labels('Incident beam', entry=(BEAM_ENTRY, 'beam diameter must be positive'))
+        w.capture('beam-invalid')
+        w.click(510, 491)  # Disabled Apply diameter
+        w.click(640, 430)
+        w.key('ctrl+a')
+        w.expect('0')
+        w.key('Escape')
+        beam_status(10, 1)
+        w.key(BEAM_KEY)
+        w.paste('0.008 m')
+        w.key('Return')
+        w.capture('beam-eight')
+        beam_status(8, 2)
+        w.click(1190, 69)  # Beam…
+        w.expect('8')
+        w.paste('25 mm')
+        w.click(510, 491)  # Apply diameter
+        w.capture('beam-overfill')
+        beam_status(25, 3)
+        w.key('ctrl+z')
+        beam_status(8, 4)
+        w.key('ctrl+shift+z')
+        beam_status(25, 5)
+        w.key('ctrl+z')
+        beam_status(8, 6)
+        if ime:
+            beam_pinyin(w)
+        model = save(w, source)
+        original, initial = source.read_bytes(), source.stat()
+        check(model['object']['beam_diameter'] == 8, 'Incorrect beam conversion from metres')
+        check([s['semi_diameter'] for s in model['surfaces']] == [10, 10], 'Apertures changed')
+        check(model['surfaces'][1]['gap'] == float(INITIAL), 'Detector moved')
+        w.key(BEAM_KEY)
+        w.paste('25000 µm')
+        w.key('Return')
+        model['object']['beam_diameter'] = 25
+        check(save(w, overfill) == model, 'Overfill changed more than the beam')
+        w.path('ctrl+alt+o', source)
+        beam_status(8, 1)
+        w.key(BEAM_KEY)
+        w.expect('8')
+        w.paste('25')
+        w.key('Return')
+        beam_status(25, 2)
+        w.key(BEAM_KEY)
+        w.paste(raw)
+        w.key('Return')
+        verify_labels('Incident beam', entry=(BEAM_ENTRY, LENGTH_ERROR))
+        crashed = wait_for(lambda: checkpoint(source), 'No pending beam checkpoint')
+        w.capture('beam-before-interruption')
+        w.process.kill()
+        check(w.process.wait(timeout=6) == -signal.SIGKILL, 'Unexpected child exit')
+
+    interrupted = crashed.read_bytes()
+    with session(binary, shots) as w:
+        w.click(415, 455)  # Open a copy
+        restored = wait_for(lambda: checkpoint(None, crashed), 'No restored beam draft')
+        w.capture('beam-restored')
+        verify_labels('Incident beam', entry=(BEAM_ENTRY, LENGTH_ERROR))
+        w.key('ctrl+a')
+        w.expect(raw)
+        w.key('Return', 'ctrl+a')
+        w.expect(raw)
+        w.key('Escape')
+        check(save(w, copy) == model, 'Recovered copy lost the valid overfilled beam')
+        wait_for(lambda: not restored.exists(), 'Saving left the restored draft behind')
+    final = source.stat()
+    check(source.read_bytes() == original and os.path.samestat(initial, final)
+          and initial.st_mtime_ns == final.st_mtime_ns, 'Recovery changed the source')
+    check(crashed.read_bytes() == interrupted, 'Restore changed the interrupted checkpoint')
+    print('Beam edits, overfill, history, saved model and interrupted draft passed', flush=True)
+
+
+@contextmanager
+def pinyin_session(enabled):
+    if not enabled:
+        yield
+        return
+    os.environ['XMODIFIERS'] = '@im=fcitx'
+    folder = Path(os.environ['XDG_CONFIG_HOME']) / 'fcitx5'
+    folder.mkdir(mode=0o700)
+    (folder / 'profile').write_text(
+        '[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyin\n\n'
+        '[Groups/0/Items/0]\nName=keyboard-us\nLayout=\n\n'
+        '[Groups/0/Items/1]\nName=pinyin\nLayout=\n\n[GroupOrder]\n0=Default\n')
+    with open('fcitx.log', 'w') as log:
+        process = subprocess.Popen(['fcitx5', '-D', '--ui', 'classicui', '--disable', 'all',
+                                    '--enable', 'keyboard,pinyin,xcb,xim,classicui,punctuation,dbus,dbusfrontend'],
+                                   stdout=log, stderr=log)
+        try:
+            command('gdbus', 'wait', '--session', 'org.fcitx.Fcitx5', '--timeout', '8', timeout=10)
+            wait_for(lambda: '@server=fcitx' in command('xprop', '-root', 'XIM_SERVERS'), 'No XIM')
+            yield
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                with suppress(subprocess.TimeoutExpired):
+                    process.wait(timeout=4)
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+
+
+def beam_pinyin(w):
+    def choose(method):
+        command('fcitx5-remote', '-s', method)
+        wait_for(lambda: command('fcitx5-remote', '-n') == method, 'No ' + method)
+
+    def popup():
+        result = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name',
+                                 '^Fcitx5 Input Window$'], stdout=subprocess.PIPE, timeout=2)
+        return result.returncode == 0 and result.stdout
+
+    w.key(BEAM_KEY)
+    choose('keyboard-us')
+    w.key('8')
+    choose('pinyin')
+    w.key(*'nihao')
+    wait_for(popup, 'Pinyin popup missing')
+    w.key('Escape')
+    wait_for(lambda: not popup(), 'Popup not dismissed')
+    choose('keyboard-us')
+    verify_labels('Incident beam', entry=(BEAM_ENTRY, ''))
+    w.key('ctrl+a')
+    w.expect('8')
+    w.key('BackSpace')
+    choose('pinyin')
+    w.key(*'guangxue')
+    wait_for(popup, 'Pinyin candidate list missing')
+    w.key('1')
+    wait_for(lambda: not popup(), 'Candidate was not selected')
+    choose('keyboard-us')
+    w.key('Return')
+    verify_labels('Incident beam', entry=(BEAM_ENTRY, LENGTH_ERROR))
+    w.key('ctrl+a')
+    w.expect('光学')
+    w.capture('beam-ime-invalid')
+    w.key('Escape')
+    beam_status(8, 6)
+    print('XIM cancellation and committed Unicode input survived exactly', flush=True)
+
+
+def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
         command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
@@ -365,21 +567,34 @@ def exercise(binary, shots, mode):
     if mode == 'all':
         with session(binary, shots) as window:
             walkthrough(window)
-    interrupted_session(binary, shots)
+    if mode != 'beam':
+        interrupted_session(binary, shots)
+    if mode != 'recovery':
+        with pinyin_session(ime == 'yes'):
+            beam_session(binary, shots, ime == 'yes')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
-    parser.add_argument('--recovery-only', action='store_true',
-                        help='Only exercise the interrupted-session workflow')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
+                      help='Only exercise the interrupted grid session')
+    mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
+                      help='Only exercise beam editing and beam draft recovery')
+    parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error(f'Build the workbench first. Missing executable {binary}')
-    for exe in ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
-                'import', 'identify']:
+    required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
+                'import', 'identify']
+    if args.ime:
+        if args.mode == 'recovery':
+            parser.error('--ime requires the beam workflow')
+        required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
+    for exe in required:
         if not shutil.which(exe):
             parser.error(f'Install {exe} before running the X11 test')
     shots = tempfile.mkdtemp(prefix='meridian-workbench-x11-')
@@ -387,7 +602,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='meridian-test-') as temporary:
         env = os.environ.copy()
         for key in ['DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'XAUTHORITY',
-                    'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS']:
+                    'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS', 'XMODIFIERS']:
             env.pop(key, None)
         for key in ['HOME', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME',
                     'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'TMPDIR']:
@@ -395,11 +610,11 @@ def main():
             folder.mkdir(mode=0o700)
             env[key] = str(folder)
         env.update(GSETTINGS_BACKEND='memory', LIBGL_ALWAYS_SOFTWARE='1',
-                   WINIT_X11_SCALE_FACTOR='1', XDG_SESSION_TYPE='x11')
+                   WINIT_X11_SCALE_FACTOR='1', XDG_SESSION_TYPE='x11', LC_ALL='C.UTF-8')
         child = subprocess.run([
             'xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp',
             'dbus-run-session', '--', sys.executable, '-c', WORKER,
-            SCRIPT, 'exercise', binary, shots, 'recovery' if args.recovery_only else 'all',
+            SCRIPT, 'exercise', binary, shots, args.mode or 'all', 'yes' if args.ime else 'no',
         ], cwd=temporary, env=env)
         if child.returncode:
             raise SystemExit(child.returncode)

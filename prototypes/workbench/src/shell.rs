@@ -9,6 +9,25 @@ const MINT: Color = Color::from_rgb(101, 232, 209);
 const TEAL: Color = Color::from_rgb(8, 119, 109);
 const INK: Color = Color::from_rgb(23, 46, 67);
 
+fn beam_label(metres: f64) -> String {
+    let mm = metres * 1e3;
+    if !mm.is_finite() {
+        format!("Beam {metres:.3e} m…")
+    } else if (0.001..10000.).contains(&mm) {
+        format!("Beam {mm:.3} mm…")
+    } else {
+        format!("Beam {mm:.3e} mm…")
+    }
+}
+
+#[test]
+fn beam_labels_stay_compact_and_never_round_positive_widths_to_zero() {
+    assert_eq!(beam_label(0.01), "Beam 10.000 mm…");
+    assert_eq!(beam_label(2.5e-7), "Beam 2.500e-4 mm…");
+    assert_eq!(beam_label(1e40), "Beam 1.000e43 mm…");
+    assert_eq!(beam_label(f64::MAX), "Beam 1.798e308 m…");
+}
+
 fn card(ui: &Ui) -> egui::Frame {
     egui::Frame::new()
         .fill(ui.visuals().panel_fill)
@@ -132,7 +151,9 @@ impl Bench {
         } else if hit(cmd, Key::S) {
             self.save(ctx, false, false);
         } else if !self.table.editing() && !self.editor.has_draft() {
-            if hit(shift, Key::Z) || hit(cmd, Key::Y) {
+            if hit(shift, Key::B) {
+                self.begin_beam(ctx);
+            } else if hit(shift, Key::Z) || hit(cmd, Key::Y) {
                 self.history(true);
             } else if hit(cmd, Key::Z) {
                 self.history(false);
@@ -306,18 +327,35 @@ impl Bench {
                             ui.separator();
                             ui.selectable_value(&mut self.show_plots, false, "Lens");
                             ui.selectable_value(&mut self.show_plots, true, "Plots");
-                        } else {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let d = self.editor.design();
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let d = self.editor.design();
+                            let name = if narrow {
+                                "Beam…".to_owned()
+                            } else {
+                                beam_label(d.beam_diameter_m())
+                            };
+                            let edit = ui
+                                .add_enabled(
+                                    !self.editor.has_draft() && !self.table.editing(),
+                                    Button::new(name),
+                                )
+                                .on_hover_text(
+                                    "Edit incident beam diameter (Command/Control + Shift + B)",
+                                )
+                                .clicked();
+                            if !narrow {
                                 ui.label(format!(
-                                    "{} rays    ·    {:.3} nm    ·    {:.3} mm beam",
+                                    "{} rays    ·    {:.3} nm",
                                     d.prescription().analysis.rings
                                         * d.prescription().analysis.azimuths,
-                                    d.wavelengths()[0].value * 1e9,
-                                    d.beam_diameter_m() * 1e3
+                                    d.wavelengths()[0].value * 1e9
                                 ));
-                            });
-                        }
+                            }
+                            if edit {
+                                self.begin_beam(ctx);
+                            }
+                        });
                     });
                 });
             });
@@ -381,7 +419,7 @@ impl Bench {
                 ("Restoring a copy…", true)
             } else if self.files.busy() {
                 ("File operation…", true)
-            } else if self.table.editing() {
+            } else if self.table.editing() || self.beam.is_some() {
                 ("Draft  ·  last valid plots", true)
             } else if self.cancelled {
                 ("Cancelled  ·  previous plots", true)

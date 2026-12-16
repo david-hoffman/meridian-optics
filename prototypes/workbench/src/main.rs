@@ -1,6 +1,7 @@
 //! U01–U04. Provisional native workbench for a validated on-axis prescription.
 #![forbid(unsafe_code)]
 
+mod beam;
 mod dialogs;
 mod files;
 mod focus_curve;
@@ -46,6 +47,7 @@ enum Action {
 struct Bench {
     editor: Editor,
     table: Table,
+    beam: Option<beam::Beam>,
     plots: Plots,
     worker: SpotWorker<Display>,
     display: Option<Display>,
@@ -93,6 +95,7 @@ impl Bench {
         let mut bench = Self {
             editor: Editor::new(design.clone()),
             table: Table::default(),
+            beam: None,
             plots: Plots::default(),
             worker,
             display: None,
@@ -134,6 +137,7 @@ impl Bench {
         self.editor = Editor::new(design);
         self.preview = None;
         self.table = Table::default();
+        self.beam = None;
         self.table.selected_surface = Some(0);
         self.plots = Plots::default();
         self.display = None;
@@ -147,7 +151,9 @@ impl Bench {
         self.saved.clear();
         self.recovered = true;
         self.show_plots = false;
-        if let Some(draft) = item.draft {
+        if let Some(text) = item.beam_draft {
+            self.beam = Some(beam::Beam::new(ctx, &self.editor, text));
+        } else if let Some(draft) = item.draft {
             self.table.restore_draft(ctx, &mut self.editor, draft);
         }
         self.message("Recovered a copy. Use Save As to keep it.", false);
@@ -157,10 +163,12 @@ impl Bench {
         self.editor.design().to_json() != self.saved
             || self.editor.has_draft()
             || self.table.editing()
+            || self.beam.is_some()
     }
 
     fn blocked(&self) -> bool {
         self.files.busy()
+            || self.beam.is_some()
             || self.dialogs.pending()
             || self.confirm.is_some()
             || self
@@ -330,7 +338,7 @@ impl Bench {
         (
             self.requested,
             self.worker.is_busy(),
-            self.table.editing(),
+            self.table.editing() || self.beam.is_some(),
             self.cancelled,
             self.failed.is_some(),
         )
@@ -360,6 +368,7 @@ impl Bench {
         if let Some(r) = &mut self.recovery {
             r.collect_background(
                 self.confirm.is_none()
+                    && self.beam.is_none()
                     && !self.files.busy()
                     && !self.dialogs.pending()
                     && self.preview.is_none(),
@@ -397,6 +406,7 @@ impl Bench {
         let previewing = self.preview.is_some();
         self.shortcuts(ctx);
         self.panels(ctx);
+        self.show_beam(ctx);
         if !held {
             // A resize or a modal can remove the active slider before egui
             // sends its release. Never leave a hidden draft blocking the editor.
@@ -423,14 +433,19 @@ impl Bench {
         }
         if let Some(r) = &mut self.recovery {
             let dirty = self.editor.design().to_json() != self.saved
-                || (self.preview.is_none() && self.editor.has_draft());
+                || (self.preview.is_none() && self.editor.has_draft())
+                || self.beam.is_some();
             r.observe(
                 ctx,
                 &self.editor,
                 self.files.path(),
                 dirty,
                 self.preview.is_some(),
+                self.beam.as_ref().map(|b| b.text.as_str()),
             );
+        }
+        if self.beam.is_some() {
+            return;
         }
         // Never put a second modal into the same focus pass. The closing
         // discard prompt would consume the path field's focus request.
@@ -686,6 +701,7 @@ mod tests {
                 &ctx,
                 Recovered {
                     design: model.clone(),
+                    beam_draft: None,
                     draft: Some(draft.clone()),
                 },
             );
@@ -730,6 +746,7 @@ mod tests {
             &ctx,
             Recovered {
                 design: example,
+                beam_draft: None,
                 draft: None,
             },
         );
