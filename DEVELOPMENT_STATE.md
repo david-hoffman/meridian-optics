@@ -9,17 +9,15 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #92](https://github.com/david-hoffman/meridian-optics/pull/92),
-  `69fcbbf`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #95](https://github.com/david-hoffman/meridian-optics/pull/95),
+  `077e777`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U49 (#91) will test an isolated Linux build without the unused KDE
-  blur client. Follow [the protocol audit](docs/kde-blur.md) and keep
-  the current release hold in place.
-* U47 (#85) on `development/orca-playback` verifies synthesized
-  [Orca playback](docs/screen-reader.md#u47--orca-speech-through-a-private-virtual-output)
-  in a private Linux audio session. Keep the captured sound and logs local.
+* U49 (#91) on `development/linux-protocol-audit` adds a verified
+  [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
+  without the unused KDE blur client. Check its live PR status. The
+  original dependency graph and all three distribution holds remain.
 * I11 (#87) will pin a study and link both plots at a common scale.
   For I12 (#88) check compatibility with exact weight ratios and
   the canonical saved decimals across units. Formatting binary64 with
@@ -563,7 +561,26 @@ scientific output.
    one AT-SPI cache warning. No microphone, speakers, existing desktop or
    external audio service was used. Pronunciation, intelligibility and
    VoiceOver remain unverified under U23. The optional GPL test programs
-   are outside the application dependency graph.
+   are outside the application dependency graph. [PR #95](https://github.com/david-hoffman/meridian-optics/pull/95)
+   merged after independent review and all six checks passed.
+
+30. U49 prepared a separate source root, verified the modified winit
+   files, notices and dependency graph, then compiled offline against
+   a fresh release target. The stock and isolated Linux builds shared
+   application revision `2a95db4`. Only the former bound the advertised
+   KDE blur manager. Native Sway without XWayland gave seven byte-identical
+   PNG pairs and 534 matching accessibility records on each of two runs.
+   The isolated build passed 99 ordinary release tests and 36 X11
+   captures. A second clean build at `077e777` passed all 103 ordinary
+   workbench tests in release mode and the same notice and executable
+   checks. Six preparation tests and five audit tests include
+   modified source, missing notices and unexpected build origins.
+   Separate artifact probes rejected stock, stripped, wrong-architecture,
+   missing-marker and forbidden symbol or byte controls. The stock
+   notice check passed and the release check failed as intended.
+   These checks assume trusted tools and sources. They do not qualify
+   shipping a modified dependency or settle redistribution obligations.
+   See [the recipe and build hashes](docs/kde-blur.md).
 
 ## Resume from a fresh checkout
 

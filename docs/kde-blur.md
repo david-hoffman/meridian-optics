@@ -6,6 +6,115 @@ manager when the compositor advertised it. A separate experiment removed
 this integration while retaining native Wayland and the accessibility
 adapter. The [binary release review](workbench-licenses.md) remains open.
 
+## U49 · Reproduce the private Linux build
+
+The [preparation tool](../prototypes/workbench/prepare_linux.py) creates
+a second, private source tree without the KDE blur client. The normal
+workbench still uses the original winit. The experiment removes one
+dependency and leaves both native display backends enabled.
+
+On Linux x86-64 use Python 3.11 or newer, GNU binutils and the pinned
+Rust toolchain. Begin at the repository root. Use a trusted checkout,
+toolchain, Cargo configuration and package cache. The first fetch needs
+network access. Use a private scratch parent outside the repository and
+Cargo home. Keep all output under the prepared workbench's own target
+directory for the [artifact check](../prototypes/workbench/audit_linux.py).
+
+```bash
+set -eu
+cargo fetch --locked --manifest-path prototypes/workbench/Cargo.toml \
+    --target x86_64-unknown-linux-gnu
+python3 -B prototypes/workbench/test_prepare_linux.py -v
+python3 -B prototypes/workbench/test_audit_linux.py -v
+scratch=$(mktemp -d)
+root="$scratch/source"
+python3 -B prototypes/workbench/prepare_linux.py "$root"
+(
+    cd "$root/prototypes/workbench"
+    export CARGO_TARGET_DIR="$PWD/target"
+    cargo build --release --locked --offline
+    cargo test --release --locked --offline
+)
+app="$root/prototypes/workbench/target/release/meridian-workbench"
+python3 -B prototypes/workbench/audit_linux.py "$root" "$app"
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B prototypes/workbench/smoke-x11.py --binary "$app"
+```
+
+The last command requires the [X11 walkthrough dependencies](../prototypes/workbench/README.md).
+CI exercises the preparation and audit tests. Repeat the full diagnostic
+build separately after a dependency change.
+
+### Source and notices
+
+The tool checks the manifest, lockfile, project license, Rust toolchain
+specification, both patched packages and Linux dependency graph. It
+reads the original winit 0.30.13 archive after verifying its SHA-256,
+applies fixed line ranges to five files and writes a new source copy.
+It does not modify the Cargo registry. The copy omits the blur client,
+upstream development lockfile, example PNGs and documentation SVGs.
+The Wayland blur setter keeps its public signature and has no effect.
+The image examples in the private copy are unusable.
+
+Seven archive members matched Git blobs at [winit e9809ef](https://github.com/rust-windowing/winit/tree/e9809ef54b18499bb4f2cac945719ecc2a61061b).
+These were the original manifest, the four affected Wayland sources,
+LICENSE and the keyboard source. Cargo generated the packaged manifest.
+Each modified file carries a change header. The private winit directory
+includes `MERIDIAN-CHANGES.txt`, Apache-2.0 terms and the W3C keyboard
+credits. The diagnostic still reads the pinned Plasma archive to verify
+the LGPL text for the separate server-decoration protocol in
+`wayland-protocols-misc`.
+
+The verified graph had 224 active packages including three Meridian
+crates, 219 registry packages and two path overrides. The only removed
+package was Plasma. Its winit feature disappeared too. The prepared
+notice inventory digest was
+`ba1724d165fbd51f82dbe8c65458ee402beef6132bb855b5ab51ca945df64b9f`.
+The normal notices and all three distribution holds remain unchanged.
+No separate distribution notice file is produced.
+
+### Executable and display checks
+
+A clean offline release build from `2a95db4` on Debian 13 passed
+99 ordinary workbench tests and 36 X11 frames. Two optional timing
+and font probes were skipped. The original and modified builds used
+identical application sources, glass records and examples.
+
+| Check | Original | Private U49 |
+| --- | --- | --- |
+| Executable SHA-256 | `a3d8cbd73cced28b921ca214fb5f525d01fed287b52014fb80b809f2091d15b3` | `5d5c64af1229b923766ea2e6ac7b307cad2c09afa61a7eefef24bb72b38d42a6` |
+| Defined Plasma symbol matches | 24 | 0 |
+| Bound the advertised version 1 blur manager | Yes | No |
+| Native Wayland, X11 and AccessKit markers | Present | Present |
+
+The checker looks for a matching Cargo executable and dependency files,
+then examines the unstripped ELF and demangled symbols. It rejected a
+stock executable, stripped copy, wrong architecture, missing accessibility
+marker and separate forbidden byte and symbol controls. Tests also
+rejected symlinks and named pipes in both supported release layouts.
+
+For the registry trial, advertise wl_compositor 6, wl_subcompositor 1,
+wl_shm 1, xdg_wm_base 5 and org_kde_kwin_blur_manager 1. Both clients
+bound the four standard globals before their second sync. Only the
+original bound the fifth. In separate headless Sway 1.10.1 runs,
+disable XWayland, use the same executable basename and compare the
+1280 × 820 window and accessibility tree through the following actions.
+
+1. Open the singlet, click its first radius and copy 50. Check 39.263 µm.
+2. Press Ctrl+Shift+B. Enter 8 mm and check 19.939 µm. Undo.
+3. Press Ctrl+Shift+I. Compare the on-axis crown (20.856 µm), click
+   Achromat (1.026 µm), then use Escape to return to the radius cell.
+
+All seven PNG pairs were byte-identical across two trials and all 534
+AT-SPI names, roles, descriptions and focus records matched in each
+trial. Each application exited normally. The known AT-SPI cache warning
+persisted and per-node queries succeeded. A real KWin desktop and
+hardware rendering remain untested.
+
+These checks guard against accidental changes and mixed outputs. They
+assume trusted first-party inputs, scratch directories and build tools.
+They cannot authenticate an arbitrary binary or establish legal clearance.
+Keep this experiment private.
+
 ## Check a local release build
 
 From `prototypes/workbench`, check the dependency path, symbols before
@@ -120,7 +229,8 @@ readelf --string-dump=.rodata "$binary" | awk '/org_kde_kwin_server_decoration/ 
 
 For either local approach, keep the project's MIT notice, **winit's Apache-2.0 license**, [§4 change markings and pertinent attribution](https://www.apache.org/licenses/LICENSE-2.0#redistribution), plus [W3C keyboard notices](https://docs.rs/crate/winit/0.30.13/source/src/keyboard.rs) at lines 3–70. A distributed patch can itself contain upstream material. Preserve other applicable MIT and third-party credits. No standalone NOTICE file was found in this winit archive. The existing collector rejects unreviewed path dependencies. Extend only for this individually verified source, preserve provenance and notices, and regenerate against the exact release graph. Re-evaluate the Mac graph if the override is shared.
 
-**Evidence limits.** The experiment is local only. The isolated build used cached release dependencies and recompiled just winit, accesskit_winit, glutin-winit, egui-winit, eframe and the workbench via rustc at optimization level 2. This is a functional proof. A clean, locked Cargo build of the selected release configuration, complete app tests and target-specific notice audit are still needed. Check the pre-strip binary and final package in CI for forbidden dependencies, symbols and interface strings, alongside positive native Wayland and accessibility checks. Stripping alone can hide symbols.
+**Earlier experiment.** The initial trial was local only. The isolated build used cached release dependencies and recompiled just winit, accesskit_winit, glutin-winit, egui-winit, eframe and the workbench via rustc at optimization level 2. This is a functional proof. U49 above records the separate clean Cargo build. Recheck the final
+package, the actual source distribution and all notices before any release.
 
 ## If the current generated bindings are retained
 

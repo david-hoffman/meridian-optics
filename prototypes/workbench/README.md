@@ -43,6 +43,11 @@ pilot](../../docs/debian-pilot.md) and the [Apple Silicon app
 pilot](../../docs/macos-local-install.md). Both need the development
 toolchain and remove the test installations on completion.
 
+The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
+tests a separate build without the unused KDE blur client. The default
+workbench and both packaging pilots still use the original winit.
+Keep the diagnostic source and binaries local.
+
 ## Start a new project
 
 Select **File → New** or press Command/Control + N. The
