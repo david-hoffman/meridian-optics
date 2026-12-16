@@ -792,6 +792,79 @@ mod tests {
     }
 
     #[test]
+    fn rapid_grid_input_stays_ahead_of_history_and_dialog_shortcuts() {
+        for shortcut in [Key::Z, Key::S] {
+            let (mut b, ctx) = with_radius_selected();
+            b.focus(FocusEdit::Commit(48.625));
+            paint(&mut b, &ctx, true, vec![]);
+            let stroke = |key, modifiers| Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            let modifiers = if shortcut == Key::S {
+                Modifiers::COMMAND | Modifiers::ALT
+            } else {
+                Modifiers::COMMAND
+            };
+            let mut events = vec![
+                Event::Paste("61".into()),
+                stroke(Key::Escape, Modifiers::NONE),
+                Event::Text("55".into()),
+                stroke(Key::Tab, Modifiers::NONE),
+                Event::Text("6".into()),
+                stroke(Key::Enter, Modifiers::NONE),
+                stroke(shortcut, modifiers),
+            ];
+            if shortcut == Key::S {
+                events.push(Event::Paste("path.json".into()));
+            }
+            paint(&mut b, &ctx, true, events);
+            paint(&mut b, &ctx, true, vec![]);
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
+            let gap = if shortcut == Key::Z { "5" } else { "6" };
+            assert_eq!(b.editor.text(0, Column::Gap).unwrap(), gap);
+            assert_eq!(b.editor.text(1, Column::Gap).unwrap(), "48.625");
+            assert_eq!(b.requested, b.editor.design().revision());
+            assert!(!b.editor.has_draft() && !b.dialogs.pending());
+        }
+    }
+
+    #[test]
+    fn a_pending_tab_is_validated_before_a_replacement_shortcut() {
+        for value in ["55", "0"] {
+            let (mut b, ctx) = with_radius_selected();
+            paint(&mut b, &ctx, true, vec![Event::Text(value.into())]);
+            let press = |key, modifiers| Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![
+                    press(Key::Tab, Modifiers::NONE),
+                    press(Key::O, Modifiers::COMMAND | Modifiers::ALT),
+                ],
+            );
+            assert!(b.confirm.is_none() && !b.dialogs.pending());
+            if value == "0" {
+                assert_eq!(b.editor.draft().unwrap().text, "0");
+                assert_eq!(b.editor.design().revision(), 1);
+            } else {
+                assert!(!b.editor.has_draft());
+                assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
+            }
+        }
+    }
+
+    #[test]
     fn a_quick_click_after_insert_selects_without_opening_a_draft() {
         let (mut b, ctx) = start();
         new_command(&mut b, &ctx);

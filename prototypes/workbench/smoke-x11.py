@@ -455,8 +455,10 @@ def rapid_entry(w):
     saved('undo gap', 55, 5)
     w.key('ctrl+z')
     saved('undo radius', 50, 5)
-    w.key('ctrl+shift+z', 'ctrl+shift+z')
-    saved('redo', 55, 6)
+    w.key('ctrl+shift+z')
+    saved('redo radius', 55, 5)
+    w.key('ctrl+shift+z')
+    saved('redo gap', 55, 6)
 
     w.click(*RADIUS_CELL)
     w.expect('55')
@@ -1196,7 +1198,7 @@ def main():
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.ime:
-        if args.mode in ('recovery', 'blank', 'study'):
+        if args.mode in ('recovery', 'blank', 'study', 'rapid'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

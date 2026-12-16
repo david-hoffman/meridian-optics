@@ -209,7 +209,7 @@ impl Bench {
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
-        if self.blocked() || self.preview.is_some() {
+        if self.blocked() || self.preview.is_some() || self.table.ordered_input(ctx) {
             return;
         }
         let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
