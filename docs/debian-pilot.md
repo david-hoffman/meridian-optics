@@ -174,3 +174,68 @@ checks file contents, without promising unchanged inode identity.
 Its display is virtual. Presence of a Wayland library does not establish
 a successful Wayland launch or a working desktop portal. Clean desktop
 testing, macOS installation and U17 review remain separate release gates.
+
+## U69 · Install the private Linux builds with matching notices
+
+Keep the [U65 workbench](kde-blur.md#u49--reproduce-the-private-linux-build)
+and its notices together. Two unused KDE clients are absent from this
+build. Its Linux dependency inventory therefore differs from the one
+used by an ordinary build. A stock notice file cannot describe the
+changes or identify this executable.
+
+Prepare two private roots using that procedure with two revisions of
+the workbench and the same audited dependency set. Keep the release
+executables unstripped in the original target directories with their
+compiler dependency files. Set `PRIOR` and `CURRENT` to the two absolute
+source root paths. In the checkout containing this pilot, run the
+following from `prototypes/workbench`.
+
+```sh
+python3 -B test_audit_linux.py -v
+python3 -B test_clean_debian.py -v
+/usr/bin/python3 -B pilot-deb.py --previous-prepared "$PRIOR" --prepared "$CURRENT"
+/usr/bin/python3 -B clean_debian.py --previous-prepared "$PRIOR" --prepared "$CURRENT"
+```
+
+The last command uses the [U60 Docker setup](#u60--clean-debian-13-runtime).
+Keep all builds local. The prefix trial accepts just `--prepared` to
+repeat the same build. The clean installation requires two distinct
+executables. Use either prepared roots or trusted stock binaries for
+a run. The pilot rejects mixed inputs, duplicate options and a stock
+path inside a recognized prepared tree.
+
+The host repeats the source, dependency, inventory and ELF checks for
+each root. Each notice file begins with the digest of its executable.
+The shared 633,812-byte body has SHA-256
+`34753a58bddf9d05130fff324d0343128aef33e0aba8727545a6cce2bb33d9d0`.
+It includes the project MIT terms, 221 dependency records, the U30,
+U49 and U65 change notes, the original archive digests and 483 references
+to 220 distinct texts. The separate copyright file must also match
+Meridian's pinned license. The pilot verifies all four files in each
+repeated package before installation and checks their installed hashes
+after each transition. The container receives the packages and test
+inputs. The prepared trees and Cargo cache stay on the host.
+
+### Prepared release trial
+
+Debian 13 amd64 passed the unprivileged prefix and offline container
+trials on 16 December 2026. The previous release used the application
+at `3c2b250`. The candidate used `647ef9b` and passed 164 enabled release
+tests. The following hashes identify the two local builds. Rebuilding
+an archive twice under the same ownership gave identical bytes in
+each case.
+
+| SHA-256 | Previous | Candidate |
+|---|---|---|
+| Executable | `906cc7a7c75cc8470b1b0b3dc7158070ed51675f60bb36fa47514fbc7f362175` | `14fd39e931c21da7d7b7b969a77f9dfaf4bbe1ba9dd049e1cb9dac0545f31223` |
+| Complete notices | `82c931b6173fd754f691b5ac69dea65a8cd16145ce07b114ff9048e42f8385ff` | `8159b3df0eee82efab8062f0db4d38f6dd350fae89eeeec8d6d2074510371046` |
+| Prefix archive | `5770fa7f42eb78f92c51d0794421b43e120648159bcf4fcc1210d664dd74c980` | `37f68bd26d62b5abc0b0ca7d4cac5528371c819b57d8961aaae5ffe29e34dc4e` |
+| Container archive | `b7ac4569ba9b18368d27a31b96be55401c773608a0d7e4dc30ecace9bc45d068` | `06989601d199170a1fe27e31ee4736062cad59e0e374c9d2ec06eb0a985d4413` |
+
+Fresh installation, upgrade and rollback each saved a detector gap of
+**48.62540776710226 mm**. All three files retained the U60 project
+hash above after removal. The unrelated file survived too. The checks
+bind the current files together. They assume trusted build tools,
+archives and directories. A digest alone cannot prove how a copied ELF
+was built. An abrupt host termination can leave temporary archives.
+The U17 distribution hold remains in force.

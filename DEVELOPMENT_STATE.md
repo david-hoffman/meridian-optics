@@ -9,20 +9,32 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* **Check history and stale plots before new editor work.** U71 (#148)
+  reproduced on `31a7a90` with keyboard input under X11. Saving directly
+  after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
+  Undo presses can collapse to one. Wait for the displayed revision
+  before saving. Compare disk, Undo, Redo and Copy across event orders.
+  U72 (#149) reproduced an incorrect row link after a cancelled retrace
+  and a detector drag surviving a result change. Check both directions
+  of linked selection, including compact mode. U73 (#150) checks an
+  accessibility focus change immediately before paste. Combine the
+  three fixes only after individual tests and review.
 * **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
   over a 51 mm draft just before Open could leave 51 after Keep editing.
   Escape in File or Trace details could cancel a draft behind it.
   Provisional IME text could overwrite the recovery record. U66 (#139),
-  U67 (#141) and U68 (#142) on `development/queued-actions` cover
+  U67 (#141) and U68 (#142) in [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147)
+  on `development/queued-actions` cover
   [draft ownership](docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
   and [candidate confirmation](docs/ime.md#u68--compose-a-prescription-value).
   Keep earlier originals until the entered values are checked.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second
   KDE omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
-  Keep the current workbench graph intact. For U69 (#143), match
-  each package in the [Debian pilot](docs/debian-pilot.md) with
-  notices from the audited private build. U17 remains open.
+  U69 (#143) on `development/prepared-notices` verified [both private
+  installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
+  with separate notices for each executable. The normal build graph
+  stays intact. U17 remains open.
 * U70 (#146) will compare the compiler inputs with the same release
   link that produced the private Apple binary. W07 (#145) checks
   signed shifts and transfer phase with independent pupil integration.
@@ -48,7 +60,7 @@ GPU decision. The Lab rows remain parked.
   test before linking the two spectral studies.
 * U50 (#97) merged after independent review and six successful checks.
   The [typed paths](docs/path-entry.md) isolate input and history.
-  Integrate main into #103 after retargeting. Hosted Mac capacity
+  Check #103 at `14f4bbf` after integrating main. Hosted Mac capacity
   has delayed multiple jobs. Confirm both head and base before merging.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
   comparison](docs/trace-evidence.md). Confirm both platform checks
@@ -132,7 +144,7 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144 and `development/queued-actions`. These branches build on each
+#133, #134, #138, #140, #144, #147 and `development/prepared-notices`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1012,6 +1024,21 @@ scientific output.
    eight trace mutations. Workspace checks passed with 178 release
    tests, 51 Python tests, 13,006 rays, 45,062 hits and the interactive
    board at 1366 and 390 pixels. Run both native jobs on the PR.
+
+55. U69 passed nine Linux audit checks, eight preparation checks, two
+   stock notice tests and ten packaging controls. The ten also passed
+   under optimized Python. Independent review caught a separate host
+   license input and verified the new hash check. The prepared build with
+   `647ef9b` application sources passed all 164 ordinary release tests.
+   Both package modes passed install, upgrade, rollback and purge with
+   matching 48.62540776710226 mm detector gaps under X11. The container
+   trial ran offline with no mounts. Repeating both trials with two stock
+   debug builds preserved the same projects. Each prepared archive was
+   reproduced locally. All 483 references, 220 distinct texts and eight
+   recorded file hashes were rechecked. See [the prepared release
+   trial](docs/debian-pilot.md#prepared-release-trial). The ordinary
+   release gate still rejects redistribution. No production packages
+   were generated.
 
 ## Resume from a fresh checkout
 
