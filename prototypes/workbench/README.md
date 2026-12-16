@@ -16,7 +16,9 @@ With **Crown** visible choose **Pin reference**, then **Achromat**.
 Both spots now share a scale. Command/Control + Shift + R toggles the
 pin. Hold Command/Control and
 use Left/Right to change field or Up/Down to change spectrum. In the
-study choose **Open** to inspect a version 1.1 project. **Back to lens**
+study choose **Open** to inspect a version 1.1 project. **Export…**
+(Command/Control + Shift + E) writes the [full results](../../docs/study-export.md)
+for the displayed design or pair to a new folder. **Back to lens**
 or Escape returns to your editable project, including unsaved changes.
 See the [walkthrough](../../docs/imaging-study.md) for the scale, units,
 sampling and interpretation of the two designs. On Linux,

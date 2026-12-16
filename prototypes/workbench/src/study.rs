@@ -21,6 +21,7 @@ const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
 
 pub(super) struct Workspace {
     pub open: bool,
+    pub export: Option<crate::study_export::Export>,
     job: StudyJob,
     source: Source,
     result: Option<Arc<Study>>,
@@ -54,6 +55,7 @@ impl Bench {
             };
             self.study = Some(Workspace {
                 open: false,
+                export: None,
                 job,
                 source: Source::Example(CROWN),
                 result: None,
@@ -88,8 +90,9 @@ impl Bench {
     }
 
     pub(super) fn paint_study(&mut self, ctx: &Context) {
-        let enabled = !self.dialogs.pending();
         let study = self.study.as_mut().unwrap();
+        let enabled = !self.dialogs.pending() && study.export.is_none();
+        let mut export = false;
         let command = Modifiers::COMMAND;
         let mut back = false;
         let mut theme = false;
@@ -99,6 +102,8 @@ impl Bench {
                 picker = Some(true);
             } else if pressed(ctx, Key::O, command) {
                 picker = Some(false);
+            } else if pressed(ctx, Key::E, command | Modifiers::SHIFT) {
+                export = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
                 study.toggle_reference();
             } else if pressed(ctx, Key::D, command | Modifiers::ALT) {
@@ -119,9 +124,13 @@ impl Bench {
                 ui.add_enabled_ui(enabled, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(
-                            RichText::new("Imaging study")
-                                .size(20.)
-                                .color(Color32::WHITE),
+                            RichText::new(if ui.available_width() < 575. {
+                                "Study"
+                            } else {
+                                "Imaging study"
+                            })
+                            .size(20.)
+                            .color(Color32::WHITE),
                         );
                         ui.label(
                             RichText::new("Read-only").color(Color32::from_rgb(101, 232, 209)),
@@ -137,7 +146,7 @@ impl Bench {
                             let pinned = study.reference.is_some();
                             let label = if pinned {
                                 "Unpin"
-                            } else if ui.available_width() < 130. {
+                            } else if ui.available_width() < 195. {
                                 "Pin"
                             } else {
                                 "Pin reference"
@@ -155,6 +164,12 @@ impl Bench {
                             {
                                 study.toggle_reference();
                             }
+                            export |= ui
+                                .add_enabled(study.result.is_some(), egui::Button::new("Export…"))
+                                .on_hover_text(format!(
+                                    "Export all fields and wavelengths ({modifier} + Shift + E)"
+                                ))
+                                .clicked();
                         });
                     })
                 });
@@ -194,7 +209,7 @@ impl Bench {
                         if let Some(result) = &study.result {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let detail = selection(ui, result, study.field, study.line);
-                                let angle = result.design.imaging().unwrap().fields[study.field].angle_deg;
+                                let angle = result.design().imaging().unwrap().fields[study.field].angle_deg;
                                 let modifier = if ctx.os().is_mac() { "Command" } else { "Ctrl" };
                                 ui.add(egui::Label::new(detail).truncate()).on_hover_text(format!(
                                     "Field angle {angle:?}°\n{modifier} + Left or Right changes field.\n{modifier} + Up or Down changes wavelength."
@@ -235,7 +250,7 @@ impl Bench {
                                             return;
                                         }
                                         Some(Err(reason)) => {
-                                            let name = display_text(&reference.snapshot.design.prescription().name, 50);
+                                            let name = display_text(&reference.snapshot.design().prescription().name, 50);
                                             ui.label(RichText::new(format!("Showing one study. {reason}")).strong());
                                             ui.add(egui::Label::new(format!("Pinned reference   ·   {name}")).truncate());
                                         }
@@ -261,6 +276,34 @@ impl Bench {
                     }
                 });
             });
+        if let Some(dialog) = &mut study.export {
+            if dialog.show(ctx) {
+                study.export = None;
+                ctx.request_repaint();
+            }
+            return;
+        }
+        if export
+            && !back
+            && picker.is_none()
+            && let Some(current) = &study.result
+        {
+            let reference = study
+                .reference
+                .as_ref()
+                .filter(|r| r.comparison == Some(Ok(())))
+                .map(|r| r.snapshot.snapshot());
+            egui::Popup::close_all(ctx);
+            study.export = Some(crate::study_export::Export::new(
+                ctx,
+                current.snapshot(),
+                reference,
+                study.field,
+                study.line,
+            ));
+            ctx.request_repaint();
+            return;
+        }
         // Dispatch input against the last visible state. A field or pin
         // shortcut sent during loading must not change a newly arrived view.
         let phase = study.job.phase();
@@ -318,16 +361,18 @@ impl Workspace {
     fn collect(&mut self) {
         match self.job.poll() {
             Some(Ok(study)) => {
-                let fields = &study.design.imaging().unwrap().fields;
+                let fields = &study.design().imaging().unwrap().fields;
                 if self.start_on_axis {
                     self.start_on_axis = false;
                     self.field = fields.iter().position(|f| f.angle_deg == 0.).unwrap_or(0);
                 }
                 self.field = self.field.min(fields.len() - 1);
-                self.line = self.line.filter(|&i| i < study.design.wavelengths().len());
+                self.line = self
+                    .line
+                    .filter(|&i| i < study.design().wavelengths().len());
                 if let Some(reference) = &mut self.reference {
                     reference.comparison =
-                        Some(check_sampling(&reference.snapshot.design, &study.design));
+                        Some(check_sampling(reference.snapshot.design(), study.design()));
                 }
                 self.reset_scroll = [true; 2];
                 self.result = Some(Arc::new(study));
@@ -342,7 +387,7 @@ impl Workspace {
             return;
         };
         let count = study.spots.report.fields.len();
-        let lines = study.design.wavelengths().len();
+        let lines = study.design().wavelengths().len();
         let key = |k| pressed(ctx, k, Modifiers::COMMAND);
         if key(Key::ArrowLeft) {
             self.field = (self.field + count - 1) % count;
@@ -364,7 +409,7 @@ impl Workspace {
         card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             if let Some(reference) = &self.reference {
-                let name = display_text(&reference.snapshot.design.prescription().name, 120);
+                let name = display_text(&reference.snapshot.design().prescription().name, 120);
                 ui.add(egui::Label::new(format!("Pinned reference   ·   {name}")).truncate());
             }
             if let Some(phase) = self.job.phase() {
@@ -400,7 +445,7 @@ impl Workspace {
 
 // Limit shaping work even for multi-megabyte names and diagnostic strings.
 // The loaded project is immutable and keeps the full input.
-fn display_text(value: &str, limit: usize) -> String {
+pub(super) fn display_text(value: &str, limit: usize) -> String {
     let mut chars = value.chars();
     let mut text: String = chars
         .by_ref()
@@ -445,7 +490,7 @@ fn render(
 ) {
     let width = ui.available_width();
     ui.set_min_width(width);
-    let design = &s.design;
+    let design = s.design();
     let title = display_text(&design.prescription().name, 120);
     ui.horizontal(|ui| {
         let name = ui.add(egui::Label::new(RichText::new(title).size(20.).strong()).truncate());
@@ -501,7 +546,7 @@ fn render(
 
 // Keep the selection visible even when the controls scroll off screen.
 fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
-    let angle = s.design.imaging().unwrap().fields[field].angle_deg;
+    let angle = s.design().imaging().unwrap().fields[field].angle_deg;
     let angle = if angle.to_string().len() > 7 {
         format!("{angle:.3e}")
     } else {
@@ -509,7 +554,7 @@ fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
     };
     let tag = line.map_or_else(
         || "All".to_owned(),
-        |i| spectral_plot::line_label(&s.design, i),
+        |i| spectral_plot::line_label(s.design(), i),
     );
     let label = format!("Field {}   {angle}°   ·   {tag}", field + 1);
     let font = egui::TextStyle::Body.resolve(ui.style());
@@ -556,7 +601,7 @@ fn paired(
                 col.spacing_mut().item_spacing.x = gap;
             }
             field_control(&mut cols[0], current, field);
-            let sampling = &current.design.prescription().analysis;
+            let sampling = &current.design().prescription().analysis;
             cols[0].label(pupil(sampling.rings, sampling.azimuths));
             wavelength_control(&mut cols[1], current, line);
         });
@@ -601,7 +646,7 @@ fn control_heading(ui: &mut Ui, title: &str, weight: f64) {
 }
 
 fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
-    let fields = &s.design.imaging().unwrap().fields;
+    let fields = &s.design().imaging().unwrap().fields;
     let short = fields.len() <= 4
         && fields.iter().enumerate().all(|(i, f)| {
             f.angle_deg.to_string().len() <= 5
@@ -640,10 +685,10 @@ fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
 }
 
 fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
-    let imaging = s.design.imaging().unwrap();
-    let lines = s.design.wavelengths();
-    let lambda = |i: usize| spectral_plot::wavelength(&s.design, i);
-    let tag = |i: usize| spectral_plot::line_label(&s.design, i);
+    let imaging = s.design().imaging().unwrap();
+    let lines = s.design().wavelengths();
+    let lambda = |i: usize| spectral_plot::wavelength(s.design(), i);
+    let tag = |i: usize| spectral_plot::line_label(s.design(), i);
     control_heading(ui, "Wavelength", line.map_or(0., |i| lines[i].weight));
     if lines.len() <= 3 {
         ui.horizontal_wrapped(|ui| {
@@ -694,7 +739,7 @@ fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
 
 fn details(ui: &mut Ui, s: &Study, field: usize, line: Option<usize>) {
     let report = &s.spots.report;
-    let design = &s.design;
+    let design = s.design();
     let selected = &report.fields[field];
     let metrics = if let Some(i) = line {
         selected.lines[i].metrics
@@ -780,9 +825,10 @@ fn focus_reveals_a_scrolled_study_selector() {
     };
     use std::sync::{Arc, atomic::AtomicBool};
     let design = Arc::new(meridian_project::Design::load(CROWN, 1).unwrap());
-    let report = design.compare(&AtomicBool::new(false)).unwrap();
-    let spots = spectral_plot::prepare(Arc::new(report), &|| Ok(())).unwrap();
-    let study = Study { design, spots };
+    let snapshot =
+        meridian_project::worker::ImagingSnapshot::compute(design, &AtomicBool::new(false))
+            .unwrap();
+    let study = Study::prepare(snapshot, &|| Ok(())).unwrap();
     let ctx = Context::default();
     ctx.enable_accesskit();
     let frame = |down, events| {

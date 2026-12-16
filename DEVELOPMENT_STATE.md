@@ -33,13 +33,21 @@ GPU decision. The Lab rows remain parked.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
-  Verify the new paired-study.png on hosted macOS in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102).
+  The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49755335471)
+  in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102)
+  passed. Both F plots and all paired readings fit at 1024 × 642.
+  The single-study view needs scrolling to see its sampling footer.
 * I13 (#93) on `development/study-records` provides a [portable
-  record](docs/study-export.md) and a reader. Integrate it into I14
-  (#94) with a background export job, a new-folder requirement and
-  the U50 typed path control. I15 (#98) should restore the saved
+  record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
+* I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
+  with a background job and typed or selected parent directories.
+  Check the hosted Mac export in CI. I15 (#98) should restore the saved
   selection with fresh calculations from the embedded designs. Keep
   both roles together even if one is cancelled, invalid or superseded.
+* U51 (#104) is checking the Apple bindings selected for the private
+  workbench against actual compiler inputs. Preserve all three U17
+  holds pending distribution review. W04 (#105) prepares independent
+  asphere references. Keep W01 and W02 gated on I05.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -653,6 +661,23 @@ scientific output.
    are in [the study format](docs/study-export.md). Debian 13 passed
    176 workspace tests in each profile, 118 ordinary workbench tests,
    19 X11 study frames and eight Linux app-local frames.
+
+35. I14 exports the displayed result and an optional compatible pin from
+   shared immutable snapshots. It holds the dialog through cancellation
+   and reports a completed write even if Escape races with the last sync.
+   A Linux X11 trial moved both source files, stopped during the second
+   ray table and verified removal of the partial export. Retry to the
+   same destination wrote 196,872 launches per role, all 32 metrics rows
+   and the +6° F selection. A late Escape left success visible. The
+   original unsaved 51.125 mm edit and untouched file were verified.
+   Tests include spawn errors, duplicate submission and modal input.
+   A deliberately delayed X11 redraw reproduced a missed submission.
+   A paste and Enter arriving together correctly leave the dialog open.
+   The test now requires a matching clipboard readback before Enter.
+   Both profiles passed 176 workspace and 123 ordinary workbench tests.
+   The Linux app-local probe passed eight frames and recomputed both F
+   radii from the exported rays. The native Mac picker still needs a
+   human selection.
 
 ## Resume from a fresh checkout
 
