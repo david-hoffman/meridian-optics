@@ -6,6 +6,7 @@ use eframe::egui::{
     RichText, Sense, Shape, Ui, Vec2, pos2, vec2,
 };
 use meridian_project::{Design, worker::Frame};
+use std::sync::{Arc, Weak};
 
 /// Gaps are millimetres from the last vertex. One release ends one gesture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,7 +29,8 @@ struct Reference {
     revision: u64,
     gap_mm: f64,
     radius_um: Option<f64>,
-    points: Vec<[f64; 2]>,
+    points: Arc<Vec<optics::Spot>>,
+    layer: Layer,
     extent: f64,
 }
 
@@ -42,6 +44,7 @@ pub struct Plots {
     pan: Vec2,
     range_um: Option<f64>,
     reference: Option<Reference>,
+    live: Layer,
     details: bool,
     tab: usize,
 }
@@ -698,7 +701,8 @@ impl Plots {
                             revision: v.revision,
                             gap_mm: d.gap_m() * 1000.,
                             radius_um: rms,
-                            points: v.spots.iter().map(|s| s.xy_um).collect(),
+                            points: v.spots.clone(),
+                            layer: Layer::default(),
                             extent: extent(v),
                         })
                     }
@@ -826,7 +830,7 @@ impl Plots {
             data.separator();
             if let Some(id) = self.selected_ray {
                 data.label(RichText::new(format!("Ray {id}")).color(c.blue).strong());
-                if let Some(s) = v.spots.iter().find(|s| s.id == id) {
+                if let Some(s) = v.spot_by_id(id) {
                     for (axis, value) in ["x", "y"].into_iter().zip(s.xy_um) {
                         data.label(
                             RichText::new(format!("{axis}   {value:+.4} µm"))
@@ -835,7 +839,7 @@ impl Plots {
                                 .color(c.text),
                         );
                     }
-                } else if let Some(f) = v.failed.iter().find(|f| f.id == id) {
+                } else if let Some(f) = v.failed_by_id(id) {
                     data.label(
                         RichText::new(format!("S{}   {}", f.surface + 1, f.status)).color(c.error),
                     );
@@ -875,16 +879,26 @@ impl Plots {
         );
         grid(&p, r, &t, limit / 2., rgb(30, 59, 78), rgb(66, 97, 117));
         let mut outside = 0;
-        if let Some(b) = &self.reference {
-            outside += points(
-                &p,
-                &t,
-                b.points.iter().copied(),
-                GOLD.gamma_multiply(0.8),
+        let mut sampled = false;
+        if let Some(b) = &mut self.reference {
+            let frame = b.layer.prepare(
+                &b.points,
+                b.extent,
+                limit,
                 viewport,
+                &t,
+                GOLD.gamma_multiply(0.8),
             );
+            outside += frame.outside;
+            sampled = frame.sampled;
+            frame.paint(&p);
         }
-        outside += points(&p, &t, v.spots.iter().map(|s| s.xy_um), MINT, viewport);
+        let frame = self
+            .live
+            .prepare(&v.spots, extent(v), limit, viewport, &t, MINT);
+        outside += frame.outside;
+        sampled |= frame.sampled;
+        frame.paint(&p);
         if let (Some(center), Some(radius)) = (v.centroid_um, rms) {
             let at = project(&t, center);
             let size = (radius * t.px_per_unit) as f32;
@@ -911,21 +925,12 @@ impl Plots {
             );
         }
         if let Some(pos) = response.hover_pos().filter(|&p| visible(viewport, p)) {
-            let id = if outside == 0 {
+            let id = if frame.sampled || frame.outside != 0 {
+                // Pick only a visible mark. Every other ID is available in Details.
+                frame.nearest(pos)
+            } else {
                 let [x, y] = t.unproject([pos.x as f64, pos.y as f64]);
                 v.nearest_spot([x, y], 6. / t.px_per_unit)
-            } else {
-                // An invisible point just beyond the edge must neither win
-                // the hit test nor obscure a visible neighbour.
-                v.spots
-                    .iter()
-                    .filter_map(|s| {
-                        let p = project(&t, s.xy_um);
-                        let distance = p.distance_sq(pos);
-                        (distance <= 36. && visible(viewport, p)).then_some((distance, s.id))
-                    })
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .map(|(_, id)| id)
             };
             if response.clicked() {
                 self.selected_ray = id;
@@ -936,7 +941,7 @@ impl Plots {
             }
         }
         if let Some(id) = self.selected_ray
-            && let Some(s) = v.spots.iter().find(|s| s.id == id)
+            && let Some(s) = v.spot_by_id(id)
             && visible(viewport, project(&t, s.xy_um))
         {
             p.circle_stroke(project(&t, s.xy_um), 5., (2., GOLD));
@@ -948,6 +953,20 @@ impl Plots {
             "+y",
             SKY,
         );
+        if sampled {
+            let offset = if r.width() < 230. {
+                vec2(11., 28.)
+            } else {
+                vec2(42., 12.)
+            };
+            text(
+                &p,
+                r.left_top() + offset,
+                Align2::LEFT_CENTER,
+                "Sampled",
+                SKY,
+            );
+        }
         text(
             &p,
             r.right_top() + vec2(-11., 12.),
@@ -981,6 +1000,19 @@ impl Plots {
             .vscroll(true)
             .show(ui.ctx(), |ui| {
                 let a = d.prescription().analysis;
+                let current = self.live.frame.as_ref();
+                let pinned = self.reference.as_ref().and_then(|b| b.layer.frame.as_ref());
+                if current.is_some_and(|f| f.sampled) || pinned.is_some_and(|f| f.sampled) {
+                    ui.label("Dense plots show a sample of actual rays. Metrics and coordinate tables use every ray.");
+                    for (label, layer) in [("Current", current), ("Pinned", pinned)] {
+                        if let Some(f) = layer {
+                            ui.label(format!(
+                                "{label}   {} marks   ·   {} hits outside",
+                                f.marks.len(), f.outside
+                            ));
+                        }
+                    }
+                }
                 ui.label(format!(
                     "Revision {}   ·   CPU f64   ·   On axis",
                     v.revision
@@ -1159,37 +1191,128 @@ fn visible(viewport: Rect, p: Pos2) -> bool {
     viewport.expand(0.01).contains(p)
 }
 
-/// One mesh avoids allocating a widget or a path per ray. Coalesce marks that
-/// fall in the same screen pixel. Metrics, picking and tables retain all rays.
-fn points(
-    p: &Painter,
-    t: &Transform,
-    xy: impl Iterator<Item = [f64; 2]>,
-    color: Color,
+// Dense plots keep one actual launch per occupied cell. The physical grid
+// stays fixed across resizes. Only clipped views need another full scan
+// when their transform changes, to count every offscreen sample exactly.
+const DISPLAY_SIDE: usize = 256;
+const MAX_MARKS: usize = DISPLAY_SIDE * DISPLAY_SIDE;
+
+#[derive(Default)]
+struct Layer {
+    source: Weak<Vec<optics::Spot>>,
+    overview: Vec<usize>,
+    frame: Option<Projected>,
+}
+
+struct Projected {
     viewport: Rect,
-) -> usize {
-    let width = viewport.width().ceil().max(1.) as usize;
-    let height = viewport.height().ceil().max(1.) as usize;
-    let mut occupied = vec![false; width * height];
-    let mut mesh = egui::Mesh::default();
-    let mut outside = 0;
-    for point in xy {
-        let at = project(t, point);
-        if !visible(viewport, at) {
-            outside += 1;
-            continue;
-        }
-        let pixel = at - viewport.min;
-        let index = (pixel.y as usize).min(height - 1) * width + (pixel.x as usize).min(width - 1);
-        if !occupied[index] {
-            occupied[index] = true;
-            mesh.add_colored_rect(Rect::from_center_size(at, Vec2::splat(2.1)), color);
+    transform: Transform,
+    mesh: Arc<egui::Mesh>,
+    marks: Vec<(Pos2, u64)>,
+    sampled: bool,
+    outside: usize,
+}
+
+impl Projected {
+    fn nearest(&self, pos: Pos2) -> Option<u64> {
+        self.marks
+            .iter()
+            .filter_map(|&(p, id)| {
+                let d = p.distance_sq(pos);
+                (d <= 36.).then_some((d, id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, id)| id)
+    }
+
+    fn paint(&self, p: &Painter) {
+        if !self.marks.is_empty() {
+            p.add(Shape::Mesh(self.mesh.clone()));
         }
     }
-    if !mesh.indices.is_empty() {
-        p.add(mesh);
+}
+
+impl Layer {
+    fn prepare(
+        &mut self,
+        spots: &Arc<Vec<optics::Spot>>,
+        extent: f64,
+        limit: f64,
+        viewport: Rect,
+        t: &Transform,
+        color: Color,
+    ) -> &Projected {
+        // Results can share a revision and even the same exit bundle after
+        // refocusing. Weak pointer identity distinguishes detector tables.
+        let source = Arc::downgrade(spots);
+        if !self.source.ptr_eq(&source) {
+            self.source = source;
+            self.overview.clear();
+            self.frame = None;
+            if spots.len() > MAX_MARKS {
+                let mut seen = vec![false; MAX_MARKS];
+                let cell = |v: f64| {
+                    (((v / extent + 1.) * (DISPLAY_SIDE / 2) as f64) as usize).min(DISPLAY_SIDE - 1)
+                };
+                for (slot, s) in spots.iter().enumerate() {
+                    let [x, y] = s.xy_um.map(cell);
+                    let key = y * DISPLAY_SIDE + x;
+                    if !seen[key] {
+                        self.overview.push(slot);
+                        seen[key] = true;
+                    }
+                }
+            }
+        }
+        if self
+            .frame
+            .as_ref()
+            .is_none_or(|f| f.viewport != viewport || f.transform != *t)
+        {
+            let width = viewport.width().ceil().clamp(1., DISPLAY_SIDE as f32) as usize;
+            let height = viewport.height().ceil().clamp(1., DISPLAY_SIDE as f32) as usize;
+            let mut occupied = vec![false; width * height];
+            let mut mesh = egui::Mesh::default();
+            let mut outside = 0;
+            let mut marks = Vec::new();
+            let mut add = |s: &optics::Spot| {
+                let at = project(t, s.xy_um);
+                if !visible(viewport, at) {
+                    outside += 1;
+                    return;
+                }
+                let xy = at - viewport.min;
+                let col = (xy.x * width as f32 / viewport.width()) as usize;
+                let row = (xy.y * height as f32 / viewport.height()) as usize;
+                let i = row.min(height - 1) * width + col.min(width - 1);
+                if spots.len() <= 4096 || !occupied[i] {
+                    occupied[i] = true;
+                    mesh.add_colored_rect(Rect::from_center_size(at, Vec2::splat(2.1)), color);
+                    marks.push((at, s.id));
+                }
+            };
+            if limit >= extent
+                && !self.overview.is_empty()
+                && visible(viewport, project(t, [-extent; 2]))
+                && visible(viewport, project(t, [extent; 2]))
+            {
+                for &slot in &self.overview {
+                    add(&spots[slot]);
+                }
+            } else {
+                spots.iter().for_each(add);
+            }
+            self.frame = Some(Projected {
+                viewport,
+                transform: *t,
+                mesh: Arc::new(mesh),
+                sampled: marks.len() + outside < spots.len(),
+                marks,
+                outside,
+            });
+        }
+        self.frame.as_ref().unwrap()
     }
-    outside
 }
 
 #[cfg(test)]
@@ -1199,6 +1322,117 @@ mod tests {
     use meridian_project::worker::SpotWorker;
     use std::{sync::mpsc, time::Duration};
 
+    #[test]
+    fn dense_plot_shares_actual_hits_and_invalidates_on_focus_or_scale_changes() {
+        let side = 257;
+        let raw = Arc::new(
+            (0..side * side)
+                .map(|i| optics::Spot {
+                    id: i as u64,
+                    xy_um: [(i % side) as f64 - 128., (i / side) as f64 - 128.],
+                })
+                .collect::<Vec<_>>(),
+        );
+        let pin = raw.clone();
+        let rect = Rect::from_min_size(pos2(32., 20.), vec2(600., 600.));
+        let mut layer = Layer::default();
+        let t = |limit: f64| {
+            fit(
+                &Bounds {
+                    min: [-limit; 2],
+                    max: [limit; 2],
+                },
+                rect,
+            )
+        };
+        let mesh = {
+            let view = layer.prepare(&raw, 128., 128., rect, &t(128.), MINT);
+            assert_eq!(view.outside, 0);
+            assert!(view.marks.len() <= DISPLAY_SIDE * DISPLAY_SIDE);
+            assert!(view.marks.len() < raw.len());
+            for &(pos, id) in &view.marks {
+                assert_eq!(pos, project(&t(128.), raw[id as usize].xy_um));
+            }
+            view.mesh.clone()
+        };
+        let same = layer.prepare(&pin, 128., 128., rect, &t(128.), MINT);
+        assert!(Arc::ptr_eq(&mesh, &same.mesh));
+        let clipped = layer.prepare(&raw, 128., 64., rect, &t(64.), MINT);
+        assert_eq!(clipped.outside, raw.len() - 129 * 129);
+        assert!(!Arc::ptr_eq(&mesh, &clipped.mesh));
+        assert_eq!(
+            clipped.nearest(rect.center()),
+            Some((side * side / 2) as u64)
+        );
+        let new = Arc::new(vec![optics::Spot {
+            id: 91,
+            xy_um: [0., 0.],
+        }]);
+        let changed = layer.prepare(&new, 1., 64., rect, &t(64.), MINT);
+        assert_eq!(changed.marks.len(), 1);
+        assert!(!changed.sampled);
+        assert_eq!(changed.nearest(rect.center()), Some(91));
+        assert_eq!(changed.outside, 0);
+    }
+
+    #[test]
+    fn dense_table_can_select_an_unplotted_real_sample() {
+        let mut p = Design::load(include_str!("../../../examples/singlet.json"), 7)
+            .unwrap()
+            .prescription()
+            .clone();
+        p.analysis.rings = 257;
+        p.analysis.azimuths = 257;
+        let d = Design::compile(p, 7).unwrap();
+        let run = d
+            .analyze(&[], &std::sync::atomic::AtomicBool::new(false))
+            .unwrap();
+        let v = Views::new(&d, &run).unwrap();
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(400., 270.));
+        let mut plots = Plots::default();
+        let ctx = egui::Context::default();
+        let paint = |p: &mut Plots| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(rect),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| {
+                            assert_eq!(p.scatter(ui, &v, rect, extent(&v), None), 0);
+                        });
+                },
+            )
+        };
+        let out = paint(&mut plots);
+        assert!(
+            out.shapes
+                .iter()
+                .any(|s| matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("Sampled")))
+        );
+        let display = plots.live.frame.as_ref().unwrap();
+        let drawn = display
+            .marks
+            .iter()
+            .map(|&(_, id)| id)
+            .collect::<std::collections::HashSet<_>>();
+        let omitted = v.spots.iter().find(|s| !drawn.contains(&s.id)).unwrap();
+        assert_eq!(v.spots.len(), 257 * 257);
+        assert_eq!(v.spot_by_id(omitted.id), Some(omitted));
+        plots.selected_ray = Some(omitted.id);
+        let out = paint(&mut plots);
+        assert!(
+            out.shapes.iter().any(
+                |s| matches!(&s.shape, Shape::Circle(c) if c.radius==5. && c.stroke.color==GOLD)
+            )
+        );
+        assert_eq!(
+            optics::ray_path(&d, &run, omitted.id).unwrap().id,
+            omitted.id
+        );
+    }
     #[test]
     fn small_spots_and_nonrepresentative_failed_paths_retain_their_scale() {
         let limit = range(0.03908639238);

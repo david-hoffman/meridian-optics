@@ -383,9 +383,10 @@ impl Bench {
         if self.quitting {
             return;
         }
-        // The status bar and toolbar reserve space before the editor draws.
-        // Rebuild this frame if any later widget changes their data.
+        // The toolbar is rendered before the editor and plots.
+        // Rebuild this frame if the later widgets change its data.
         let presented = self.presentation();
+        let previewing = self.preview.is_some();
         self.shortcuts(ctx);
         self.panels(ctx);
         if !held {
@@ -402,9 +403,15 @@ impl Bench {
             ctx.request_repaint();
         }
         if presented != self.presentation() {
-            ctx.request_discard(
-                "Synchronize the prescription, status and displayed optical revision",
-            );
+            if held && previewing && self.preview.is_some() {
+                // Target, status and slider already reflect this input. A
+                // second layout pass is only needed on entry or exit.
+                ctx.request_repaint();
+            } else {
+                ctx.request_discard(
+                    "Synchronize the prescription, status and displayed optical revision",
+                );
+            }
         }
         if let Some(r) = &mut self.recovery {
             let dirty = self.editor.design().to_json() != self.saved
@@ -475,14 +482,19 @@ mod tests {
     use super::*;
     use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
 
-    fn paint(bench: &mut Bench, ctx: &Context, focused: bool, events: Vec<Event>) {
+    fn paint(
+        bench: &mut Bench,
+        ctx: &Context,
+        focused: bool,
+        events: Vec<Event>,
+    ) -> egui::FullOutput {
         let raw = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
             events,
             focused,
             ..Default::default()
         };
-        let _ = ctx.run(raw, |ctx| bench.paint(ctx));
+        ctx.run(raw, |ctx| bench.paint(ctx))
     }
 
     fn button(x: f32, pressed: bool) -> Event {
@@ -605,6 +617,102 @@ mod tests {
     }
 
     #[test]
+    fn continuous_drag_labels_the_new_target_and_previous_plots_in_one_pass() {
+        let (mut b, ctx) = start();
+        let contains = |frame: &egui::FullOutput, text: &str| {
+            frame
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == text))
+        };
+        let settle = |b: &mut Bench| {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let frame = paint(b, &ctx, true, vec![]);
+                if b.current() {
+                    return frame;
+                }
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+        };
+        settle(&mut b);
+        let moved = |x| Event::PointerMoved(pos2(x, 480.));
+        paint(&mut b, &ctx, true, vec![moved(243.), button(243., true)]);
+        paint(&mut b, &ctx, true, vec![moved(262.)]);
+        for x in [275., 289., 301., 317., 331.] {
+            let previous = b.preview.unwrap();
+            let frame = paint(&mut b, &ctx, true, vec![moved(x)]);
+            assert_eq!(frame.platform_output.num_completed_passes, 1);
+            let next = b.preview.unwrap();
+            assert!(next > previous);
+            let shown = b.display.as_ref().unwrap();
+            assert_ne!(shown.views.revision, b.requested);
+            assert!(contains(&frame, &format!("{next:.6} mm")));
+            assert!(contains(&frame, "Tracing  ·  previous plots"));
+            assert!(contains(
+                &frame,
+                &format!("Revision {}", shown.views.revision)
+            ));
+        }
+        let frame = settle(&mut b);
+        assert!(contains(&frame, "Preview"));
+        assert!(contains(&frame, &format!("Revision {}", b.requested)));
+        paint(&mut b, &ctx, true, vec![button(331., false)]);
+        assert!(b.preview.is_none() && b.editor.can_undo());
+        b.editor.undo().unwrap();
+        assert!(!b.editor.can_undo());
+    }
+
+    #[test]
+    fn layout_drag_moves_the_slider_and_readout_in_the_same_frame() {
+        let (mut b, ctx) = start();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !b.current() {
+            assert!(std::time::Instant::now() < deadline);
+            paint(&mut b, &ctx, true, vec![]);
+        }
+        let grip = |x, pressed| Event::PointerButton {
+            pos: pos2(x, 166.),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let moved = |x| Event::PointerMoved(pos2(x, 166.));
+        // In this fixture the slider rail crosses y=480 in the left panel.
+        let thumb = |frame: &egui::FullOutput| {
+            frame
+                .shapes
+                .iter()
+                .find_map(|s| {
+                    let p = match &s.shape {
+                        egui::Shape::Rect(r) if r.rect.width() < 30. => r.rect.center(),
+                        egui::Shape::Circle(c) => c.center,
+                        _ => return None,
+                    };
+                    ((p.y - 480.).abs() < 2. && (65. ..420.).contains(&p.x)).then_some(p.x)
+                })
+                .expect("visible detector slider")
+        };
+        let saved_gap = b.editor.design().gap_m();
+        paint(&mut b, &ctx, true, vec![moved(1124.), grip(1124., true)]);
+        let first = paint(&mut b, &ctx, true, vec![moved(1130.)]);
+        let next = paint(&mut b, &ctx, true, vec![moved(1140.)]);
+        let target = b.preview.unwrap();
+        assert_eq!(next.platform_output.num_completed_passes, 1);
+        assert!(thumb(&next) > thumb(&first));
+        assert_eq!(thumb(&next), thumb(&paint(&mut b, &ctx, true, vec![])));
+        assert_eq!(b.editor.design().gap_m(), saved_gap);
+        let released = paint(&mut b, &ctx, true, vec![grip(1140., false)]);
+        assert!(b.preview.is_none() && b.editor.can_undo());
+        assert_eq!(thumb(&next), thumb(&released));
+        assert!((b.editor.design().gap_m() * 1000. - target).abs() < 1e-12);
+        for frame in [&next, &released] {
+            assert!(frame.shapes.iter().any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==format!("{target:.6} mm"))));
+        }
+    }
+
+    #[test]
     fn first_render_and_undo_preserve_the_unrounded_gap() {
         let (mut b, ctx) = start();
         let original = Design::load(EXAMPLE, 1).unwrap();
@@ -711,3 +819,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod dense_test;

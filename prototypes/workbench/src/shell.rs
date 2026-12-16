@@ -17,6 +17,18 @@ fn card(ui: &Ui) -> egui::Frame {
         .inner_margin(13)
 }
 
+// Reserve the line now, then populate it after both detector controls have
+// handled input. The status and target gap are live even during a long drag.
+fn reserve_row(ui: &mut Ui) -> Ui {
+    let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ui.spacing().interact_size.y));
+    ui.new_child(egui::UiBuilder::new().max_rect(rect))
+}
+
+struct DetectorRows {
+    readout: Ui,
+    controls: Ui,
+}
+
 impl Bench {
     pub(super) fn theme(&self, ctx: &Context) {
         let mut v = if self.dark {
@@ -309,7 +321,7 @@ impl Bench {
             });
     }
 
-    fn footer(&mut self, ctx: &Context, narrow: bool) {
+    fn footer(&mut self, ctx: &Context) -> Ui {
         egui::TopBottomPanel::bottom("status")
             .frame(
                 egui::Frame::new()
@@ -317,11 +329,8 @@ impl Bench {
                     .inner_margin(egui::Margin::symmetric(15, 5)),
             )
             .show(ctx, |ui| {
-                let warning = if self.dark {
-                    Color::from_rgb(255, 182, 137)
-                } else {
-                    Color::from_rgb(165, 61, 25)
-                };
+                let warning = self.warning_color();
+
                 if let Some(err) = self.recovery_start_error.as_deref().or_else(|| {
                     self.recovery
                         .as_ref()
@@ -349,78 +358,88 @@ impl Bench {
                         }
                     });
                 }
-                ui.horizontal(|ui| {
-                    let good = if self.dark { MINT } else { TEAL };
-                    let (label, alert) = if self.recovery.as_ref().is_some_and(|r| r.loading) {
-                        ("Restoring a copy…", true)
-                    } else if self.files.busy() {
-                        ("File operation…", true)
-                    } else if self.table.editing() {
-                        ("Draft  ·  last valid plots", true)
-                    } else if self.cancelled {
-                        ("Cancelled  ·  previous plots", true)
-                    } else if self.failed.is_some() {
-                        ("Failed  ·  previous plots", true)
-                    } else if !self.current() {
-                        ("Tracing  ·  previous plots", true)
-                    } else if self.preview.is_some() {
-                        ("Preview", true)
-                    } else {
-                        ("CPU  ·  f64", false)
-                    };
-                    ui.colored_label(
-                        if alert { warning } else { good },
-                        RichText::new(label).strong(),
-                    );
-                    if self.worker.is_busy() {
-                        if ui.small_button("Cancel").clicked() {
-                            self.worker.cancel();
-                            self.cancelled = true;
-                        }
-                    } else if (self.cancelled || self.failed.is_some())
-                        && ui.small_button("Retry").clicked()
-                    {
-                        if self.preview.is_some() {
-                            self.focus(FocusEdit::Cancel);
-                        } else {
-                            self.submit();
-                        }
-                    }
-                    if let Some(d) = &self.display {
-                        let s = &d.frame.report.spot;
-                        let count = d.frame.exits.results.len();
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if let Some(current) = s.current {
-                                ui.monospace(format!("RMS {:.3} µm", current.rms_radius_m * 1e6));
-                            } else {
-                                ui.colored_label(warning, "No rays reached the detector");
-                            }
-                            if !narrow || !alert {
-                                ui.separator();
-                                ui.colored_label(
-                                    if s.transmitted < count {
-                                        warning
-                                    } else {
-                                        ui.visuals().text_color()
-                                    },
-                                    format!("{} / {} rays", s.transmitted, count),
-                                );
-                            }
-                            if !narrow {
-                                ui.separator();
-                                ui.label(format!("Revision {}", d.design.revision()));
-                            }
-                        });
-                    }
-                });
-            });
+                reserve_row(ui)
+            })
+            .inner
     }
 
-    fn focus_panel(&mut self, ui: &mut Ui) {
-        let can_edit = !self.table.editing();
-        let value = self
-            .preview
-            .unwrap_or_else(|| self.editor.design().gap_m() * 1e3);
+    fn warning_color(&self) -> Color {
+        if self.dark {
+            Color::from_rgb(255, 182, 137)
+        } else {
+            Color::from_rgb(165, 61, 25)
+        }
+    }
+
+    fn status(&mut self, ui: &mut Ui, narrow: bool) {
+        let warning = self.warning_color();
+        ui.horizontal(|ui| {
+            let good = if self.dark { MINT } else { TEAL };
+            let (label, alert) = if self.recovery.as_ref().is_some_and(|r| r.loading) {
+                ("Restoring a copy…", true)
+            } else if self.files.busy() {
+                ("File operation…", true)
+            } else if self.table.editing() {
+                ("Draft  ·  last valid plots", true)
+            } else if self.cancelled {
+                ("Cancelled  ·  previous plots", true)
+            } else if self.failed.is_some() {
+                ("Failed  ·  previous plots", true)
+            } else if !self.current() {
+                ("Tracing  ·  previous plots", true)
+            } else if self.preview.is_some() {
+                ("Preview", true)
+            } else {
+                ("CPU  ·  f64", false)
+            };
+            ui.colored_label(
+                if alert { warning } else { good },
+                RichText::new(label).strong(),
+            );
+            if self.worker.is_busy() {
+                if ui.small_button("Cancel").clicked() {
+                    self.worker.cancel();
+                    self.cancelled = true;
+                }
+            } else if (self.cancelled || self.failed.is_some())
+                && ui.small_button("Retry").clicked()
+            {
+                if self.preview.is_some() {
+                    self.focus(FocusEdit::Cancel);
+                } else {
+                    self.submit();
+                }
+            }
+            if let Some(d) = &self.display {
+                let s = &d.frame.report.spot;
+                let count = d.frame.exits.results.len();
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if let Some(current) = s.current {
+                        ui.monospace(format!("RMS {:.3} µm", current.rms_radius_m * 1e6));
+                    } else {
+                        ui.colored_label(warning, "No rays reached the detector");
+                    }
+                    if !narrow || !alert {
+                        ui.separator();
+                        ui.colored_label(
+                            if s.transmitted < count {
+                                warning
+                            } else {
+                                ui.visuals().text_color()
+                            },
+                            format!("{} / {} rays", s.transmitted, count),
+                        );
+                    }
+                    if !narrow {
+                        ui.separator();
+                        ui.label(format!("Revision {}", d.design.revision()));
+                    }
+                });
+            }
+        });
+    }
+
+    fn focus_panel(&mut self, ui: &mut Ui) -> DetectorRows {
         let best = self.best();
         let accent = if self.dark { MINT } else { TEAL };
         ui.horizontal(|ui| {
@@ -438,17 +457,46 @@ impl Bench {
             });
         });
         ui.label("Gap from the last surface vertex");
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(format!("{value:.6} mm"))
-                    .monospace()
-                    .size(20.)
-                    .color(accent),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.monospace(format!("{:+.4} mm from open", value - self.focus_origin));
+        let rows = DetectorRows {
+            readout: reserve_row(ui),
+            controls: reserve_row(ui),
+        };
+        if let Some(d) = &self.display {
+            let s = &d.frame.report.spot;
+            ui.separator();
+            ui.horizontal(|ui| {
+                let full = s.total_flux;
+                let accepted = 100. * s.valid_flux / full;
+                let color = if s.transmitted < d.frame.exits.results.len() {
+                    if self.dark {
+                        Color::LIGHT_RED
+                    } else {
+                        Color::from_rgb(169, 64, 24)
+                    }
+                } else {
+                    accent
+                };
+                ui.label("Transmission");
+                ui.label(
+                    RichText::new(format!("{accepted:.2}%"))
+                        .monospace()
+                        .color(color),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if let Some(b) = s.best {
+                        ui.monospace(format!("Best {:.6} mm", b.gap_m * 1e3));
+                    } else {
+                        ui.label("No valid minimum");
+                    }
+                });
             });
-        });
+        }
+        rows
+    }
+
+    fn gap_controls(&mut self, ui: &mut Ui) {
+        let can_edit = !self.table.editing();
+        let value = self.detector_gap_mm();
         ui.add_enabled_ui(can_edit, |ui| {
             let span = (self.focus_origin * 0.055).max(1.);
             let center = self.focus_origin;
@@ -486,39 +534,30 @@ impl Bench {
                 }
             });
         });
-        if let Some(d) = &self.display {
-            let s = &d.frame.report.spot;
-            ui.separator();
-            ui.horizontal(|ui| {
-                let full = s.total_flux;
-                let accepted = 100. * s.valid_flux / full;
-                let color = if s.transmitted < d.frame.exits.results.len() {
-                    if self.dark {
-                        Color::LIGHT_RED
-                    } else {
-                        Color::from_rgb(169, 64, 24)
-                    }
-                } else {
-                    accent
-                };
-                ui.label("Transmission");
-                ui.label(
-                    RichText::new(format!("{accepted:.2}%"))
-                        .monospace()
-                        .color(color),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if let Some(b) = s.best {
-                        ui.monospace(format!("Best {:.6} mm", b.gap_m * 1e3));
-                    } else {
-                        ui.label("No valid minimum");
-                    }
-                });
-            });
-        }
     }
 
-    fn left(&mut self, ui: &mut Ui) {
+    fn detector_gap_mm(&self) -> f64 {
+        self.preview
+            .unwrap_or_else(|| self.editor.design().gap_m() * 1e3)
+    }
+
+    fn gap_labels(&self, ui: &mut Ui) {
+        let value = self.detector_gap_mm();
+        let accent = if self.dark { MINT } else { TEAL };
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{value:.6} mm"))
+                    .monospace()
+                    .size(20.)
+                    .color(accent),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.monospace(format!("{:+.4} mm from open", value - self.focus_origin));
+            });
+        });
+    }
+
+    fn left(&mut self, ui: &mut Ui) -> DetectorRows {
         let prev = self.table.selected_surface;
         let height =
             (ui.available_height() - 216.).max(if self.table.editing() { 329. } else { 245. });
@@ -532,10 +571,12 @@ impl Bench {
             self.plots.selected_ray = None;
         }
         self.plots.selected_surface = self.table.selected_surface;
-        card(ui).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            self.focus_panel(ui);
-        });
+        let detector = card(ui)
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                self.focus_panel(ui)
+            })
+            .inner;
         if ui.available_height() >= 181. && self.display.is_some() {
             let enabled = self.current()
                 && !self.editor.has_draft()
@@ -553,6 +594,7 @@ impl Bench {
                 self.focus(FocusEdit::Commit(mm));
             }
         }
+        detector
     }
 
     fn right(&mut self, ui: &mut Ui) {
@@ -588,7 +630,8 @@ impl Bench {
             self.ignore_pointer = true;
             self.focus(FocusEdit::Cancel);
         }
-        self.footer(ctx, narrow);
+        let mut status = self.footer(ctx);
+        let mut detector = None;
         let bg = if self.dark {
             Color::from_rgb(16, 27, 40)
         } else {
@@ -609,7 +652,7 @@ impl Bench {
                     if self.blocked() {
                         ui.disable();
                     }
-                    self.left(ui);
+                    detector = Some(self.left(ui));
                 });
         }
         egui::CentralPanel::default()
@@ -624,11 +667,18 @@ impl Bench {
                     ui.disable();
                 }
                 if narrow && !self.show_plots {
-                    self.left(ui);
+                    detector = Some(self.left(ui));
                 } else {
                     self.right(ui);
                 }
             });
+        if let Some(mut rows) = detector {
+            // Layout drags update the target in right(). Paint the slider
+            // afterwards so its handle moves with the numeric readout.
+            self.gap_controls(&mut rows.controls);
+            self.gap_labels(&mut rows.readout);
+        }
+        self.status(&mut status, narrow);
     }
 
     pub(super) fn confirm_discard(&mut self, ctx: &Context) {

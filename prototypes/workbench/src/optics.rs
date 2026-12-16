@@ -107,7 +107,9 @@ pub struct Views {
     pub surfaces: Vec<Face>,
     pub sensor_z_mm: f64,
     pub rays: Vec<RayPath>,
-    pub spots: Vec<Spot>,
+    /// Pinning shares this immutable table without retaining the worker or exits.
+    pub spots: Arc<Vec<Spot>>,
+    ordinal_ids: bool,
     pub centroid_um: Option<[f64; 2]>,
     pub failed: Vec<Rejected>,
     pub layout: Bounds,
@@ -357,11 +359,13 @@ impl Views {
         let mut spots = Vec::with_capacity(survivors);
         let mut failed = Vec::with_capacity(run.results.len() - survivors);
         let mut extent = 0.0_f64;
+        let mut ordinal_ids = true;
         for (slot, (launch, result)) in run.pupil.rays.iter().zip(run.results).enumerate() {
             if launch.id != result.id {
                 return Err("mismatched launch ID".into());
             }
             let id = result.id;
+            ordinal_ids &= id == slot as u64;
             match result.outcome {
                 Outcome::Transmitted { .. } => {
                     let hit = run.intercept(design, slot)?;
@@ -406,12 +410,33 @@ impl Views {
             surfaces,
             sensor_z_mm,
             rays,
-            spots,
+            spots: Arc::new(spots),
+            ordinal_ids,
             centroid_um,
             failed,
             layout,
             spot,
         })
+    }
+
+    // The worker assigns IDs in launch order. The synchronous adapter also
+    // accepts caller-assigned IDs, which need not be monotone.
+    pub fn spot_by_id(&self, id: u64) -> Option<&Spot> {
+        if self.ordinal_ids {
+            let slot = self.spots.binary_search_by_key(&id, |s| s.id).ok()?;
+            self.spots.get(slot)
+        } else {
+            self.spots.iter().find(|s| s.id == id)
+        }
+    }
+
+    pub fn failed_by_id(&self, id: u64) -> Option<&Rejected> {
+        if self.ordinal_ids {
+            let slot = self.failed.binary_search_by_key(&id, |s| s.id).ok()?;
+            self.failed.get(slot)
+        } else {
+            self.failed.iter().find(|s| s.id == id)
+        }
     }
 
     pub fn nearest_spot(&self, xy_um: [f64; 2], tolerance_um: f64) -> Option<u64> {
@@ -534,6 +559,8 @@ mod tests {
         assert_eq!(f.id, 82 * 16);
         assert_eq!(f.surface, 0);
         assert_eq!(f.status, "clipped");
+        assert_eq!(v.failed_by_id(f.id), Some(&f));
+        assert_eq!(v.spot_by_id(f.id), None);
         let path = ray_path(&d, &run, f.id).unwrap();
         assert_eq!(path.failed_surface, Some(0));
         assert_eq!(path.points_mm.len(), 2);
@@ -621,6 +648,7 @@ mod tests {
         assert_eq!(v.nearest_surface([5.05, -8.0], 0.01), None);
         assert_eq!(v.nearest_ray([2.5, 0.0], 0.05), None);
         assert_eq!(v.nearest_spot([0.0, 0.0], 10.0), None);
+        assert_eq!(v.spot_by_id(17), Some(&v.spots[2]));
         assert_eq!(ray_path(&d, &run, 100).unwrap(), v.rays[0]);
         assert!(ray_path(&d, &run, 1).is_err());
     }

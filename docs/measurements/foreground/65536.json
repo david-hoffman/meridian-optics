@@ -1,0 +1,281 @@
+[
+  {
+    "name": "open",
+    "state": "presented",
+    "ms": 156.89,
+    "events": [
+      [
+        1.88,
+        "6a4ffb93",
+        "7103a3ff"
+      ],
+      [
+        66.96,
+        "d17fd0b2",
+        "676149ac"
+      ],
+      [
+        156.89,
+        "457ace14",
+        "76ee1e32"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "theme",
+    "times_ms": [
+      24.37,
+      617.15,
+      26.55,
+      19.86,
+      22.15,
+      22.25,
+      38.06,
+      356.34,
+      24.36,
+      20.32
+    ]
+  },
+  {
+    "name": "best-0",
+    "state": "presented",
+    "ms": 82.83,
+    "events": [
+      [
+        0.48,
+        "457ace14",
+        "76ee1e32"
+      ],
+      [
+        45.6,
+        "d17fd0b2",
+        "76ee1e32"
+      ],
+      [
+        82.83,
+        "457ace14",
+        "f2f79919"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "undo-0",
+    "state": "presented",
+    "ms": 405.94,
+    "events": [
+      [
+        52.44,
+        "457ace14",
+        "f2f79919"
+      ],
+      [
+        316.56,
+        "d17fd0b2",
+        "f2f79919"
+      ],
+      [
+        405.94,
+        "457ace14",
+        "9e6a0e84"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "best-1",
+    "state": "presented",
+    "ms": 47.7,
+    "events": [
+      [
+        1.5,
+        "457ace14",
+        "9e6a0e84"
+      ],
+      [
+        27.13,
+        "d17fd0b2",
+        "9e6a0e84"
+      ],
+      [
+        47.7,
+        "457ace14",
+        "c8b2e91c"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "undo-1",
+    "state": "presented",
+    "ms": 39.43,
+    "events": [
+      [
+        0.54,
+        "457ace14",
+        "c8b2e91c"
+      ],
+      [
+        18.7,
+        "d17fd0b2",
+        "c8b2e91c"
+      ],
+      [
+        39.43,
+        "457ace14",
+        "434a2c9d"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "best-2",
+    "state": "presented",
+    "ms": 45.79,
+    "events": [
+      [
+        0.49,
+        "457ace14",
+        "434a2c9d"
+      ],
+      [
+        23.5,
+        "d17fd0b2",
+        "434a2c9d"
+      ],
+      [
+        45.79,
+        "457ace14",
+        "182abbad"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "undo-2",
+    "state": "presented",
+    "ms": 44.32,
+    "events": [
+      [
+        0.39,
+        "457ace14",
+        "182abbad"
+      ],
+      [
+        19.95,
+        "d17fd0b2",
+        "182abbad"
+      ],
+      [
+        44.32,
+        "457ace14",
+        "4f4120d4"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "insert",
+    "state": "presented",
+    "ms": 250.41,
+    "events": [
+      [
+        18.3,
+        "457ace14",
+        "4f4120d4"
+      ],
+      [
+        89.83,
+        "d17fd0b2",
+        "4f4120d4"
+      ],
+      [
+        250.41,
+        "457ace14",
+        "45d2056c"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "undo-insert",
+    "state": "presented",
+    "ms": 121.05,
+    "events": [
+      [
+        0.83,
+        "457ace14",
+        "45d2056c"
+      ],
+      [
+        37.95,
+        "d17fd0b2",
+        "45d2056c"
+      ],
+      [
+        121.05,
+        "457ace14",
+        "6e2d0570"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "insert-then-cancel",
+    "state": "cancelled",
+    "ms": 103.34,
+    "events": [
+      [
+        15.02,
+        "457ace14",
+        "6e2d0570"
+      ],
+      [
+        65.27,
+        "d17fd0b2",
+        "6e2d0570"
+      ],
+      [
+        103.34,
+        "5355d99f",
+        "6e2d0570"
+      ]
+    ],
+    "cancel_ms": 65.28,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "retry",
+    "state": "presented",
+    "ms": 123.78,
+    "events": [
+      [
+        12.38,
+        "5355d99f",
+        "6e2d0570"
+      ],
+      [
+        56.89,
+        "d17fd0b2",
+        "6e2d0570"
+      ],
+      [
+        123.78,
+        "457ace14",
+        "d0035590"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  }
+]

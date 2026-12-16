@@ -1,0 +1,86 @@
+# U26 and U27 · Linux foreground measurements
+
+Tested the real native workbench in a private X11 session. The measurements include the OS, event loop, layout, CPU analysis when needed, egui painting, software OpenGL, X11 presentation and polling delay. This is a check for interactive regressions on one shared VM.
+
+## Reproduce from a checkout
+
+Use Linux with Python 3.10 or newer, Xvfb, xauth, xdotool, dbus-run-session, libX11, libXtst and software OpenGL. On Debian or Ubuntu the relevant desktop packages include `xvfb`, `xauth`, `xdotool`, `dbus-daemon`, `libx11-6`, `libxtst6`, `libgl1-mesa-dri` and `libxkbcommon-x11-0`. The optional script uses Python's standard library and the repository's grid PNG encoder. It adds no application dependencies.
+
+From the checkout root, build the workbench with the pinned Rust toolchain and run a quick check. With Cargo dependencies already cached, the fetch step is optional.
+
+```sh
+cd prototypes/workbench
+cargo fetch --locked
+cargo build --release --offline --locked -j 3
+python3 measure-x11.py --quick
+```
+
+Run the full sequence on a quiet machine using `python3 measure-x11.py`. Both modes print the fresh evidence directory and run 65,536 and 1,048,576 rays in turn. Pass `--rays 65536` or `--rays 1048576` for one size. The default binary is `target/release/meridian-workbench` or the corresponding release path under `CARGO_TARGET_DIR`.
+
+To compare two revisions, keep both release binaries and use the **same** harness for both runs. In the following example, set the two environment variables to the paths of the preserved binaries. Choose new output directories under an existing parent.
+
+```sh
+python3 measure-x11.py --binary "$BASELINE_BINARY" --out target/foreground-before
+python3 measure-x11.py --binary "$CANDIDATE_BINARY" --out target/foreground-after
+```
+
+The runner refuses existing output paths. It starts a private Xvfb display and D-Bus session per workload, with separate HOME, XDG and temporary directories. It checks that the window belongs to its test child before injecting input. Only copies of the synthetic example are opened. The child exits and the temporary profile is removed at the end of each run. The private evidence directory remains available for review.
+
+## Evidence and measurement boundary
+
+* The runner sets a 1560 × 980 Xvfb screen, 24-bit depth, scale factor 1 and software OpenGL. It expects a 1280 × 820 workbench at the screen origin, with the light theme and little-endian BGRX image storage. The pointer is parked outside the app. After a 720 ms startup pause the probe learns the initial CPU label's rendered pixels. A change in layout, theme or fonts may require recalibrating the probe. Review the PNGs.
+* The fixture is a copy of `examples/singlet.json` with both `analysis.rings` and `analysis.azimuths` set to 256 or 1024. Use Ctrl+Alt+O to enter the fixture path. Time from Return to the first current result with the new count. The original run typed the absolute path. The portable script types the relative name `dense.json` in its private working directory.
+* Time 10 theme changes with Ctrl+Alt+D, 320 ms idle between them. Watch one background pixel at (2,166). Then alternate Ctrl+Shift+F and Ctrl+Z three times, with 280 ms idle after each displayed response. Quick mode uses two toggles and one Best and Undo pair. Time one Insert click at (54,161) and Undo. If the tracing status appeared, repeat Insert and click Cancel at (200,803) as soon as the same status appears. After cancellation check that Ctrl+Shift+F leaves the old result untouched, then click Retry at (213,803).
+* XTest synthesizes keyboard and pointer events. Start the monotonic timer immediately before dispatch, including a 10 ms mouse hold for clicks. Read the native window directly with XGetImage and sleep 3 ms between polls. Record the first footer image showing CPU · f64 and a changed revision/RMS/count after a commit. Compare rendered status and result regions separately by CRC32. Captures infer status from pixels, so confirm visible text in the saved footers. On cancellation the timer measures visible acknowledgement. Worker stop time may differ.
+* Read row two at (25,249), size 275 × 40, before each edit. While polling, read this region immediately before the footer. Flag a possible unlabelled stale result if the grid changes while the old CPU status and old revision/RMS/count remain visible. The first and last matching polls bound the observed span. The two reads are sequential, so very short mismatches can be missed.
+* `summary.json` records binary SHA-256, UTC bounds, system information, available Linux cgroup v2 counters, memory high-water marks and timings per population. Each population directory contains `dense.json`, the workbench log, full PNGs and `timings.json`. Each action's event list records elapsed milliseconds and the two footer checksums. The matching PNGs are named `footer-<status>-<result>.png`. A non-empty `stale_prior_ms` lists first observation, last observation and count. Inspect `mismatch-*` images before drawing conclusions.
+* A Cancel value of `cancelled` means the old result was retained and Retry was tested. A value of `presented` means the new result appeared after the click. A run with no observed tracing interval reports `no visible opportunity`. The tool reports sampled mismatches for comparison with older binaries and imposes no timing threshold.
+* The original host was Debian 13 x86-64, Linux 6.18.64, virtualized AMD EPYC 9V74, 16 GiB cgroup limit and four CPUs of aggregate quota. CPU frequency and host contention were uncontrolled. The sample sizes are exploratory, insufficient for release-grade percentile or hardware GPU claims. No physical monitor latency, Wayland or macOS measurement is implied.
+
+## Results from 15 December 2026
+
+All durations below are milliseconds. Theme is the median of 10 changes and the range. Best and Undo Best are medians and ranges across three trials per action. Each other entry is a single trial. Peak KiB is the app process VmHWM read from Linux after the trial. The baseline precedes the proposed version and the two runs are sequential. The loaded baseline rows retain earlier diagnostic runs with heavy build contention.
+
+| Build | Rays | Open | Theme | Best | Undo Best | Insert | Undo Insert | Stale count / longest lower bound | Cancel / Retry | Peak KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline | 65,536 | 184.2 | 34.9 (27.6–480.3) | 51.5 (51.2–69.2) | 58.7 (52.1–332.3) | 269.2 | 90.6 | 5 / 52.6 ms | No visible opportunity | 142504 |
+| baseline | 1,048,576 | 1485.6 | 46.4 (42.2–334.0) | 334.0 (269.2–401.9) | 242.4 (234.0–565.5) | 1785.0 | 1978.1 | 6 / 35.4 ms | 644.3 / 1508.8 | 542072 |
+| proposed | 65,536 | 199.7 | 26.6 (20.7–190.1) | 47.1 (46.9–123.4) | 71.7 (53.7–216.9) | 120.0 | 162.0 | 0 | Result arrived 45.6 ms after click | 140236 |
+| proposed | 1,048,576 | 1860.4 | 27.2 (24.1–337.7) | 364.7 (296.3–1256.2) | 308.6 (304.1–885.9) | 1467.9 | 1240.1 | 0 | 72.0 / 1113.4 | 526920 |
+| loaded baseline | 65,536 | 208.9 | 53.8 (30.9–294.9) | 261.7 (130.7–398.4) | 154.0 (122.5–162.2) | 347.7 | 186.1 | 6 / 93.1 ms | Result arrived 43.8 ms after click | 144028 |
+| loaded baseline | 1,048,576 | 2200.6 | 142.7 (50.2–198.7) | 1752.1 (504.7–1780.9) | 867.2 (527.6–1172.8) | 1315.7 | 1085.3 | 6 / 133.5 ms | 167.3 / 1173.0 | 541676 |
+
+The original release binary was built from b7103e19898e511219728ccd39b0aff81bae9b81. Its SHA-256 is `ba48e9dffb94f4b40fcdd0069fe7b4bb8d124648c923cb862c6d6cca6ab36883`. The proposed measurement includes the dense display patch in optics.rs and plots.rs and the U27 status synchronization patch in main.rs. Its SHA-256 is `c074fd9c79efae3418069388d135c93c08200bb6543ce3d17db49831650d5817`. Subsequent changes to the sampling labels, small-data display and system font fallback were outside this timed pair.
+
+* The cgroup recorded throttling during 0 of 318 periods in the baseline, 48 of 335 periods in the proposed run and 302 of 418 periods during the earlier baseline diagnostics. The proposed run had 1.95 s of accumulated throttling. The earlier diagnostics had 21.66 s of accumulated throttling. Virtual CPU scheduling, competing builds, software rasterization, capture and event coalescing can all affect these small samples. The theme median improved, with high individual times in both builds. The proposed run showed slower Open and mixed edit times. These data do not establish a general speedup.
+* At 65,536 rays the baseline insert's tracing state was too brief to observe in this trial. On the proposal the worker completed before the Cancel click took effect. At 1,048,576 rays both builds displayed the tracing and cancellation messages, retained the old revision and RMS, ignored Best while cancelled and restored the new result on Retry. For the proposal, the first tracing message appeared 76.25 ms after the second Insert. The Cancelled message appeared 72.00 ms after the Cancel request. That is visible acknowledgment latency.
+* Across both proposed workloads, the 19 matching completed actions had identical sampled footer image checksums for CPU status, revision, RMS and count. This checks rendered rounded data only. The baseline exposed an unlabelled stale result on three Undos, Insert and Undo Insert in both workloads, plus the second Insert on the larger one. The proposed build showed zero sampled mismatches on the same actions.
+
+## Follow-up check
+
+The updated display labels, U27 fix and system font fallback were compiled together after the timed pair. A short repeat used two theme changes and one Best and Undo pair while other work could run on the machine. The build SHA-256 was `ad546368a73983547479bd3593e09a7efd609e0a268d19766bfd1a188dfbd787`. Both full-size screenshots visibly mark the detector view Sampled, alongside the full population count. RMS remained 39.263 µm at the original detector in both cases.
+
+This time the real Cancel control took effect for both workloads. The click preceded the rendered Cancelled state by 32.02 ms at 65,536 rays and 54.78 ms at 1,048,576 rays. After checks that Best remained blocked, Retry produced current results in 91.00 ms and 912.66 ms. The first current result after Open took 86.94 ms and 1,235.95 ms. None of the monitored actions presented an observed stale CPU/grid mismatch. These are single functional trials with uncontrolled competing load.
+
+Use `python3 measure-x11.py --quick` for the same short action sequence. The 3 ms polling sleep is a lower bound on the sampling interval. Longer observed intervals include OS scheduling, communication with X11 and screen capture.
+
+## Integrated U26, U29 and U30
+
+The full portable sequence produced this [summary](measurements/foreground/summary.json)
+and event traces for [65,536](measurements/foreground/65536.json) and
+[1,048,576](measurements/foreground/1048576.json) rays. Timings are in ms.
+The cgroup recorded 646,648 µs of throttling over 17 of 327 periods.
+The binary SHA-256 was `2a6eeb67815f2a117e77e6210d3f4693b46c80284a16f35b65f2862e38726dd9`.
+
+| Rays | Open | Theme | Best | Undo Best | Insert | Undo Insert | Cancel / Retry | Peak KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 65,536 | 156.89 | 24.37 (19.86–617.15) | 47.70 (45.79–82.83) | 44.32 (39.43–405.94) | 250.41 | 121.05 | 38.06 / 123.78 | 182936 |
+| 1,048,576 | 1488.13 | 38.86 (29.21–158.37) | 284.14 (216.38–357.19) | 300.00 (250.07–533.91) | 999.65 | 1149.51 | 42.36 / 848.27 | 563528 |
+
+The [million-ray image](screenshots/dense-spot.png) shows the sampling
+label, complete population and 39.263 µm RMS radius. On both runs the
+[Cancel command](screenshots/dense-cancel.png) retained the prior plot,
+Best stayed disabled and Retry delivered a current result. No sampled
+action showed an unlabelled old CPU status with an updated grid.
+The 617 ms outlier in theme switching and the [in-process resize
+results](dense-plots.md) warrant further measurements.
