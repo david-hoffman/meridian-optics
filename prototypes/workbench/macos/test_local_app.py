@@ -168,6 +168,49 @@ class LinkMap(unittest.TestCase):
         for value in ('private name', 'libswift', 'work bench', str(self.root)):
             self.assertNotIn(value, output)
 
+    def test_cargo_mac_copy_matches_by_content(self):
+        # The fixture starts with the EAGAIN hard-link fallback. Cargo
+        # normally copies the executable on macOS, even on the same volume.
+        linked = Path(self.linked)
+        original = linked.read_bytes()
+        self.binary.unlink()
+        self.binary.write_bytes(original)
+        self.assertFalse(linked.samefile(self.binary))
+        self.assertIn('U55 binary SHA-256', self.report())
+        for wrong in (b'', original[:-1], original[:-1] + b'!', original + b'!'):
+            self.binary.write_bytes(wrong)
+            with self.subTest(wrong=wrong), self.assertRaises(link_map.Invalid):
+                self.report()
+        self.binary.write_bytes(original)
+        linked.unlink()
+        linked.symlink_to(self.binary)
+        with self.assertRaises(link_map.Invalid):
+            self.report()
+        linked.unlink()
+        linked.write_bytes(original)
+        self.binary.unlink()
+        self.binary.symlink_to(linked)
+        with self.assertRaises(link_map.Invalid):
+            self.report()
+
+    def test_no_lookalike_output_or_stale_map(self):
+        linked = Path(self.linked)
+        for path in (linked.parent / 'wrong-0123456789abcdef',
+                     self.root / linked.name):
+            path.write_bytes(self.binary.read_bytes())
+            self.args[self.args.index('-o') + 1] = str(path)
+            with self.subTest(path=path), self.assertRaises(link_map.Invalid):
+                self.report(self.text.replace(self.linked, str(path)))
+        self.args[self.args.index('-o') + 1] = self.linked
+        self.args.extend(['-o', self.linked])
+        with self.assertRaises(link_map.Invalid):
+            self.report()
+        self.args.pop()
+        self.args.pop()
+        self.args[self.args.index('-map') + 2] = str(self.log.with_suffix('.old'))
+        with self.assertRaises(link_map.Invalid):
+            self.report()
+
     def test_reject_malformed_or_unrelated_map(self):
         for old, new in [
             ('# Path: ', '# Path: /elsewhere'), ('arm64', 'x86_64'),

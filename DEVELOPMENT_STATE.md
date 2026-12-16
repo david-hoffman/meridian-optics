@@ -59,6 +59,10 @@ GPU decision. The Lab rows remain parked.
   before changing U51 to Done.
   Preserve all three U17 holds pending distribution review. U55 (#117)
   on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link).
+  A hosted Mac on #128 failed at release file identity. Cargo 1.90
+  copies the binary on macOS. Verify [the content check](docs/apple-bindings.md#u55--interpret-the-private-release-link)
+  on the next Apple build. Twelve portable staging tests and 25
+  independent file, path and argument checks passed on Debian.
   Check the private Mac release log for eight archive digests, live and
   discarded counts, SDK and tool versions. A zero count cannot prove
   that a library contributed no code.
