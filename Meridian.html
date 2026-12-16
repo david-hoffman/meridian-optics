@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from tools/board.html, TRACKER.md and the Rust tracer by make preview. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · Optical design</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162e36;--muted:#526872;--line:#d6e0de;--sea:#006955;--ice:#daf2e9;--navy:#0d2530}
+body{margin:0;background:#f3f6f5;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,a,select,input[type=range]{cursor:pointer}
+button,a,select,input{border-radius:7px}
+button{background:white;border:1px solid var(--line);padding:9px 16px;font-weight:600}
+button:hover,select:hover{border-color:var(--sea);color:var(--sea)}
+:focus-visible{outline:3px solid #ec904a;outline-offset:3px}
+a{color:inherit;text-decoration:none}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line);background:white}
+main,.bar{max-width:1216px;margin:auto;padding:0 32px}
+.bar,.brand,nav,.row,.filters,.item,.stats,.hero{display:flex;align-items:center}
+.bar,.row,.stats{justify-content:space-between;gap:16px}
+.bar{height:76px}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:650;gap:10px}
+nav{gap:8px}
+nav a{color:var(--muted);padding:8px 16px;font-weight:600;font-size:14px}
+nav a[aria-current=page],nav a:hover,.stage[aria-pressed=true]{background:var(--ice);color:var(--sea)}
+main{padding-top:30px;padding-bottom:30px}
+.hero,.plot{background-color:var(--navy);color:white;border-radius:16px;overflow:hidden;position:relative}
+.hero{padding:34px 40px;min-height:250px;justify-content:space-between;background:radial-gradient(ellipse at 67% 50%,#153f48,transparent 60%),var(--navy)}
+.eyebrow,.mono,.tag,.code,output,td,.key{font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.eyebrow{font-weight:600;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--sea)}
+.hero .eyebrow{color:#8ae5cc}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,3vw,39px);letter-spacing:-1.4px;line-height:1.18;margin:8px 0 10px;font-weight:600}
+h2{font-size:21px;letter-spacing:-.6px;font-weight:620}
+h3{font-size:16px;font-weight:620}
+p,.hint{color:var(--muted)}
+.hero p{color:#c5d8de;max-width:440px}
+.primary{background:#a8f1d5;color:#0c3932;border:none;display:inline-flex;align-items:center;gap:17px;padding:10px 17px;font-weight:600;font-size:14px;margin-top:22px}
+.primary:hover{background:#c9ffea;color:#053c30}
+#art{width:53%;flex-shrink:0;margin-right:-12px}
+svg{display:block;width:100%;height:auto}
+.brand svg{width:36px}
+.filters{gap:10px}
+select,input[type=search]{background:white;border:1px solid #cddad6;padding:9px 12px;font-size:14px}
+input[type=search]{width:215px}
+.heading{margin:30px 0 16px}
+.board{display:grid;grid-template-columns:232px 1fr;gap:22px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+aside{padding:9px}
+.stage{width:100%;padding:12px 10px;display:flex;align-items:center;gap:10px;border:0;text-align:left;font-size:14px;font-weight:550}
+.stage:hover{background:#f2f7f5}
+.code{width:30px;color:var(--muted);font-size:12px}
+.stage small{margin-left:auto;color:var(--muted)}
+.item{gap:16px;border-top:1px solid #e4ebe9;padding:19px 22px;align-items:baseline}
+.item .code{width:34px;flex-shrink:0;font-size:14px}
+.item p{font-size:14px;margin-top:4px}
+.item .hint{font-size:12px;margin-top:7px;display:block}
+.tag{margin-left:auto;background:#eef2f5;border-radius:5px;padding:3px 10px;font-size:12px;color:#4b626c;white-space:nowrap}
+.Ready,.Active{background:#fcebd2;color:#794608}
+.Done{background:var(--ice);color:var(--sea)}
+.Blocked{background:#ffe1df;color:#922e27}
+.listhead{padding:16px 22px;background:#fcfdfd}
+.hint{font-size:13px}
+footer{margin-top:22px;color:var(--muted);font-size:13px}
+.charts,.controls{display:grid;gap:16px;margin-top:20px;grid-template-columns:2.15fr 1fr}
+.plot{padding:20px 20px 10px;border-radius:12px}
+.plot .mono{font-size:12px;color:#a8c7cc}
+.plot .row{gap:4px}
+.controls{grid-template-columns:1fr 1fr;margin-top:16px}
+.controls section{padding:22px 24px}
+input[type=range]{width:100%;accent-color:var(--sea);margin:24px 0 0}
+output{font-size:18px;color:var(--sea)}
+.actions{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap;font-size:14px}
+.actions button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+table{width:100%;border-collapse:collapse;margin:12px 0 10px;text-align:right}
+th,td{padding:8px 0;border-bottom:1px solid #e4ebe9;font-size:13px}
+th{color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+.stats{margin-top:20px;padding:16px 24px}
+.stats strong{display:block;letter-spacing:-.5px;font-weight:550;font-size:24px;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--muted)}
+#rms{color:var(--sea)}
+details{margin-top:16px;padding:16px 22px}
+summary{font-weight:600;cursor:pointer}
+details p{margin:10px 0}
+@media(max-width:900px){
+main,.bar{padding-left:18px;padding-right:18px}
+.hero{padding:24px}.board{grid-template-columns:1fr;gap:12px}
+aside{display:flex;overflow-x:auto;gap:4px}.stage{width:auto;flex-shrink:0}.stage .code,.stage small{display:none}
+.charts{grid-template-columns:1.8fr 1fr}.controls{grid-template-columns:1fr}.plot{padding:14px}.plot .mono{display:none}
+}
+@media(max-width:680px){
+.bar{height:65px;gap:0}.brand{font-size:18px;gap:5px}.brand svg{width:26px}nav{gap:2px}nav a{padding:8px;font-size:13px}
+main{padding-top:16px}.hero,.heading{flex-direction:column;align-items:stretch}#art{width:100%;margin:10px 0 -14px}
+.filters input[type=search]{min-width:0;width:100%}.item{padding:16px;gap:10px;display:grid;grid-template-columns:1fr auto}
+.item>div{grid-column:1/3;grid-row:2}.item .tag{grid-row:1;grid-column:2}.charts,.stats{display:grid;grid-template-columns:1fr}
+.stats{grid-template-columns:1fr 1fr;padding:16px}.stats strong{font-size:19px}
+.controls section{padding:16px}.heading{margin:18px 0 12px}.plot .mono{display:block}#spot{max-width:300px;margin:auto}
+}
+</style>
+<header><div class="bar">
+<a class="brand" href="#roadmap"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0d3739"/><path d="M15 5Q5 20 15 35Q25 20 15 5" fill="#9cf0ce"/><path d="M23 6Q16 20 23 34M4 13H14L36 20L14 27H4M4 20H36" stroke="#9cf0ce" fill="none" stroke-width="1.4"/></svg> Meridian</a>
+<nav><a id="roadlink" href="#roadmap">Roadmap</a><a id="lablink" href="#focus">Focus lab</a></nav>
+</div></header>
+<main>
+<noscript>Enable JavaScript for the board and focus experiment. The repository also contains ROADMAP.md and TRACKER.md.</noscript>
+<section id="roadmap">
+<div class="hero">
+<div><div class="eyebrow">M0 complete &nbsp; / &nbsp; CPU prototype</div>
+<h1>Optical design roadmap</h1>
+<p>From a single lens to a desktop workbench for designing, testing and optimizing imaging systems.</p>
+<a class="primary" href="#focus">Try the focus experiment <span aria-hidden="true">→</span></a></div>
+<div id="art"></div>
+</div>
+<div class="row heading"><h2>Development plan</h2><div class="filters">
+<input type="search" id="query" placeholder="Search tasks or IDs" aria-label="Search all tasks">
+<select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>Ready</option><option>Active</option><option>Open</option><option>Blocked</option><option>Done</option><option>Parked</option></select>
+</div></div>
+<div class="board"><aside class="panel" id="stages" aria-label="Milestones"></aside>
+<div class="panel"><div class="row listhead"><h3 id="group"></h3><span class="hint" id="count" aria-live="polite"></span></div>
+<div id="tasks"></div></div></div>
+<footer>Read-only snapshot of TRACKER.md · Ready means all prerequisites are complete. Search and status filters cover all milestones.</footer>
+</section>
+<section id="lab" hidden>
+<div class="eyebrow">Experiment 01 &nbsp; / &nbsp; Fixed prescription</div>
+<h1>Focus a singlet</h1>
+<p>Move the detector to bring the rays closer together. Try Minimum RMS and compare it with paraxial focus.</p>
+<div class="stats panel">
+<div><span>RMS spot radius</span><strong id="rms"></strong></div>
+<div><span>Detector gap</span><strong id="distance"></strong></div>
+<div><span>Marginal ray height</span><strong id="marginal"></strong></div>
+<div><span>Effective focal length</span><strong>50.847 mm</strong></div></div>
+<div class="charts">
+<div class="plot"><div class="row"><h3>Optical layout</h3><span class="mono">Y–Z &nbsp; / &nbsp; mm</span></div><div id="layout"></div></div>
+<div class="plot"><div class="row"><h3>Spot diagram</h3><span class="mono">X–Y &nbsp; / &nbsp; µm</span></div><div id="spot"></div></div>
+</div>
+<div class="controls">
+<section class="panel"><div class="row"><h3><label for="gap">Detector gap</label></h3><output id="reading" for="gap"></output></div>
+<input type="range" step="0.000001" min="47.8" max="49.5" id="gap" aria-describedby="reference">
+<div class="row hint"><span>47.8 mm</span><span>49.5 mm</span></div>
+<div class="actions"><button id="paraxial">Paraxial focus</button><button id="minimum">Minimum RMS</button></div>
+<p class="hint" id="reference" style="margin-top:14px">Measured from the rear lens vertex. Use the arrow keys to adjust by 0.001 mm.</p>
+</section>
+<section class="panel"><div class="row"><h3>Prescription</h3><span class="hint">Lengths in mm</span></div>
+<table><thead><tr><th>Surface</th><th>Radius</th><th>Gap</th><th>Index</th><th>Semi-dia.</th></tr></thead>
+<tbody><tr><td>Front</td><td>+50</td><td>5</td><td>1.5</td><td>10</td></tr>
+<tr><td>Rear</td><td>−50</td><td id="rear"></td><td>1.0</td><td>10</td></tr></tbody></table>
+<p class="hint">On-axis parallel beam · 10 mm diameter · Constant index · Air on both sides</p>
+</section></div>
+<details class="panel"><summary>How to read the experiment</summary>
+<p>Rays near the edge of this lens cross the axis sooner than rays near its center. The paraxial formula describes rays very close to the axis. Minimum RMS balances all pupil zones to minimize the root mean square distance from the spot center.</p>
+<p>The Rust CPU tracer computed the outgoing rays in double precision. This page moves the detector along those rays. The 128 equal-area rings have equal weight. A separate edge ray gives the signed marginal height. The layout shows a subset with the incident lines extended to the left. The spot diagram rotates samples about the optical axis at a fixed scale. The dashed circle marks the RMS radius.</p>
+<p>This example ignores dispersion, reflection losses and diffraction. It cannot predict the full image of a real lens.</p>
+</details>
+<footer>Meridian · CPU f64 ray samples · Offline design study</footer>
+</section>
+</main>
+<script>
+"use strict";
+const {tasks, stages, rays} = {"tasks": [{"id": "F01", "track": "M0", "state": "Done", "title": "Local project foundation", "check": "Main branch, MIT license, Rust workspace, checked task graph and two-OS CI definition.", "deps": [], "ready": false}, {"id": "F02", "track": "M0", "state": "Done", "title": "CPU reference trace", "check": "meridian-core tests cover the singlet, a plane and failed rays. See docs/optics.md for conventions.", "deps": ["F01"], "ready": false}, {"id": "F03", "track": "M0", "state": "Done", "title": "Interactive focus experiment", "check": "CLI and Meridian.html project the same sampled rays. Compare paraxial and minimum RMS results.", "deps": ["F02"], "ready": false}, {"id": "D01", "track": "M1", "state": "Open", "title": "Prescription v1", "check": "Load and round-trip a JSON singlet with explicit units, stable IDs, stop, object and sensor. Reject unknown major versions and invalid geometry with row and field.", "deps": ["F03"], "ready": true}, {"id": "D02", "track": "M1", "state": "Open", "title": "Compile a design", "check": "Convert to immutable SI tables. Track surface IDs and revision, and trace the file to the same intercepts as the built-in fixture.", "deps": ["D01"], "ready": false}, {"id": "D03", "track": "M1", "state": "Open", "title": "Batch diagnostics", "check": "Define the batch backend contract and CPU parity fixtures. Handle arbitrary launch positions and directions. Export ordered paths, status counts, unit labels and sampling metadata to CSV plus JSON.", "deps": ["D02"], "ready": false}, {"id": "D04", "track": "M1", "state": "Open", "title": "First-order analysis", "check": "Compute EFL, principal planes, BFL and focal ratio for centered systems. Flag afocal cases and compare to independent matrices.", "deps": ["D03"], "ready": false}, {"id": "D05", "track": "M1", "state": "Open", "title": "General spot and refocus", "check": "Sample 2D pupils with weights. Report centroid, valid flux, RMS and best gap. Match singlet and handle zero surviving rays.", "deps": ["D03"], "ready": false}, {"id": "D06", "track": "M1", "state": "Open", "title": "Reproduction command", "check": "A single CLI invocation loads a file, traces and exports. Pass clean Linux and macOS runs including invalid input and round-trip cases.", "deps": ["D04", "D05"], "ready": false}, {"id": "U01", "track": "M2", "state": "Open", "title": "Desktop toolkit proof", "check": "Test egui on Linux and macOS with a 200-row prescription. Verify keyboard, IME, scaling, clipboard and accessibility. Record go or switch.", "deps": ["D01"], "ready": false}, {"id": "U02", "track": "M2", "state": "Open", "title": "Prescription editor", "check": "Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input.", "deps": ["U01", "D02"], "ready": false}, {"id": "U03", "track": "M2", "state": "Open", "title": "Safe project storage", "check": "Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests.", "deps": ["U02"], "ready": false}, {"id": "U04", "track": "M2", "state": "Open", "title": "Linked layout and spot", "check": "Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits.", "deps": ["U02", "D06"], "ready": false}, {"id": "U05", "track": "M2", "state": "Open", "title": "Installable alpha", "check": "Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation.", "deps": ["U03", "U04"], "ready": false}, {"id": "I01", "track": "M3", "state": "Open", "title": "Glass and environment", "check": "Select licensed, versioned Sellmeier records. Check N-BK7 at F, d, C and reject out-of-range wavelengths. Declare air and temperature assumptions.", "deps": ["D02"], "ready": false}, {"id": "I02", "track": "M3", "state": "Open", "title": "Field and pupil model", "check": "Aim chief and marginal rays for finite and infinite objects at a specified stop. Check pupils, clipping and vignetting off axis.", "deps": ["D03", "D04"], "ready": false}, {"id": "I03", "track": "M3", "state": "Open", "title": "Polychromatic comparison", "check": "Weight fields and wavelengths. Check singlet versus achromat axial color, ray fans, distortion, field curvature and encircled energy.", "deps": ["I01", "I02", "D05"], "ready": false}, {"id": "I04", "track": "M3", "state": "Open", "title": "Imaging workspace", "check": "Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs.", "deps": ["I03", "U05"], "ready": false}, {"id": "I05", "track": "M3", "state": "Open", "title": "Independent validation", "check": "Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays.", "deps": ["I04"], "ready": false}, {"id": "W01", "track": "M4", "state": "Open", "title": "Aspheric surfaces", "check": "Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics.", "deps": ["I05"], "ready": false}, {"id": "W02", "track": "M4", "state": "Open", "title": "Optical path and phase", "check": "Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs.", "deps": ["I05"], "ready": false}, {"id": "W03", "track": "M4", "state": "Open", "title": "Diffraction analysis", "check": "Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence.", "deps": ["W02"], "ready": false}, {"id": "O01", "track": "M5", "state": "Open", "title": "Design variables", "check": "Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints.", "deps": ["W01", "W03"], "ready": false}, {"id": "O02", "track": "M5", "state": "Open", "title": "Local optimization", "check": "Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert.", "deps": ["O01"], "ready": false}, {"id": "O03", "track": "M5", "state": "Open", "title": "Tolerancing", "check": "For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials.", "deps": ["O02"], "ready": false}, {"id": "R01", "track": "M6", "state": "Open", "title": "Automation", "check": "Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity.", "deps": ["I05"], "ready": false}, {"id": "R02", "track": "M6", "state": "Open", "title": "Stable project format", "check": "Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy.", "deps": ["O03", "R01"], "ready": false}, {"id": "R03", "track": "M6", "state": "Open", "title": "Release candidate", "check": "Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback.", "deps": ["R02"], "ready": false}, {"id": "G01", "track": "GPU", "state": "Open", "title": "CPU workload baseline", "check": "Record throughput, memory and p95 for scalar, multicore and vectorized paths with identical outputs.", "deps": ["I03"], "ready": false}, {"id": "G02", "track": "GPU", "state": "Open", "title": "Device experiment", "check": "Run optional wgpu batches on real Vulkan and Metal. Check packing, chunking, accuracy and fallback on boundary cases.", "deps": ["G01"], "ready": false}, {"id": "G03", "track": "GPU", "state": "Open", "title": "Routing decision", "check": "Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons.", "deps": ["G02"], "ready": false}, {"id": "L01", "track": "Lab", "state": "Parked", "title": "Folded and compound systems", "check": "Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts.", "deps": ["I05"], "ready": false}, {"id": "L02", "track": "Lab", "state": "Parked", "title": "Non-sequential transport", "check": "Prototype a separate scene solver for sources, detectors, scattering, ghosts and stray light with energy accounting.", "deps": ["L01"], "ready": false}, {"id": "L03", "track": "Lab", "state": "Parked", "title": "Physical optics", "check": "Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces.", "deps": ["W03"], "ready": false}, {"id": "L04", "track": "Lab", "state": "Parked", "title": "Wider exchange and platforms", "check": "Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files.", "deps": ["U05"], "ready": false}], "stages": {"M0": "Feasibility", "M1": "Headless design", "M2": "Desktop alpha", "M3": "Imaging beta", "M4": "Image quality", "M5": "Design tools", "M6": "Distribution", "GPU": "GPU acceleration", "Lab": "Longer term"}, "rays": [[0.3125, 0.30208711087, -0.00091257455, -0.00614617747], [0.54126587737, 0.52324331158, -0.00273791059, -0.01064668411], [0.69877124297, 0.67552110867, -0.00456349594, -0.01374635015], [0.82679728471, 0.79930735187, -0.00638933066, -0.0162667238], [0.9375, 0.90635202397, -0.00821541484, -0.01844679892], [1.03644524699, 1.00203493895, -0.01004174856, -0.02039599054], [1.12673477358, 1.08935408847, -0.01186833187, -0.02217526658], [1.21030729569, 1.17018328893, -0.01369516487, -0.02382273011], [1.28847050801, 1.24578642735, -0.01552224763, -0.02536407936], [1.36215591986, 1.31706378489, -0.01734958021, -0.0268176179], [1.43205490467, 1.38468354044, -0.01917716271, -0.02819692925], [1.49869735104, 1.44915779281, -0.02100499518, -0.0295124231], [1.5625, 1.51088928189, -0.02283307772, -0.0307722854], [1.6237976321, 1.5702015326, -0.02466141038, -0.03198309147], [1.68286400223, 1.62735908938, -0.02648999326, -0.03315021746], [1.73992636338, 1.68258155384, -0.02831882641, -0.03427812578], [1.79517582704, 1.73605359837, -0.03014790993, -0.03537056877], [1.84877493222, 1.78793228168, -0.03197724388, -0.0364307374], [1.90086329072, 1.83835250496, -0.03380682834, -0.03746137224], [1.9515618745, 1.88743115558, -0.03563666339, -0.03846484771], [2.0009763242, 1.93527030472, -0.0374667491, -0.03944323709], [2.04919953884, 1.98195971029, -0.03929708554, -0.04039836339], [2.09631372891, 2.02757880104, -0.0411276728, -0.04133183969], [2.14239206263, 2.07219826775, -0.04295851095, -0.04224510151], [2.1875, 2.11588135235, -0.04478960006, -0.043139433], [2.23169638392, 2.15868490254, -0.0466209402, -0.04401598837], [2.2750343404, 2.20066024166, -0.04845253147, -0.04487580958], [2.31756202722, 2.24185389231, -0.05028437393, -0.04571984106], [2.35932326102, 2.28230818229, -0.05211646765, -0.04654894201], [2.40035804621, 2.32206175575, -0.05394881272, -0.04736389678], [2.44070302372, 2.36115000687, -0.05578140921, -0.04816542371], [2.48039185412, 2.39960545009, -0.05761425719, -0.04895418263], [2.51945554634, 2.43745803776, -0.05944735674, -0.04973078135], [2.55792274121, 2.47473543412, -0.06128070794, -0.05049578118], [2.59581995716, 2.5114632528, -0.06311431086, -0.05124970179], [2.63317180412, 2.54766526342, -0.06494816559, -0.0519930254], [2.67000117041, 2.58336357229, -0.06678227219, -0.05272620046], [2.70632938683, 2.61857878084, -0.06861663074, -0.05344964482], [2.74217637106, 2.65333012531, -0.07045124131, -0.05416374866], [2.77756075541, 2.68763560005, -0.072286104, -0.05486887692], [2.8125, 2.72151206697, -0.07412121886, -0.05556537152], [2.84701049348, 2.75497535283, -0.07595658598, -0.05625355342], [2.8811076429, 2.78804033609, -0.07779220543, -0.05693372427], [2.91480595409, 2.82072102456, -0.07962807729, -0.05760616807], [2.94811910377, 2.85303062509, -0.08146420164, -0.05827115258], [2.98106000443, 2.88498160627, -0.08330057855, -0.05892893054], [3.01364086281, 2.91658575488, -0.0851372081, -0.05957974086], [3.04587323275, 2.94785422703, -0.08697409036, -0.06022380966], [3.07776806306, 2.97879759434, -0.08881122542, -0.06086135119], [3.10933574096, 3.00942588597, -0.09064861334, -0.06149256869], [3.1405861316, 3.03974862678, -0.09248625421, -0.06211765517], [3.17152861409, 3.06977487212, -0.0943241481, -0.06273679409], [3.20217211436, 3.09951323959, -0.09616229509, -0.06335016007], [3.23252513525, 3.12897193813, -0.09800069526, -0.0639579194], [3.26259578403, 3.15815879462, -0.09983934868, -0.06456023063], [3.29239179777, 3.18708127831, -0.10167825542, -0.06515724506], [3.32192056648, 3.21574652328, -0.10351741557, -0.06574910719], [3.35118915461, 3.24416134913, -0.10535682921, -0.06633595513], [3.38020432075, 3.27233228006, -0.1071964964, -0.06691792099], [3.40897253582, 3.30026556244, -0.10903641723, -0.06749513128], [3.4375, 3.32796718111, -0.11087659177, -0.06806770718], [3.46579265825, 3.35544287446, -0.1127170201, -0.06863576486], [3.49385621484, 3.38269814841, -0.1145577023, -0.06919941579], [3.52169614675, 3.40973828934, -0.11639863845, -0.069758767], [3.54931771613, 3.4365683762, -0.11823982861, -0.07031392129], [3.57672598196, 3.4631932917, -0.12008127288, -0.07086497749], [3.60392581083, 3.48961773276, -0.12192297132, -0.07141203066], [3.63092188707, 3.51584622027, -0.12376492401, -0.0719551723], [3.6577187221, 3.54188310817, -0.12560713103, -0.07249449052], [3.6843206633, 3.56773259195, -0.12744959246, -0.07303007021], [3.7107319022, 3.59339871665, -0.12929230838, -0.07356199322], [3.73695648222, 3.61888538422, -0.13113527886, -0.07409033849], [3.76299830587, 3.6441963606, -0.13297850397, -0.07461518221], [3.78886114156, 3.6693352822, -0.13482198381, -0.07513659794], [3.81454862992, 3.69430566205, -0.13666571843, -0.07565465675], [3.84006428983, 3.71911089563, -0.13850970793, -0.07616942731], [3.86541152402, 3.74375426626, -0.14035395238, -0.07668097602], [3.89059362437, 3.76823895022, -0.14219845186, -0.07718936713], [3.91561377692, 3.79256802158, -0.14404320644, -0.0776946628], [3.94047506654, 3.81674445677, -0.1458882162, -0.07819692321], [3.96518048139, 3.84077113879, -0.14773348122, -0.07869620666], [3.98973291713, 3.86465086137, -0.14957900158, -0.07919256963], [4.01413518083, 3.88838633269, -0.15142477735, -0.07968606688], [4.03838999479, 3.91198017907, -0.15327080862, -0.08017675148], [4.0625, 3.93543494835, -0.15511709546, -0.08066467496], [4.08646775957, 3.95875311317, -0.15696363795, -0.08114988727], [4.11029576186, 3.981937074, -0.15881043616, -0.08163243695], [4.13398642354, 4.0049891621, -0.16065749018, -0.08211237111], [4.15754209239, 4.02791164223, -0.16250480008, -0.08258973551], [4.18096505008, 4.0507067153, -0.16435236594, -0.08306457463], [4.20425751471, 4.07337652089, -0.16620018783, -0.0835369317], [4.22742164327, 4.09592313956, -0.16804826585, -0.08400684876], [4.25045953398, 4.11834859512, -0.16989660006, -0.0844743667], [4.27337322849, 4.14065485682, -0.17174519054, -0.08493952529], [4.29616471402, 4.16284384131, -0.17359403737, -0.08540236326], [4.31883592534, 4.18491741464, -0.17544314063, -0.08586291831], [4.3413887467, 4.2068773941, -0.1772925004, -0.08632122712], [4.36382501368, 4.22872554997, -0.17914211675, -0.08677732547], [4.38614651488, 4.25046360721, -0.18099198977, -0.08723124819], [4.40835499365, 4.27209324707, -0.18284211952, -0.08768302923], [4.43045214961, 4.29361610864, -0.1846925061, -0.08813270168], [4.45243964024, 4.31503379027, -0.18654314958, -0.08858029783], [4.47431908227, 4.33634785103, -0.18839405003, -0.08902584915], [4.49609205311, 4.357559812, -0.19024520754, -0.08946938635], [4.51776009213, 4.37867115757, -0.19209662218, -0.08991093939], [4.53932470198, 4.3996833367, -0.19394829404, -0.09035053754], [4.56078734979, 4.42059776402, -0.19580022319, -0.09078820933], [4.58214946832, 4.44141582103, -0.1976524097, -0.09122398266], [4.60341245708, 4.46213885711, -0.19950485367, -0.09165788477], [4.62457768342, 4.48276819064, -0.20135755516, -0.09208994226], [4.64564648354, 4.50330510988, -0.20321051426, -0.09252018113], [4.66662016346, 4.52375087402, -0.20506373104, -0.09294862678], [4.6875, 4.54410671403, -0.20691720558, -0.09337530407], [4.70828724166, 4.56437383358, -0.20877093797, -0.09380023727], [4.72898310951, 4.58455340983, -0.21062492828, -0.09422345013], [4.74958879799, 4.6046465943, -0.21247917659, -0.0946449659], [4.77010547577, 4.62465451357, -0.21433368298, -0.09506480729], [4.79053428649, 4.6445782701, -0.21618844752, -0.09548299654], [4.81087634948, 4.66441894293, -0.2180434703, -0.09589955543], [4.83113276054, 4.68417758832, -0.2198987514, -0.09631450526], [4.85130459258, 4.70385524048, -0.22175429089, -0.09672786688], [4.87139289629, 4.72345291219, -0.22361008885, -0.09713966072], [4.89139870078, 4.74297159539, -0.22546614537, -0.09754990679], [4.91132301422, 4.7624122618, -0.22732246052, -0.09795862469], [4.93116682439, 4.78177586351, -0.22917903439, -0.09836583361], [4.9509310993, 4.80106333348, -0.23103586704, -0.09877155236], [4.97061678768, 4.82027558611, -0.23289295856, -0.09917579938], [4.99022481958, 4.83941351775, -0.23475030903, -0.09957859275], [5.0, 4.8489548885, -0.2356790814, -0.09977944986]]};
+const $ = id => document.getElementById(id);
+const escapeText = s => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+let track = tasks.find(t => t.ready)?.track || "all";
+function showTasks(){
+  const q = $("query").value.toLowerCase().trim(), status = $("filter").value;
+  const shown = tasks.filter(t => (track==="all" || t.track===track) &&
+     (!status || (status==="Ready" ? t.ready : status===t.state)) &&
+     [t.id,t.track,t.title,t.check,stages[t.track]].join(" ").toLowerCase().includes(q));
+  $("group").textContent = track==="all" ? "All milestones" : track+" · "+stages[track];
+  $("count").textContent = shown.length+" of "+tasks.length+" tasks";
+  $("tasks").innerHTML = shown.map(t => {
+    const label=t.ready ? "Ready" : t.state;
+    const note=[track==="all" ? stages[t.track] : "",t.deps.length?"Requires "+t.deps.join(", "):""].filter(Boolean).join(" · ");
+    return '<article class="item"><span class="code">'+t.id+'</span><div><h3>'+escapeText(t.title)+'</h3><p>'+escapeText(t.check)+'</p><span class="hint">'+note+'</span></div><span class="tag '+label+'">'+label+'</span></article>';
+  }).join("") || '<p class="item">No matching tasks. Choose another status or clear the search.</p>';
+  for(const b of $("stages").children) b.setAttribute("aria-pressed",b.value===track);
+}
+for(const [key,name] of Object.entries({all:"All milestones",...stages})){
+  const b=document.createElement("button"); b.className="stage"; b.value=key;
+  const subset=tasks.filter(t=>key==="all"||key===t.track);
+  b.innerHTML='<span class="code">'+(key==="all"?"∑":key)+'</span>'+name+'<small>'+subset.filter(t=>t.state==="Done").length+'/'+subset.length+'</small>';
+  b.onclick=()=>{track=key;$("query").value="";$("filter").value="";showTasks()};
+  $("stages").append(b);
+}
+$("query").oninput=$("filter").onchange=()=>{track="all";showTasks()};
+showTasks();
+function route(){
+  const lab=location.hash==="#focus";
+  $("roadmap").hidden=lab; $("lab").hidden=!lab;
+  $("roadlink").setAttribute("aria-current",lab?"false":"page");
+  $("lablink").setAttribute("aria-current",lab?"page":"false");
+  window.scrollTo(0,0);
+}
+window.onhashchange=route;
+route();
+const rings=rays.slice(0,-1);
+const project=([,y,z,slope],gap)=>y+(gap-z)*slope;
+const sum=fn=>rings.reduce((acc,r)=>acc+fn(r),0);
+const best=-sum(r=>project(r,0)*r[3])/sum(r=>r[3]*r[3]);
+const paraxial=2900/59;
+const svg=(width,height,description,body)=>'<svg role="img" aria-label="'+description+'" viewBox="0 0 '+width+' '+height+'">'+body+'</svg>';
+const line=(x,y,X,Y,color,extra="")=>'<path d="M'+x+' '+y+' L'+X+' '+Y+'" stroke="'+color+'" '+extra+'/>';
+const label=(x,y,s,align="middle")=>'<text x="'+x+'" y="'+y+'" fill="#b4d1da" font-size="13" font-family="monospace" text-anchor="'+align+'">'+s+'</text>';
+function layout(gap,hero=false){
+  const scale=9.7, X=z=>143+scale*z, Y=y=>145-scale*y, detector=X(5+gap);
+  const sag=y=>50-Math.sqrt(2500-y*y);
+  let out="";
+  for(let i=-10;i<=60;i+=5)out+=line(X(i),18,X(i),268,"#94c8ce35");
+  for(let j=-10;j<=10;j+=5)out+=line(16,Y(j),718,Y(j),"#94c8ce35");
+  out+=line(16,Y(0),718,Y(0),"#85b6bf",'stroke-dasharray="5 5"');
+  const a=X(sag(10)),b=X(5-sag(10));
+  out+='<path d="M'+a+' 48 A485 485 0 0 0 '+a+' 242 H'+b+' A485 485 0 0 0 '+b+' 48 Z" fill="#95e0f333" stroke="#aae5ff" stroke-width="2"/>';
+  for(let i=1;i<=9;i++){
+    const r=rays[Math.round((i/9)**2*rings.length-.5)];
+    for(const sign of [-1,1]){
+      const [h,y,z]=r;
+      const points=[[16,Y(h*sign)],[X(sag(h)),Y(h*sign)],[X(5+z),Y(y*sign)],[detector,Y(project(r,gap)*sign)]];
+      out+='<polyline points="'+points.join(" ")+'" fill="none" stroke="#8df4ca" stroke-opacity=".88" stroke-width="1.5"/>';
+    }
+  }
+  out+=line(detector,72,detector,218,"#ffb379",'stroke-width="3"')+
+    '<circle cx="'+detector+'" cy="145" r="4" fill="#ffb379"/>';
+  if(!hero){
+    out+=label(X(2.5),33,"Singlet")+label(detector,58,"Detector");
+    for(let i=0;i<=50;i+=10)out+=label(X(i),284,i);
+    out+=label(715,284,"+z","end");
+  }
+  return svg(734,300,"Meridional view of a singlet focusing a parallel beam at a detector",out);
+}
+function spot(gap,rms){
+  let out="";
+  for(const r of [25,50,75,100])out+='<circle cx="140" cy="120" r="'+r+'" fill="none" stroke="#3c5862"/>';
+  out+=line(22,120,258,120,"#415e68")+line(140,2,140,238,"#415e68");
+  rings.forEach((ray,i)=>{
+    const radius=project(ray,gap)*1000;
+    for(let j=0;j<16;j++){
+      const theta=(j+i*0.61803398875)*Math.PI/8;
+      out+='<circle cx="'+(140+radius*Math.cos(theta)).toFixed(2)+'" cy="'+(120-radius*Math.sin(theta)).toFixed(2)+'" r=".86" fill="#97ffdf" opacity=".7"/>';
+    }
+  });
+  out+='<circle cx="140" cy="120" r="'+rms+'" fill="none" stroke="#ffb379" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  out+=line(202,229,252,229,"#c4d9de",'stroke-width="2"')+label(227,220,"50 µm");
+  return svg(280,245,"Detector spot, RMS radius "+rms.toFixed(2)+" micrometres",out);
+}
+function focusAt(gap){
+  $("gap").value=gap;
+  const rms=1000*Math.sqrt(sum(r=>project(r,gap)**2)/rings.length);
+  $("rms").textContent=rms.toFixed(2)+" µm";
+  $("distance").textContent=gap.toFixed(3)+" mm";
+  $("reading").textContent=gap.toFixed(6)+" mm";
+  $("rear").textContent=gap.toFixed(3);
+  $("marginal").textContent=(1000*project(rays.at(-1),gap)).toFixed(2)+" µm";
+  $("layout").innerHTML=layout(gap);
+  $("spot").innerHTML=spot(gap,rms);
+  $("minimum").setAttribute("aria-pressed",Math.abs(gap-best)<1e-6);
+  $("paraxial").setAttribute("aria-pressed",Math.abs(gap-paraxial)<1e-6);
+}
+$("gap").oninput=e=>focusAt(e.target.valueAsNumber);
+$("gap").onkeydown=e=>{
+  if(["ArrowLeft","ArrowDown","ArrowRight","ArrowUp"].includes(e.key)){
+    e.preventDefault();
+    const delta=["ArrowLeft","ArrowDown"].includes(e.key)?-0.001:0.001;
+    focusAt(Math.max(47.8,Math.min(49.5,e.target.valueAsNumber+delta)));
+  }
+};
+$("paraxial").onclick=()=>focusAt(paraxial);
+$("minimum").onclick=()=>focusAt(best);
+$("art").innerHTML=layout(paraxial,true);
+focusAt(paraxial);
+</script>
+</html>

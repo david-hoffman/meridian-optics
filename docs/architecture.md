@@ -1,0 +1,53 @@
+# Architecture decisions
+
+## Implemented in M0
+
+Rust 2024 with a committed workspace lockfile. Rust provides native performance, checked ownership of immutable inputs and an eventual path to parallel CPU execution and native graphics without requiring a language runtime for the user.
+
+- **meridian-core** owns the geometry and physics. The function `trace(surfaces, input_xy)` validates one surface slice then traces the full batch in order. Distances are metres. A malformed prescription rejects the whole request. A missed or clipped ray keeps its own slot and the index of the first failing surface.
+- **meridian-cli** owns the worked example, quadrature, closed-form focus fit and CSV output. It consumes the public core API. This keeps the reference kernel usable without an application or renderer.
+- **tools/board.py** checks the task graph and embeds a rounded CSV snapshot into a standalone HTML document. The design study uses rotational symmetry to display the spot. Moving its detector only requires linear propagation from the saved exit state. The HTML is a disposable presentation layer, never an input to the solver.
+
+The CPU path assumes incident air with index 1, launch at z = −1 mm, direction +z and strictly separated spherical or planar interfaces. It follows the first forward transmitted path only. A trace does not yet record optical path length, phase, intensity, polarization or a full interaction history.
+
+## Planned dependency direction
+
+```text
+desktop       CLI       Python
+    └──────────┼──────────┘
+        application jobs   ← project files and material records
+               │
+     analyses and sampling
+               │
+    immutable model + trace request
+          ┌────┴────┐
+     CPU reference  optional device backend
+```
+
+These are responsibilities. Create a separate crate where it actually isolates a dependency or establishes a tested interface.
+
+### D01–D02 · Data and ownership
+
+The first new artifact is a human-readable JSON prescription with a schema major and minor, explicit length and wavelength units, a named coordinate convention, source, ordered surfaces with stable IDs, gap and material after each interface, stop reference, detector and analysis settings. Use a tagged plane or sphere instead of sentinel radii. A positive final gap measures rear vertex to detector. Reject non-finite numbers, duplicate IDs, dangling stops and unknown physics. Preserve the original file on migration failure. Round-trip examples must retain statistical weights and full numerical precision.
+
+Use Serde and serde_json with float round-trip support as candidates. Quantities in the file are distinct from display preferences. Resolve unit conversions and geometry once into validated immutable tables. Cache by model revision plus field, wavelength and sample specification. For later catalogs, retain hashes and provenance and report unavailable records explicitly. Store derived caches outside the portable source document.
+
+### D03–D06 · Analysis and jobs
+
+Extract the shared analysis code from the CLI as the second use case arrives. Compile each prescription once per relevant change. A request contains immutable tables, inputs with stable sample IDs, a requested output mode and a cancellation token. Return ordered status, position and direction arrays, optional selected paths and per-job metadata. Choose an implementation once per batch. Keep file parsing, logging and dynamic dispatch out of the surface loop. See [compute](compute.md) for memory layout and GPU gates.
+
+For focus-only edits reuse the exit bundle. For a curvature edit invalidate the affected geometry and analyses. Model changes can race with computation. Apply a result only when its model revision, analysis settings and request ID match the latest valid request. Bound job queues and memory. Never substitute zeros for invalid rays. Every reported spot metric must include the sampling rule, weighting, centering convention and rejection counts.
+
+### U01–U05 · Desktop
+
+Prototype [egui/eframe](https://github.com/emilk/egui) with a native window, virtualized editable table and custom 2D plots in Rust. This allows one language and a common geometry model across editor and solver. Immediate-mode grid editing, text input, accessibility and power at idle are the areas to test first. Evaluate a native widget toolkit such as Qt 6 with a narrow Rust boundary if the [workbench tests](workbench.md) fail. Check licensing and packaging before adopting an alternative.
+
+The UI holds drafts, selections and reversible commands. Workers hold immutable revisions. A renderer can use hardware graphics while simulation remains on CPU. Target x86-64 Linux and Apple silicon macOS for initial installers. Validate Linux Wayland and X11, macOS Retina scaling and real file dialogs. Set minimum OS versions from dependency and installer tests. Intel Mac and ARM Linux coverage will depend on available test hardware.
+
+### G01–G03 · Compute
+
+Use the CPU reference to establish correctness first. Profile CPU chunks and SIMD before writing a shader. Candidate device stack is wgpu with WGSL on Vulkan and Metal. Portable shader double precision is unavailable. Keep scientific results on CPU and qualify reduced-precision geometric previews per workload. No device handles, upload structs or vendor-specific APIs belong in project files.
+
+### Extension boundaries
+
+An optimizer evaluates the same analyses as the user sees. It creates candidate revisions and a history without mutating the source design. Tolerancing runs the same evaluator with recorded seeds. Give parallelism a shared thread and memory budget to avoid nested oversubscription. Optional Python bindings submit batches through PyO3. Later non-sequential transport needs scene traversal and an energy budget distinct from a fixed interface list. Share units, materials and geometry where validated.
