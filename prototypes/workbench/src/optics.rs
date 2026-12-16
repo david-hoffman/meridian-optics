@@ -102,13 +102,20 @@ pub struct Rejected {
 }
 
 pub const GRID_SIDE: usize = 256;
+// One short arc of a densely sampled pupil. Keep this a divisor of
+// the 4096-hit cancellation interval.
+const BLOCK_SIZE: usize = 16;
 
-/// Full launch-ordered detector table with an immutable, scale-independent
-/// index of actual hits. Pinning a table also shares its overview.
+/// Full launch-ordered detector table with a scale-independent overview.
+/// Store the first hit from each occupied cell contiguously so resizing a
+/// fitted plot need not fetch scattered rows. Pinning shares both arrays.
 #[derive(Debug, PartialEq)]
 pub struct Spots {
     rows: Vec<Spot>,
-    pub overview: Vec<usize>,
+    pub overview: Vec<Spot>,
+    // Exact physical bounds for each consecutive block, including its
+    // final partial block. Do not reorder or infer ID ranges from positions.
+    blocks: Vec<Bounds>,
 }
 
 impl std::ops::Deref for Spots {
@@ -120,29 +127,48 @@ impl std::ops::Deref for Spots {
 }
 
 impl Spots {
+    pub fn blocks(&self) -> impl Iterator<Item = (&[Spot], &Bounds)> {
+        self.rows.chunks(BLOCK_SIZE).zip(&self.blocks)
+    }
+
     pub fn new(
         rows: Vec<Spot>,
         extent: f64,
         check: &dyn Fn() -> Result<(), JobError>,
     ) -> Result<Self, JobError> {
         let mut overview = Vec::new();
+        let mut blocks = Vec::new();
         if rows.len() > GRID_SIDE * GRID_SIDE {
             let mut seen = vec![false; GRID_SIDE * GRID_SIDE];
             let cell =
                 |v: f64| (((v / extent + 1.) * (GRID_SIDE / 2) as f64) as usize).min(GRID_SIDE - 1);
-            for (slot, spot) in rows.iter().enumerate() {
-                if slot % 4096 == 0 {
+            blocks.reserve_exact(rows.len().div_ceil(BLOCK_SIZE));
+            for (i, chunk) in rows.chunks(BLOCK_SIZE).enumerate() {
+                let first = i * BLOCK_SIZE;
+                if first.is_multiple_of(4096) {
                     check()?;
                 }
-                let [x, y] = spot.xy_um.map(cell);
-                let key = y * GRID_SIDE + x;
-                if !seen[key] {
-                    overview.push(slot);
-                    seen[key] = true;
+                let mut bounds = Bounds {
+                    min: chunk[0].xy_um,
+                    max: chunk[0].xy_um,
+                };
+                for spot in chunk {
+                    bounds.extend(spot.xy_um);
+                    let [x, y] = spot.xy_um.map(cell);
+                    let key = y * GRID_SIDE + x;
+                    if !seen[key] {
+                        overview.push(*spot);
+                        seen[key] = true;
+                    }
                 }
+                blocks.push(bounds);
             }
         }
-        Ok(Self { rows, overview })
+        Ok(Self {
+            rows,
+            overview,
+            blocks,
+        })
     }
 }
 
@@ -597,6 +623,40 @@ mod tests {
         let full = Views::new(&d, &run).unwrap();
         assert_eq!(full.spots.len(), run.results.len());
         assert!(!full.spots.overview.is_empty());
+        assert_eq!(
+            full.spots.blocks().count(),
+            full.spots.len().div_ceil(BLOCK_SIZE)
+        );
+        for (block, bounds) in full.spots.blocks() {
+            for hit in block {
+                for axis in 0..2 {
+                    assert!((bounds.min[axis]..=bounds.max[axis]).contains(&hit.xy_um[axis]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn overview_preserves_first_hits_and_launch_order() {
+        let mut rows = vec![
+            Spot {
+                id: 0,
+                xy_um: [0., 0.]
+            };
+            GRID_SIDE * GRID_SIDE + 1
+        ];
+        for (slot, spot) in rows.iter_mut().enumerate() {
+            spot.id = 93 + slot as u64 * 11;
+        }
+        rows[1].xy_um = [1., 0.];
+        rows[2].xy_um = [0.001, 0.001]; // same cell as the first launch
+        rows[3].xy_um = [-1., 0.];
+        let last = rows.len() - 1;
+        rows[last].xy_um = [0., 1.];
+        let expected = [rows[0], rows[1], rows[3], rows[last]];
+        let hits = Spots::new(rows, 1., &|| Ok(())).unwrap();
+        assert_eq!(hits.overview, expected);
+        assert_eq!(hits[2].xy_um, [0.001, 0.001]);
     }
 
     #[test]

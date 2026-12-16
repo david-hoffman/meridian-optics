@@ -1198,13 +1198,63 @@ impl Plots {
 
 // Only the final projection rounds to f32. Keep the same subpixel edge
 // allowance for painting, selection marks and hit testing.
+fn visible_area(viewport: Rect) -> Rect {
+    viewport.expand(0.01)
+}
+
 fn visible(viewport: Rect, p: Pos2) -> bool {
-    viewport.expand(0.01).contains(p)
+    visible_area(viewport).contains(p)
 }
 
 // Dense plots keep one actual launch per occupied cell. The physical grid
-// stays fixed across resizes. Only clipped views need another full scan
-// when their transform changes, to count every offscreen sample exactly.
+// stays fixed across resizes. Clipped views use the screen grid directly,
+// preserving detail and the first visible launch in each cell.
+struct ScreenGrid {
+    viewport: Rect,
+    width: usize,
+    rows: Vec<[u64; GRID_SIDE.div_ceil(64)]>,
+}
+
+impl ScreenGrid {
+    fn new(viewport: Rect) -> Self {
+        let count = |span: f32| span.ceil().clamp(1., GRID_SIDE as f32) as usize;
+        Self {
+            viewport,
+            width: count(viewport.width()),
+            rows: vec![[0; GRID_SIDE.div_ceil(64)]; count(viewport.height())],
+        }
+    }
+
+    fn cell(&self, at: Pos2) -> [usize; 2] {
+        let xy = at - self.viewport.min;
+        let x = (xy.x * self.width as f32 / self.viewport.width()) as usize;
+        let y = (xy.y * self.rows.len() as f32 / self.viewport.height()) as usize;
+        [x.min(self.width - 1), y.min(self.rows.len() - 1)]
+    }
+
+    fn first(&mut self, at: Pos2) -> bool {
+        let [x, y] = self.cell(at);
+        let word = &mut self.rows[y][x / 64];
+        let bit = 1 << (x % 64);
+        let first = *word & bit == 0;
+        *word |= bit;
+        first
+    }
+
+    /// Conservative fast path for a fully visible block. If the columns
+    /// don't fit in one word, fall back to visiting the hits individually.
+    fn covered(&self, rect: Rect) -> bool {
+        let [x0, y0] = self.cell(rect.min);
+        let [x1, y1] = self.cell(rect.max);
+        if x0 / 64 != x1 / 64 {
+            return false;
+        }
+        let mask = (u64::MAX << (x0 % 64)) & (u64::MAX >> (63 - x1 % 64));
+        self.rows[y0..=y1]
+            .iter()
+            .all(|row| row[x0 / 64] & mask == mask)
+    }
+}
 
 #[derive(Default)]
 struct Layer {
@@ -1213,6 +1263,9 @@ struct Layer {
 }
 
 struct Projected {
+    // Adjacent ranges can round to the same scale but choose different
+    // sampling rules on either side of the detector extent.
+    limit: f64,
     viewport: Rect,
     transform: Transform,
     mesh: Arc<egui::Mesh>,
@@ -1260,42 +1313,57 @@ impl Layer {
         if self
             .frame
             .as_ref()
-            .is_none_or(|f| f.viewport != viewport || f.transform != *t)
+            .is_none_or(|f| f.limit != limit || f.viewport != viewport || f.transform != *t)
         {
-            let width = viewport.width().ceil().clamp(1., GRID_SIDE as f32) as usize;
-            let height = viewport.height().ceil().clamp(1., GRID_SIDE as f32) as usize;
-            let mut occupied = vec![false; width * height];
+            let mut grid = ScreenGrid::new(viewport);
             let mut mesh = egui::Mesh::default();
             let mut outside = 0;
             let mut marks = Vec::new();
-            let mut add = |s: &optics::Spot| {
+            let mut add = |s: &optics::Spot, grid: &mut ScreenGrid| {
                 let at = project(t, s.xy_um);
                 if !visible(viewport, at) {
                     outside += 1;
                     return;
                 }
-                let xy = at - viewport.min;
-                let col = (xy.x * width as f32 / viewport.width()) as usize;
-                let row = (xy.y * height as f32 / viewport.height()) as usize;
-                let i = row.min(height - 1) * width + col.min(width - 1);
-                if spots.len() <= 4096 || !occupied[i] {
-                    occupied[i] = true;
+                if spots.len() <= 4096 || grid.first(at) {
                     mesh.add_colored_rect(Rect::from_center_size(at, Vec2::splat(2.1)), color);
                     marks.push((at, s.id));
                 }
             };
-            if limit >= extent
-                && !spots.overview.is_empty()
+            if spots.overview.is_empty() {
+                for spot in spots.iter() {
+                    add(spot, &mut grid);
+                }
+            } else if limit >= extent
                 && visible(viewport, project(t, [-extent; 2]))
                 && visible(viewport, project(t, [extent; 2]))
             {
-                for &slot in &spots.overview {
-                    add(&spots[slot]);
+                for spot in &spots.overview {
+                    add(spot, &mut grid);
                 }
             } else {
-                spots.iter().for_each(add);
+                let area = visible_area(viewport);
+                let mut hidden = 0;
+                for (chunk, bounds) in spots.blocks() {
+                    // The transform is monotone on each axis, including
+                    // the f32 cast. Reuse exactly the same edge and cell
+                    // rules as for individual hits.
+                    let rect = Rect::from_two_pos(project(t, bounds.min), project(t, bounds.max));
+                    if !area.intersects(rect) {
+                        hidden += chunk.len();
+                        continue;
+                    }
+                    if area.contains_rect(rect) && grid.covered(rect) {
+                        continue;
+                    }
+                    for spot in chunk {
+                        add(spot, &mut grid);
+                    }
+                }
+                outside += hidden;
             }
             self.frame = Some(Projected {
+                limit,
                 viewport,
                 transform: *t,
                 mesh: Arc::new(mesh),
@@ -1314,6 +1382,146 @@ mod tests {
     use egui::{Event, Modifiers, PointerButton, RawInput};
     use meridian_project::worker::SpotWorker;
     use std::{sync::mpsc, time::Duration};
+
+    #[test]
+    fn dense_border_counts_and_marks_match_a_launch_order_scan() {
+        // A hidden first launch and its successor share a cell at the exact
+        // accepted edge. Isolate those two IDs from the pseudo-random cloud.
+        let square = Rect::from_min_size(Pos2::ZERO, vec2(512., 512.));
+        let edge = square.right() + 0.01;
+        let mut rows = vec![
+            optics::Spot {
+                id: 91,
+                xy_um: [(edge.next_up() as f64 - 256.) / 256., 0.],
+            },
+            optics::Spot {
+                id: 75,
+                xy_um: [(edge as f64 - 256.) / 256., 0.],
+            },
+        ];
+        // A zoomed view separates two hits from the *same* overview cell.
+        rows.push(optics::Spot {
+            id: 24,
+            xy_um: [0.2, 0.5],
+        });
+        rows.push(optics::Spot {
+            id: 83,
+            xy_um: [0.8, 0.5],
+        });
+        let mut seed = 123456789_u32;
+        let mut coordinate = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            seed as f64 / u32::MAX as f64 * 254. - 127.
+        };
+        // Unstructured positions, then clusters with repeated cells and
+        // entire blocks both inside and outside. Leave a partial last block.
+        let mut center = [0.; 2];
+        for id in 100_u64..70001 {
+            if id < 4096 || id.is_multiple_of(64) {
+                center = [coordinate(), coordinate()];
+            }
+            rows.push(optics::Spot {
+                id: id * 3,
+                xy_um: [center[0] + (id % 4) as f64 * 0.001, center[1]],
+            });
+        }
+        let spots = Arc::new(optics::Spots::new(rows, 128., &|| Ok(())).unwrap());
+        let mut layer = Layer::default();
+        for (viewport, limit) in [
+            (square, 1.),
+            (square, 64.),
+            (square, 0.125),
+            (
+                Rect::from_min_size(pos2(-13.25, 12.5), vec2(383.75, 170.25)),
+                47.75,
+            ),
+            (
+                Rect::from_min_size(pos2(77.25, -4.), vec2(109.5, 411.)),
+                81.25,
+            ),
+        ] {
+            let t = fit(
+                &Bounds {
+                    min: [-limit; 2],
+                    max: [limit; 2],
+                },
+                viewport,
+            );
+            let mut outside = 0;
+            let mut screen = std::collections::HashSet::new();
+            let mut expected = Vec::new();
+            for hit in spots.iter() {
+                let [x, y] = t.project(hit.xy_um).map(|x| x as f32);
+                if x < viewport.left() - 0.01
+                    || x > viewport.right() + 0.01
+                    || y < viewport.top() - 0.01
+                    || y > viewport.bottom() + 0.01
+                {
+                    outside += 1;
+                    continue;
+                }
+                let cell = |offset: f32, span: f32| {
+                    let size = span.ceil().min(256.);
+                    ((offset * size / span) as usize).min(size as usize - 1)
+                };
+                if screen.insert((
+                    cell(x - viewport.left(), viewport.width()),
+                    cell(y - viewport.top(), viewport.height()),
+                )) {
+                    expected.push((pos2(x, y), hit.id));
+                }
+            }
+            let actual = layer.prepare(&spots, 128., limit, viewport, &t, MINT);
+            assert_eq!(actual.outside, outside);
+            assert_eq!(actual.marks, expected);
+            if limit == 1. {
+                assert_eq!(actual.marks.first(), Some(&(pos2(edge, 256.), 75)));
+                assert_eq!(actual.marks[1].1, 24);
+                assert_eq!(actual.marks[2].1, 83);
+            }
+        }
+    }
+
+    #[test]
+    fn adjacent_ranges_with_the_same_projection_refresh_the_sampling_rule() {
+        let viewport = Rect::from_min_size(Pos2::ZERO, vec2(224., 300.));
+        let extent = 3.0_f64;
+        let clipped = extent.next_down();
+        let transform = |limit: f64| {
+            fit(
+                &Bounds {
+                    min: [-limit; 2],
+                    max: [limit; 2],
+                },
+                viewport,
+            )
+        };
+        let t = transform(extent);
+        assert_eq!(t, transform(clipped));
+
+        // Hits 0 and 1 share a physical cell but straddle a screen-cell edge.
+        let mut rows: Vec<_> = (0..65_537)
+            .map(|id| optics::Spot {
+                id,
+                xy_um: [extent; 2],
+            })
+            .collect();
+        rows[0].xy_um = [0., 0.024];
+        rows[1].xy_um = [0., 0.036];
+        let spots = Arc::new(optics::Spots::new(rows, extent, &|| Ok(())).unwrap());
+        let mut layer = Layer::default();
+        let mut ids = |limit| {
+            layer
+                .prepare(&spots, extent, limit, viewport, &t, MINT)
+                .marks
+                .iter()
+                .map(|(_, id)| *id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(extent), [0, 2]);
+        assert_eq!(ids(clipped), [0, 1, 2]);
+        assert_eq!(ids(extent), [0, 2]);
+    }
 
     #[test]
     fn dense_plot_shares_actual_hits_and_invalidates_on_focus_or_scale_changes() {
@@ -1436,6 +1644,33 @@ mod tests {
         assert_eq!(
             optics::ray_path(&d, &run, omitted.id).unwrap().id,
             omitted.id
+        );
+        // A selected ray outside the clipped range remains a table selection.
+        // It never gets a marker at the plot margin or on a nearby substitute.
+        let edge = v
+            .spots
+            .iter()
+            .max_by(|a, b| a.xy_um[0].abs().total_cmp(&b.xy_um[0].abs()))
+            .unwrap();
+        plots.selected_ray = Some(edge.id);
+        let clipped_output = ctx.run(
+            RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        assert!(plots.scatter(ui, &v, rect, extent(&v) / 4., None) > 0);
+                    });
+            },
+        );
+        assert_eq!(plots.selected_ray, Some(edge.id));
+        assert!(
+            !clipped_output.shapes.iter().any(
+                |s| matches!(&s.shape, Shape::Circle(c) if c.radius==5. && c.stroke.color==GOLD)
+            )
         );
     }
     #[test]

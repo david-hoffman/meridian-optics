@@ -48,13 +48,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U34 | M2 | Done | U26,U29 | First frame and resize | Prepare the detector table and focus fit in the latest-only worker. A million-ray result took 0.002 ms to collect. See docs/dense-plots.md. #56. |
 | U35 | M2 | Done | U18 | Idle and wake-up | Unchanged Linux X11 view used 0.016% of one CPU. A focused field used 25% under software rendering. See docs/idle.md. #58. |
 | U36 | M2 | Done | U18 | Long prescriptions | 200 surfaces, last-row editing, resizing and exact saves passed X11 at both scales. See docs/long-prescription.md. #59. |
-| U37 | M2 | Active | U34 | Dense clipped plots | Keep exact counts and launch IDs when resizing clipped plots. Check edge rounding and memory. #61. |
+| U37 | M2 | Done | U34 | Dense clipped plots | Bounds on 16-hit groups preserved 6,900,744 marks in 170 scan comparisons. See docs/dense-plots.md for time and memory costs. #61. |
 | U38 | M2 | Done | U35 | Idle text editing | Steady caret matched 14 original visible states. Focused editing used below 0.04% in paired Linux tests. See docs/idle.md. #62. |
 | U39 | M2 | Done | U09,U18,U31 | Incident beam diameter | Changing 10 to 25 mm passed 1,312 of 2,048 rays. X11 verified units, history, Pinyin and restored pending input. See docs/beam.md. #63. |
 | U40 | M2 | Done | U09,U11,U18 | New optical project | Built a singlet from a plane in air. Saved file reproduced 2,048 rays and 4,096 interactions. See docs/build-singlet.md. #66. |
 | U41 | M2 | Active | U18,U40,D04 | Paraxial detector placement | Set the positive, unobstructed back focal distance using the current design. Verify units, unavailable positions and undo. #68. |
 | U42 | M2 | Active | U18 | Wayland source notices | Verify locked blur and server decoration sources, feature selection and full license references in the package notices. #69. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U43 | M2 | Active | U36,U40 | Compact prescription | Fit two rows in a 770 × 600 window without losing edit controls or selected rows in longer systems. #71. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |

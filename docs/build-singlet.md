@@ -81,5 +81,7 @@ AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --blank-only --binary target
 
 The test checks individual edits, clipboard precision, the saved model,
 focus, undo and reopening. The [macOS probe](../prototypes/workbench/macos/README.md)
-uses an in-app paste and checks the same prescription. Neither exercise
+uses an in-app paste and checks the same prescription. The [hosted
+macOS run](https://github.com/david-hoffman/meridian-optics/actions/runs/49737563453)
+confirmed 39.262813488 µm at construction and after reopening. Neither exercise
 establishes physical Mac keyboard or screen-reader support.

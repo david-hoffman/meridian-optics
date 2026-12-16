@@ -7,6 +7,22 @@ M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
 
+## Start here
+
+* The last merged change at this checkpoint is [PR #70](https://github.com/david-hoffman/meridian-optics/pull/70),
+  `968389e`. The [new project tutorial](docs/build-singlet.md) covers construction,
+  refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
+  status before continuing. Earlier checkpoints below record the development
+  sequence and their original test conditions.
+* U37 (#61) on `development/clipped-resize` is the current integration.
+  Next verify the U41 (#68) placement boundary and the U42 (#69) Wayland
+  notice update. U43 (#71) covers clipping of the second row on small screens.
+* M2 remains provisional. U01 and U23 need hardware input and speech, U16
+  needs an affirmative Mac picker selection, and U17 needs redistribution
+  review. Compare a clean installation on both target desktops before U05.
+  G02 needs physical Vulkan and Metal devices. The scalar CPU remains the
+  authority. Do not publish or sign any release.
+
 ## Working and verified locally
 
 * M1 passed `make check`, the license audit and locked release tests on
@@ -303,7 +319,8 @@ scientific output.
    views with a full launch-order scan. U01, U16, U17, U23 and G02 retain
    the platform and redistribution limits above.
 
-20. U40 (#66) on `development/new-optical-project` adds **File → New**
+20. U40 [PR #70](https://github.com/david-hoffman/meridian-optics/pull/70)
+   merged as `968389e` after six green checks at `472a345`. It adds **File → New**
    and Command/Control + N. [Build a singlet](docs/build-singlet.md)
    from one plane, save it, refocus, undo and reopen. The Linux desktop
    checks used individual cell edits and an independent two-row paste.
@@ -314,14 +331,32 @@ scientific output.
    clears the last plane in the short-gap view.
    Debian 13 passed 68 ordinary desktop tests in each profile, the full
    X11 walkthrough, six app-local control frames, the board, 137 workspace
-   tests per profile, four benchmarks and 16 Python tests. The added
-   in-app construction check needs the hosted Mac run. The U39 Mac
+   tests per profile, four benchmarks and 16 Python tests. The
+   [hosted Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/49737563453)
+   built the singlet via paste and confirmed 39.262813488 µm RMS at revision 3
+   and after reopening at revision 1 in a 1024 × 642 window. The U39 Mac
    artifact showed native focus, sheet cancellation and typed save and
    reopen at 1×. Its 770 × 600 view had only one row visible at a time.
    Keep physical Mac input, speech and clean-desktop installs open.
    Next verify U37 (#61) clipped views including adjacent scales, U41
    (#68) detector placement from signed BFL and U42 (#69) XML provenance
    in the desktop notices. U17 remains open pending release review.
+
+21. U37 (#61) on `development/clipped-resize` uses conservative
+   bounds for each group of 16 hits and stores the first real hits of
+   the fitted view together. A fixed physical grid lost visible rays at
+   large magnification and was discarded. The cache now distinguishes
+   adjacent requested ranges even when both round to one screen scale.
+   Independent review compared 145 frames including mark identity, meshes,
+   picks and outside counts. A separate comparison covered 377 frames and
+   31,307,848 hits. See the [measurements](docs/dense-plots.md) for
+   the six timing rounds and the additional 3 MiB per million-hit table.
+   Debian 13 passed 71 ordinary desktop tests per profile, the million-ray
+   release timing probe, full X11 walkthrough and six control frames. Both
+   workspace profiles passed 137 tests plus four benchmark tests, and all
+   16 Python tests passed. Check both CI platforms before merging. Next
+   test placement from signed paraxial focus (U41) and verify the platform
+   source credits (U42).
 
 ## Resume from a fresh checkout
 
