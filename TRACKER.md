@@ -76,7 +76,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I08 | M3 | Done | I03,U15 | Interruptible spectral analysis | 4,183 bundles matched scalar bits. All 947 injected stops retried successfully. See docs/imaging.md. #73. |
 | I09 | M3 | Done | I03,U12 | Spectral worker | 12,816 records matched direct analysis. Equal revisions, cancellation, stale jobs, retry and shutdown verified. See docs/worker.md. #76. |
 | I10 | M3 | Done | I08,I09,U18 | Native spectral study | Inspect 1.1 fields, weighted spots, lines and diagnostics. Return to an unchanged editable lens. See docs/imaging-study.md. #78. |
-| I11 | M3 | Active | I10,I12 | Paired spectral spots | Pin an immutable reference and compare compatible projects on shared axes. Check color displacement and failure states. #87. |
+| I11 | M3 | Done | I10,I12 | Paired spectral spots | Shared axes, linked selectors, signed color shifts, sampling mismatch and cancellation verified. See docs/imaging-study.md. #87. |
 | I12 | M3 | Done | I03,D10,D11 | Comparison inputs | Exact ratio and mixed-unit checks verified independently on 66,620 vector pairs and 418,454 dimension pairs. See docs/imaging.md. #88. |
 | I13 | M3 | Active | I03,I12 | Reproducible study export | Write full coordinates, metrics and source files from immutable results. Check diagnostics, cancellation and collisions. #93. |
 | I14 | M3 | Open | I11,I12,I13,U50 | Export from the workbench | Export a matching snapshot or pair in the background. Test cancellation, retry and preservation of the editable lens. #94. |

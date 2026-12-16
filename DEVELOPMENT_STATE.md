@@ -2,38 +2,38 @@
 
 ## Current checkpoint
 
-M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison and a read-only native spectral study. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
+M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison and a [paired native spectral study](docs/imaging-study.md). G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #95](https://github.com/david-hoffman/meridian-optics/pull/95),
-  `077e777`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96),
+  `e8123ca`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U49 (#91) on `development/linux-protocol-audit` adds a verified
-  [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
-  without the unused KDE blur client. Check [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96) first. The
-  original dependency graph and all three distribution holds remain.
+* U49 (#91) verified a separate [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
+  without the unused KDE blur client. The original dependency graph
+  and all three distribution holds remain.
 * I12 (#88) on `development/comparison-inputs` checks
   [sampling compatibility](docs/imaging.md#matching-two-projects).
   [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100)
   follows U49. Check its base and CI before integrating the paired view.
 * U50 (#97) on `development/path-entry` isolates input and history for
   [typed paths](docs/path-entry.md). Reuse this field for I14.
-  Check its live PR status and rerun the native workflow on each target.
+  Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
+  after #100. The hosted Mac queue has experienced capacity delays.
+  Check each head SHA and wait for success before merging into main.
 * I16 (#99) prepares the independent per-ray reference and differences
   for I05. Keep this evidence separate from the Rust calculation. Include
   status, identity, first failed surface, signed field reversal and missing
   values. Check the full validation workflow on Linux and macOS before I05.
-* For I11 (#87), pin one immutable result and link the plots at a
-  common scale. Reuse I12 for wavelength, weight and pupil checks.
-  Use the [independent field checks](docs/achromat.md) to compare RMS,
-  energy radii, colors and centroid positions. Test incompatible projects,
-  linked field changes and unresolved samples before relying on the pair.
+* I11 (#87) on `development/paired-spots` links the two [native
+  plots](docs/imaging-study.md) at a common scale. Use the [independent
+  checks](docs/achromat.md) for energy radii, RMS and color shifts.
+  Verify the new paired-study.png on hosted macOS as well as Linux.
 * For I13 (#93), bind each immutable design to its exact report. Never
   pair by revision alone. Export zero-based field and line selection,
   full metrics, area counts, coordinates, inputs and diagnostics to a
@@ -590,7 +590,10 @@ scientific output.
    notice check passed and the release check failed as intended.
    These checks assume trusted tools and sources. They do not qualify
    shipping a modified dependency or settle redistribution obligations.
-   See [the recipe and build hashes](docs/kde-blur.md).
+   See [the recipe and build hashes](docs/kde-blur.md). PR #96 merged
+   after all six checks passed. Some earlier Mac jobs went unassigned
+   when GitHub reported limited runner capacity. Retry failed jobs
+   after confirming the annotations. Retain both platform checks.
 
 31. I12 adds a GUI-independent comparison of nominal dimensions, signed
    fields, sampling, reference line and relative weights. Use the project
@@ -616,6 +619,24 @@ scientific output.
    Local Linux checks included 110 ordinary workbench tests, 42 X11
    captures and seven app-local probe frames. Two optional probes
    were skipped. Native Mac input-method checks remain open.
+
+33. I11 keeps an immutable pin across repeated loads, failed comparisons
+   and cancellation. Returning to the editable lens drops both results.
+   Changes to field or wavelength apply to both charts. The +6° F-line
+   displacements are −2.453 µm and +0.273 µm, measured relative to each
+   design's own combined centroid. The limits stay at ±200 µm. A separate
+   70-digit reduction of 162 values agreed within 1.33 × 10⁻¹¹ µm.
+   Verification covered 73,728 plotted markers, 224 layout combinations,
+   cancellation at 983,040 area samples, duplicate line and field lists
+   up to 4,096 entries, and mixed-unit and faint unresolved cases.
+   A stale scroll offset had hidden a comparison warning when returning
+   to compact mode. Both widths now reset independently on a new load.
+   On Debian 13 the debug and release workbench runs each passed 118
+   ordinary tests. Two optional timing and font tests were skipped.
+   Input is applied before collecting a completed load so a queued
+   shortcut cannot alter a new selection before its first paint.
+   Linux verification included 49 X11 captures and eight app-local
+   probe frames. Repeat the latter on the Mac runner.
 
 ## Resume from a fresh checkout
 

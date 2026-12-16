@@ -119,6 +119,48 @@ const CONSTRUCT: &[Step] = &[
     Command(Key::ArrowDown, Modifiers::NONE),
     Study(&["56.981 µm", "F  486.1327 nm", "512 of 512 hits shown"]),
     Capture("study"),
+    // Keep the +6° field and pin the crown with all three lines visible.
+    Command(Key::ArrowUp, Modifiers::NONE),
+    Find("Crown"),
+    Pointer(true),
+    Pointer(false),
+    Study(&["Crown singlet · 100 mm", "61.419 µm"]),
+    Command(Key::R, Modifiers::SHIFT),
+    Study(&["Unpin"]),
+    Find("Achromat"),
+    Pointer(true),
+    Pointer(false),
+    Study(&[
+        "Shared scale",
+        "±200 µm on both axes",
+        "RMS radius",
+        "Reference",
+        "Crown singlet · 100 mm",
+        "61.419 µm",
+        "Current",
+        "Cemented achromat · 100 mm",
+        "58.092 µm",
+    ]),
+    // Switching both panels to F must preserve the all-lines calibration.
+    Command(Key::ArrowDown, Modifiers::NONE),
+    Study(&[
+        "±200 µm on both axes",
+        "Field 4   6°   ·   F",
+        "F  486.1327 nm",
+        "89.363 µm",
+        "56.981 µm",
+    ]),
+    Capture("paired-study"),
+    Command(Key::R, Modifiers::SHIFT),
+    Study(&[
+        "Pin reference",
+        "Cemented achromat · 100 mm",
+        "Geometric spot",
+        "±150 µm on both axes",
+        "Field 4   6°   ·   F",
+        "F  486.1327 nm",
+        "56.981 µm",
+    ]),
     Find("Back to lens"),
     Pointer(true),
     Pointer(false),
@@ -274,7 +316,7 @@ impl eframe::App for Probe {
                     return; // rely on SpotWorker's repaint when its result is ready
                 }
                 if !self.requested_image {
-                    if *name == "study" {
+                    if matches!(*name, "study" | "paired-study") {
                         assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
                     } else {
                         check_result(&self.bench, name);
@@ -541,7 +583,8 @@ fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
             .all_entries()
             .find_map(|item| match &item.shape {
                 egui::Shape::Text(t) if t.galley.text() == label => {
-                    let pos = t.pos + t.galley.size() * 0.5;
+                    // Right-aligned readouts anchor t.pos at the right edge.
+                    let pos = t.visual_bounding_rect().center();
                     item.clip_rect.contains(pos).then_some(pos)
                 }
                 _ => None,
@@ -610,12 +653,32 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     assert!(count(header, [20, 41, 63]) > w * 5, "missing masthead");
     assert_eq!(
         count(lower, [23, 41, 58]) > w * 5,
-        matches!(name, "dark" | "narrow" | "constructed" | "study"),
+        matches!(
+            name,
+            "dark" | "narrow" | "constructed" | "study" | "paired-study"
+        ),
         "incorrect panel theme in {name}"
     );
     if name != "narrow" {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
-        if name == "study" {
+        if name == "paired-study" {
+            // Check the two roles and their samples separately. The F legend
+            // alone is too small to satisfy either panel's pixel threshold.
+            let mid = ctx.content_rect().center().x;
+            assert!(visible_text(ctx, "89.363 µm").unwrap().x < mid);
+            assert!(visible_text(ctx, "56.981 µm").unwrap().x > mid);
+            for columns in [0..w / 2, w / 2..w] {
+                let blue: usize = image
+                    .pixels
+                    .chunks_exact(w)
+                    .map(|row| count(&row[columns.clone()], [85, 193, 255]))
+                    .sum();
+                assert!(
+                    blue > (250. * scale * scale) as usize,
+                    "missing paired F samples"
+                );
+            }
+        } else if name == "study" {
             // The F legend alone covers less than 100 square points.
             assert!(
                 count(lower, [85, 193, 255]) > (250. * scale * scale) as usize,

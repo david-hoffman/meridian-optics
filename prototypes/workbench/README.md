@@ -12,7 +12,9 @@ design when experimenting.
 ## Inspect fields and wavelengths
 
 Choose **File → Imaging study** or press Command/Control + Shift + I.
-Switch between **Crown** and **Achromat**. Hold Command/Control and
+With **Crown** visible choose **Pin reference**, then **Achromat**.
+Both spots now share a scale. Command/Control + Shift + R toggles the
+pin. Hold Command/Control and
 use Left/Right to change field or Up/Down to change spectrum. In the
 study choose **Open** to inspect a version 1.1 project. **Back to lens**
 or Escape returns to your editable project, including unsaved changes.

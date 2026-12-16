@@ -6,6 +6,14 @@ use crate::{
     study_job::{Phase, Source, Study, StudyJob},
 };
 use eframe::egui::{self, Align, Color32, Context, Key, Layout, Modifiers, RichText, Ui, vec2};
+use meridian_project::comparison::{SamplingMismatch, check_sampling};
+use std::sync::Arc;
+
+struct Reference {
+    snapshot: Arc<Study>,
+    // None until a second successful load. Never match two partial jobs.
+    comparison: Option<Result<(), SamplingMismatch>>,
+}
 
 const SIDE_BY_SIDE: f32 = 815.;
 const CROWN: &str = include_str!("../../../examples/crown.json");
@@ -15,9 +23,11 @@ pub(super) struct Workspace {
     pub open: bool,
     job: StudyJob,
     source: Source,
-    result: Option<Study>,
+    result: Option<Arc<Study>>,
+    reference: Option<Reference>,
     error: Option<String>,
     field: usize,
+    reset_scroll: [bool; 2],
     start_on_axis: bool,
     line: Option<usize>,
 }
@@ -47,8 +57,10 @@ impl Bench {
                 job,
                 source: Source::Example(CROWN),
                 result: None,
+                reference: None,
                 error: None,
                 field: 0,
+                reset_scroll: [true; 2],
                 start_on_axis: true,
                 line: None,
             });
@@ -67,6 +79,7 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         study.open = false;
         study.job.cancel();
+        study.reference = None;
         study.result = None;
         if !self.show_plots {
             self.table.return_to_lens();
@@ -77,7 +90,6 @@ impl Bench {
     pub(super) fn paint_study(&mut self, ctx: &Context) {
         let enabled = !self.dialogs.pending();
         let study = self.study.as_mut().unwrap();
-        study.collect();
         let command = Modifiers::COMMAND;
         let mut back = false;
         let mut theme = false;
@@ -87,6 +99,8 @@ impl Bench {
                 picker = Some(true);
             } else if pressed(ctx, Key::O, command) {
                 picker = Some(false);
+            } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
+                study.toggle_reference();
             } else if pressed(ctx, Key::D, command | Modifiers::ALT) {
                 theme = true;
             } else if pressed(ctx, Key::Escape, Modifiers::NONE) && !egui::Popup::is_any_open(ctx) {
@@ -120,6 +134,27 @@ impl Bench {
                             theme |= ui
                                 .button(if self.dark { "Light" } else { "Dark" })
                                 .clicked();
+                            let pinned = study.reference.is_some();
+                            let label = if pinned {
+                                "Unpin"
+                            } else if ui.available_width() < 130. {
+                                "Pin"
+                            } else {
+                                "Pin reference"
+                            };
+                            let modifier = if ctx.os().is_mac() { "Command" } else { "Ctrl" };
+                            if ui
+                                .add_enabled(
+                                    pinned || study.result.is_some(),
+                                    egui::Button::new(label),
+                                )
+                                .on_hover_text(format!(
+                                    "Toggle the comparison reference ({modifier} + Shift + R)"
+                                ))
+                                .clicked()
+                            {
+                                study.toggle_reference();
+                            }
                         });
                     })
                 });
@@ -184,9 +219,31 @@ impl Bench {
                         // hundreds of points lower than its wide counterpart.
                         let wide = ui.available_width() >= SIDE_BY_SIDE;
                         let previous = (study.field, study.line);
-                        egui::ScrollArea::vertical()
-                            .id_salt(("study-content", wide))
-                            .show(ui, |ui| {
+                        let comparison = study.reference.as_ref().and_then(|r| r.comparison);
+                        let mut scroll = egui::ScrollArea::vertical()
+                            .id_salt(("study-content", wide, comparison == Some(Ok(()))));
+                        // Keep a newly loaded project's identity and any mismatch
+                        // visible, even after scrolling to the previous footer.
+                        if std::mem::take(&mut study.reset_scroll[usize::from(wide)]) {
+                            scroll = scroll.vertical_scroll_offset(0.);
+                        }
+                        scroll.show(ui, |ui| {
+                                if let Some(reference) = &study.reference {
+                                    match comparison {
+                                        Some(Ok(())) => {
+                                            paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height);
+                                            return;
+                                        }
+                                        Some(Err(reason)) => {
+                                            let name = display_text(&reference.snapshot.design.prescription().name, 50);
+                                            ui.label(RichText::new(format!("Showing one study. {reason}")).strong());
+                                            ui.add(egui::Label::new(format!("Pinned reference   ·   {name}")).truncate());
+                                        }
+                                        None => {
+                                            ui.label("Reference pinned. Open another project or select an example to compare.");
+                                        }
+                                    }
+                                }
                                 render(
                                     ui,
                                     result,
@@ -204,6 +261,13 @@ impl Bench {
                     }
                 });
             });
+        // Dispatch input against the last visible state. A field or pin
+        // shortcut sent during loading must not change a newly arrived view.
+        let phase = study.job.phase();
+        study.collect();
+        if phase != study.job.phase() {
+            ctx.request_repaint();
+        }
         if back {
             self.leave_study(ctx);
             return;
@@ -222,7 +286,22 @@ impl Bench {
 }
 
 impl Workspace {
+    fn toggle_reference(&mut self) {
+        self.reset_scroll = [true; 2];
+        self.reference = if self.reference.is_some() {
+            None
+        } else {
+            self.result.as_ref().map(|study| Reference {
+                snapshot: Arc::clone(study),
+                comparison: None,
+            })
+        };
+    }
+
     pub(super) fn load(&mut self, source: Source) {
+        if let Some(reference) = &mut self.reference {
+            reference.comparison = None;
+        }
         // The two examples have identical fields and spectrum. Preserve
         // their current selection, but never reuse indices for other files.
         if !(matches!(self.source, Source::Example(_)) && matches!(source, Source::Example(_))) {
@@ -246,7 +325,12 @@ impl Workspace {
                 }
                 self.field = self.field.min(fields.len() - 1);
                 self.line = self.line.filter(|&i| i < study.design.wavelengths().len());
-                self.result = Some(study);
+                if let Some(reference) = &mut self.reference {
+                    reference.comparison =
+                        Some(check_sampling(&reference.snapshot.design, &study.design));
+                }
+                self.reset_scroll = [true; 2];
+                self.result = Some(Arc::new(study));
             }
             Some(Err(e)) => self.error = Some(e.to_string()),
             None => {}
@@ -279,6 +363,10 @@ impl Workspace {
         ui.add_space(12.);
         card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            if let Some(reference) = &self.reference {
+                let name = display_text(&reference.snapshot.design.prescription().name, 120);
+                ui.add(egui::Label::new(format!("Pinned reference   ·   {name}")).truncate());
+            }
             if let Some(phase) = self.job.phase() {
                 ui.horizontal(|ui| {
                     ui.spinner();
@@ -445,10 +533,75 @@ fn reveal(response: &egui::Response) {
     }
 }
 
+fn pupil(rings: usize, azimuths: usize) -> String {
+    let ring = if rings == 1 { "ring" } else { "rings" };
+    let azimuth = if azimuths == 1 { "azimuth" } else { "azimuths" };
+    format!("{rings} {ring} × {azimuths} {azimuth}")
+}
+
+fn paired(
+    ui: &mut Ui,
+    reference: &Study,
+    current: &Study,
+    field: &mut usize,
+    line: &mut Option<usize>,
+    height: f32,
+) {
+    let header = card(ui).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        let gap = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = 28.;
+        ui.columns(2, |cols| {
+            for col in cols.iter_mut() {
+                col.spacing_mut().item_spacing.x = gap;
+            }
+            field_control(&mut cols[0], current, field);
+            let sampling = &current.design.prescription().analysis;
+            cols[0].label(pupil(sampling.rings, sampling.azimuths));
+            wavelength_control(&mut cols[1], current, line);
+        });
+    });
+    let plot_height = (height - header.response.rect.height() - ui.spacing().item_spacing.y - 28.)
+        .clamp(485., 760.);
+    card(ui).show(ui, |ui| {
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), plot_height),
+            Layout::top_down(Align::Min),
+            |ui| {
+                ui.set_min_size(ui.available_size());
+                spectral_plot::pair(ui, reference, current, *field, *line);
+            },
+        );
+    });
+}
+
 fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>) {
-    let imaging = s.design.imaging().unwrap();
-    let lines = s.design.wavelengths();
-    let fields = &imaging.fields;
+    field_control(ui, s, field);
+    ui.separator();
+    wavelength_control(ui, s, line);
+}
+
+fn control_heading(ui: &mut Ui, title: &str, weight: f64) {
+    ui.horizontal(|ui| {
+        ui.strong(title);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if weight > 0. {
+                let text = if weight.to_string().len() > 9 {
+                    format!("{weight:.3e}")
+                } else {
+                    weight.to_string()
+                };
+                ui.label(format!("Weight {text}"))
+                    .on_hover_text(format!("{weight:?}"));
+            } else {
+                ui.label("Weighted");
+            }
+        });
+    });
+}
+
+fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
+    let fields = &s.design.imaging().unwrap().fields;
     let short = fields.len() <= 4
         && fields.iter().enumerate().all(|(i, f)| {
             f.angle_deg.to_string().len() <= 5
@@ -462,27 +615,7 @@ fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>)
             format!("#{}   {}°", i + 1, number(theta, 8))
         }
     };
-    let lambda = |i: usize| spectral_plot::wavelength(&s.design, i);
-    let tag = |i: usize| spectral_plot::line_label(&s.design, i);
-    let controls = |ui: &mut Ui, title: &str, weight: f64| {
-        ui.horizontal(|ui| {
-            ui.strong(title);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if weight > 0. {
-                    let text = if weight.to_string().len() > 9 {
-                        format!("{weight:.3e}")
-                    } else {
-                        weight.to_string()
-                    };
-                    ui.label(format!("Weight {text}"))
-                        .on_hover_text(format!("{weight:?}"));
-                } else {
-                    ui.label("Weighted");
-                }
-            });
-        });
-    };
-    controls(ui, "Field", fields[*field].weight);
+    control_heading(ui, "Field", fields[*field].weight);
     if short {
         ui.horizontal_wrapped(|ui| {
             for i in 0..fields.len() {
@@ -504,8 +637,14 @@ fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>)
             node.set_label(format!("Field {}", angle(*field)));
         });
     }
-    ui.separator();
-    controls(ui, "Wavelength", line.map_or(0., |i| lines[i].weight));
+}
+
+fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
+    let imaging = s.design.imaging().unwrap();
+    let lines = s.design.wavelengths();
+    let lambda = |i: usize| spectral_plot::wavelength(&s.design, i);
+    let tag = |i: usize| spectral_plot::line_label(&s.design, i);
+    control_heading(ui, "Wavelength", line.map_or(0., |i| lines[i].weight));
     if lines.len() <= 3 {
         ui.horizontal_wrapped(|ui| {
             reveal(&ui.selectable_value(line, None, "All"));
@@ -607,8 +746,8 @@ fn details(ui: &mut Ui, s: &Study, field: usize, line: Option<usize>) {
     ui.separator();
     let sampling = &design.prescription().analysis;
     ui.label(format!(
-        "Equal area   ·   {} rings × {} azimuths",
-        sampling.rings, sampling.azimuths
+        "Equal area   ·   {}",
+        pupil(sampling.rings, sampling.azimuths)
     ))
     .on_hover_text("Stop samples per field and wavelength. Chief and fan rays are separate.");
     if counts.is_empty() {
@@ -693,4 +832,126 @@ fn focus_reveals_a_scrolled_study_selector() {
         let node = tree.nodes.iter().find(|(target, _)| target == id).unwrap();
         assert!(node.1.bounds().unwrap().y0 >= 0.);
     }
+}
+
+#[test]
+fn pin_keeps_a_single_snapshot_across_replacement_and_failure_until_exit() {
+    fn finish(study: &mut Workspace) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while study.result.is_none() && study.error.is_none() {
+            study.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+    }
+    let ctx = Context::default();
+    let mut bench = Bench::new(&ctx).unwrap();
+    bench.open_study(&ctx);
+    let workspace = bench.study.as_mut().unwrap();
+    workspace.toggle_reference();
+    assert!(workspace.reference.is_none()); // Loading has no snapshot to pin.
+    finish(workspace);
+    let first = Arc::downgrade(workspace.result.as_ref().unwrap());
+    workspace.toggle_reference();
+    let pinned = |w: &Workspace| {
+        let r = w.reference.as_ref().unwrap();
+        assert!(first.ptr_eq(&Arc::downgrade(&r.snapshot)));
+        r.comparison
+    };
+    assert_eq!(pinned(workspace), None);
+    workspace.field = 3;
+    workspace.line = Some(0);
+    workspace.load(Source::Example(ACHROMAT));
+    finish(workspace);
+    assert_eq!(pinned(workspace), Some(Ok(())));
+    assert_eq!((workspace.field, workspace.line), (3, Some(0)));
+    workspace.load(Source::Example("broken"));
+    assert!(workspace.result.is_none() && pinned(workspace).is_none());
+    finish(workspace);
+    assert!(workspace.error.is_some() && pinned(workspace).is_none());
+    workspace.load(Source::Example(ACHROMAT));
+    workspace.job.cancel();
+    assert!(workspace.result.is_none() && pinned(workspace).is_none());
+    workspace.load(Source::Example(ACHROMAT));
+    finish(workspace);
+    assert_eq!(pinned(workspace), Some(Ok(())));
+    workspace.toggle_reference();
+    assert!(first.upgrade().is_none());
+    let current = Arc::downgrade(workspace.result.as_ref().unwrap());
+    workspace.toggle_reference();
+    bench.leave_study(&ctx);
+    assert!(current.upgrade().is_none());
+}
+
+#[test]
+fn opening_a_file_dialog_blocks_the_pin_shortcut() {
+    use egui::{Event, RawInput};
+    let ctx = Context::default();
+    let mut bench = Bench::new(&ctx).unwrap();
+    bench.open_study(&ctx);
+    let w = bench.study.as_mut().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while w.result.is_none() {
+        w.collect();
+        assert!(w.error.is_none() && std::time::Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    let key = |modifiers, pressed| Event::Key {
+        key: Key::R,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers,
+    };
+    let send = |bench: &mut Bench, modifiers| {
+        let _ = ctx.run(
+            RawInput {
+                events: vec![key(modifiers, true), key(modifiers, false)],
+                ..Default::default()
+            },
+            |ctx| bench.paint_study(ctx),
+        );
+    };
+    send(&mut bench, Modifiers::COMMAND);
+    assert!(bench.study.as_ref().unwrap().reference.is_none());
+    send(&mut bench, Modifiers::COMMAND | Modifiers::SHIFT);
+    assert!(bench.study.as_ref().unwrap().reference.is_some());
+    bench.dialogs.open_path(&ctx);
+    send(&mut bench, Modifiers::COMMAND | Modifiers::SHIFT);
+    assert!(bench.study.as_ref().unwrap().reference.is_some());
+}
+
+#[test]
+fn loading_shortcuts_cannot_change_a_new_result_before_its_first_paint() {
+    use egui::{Event, RawInput};
+    let ctx = Context::default();
+    let mut bench = Bench::new(&ctx).unwrap();
+    bench.open_study(&ctx);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let frame = |bench: &mut Bench| {
+        let events = [true, false].map(|pressed| Event::Key {
+            key: Key::ArrowUp,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        });
+        let _ = ctx.run(
+            RawInput {
+                events: events.into(),
+                ..Default::default()
+            },
+            |ctx| bench.paint_study(ctx),
+        );
+    };
+    while bench.study.as_ref().unwrap().job.phase().is_some() {
+        frame(&mut bench);
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    let workspace = bench.study.as_ref().unwrap();
+    assert!(workspace.result.is_some());
+    assert_eq!((workspace.field, workspace.line), (1, None));
+    frame(&mut bench);
+    assert_eq!(bench.study.as_ref().unwrap().line, Some(2));
 }

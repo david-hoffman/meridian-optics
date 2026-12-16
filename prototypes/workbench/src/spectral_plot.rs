@@ -1,5 +1,6 @@
 //! Geometric detector spots at one field. Use the same origin and scale
 //! through wavelength changes. Only the marks may be subsampled.
+use crate::study_job::Study;
 use eframe::egui::{
     self, Align, Align2, Color32 as Color, FontId, Layout, Painter, Pos2, Rect, RichText, Sense,
     Shape, Ui, vec2,
@@ -7,7 +8,7 @@ use eframe::egui::{
 use meridian_core::{glass, imaging::Analysis, spot::Spot};
 use meridian_project::{
     Design,
-    comparison::{Comparison, MAX_COMBINATIONS},
+    comparison::{Comparison, FieldReport, MAX_COMBINATIONS},
     job::JobError,
 };
 use std::sync::Arc;
@@ -428,18 +429,35 @@ struct Readings {
     metrics: Option<Analysis>,
     transmission: String,
     unresolved: f64,
+    unresolved_label: String,
     hits: usize,
     drawn: usize,
 }
 
 impl Readings {
-    fn show(self, data: &mut Ui, secondary: Color, grid: Option<f64>) {
+    fn rows(&self, data: &mut Ui, split: bool) {
         let Self {
             metrics,
             transmission,
-            unresolved,
+            unresolved_label,
+            ..
+        } = self;
+        let radius = |r: Option<f64>| r.map_or_else(|| "—".into(), distance);
+        metric(data, "EE50 radius", radius(metrics.and_then(|a| a.ee50_m)));
+        metric(data, "EE80 radius", radius(metrics.and_then(|a| a.ee80_m)));
+        if split {
+            data.separator();
+        }
+        metric(data, "Transmission", transmission.as_str());
+        metric(data, "Unresolved", unresolved_label.as_str());
+    }
+
+    fn show(self, data: &mut Ui, secondary: Color, grid: Option<f64>) {
+        let Self {
+            metrics,
             hits,
             drawn,
+            ..
         } = self;
         let spot = metrics.and_then(|m| m.spot.current);
         let side = data.available_height();
@@ -460,12 +478,7 @@ impl Readings {
         };
         data.label(RichText::new(value).size(size).color(accent).strong());
         data.separator();
-        let radius = |r: Option<f64>| r.map_or_else(|| "—".into(), distance);
-        metric(data, "EE50 radius", radius(metrics.and_then(|a| a.ee50_m)));
-        metric(data, "EE80 radius", radius(metrics.and_then(|a| a.ee80_m)));
-        data.separator();
-        metric(data, "Transmission", transmission);
-        metric(data, "Unresolved", percent(unresolved));
+        self.rows(data, true);
         if side > 235. {
             data.separator();
         }
@@ -518,68 +531,210 @@ fn note(
     }
 }
 
-pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, line: Option<usize>) {
-    let Some(report) = spots.report.fields.get(field) else {
-        return;
-    };
-    let view = &spots.fields[field];
-    if report.lines.is_empty()
-        || report.lines.len() != design.wavelengths().len()
-        || line.is_some_and(|i| i >= report.lines.len())
-    {
-        return;
-    }
-    let selected = line.map_or(0..report.lines.len(), |i| i..i + 1);
-    let combined = report.combined.and_then(|a| a.spot.current);
-    let (metrics, flux, unresolved, hits) = if let Some(i) = line {
-        let l = &report.lines[i];
-        (
-            l.metrics,
-            l.valid_flux,
-            l.unresolved_flux,
-            view.lines[i].hits,
-        )
-    } else {
-        (
-            report.combined,
-            report.valid_flux,
-            report.unresolved_flux,
-            view.hits,
-        )
-    };
-    let spot = metrics.and_then(|m| m.spot.current);
-    let origin = combined.or(spot).map(|s| s.centroid_m);
-    let limit_m = limit(
-        if combined.is_none()
-            && let Some(i) = line
-        {
-            view.lines[i].extent_m
+impl Layer {
+    fn marks(&self, isolated: bool) -> &[u32] {
+        if isolated {
+            &self.single
         } else {
-            view.extent_m
-        },
-    );
-    let message = if unresolved > 0. || metrics.is_none() {
-        Some("Unresolved samples")
-    } else if spot.is_none() {
-        Some("No rays reached the detector")
-    } else if limit_m.is_none() {
-        Some("Outside plotting range")
-    } else {
-        None
-    };
-    let marks = |i: usize| {
-        let layer = &view.lines[i];
-        if line.is_none() {
-            layer.overlay.as_ref().unwrap_or(&layer.single)
-        } else {
-            &layer.single
+            self.overlay.as_ref().unwrap_or(&self.single)
         }
+    }
+}
+
+// The geometry and statistics refer to the same immutable worker result.
+// An isolated line keeps the combined origin whenever one exists.
+struct Plot<'a> {
+    key: &'a Design,
+    design: &'a Design,
+    view: &'a Field,
+    report: &'a FieldReport,
+    selected: std::ops::Range<usize>,
+    isolated: bool,
+    origin: Option<[f64; 2]>,
+    limit_m: Option<f64>,
+    message: Option<&'static str>,
+    readings: Readings,
+}
+
+impl<'a> Plot<'a> {
+    fn new(
+        design: &'a Design,
+        spots: &'a Spots,
+        field: usize,
+        line: Option<usize>,
+        shared: Option<f64>,
+    ) -> Option<Self> {
+        let report = spots.report.fields.get(field)?;
+        let view = &spots.fields[field];
+        if report.lines.is_empty()
+            || report.lines.len() != design.wavelengths().len()
+            || line.is_some_and(|i| i >= report.lines.len())
+        {
+            return None;
+        }
+        let selected = line.map_or(0..report.lines.len(), |i| i..i + 1);
+        let combined = report.combined.and_then(|a| a.spot.current);
+        let (metrics, flux, unresolved, hits) = if let Some(i) = line {
+            let l = &report.lines[i];
+            (
+                l.metrics,
+                l.valid_flux,
+                l.unresolved_flux,
+                view.lines[i].hits,
+            )
+        } else {
+            (
+                report.combined,
+                report.valid_flux,
+                report.unresolved_flux,
+                view.hits,
+            )
+        };
+        let spot = metrics.and_then(|m| m.spot.current);
+        let origin = combined.or(spot).map(|s| s.centroid_m);
+        let limit_m = limit(shared.unwrap_or_else(|| {
+            if combined.is_none()
+                && let Some(i) = line
+            {
+                view.lines[i].extent_m
+            } else {
+                view.extent_m
+            }
+        }));
+        let message = if unresolved > 0. || metrics.is_none() {
+            Some("Unresolved samples")
+        } else if spot.is_none() {
+            Some("No area rays transmitted")
+        } else if limit_m.is_none() {
+            Some("Outside plotting range")
+        } else {
+            None
+        };
+        let drawn: usize = if message.is_none() {
+            selected
+                .clone()
+                .map(|i| view.lines[i].marks(line.is_some()).len())
+                .sum()
+        } else {
+            0
+        };
+        // Each line counts area samples. Normalized weights can sum to
+        // just less than one, or a faint exception can round away entirely.
+        let lines = &report.lines[selected.clone()];
+        let fraction = |f: f64, all: bool| {
+            if all {
+                percent(1.)
+            } else if f >= 1. {
+                ">99.99%".to_owned()
+            } else {
+                percent(f)
+            }
+        };
+        let readings = Readings {
+            metrics,
+            transmission: fraction(flux, lines.iter().all(|l| l.valid_flux == 1.)),
+            unresolved,
+            unresolved_label: fraction(unresolved, lines.iter().all(|l| l.unresolved_flux == 1.)),
+            hits,
+            drawn,
+        };
+
+        Some(Self {
+            key: design,
+            design,
+            view,
+            report,
+            selected,
+            isolated: line.is_some(),
+            origin,
+            limit_m,
+            message,
+            readings,
+        })
+    }
+
+    fn spot(&self) -> Option<Spot> {
+        self.readings.metrics.and_then(|m| m.spot.current)
+    }
+
+    fn combined(&self) -> Option<Spot> {
+        self.report.combined.and_then(|m| m.spot.current)
+    }
+
+    fn paint(&self, ui: &mut Ui, chart: Rect, label: &str, status: &str) {
+        let Self {
+            origin,
+            limit_m,
+            message,
+            ..
+        } = *self;
+        let Readings { drawn, hits, .. } = self.readings;
+        let spot = self.spot();
+        let p = ui.painter().with_clip_rect(chart.intersect(ui.clip_rect()));
+        p.rect_filled(chart, 6., SCOPE);
+        let info = ui.interact(
+            chart,
+            ui.id().with(("spectral-spot", label)),
+            Sense::hover(),
+        );
+        info.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Image,
+                true,
+                format!(
+                    "{label}. {}. {drawn} marks from {hits} detector hits.",
+                    message.unwrap_or(status)
+                ),
+            )
+        });
+        if let Some(text) = message {
+            p.text(
+                chart.center(),
+                Align2::CENTER_CENTER,
+                text,
+                FontId::proportional(13.),
+                Color::WHITE,
+            );
+        } else if let (Some(origin_m), Some(limit_m), Some(current)) = (origin, limit_m, spot) {
+            let axes = Axes {
+                origin_m,
+                limit_m,
+                square: chart.shrink(19.),
+            };
+            grid(&p, axes.square);
+            let r = if drawn < 150 {
+                3.3
+            } else if drawn < 1000 {
+                2.15
+            } else {
+                1.65
+            };
+            for i in self.selected.clone() {
+                let symbol = Symbol::for_line(self.key, i);
+                for &j in self.view.lines[i].marks(self.isolated) {
+                    if let Some(xy) = self.report.lines[i].samples[j as usize].sensor_m {
+                        symbol.draw(&p, axes.point(xy), r, false);
+                    }
+                }
+            }
+            circle(&p, &axes, current);
+        }
+    }
+}
+pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, line: Option<usize>) {
+    let Some(plot) = Plot::new(design, spots, field, line, None) else {
+        return;
     };
-    let drawn: usize = if message.is_none() {
-        selected.clone().map(|i| marks(i).len()).sum()
-    } else {
-        0
-    };
+    let Plot {
+        view,
+        report,
+        limit_m,
+        message,
+        ..
+    } = plot;
+    let selected = plot.selected.clone();
+    let spot = plot.spot();
+    let unresolved = plot.readings.unresolved;
     let width = ui.available_width();
     let height = ui.available_height();
     let dark = ui.visuals().dark_mode;
@@ -625,56 +780,13 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
         });
         let (body, _) = ui.allocate_exact_size(vec2(width, side), Sense::hover());
         let chart = Rect::from_min_size(body.min + vec2(indent, 0.), vec2(side, side));
-        let p = ui.painter().with_clip_rect(chart.intersect(ui.clip_rect()));
-        p.rect_filled(chart, 6., SCOPE);
-        let origin_label = if combined.is_some() {
+
+        plot.paint(ui, chart, "Geometric spot", &status);
+        let origin_label = if plot.combined().is_some() {
             "the combined centroid"
         } else {
             "this line’s centroid"
         };
-        let info = ui.interact(chart, ui.id().with("spectral-spot"), Sense::hover());
-        info.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::WidgetType::Image,
-                true,
-                format!(
-                    "Geometric spot. {}. {drawn} marks from {hits} detector hits.",
-                    message.unwrap_or(&status)
-                ),
-            )
-        });
-        if let Some(text) = message {
-            p.text(
-                chart.center(),
-                Align2::CENTER_CENTER,
-                text,
-                FontId::proportional(13.),
-                Color::WHITE,
-            );
-        } else if let (Some(origin_m), Some(limit_m), Some(current)) = (origin, limit_m, spot) {
-            let axes = Axes {
-                origin_m,
-                limit_m,
-                square: chart.shrink(19.),
-            };
-            grid(&p, axes.square);
-            let r = if drawn < 150 {
-                3.3
-            } else if drawn < 1000 {
-                2.15
-            } else {
-                1.65
-            };
-            for i in selected.clone() {
-                let symbol = Symbol::for_line(design, i);
-                for &j in marks(i) {
-                    if let Some(xy) = report.lines[i].samples[j as usize].sensor_m {
-                        symbol.draw(&p, axes.point(xy), r, false);
-                    }
-                }
-            }
-            circle(&p, &axes, current);
-        }
         let rect = Rect::from_min_size(chart.right_top() + vec2(16., 0.), vec2(sidebar, side));
         let mut data = ui.new_child(
             egui::UiBuilder::new()
@@ -686,24 +798,8 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
         } else {
             7.
         };
-        // A line with very small weight can be lost even if the weighted
-        // transmitted fraction rounds to exactly one.
-        let lost = report.lines[selected.clone()]
-            .iter()
-            .any(|l| l.valid_flux < 1.);
-        let transmission = if lost && flux >= 1. {
-            ">99.99%".to_owned()
-        } else {
-            percent(flux)
-        };
-        let readings = Readings {
-            metrics,
-            transmission,
-            unresolved,
-            hits,
-            drawn,
-        };
-        readings.show(&mut data, secondary, limit_m.filter(|_| message.is_none()));
+        plot.readings
+            .show(&mut data, secondary, limit_m.filter(|_| message.is_none()));
         let selected_count = selected.len();
         if wide {
             data.separator();
@@ -719,6 +815,270 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
     });
 }
 
+// Keep role labels independent of externally supplied names. Truncation in
+// egui limits visible width, but the text shaper also needs bounded input.
+fn short_name(name: &str) -> String {
+    let mut rest = name.chars();
+    let mut text: String = rest
+        .by_ref()
+        .take(120)
+        .map(|c| {
+            if c.is_control() || matches!(c,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    if rest.next().is_some() {
+        text.push('…');
+    }
+    text
+}
+
+fn displacement(delta_m: f64) -> String {
+    if delta_m == 0. {
+        distance(0.)
+    } else if delta_m.abs() < 1e-9 {
+        "|Δ|<0.001 µm".into()
+    } else {
+        format!(
+            "{}{}",
+            if delta_m > 0. { "+" } else { "−" },
+            distance(delta_m.abs())
+        )
+    }
+}
+
+fn detector_z(m: f64) -> String {
+    let mm = m * 1e3;
+    if !mm.is_finite() {
+        format!("{m:.4e} m")
+    } else if (0.001..10000.).contains(&mm) {
+        format!(
+            "{} mm",
+            format!("{mm:.6}")
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+        )
+    } else {
+        format!("{mm:.4e} mm")
+    }
+}
+
+impl Plot<'_> {
+    fn summary(&self, ui: &mut Ui, accent: Color, secondary: Color) {
+        let r = &self.readings;
+        ui.spacing_mut().item_spacing.y = 3.;
+        let rms = self
+            .spot()
+            .map_or_else(|| "Unavailable".into(), |s| distance(s.rms_radius_m));
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("RMS radius").size(13.).strong());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new(&rms)
+                        .size(if rms.len() > 13 { 15. } else { 19. })
+                        .strong()
+                        .color(accent),
+                );
+            });
+        });
+        r.rows(ui, false);
+        if self.isolated {
+            if self.spot().is_some() && self.combined().is_none() {
+                metric(ui, "Origin", "Line centroid");
+            } else {
+                let shift = self
+                    .spot()
+                    .zip(self.combined())
+                    .map(|(s, c)| displacement(s.centroid_m[1] - c.centroid_m[1]));
+                metric(
+                    ui,
+                    "Δy vs all lines",
+                    shift.unwrap_or_else(|| "—".to_owned()),
+                );
+            }
+        }
+        ui.label(
+            RichText::new(format!("{} of {} hits shown", r.drawn, r.hits))
+                .size(13.)
+                .color(secondary),
+        );
+    }
+
+    fn panel(&self, ui: &mut Ui, role: &str, side: f32, beside: bool, status: &str, accent: Color) {
+        let secondary = if ui.visuals().dark_mode {
+            Color::from_rgb(178, 199, 216)
+        } else {
+            Color::from_rgb(75, 100, 120)
+        };
+        let z = self.design.rear_z_m() + self.design.gap_m();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(role).size(13.).strong().color(accent));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let value = detector_z(z);
+                let font = FontId::proportional(12.);
+                let full = ui.painter().layout_no_wrap(
+                    format!("Detector z  {value}"),
+                    font.clone(),
+                    secondary,
+                );
+                let title = if full.size().x > ui.available_width() {
+                    ui.painter()
+                        .layout_no_wrap(format!("Det. z  {value}"), font, secondary)
+                } else {
+                    full
+                };
+                ui.label(title)
+                    .on_hover_text(format!("Detector z from the first vertex   {z:?} m"));
+            });
+        });
+        let name = short_name(&self.design.prescription().name);
+        ui.add(egui::Label::new(RichText::new(&name).size(17.).strong()).truncate())
+            .on_hover_text(name);
+        let (chart, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+        self.paint(ui, chart, role, status);
+        if beside {
+            let rect = Rect::from_min_max(
+                chart.right_top() + vec2(14., 0.),
+                egui::pos2(ui.max_rect().right(), chart.bottom()),
+            );
+            let mut data = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            self.summary(&mut data, accent, secondary);
+        } else {
+            self.summary(ui, accent, secondary);
+        }
+    }
+}
+
+/// The caller verifies matching fields, spectra and sampling. Fit the two
+/// full fields together, never refitting when a wavelength is isolated.
+pub(super) fn pair(
+    ui: &mut Ui,
+    reference: &Study,
+    current: &Study,
+    field: usize,
+    line: Option<usize>,
+) {
+    let (Some(a), Some(b)) = (
+        reference.spots.fields.get(field),
+        current.spots.fields.get(field),
+    ) else {
+        return;
+    };
+    let shared = Some(a.extent_m.max(b.extent_m));
+    let (Some(mut left), Some(right)) = (
+        Plot::new(&reference.design, &reference.spots, field, line, shared),
+        Plot::new(&current.design, &current.spots, field, line, shared),
+    ) else {
+        return;
+    };
+    // Use the selector's line identity for both panels. Nominally equal
+    // units can round on opposite sides of the F/d/C labeling threshold.
+    left.key = &current.design;
+    let width = ui.available_width();
+    let height = ui.available_height().clamp(485., 760.);
+    let gap = 16.;
+    let col = (width - gap) * 0.5;
+    let dark = ui.visuals().dark_mode;
+    let blue = if dark {
+        Color::from_rgb(124, 191, 255)
+    } else {
+        Color::from_rgb(21, 101, 183)
+    };
+    let teal = if dark {
+        Color::from_rgb(105, 242, 209)
+    } else {
+        Color::from_rgb(8, 119, 109)
+    };
+    // Reserve the same room for every spectrum, including a second
+    // legend row and a signed centroid offset where applicable.
+    let extra = if a.lines.len() > (width / 143.).floor() as usize {
+        28.
+    } else {
+        0.
+    };
+    let available = height - 130. - extra;
+    let stacked = col.min((available - 155.).max(210.));
+    let horizontal = (col - 220.).min(available);
+    let beside = horizontal > stacked + 24.;
+    let side = if beside { horizontal } else { stacked };
+    let span = if beside { col.min(side + 320.) } else { side };
+    let margin = (width - span * 2. - gap).max(0.) * 0.5;
+    let rect = ui.available_rect_before_wrap().shrink2(vec2(margin, 0.));
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::top_down(Align::Min)),
+        |ui| {
+            ui.spacing_mut().interact_size.y = 18.;
+            ui.spacing_mut().item_spacing.y = 4.;
+            let status = left
+                .limit_m
+                .filter(|_| left.message.is_none() || right.message.is_none());
+            let range = status.map_or_else(
+                || "Unavailable".into(),
+                |r| format!("±{} on both axes", scale_label(r)),
+            );
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Shared scale").size(17.).strong());
+                ui.label(RichText::new(&range).size(14.));
+                if let Some(r) = status {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(format!("Grid step  {}", scale_label(r / 4.))).size(13.),
+                        );
+                    });
+                }
+            });
+            legend(ui, &current.design, left.selected.clone(), None);
+
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+
+                for (label, plot, accent) in [("Reference", &left, blue), ("Current", &right, teal)]
+                {
+                    ui.allocate_ui_with_layout(
+                        vec2(span, side),
+                        Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.spacing_mut().item_spacing.x = 6.;
+                            ui.set_width(span);
+                            plot.panel(ui, label, side, beside, &range, accent);
+                        },
+                    );
+                }
+            });
+            if status.is_some() {
+                let origin = if [&left, &right]
+                    .iter()
+                    .any(|p| p.message.is_none() && p.combined().is_none())
+                {
+                    "Line centroid where noted"
+                } else {
+                    "Origin at each combined centroid"
+                };
+                ui.label(
+                    RichText::new(format!("{origin}   ·   Dashed rings show RMS radii")).size(13.),
+                );
+            }
+            if left.selected.len() > 46 {
+                ui.small("Symbols repeat. Select one line for identification.");
+            }
+            if [left, right]
+                .iter()
+                .any(|p| p.readings.drawn > 0 && p.readings.drawn < p.readings.hits)
+            {
+                ui.small("Only the marks are sampled. Metrics use all area samples.");
+            }
+        },
+    );
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -845,13 +1205,11 @@ mod tests {
         assert_eq!(spots.fields[0].hits, 3 * 8192);
     }
 
-    fn render(
-        d: &Design,
-        s: &Spots,
-        line: Option<usize>,
+    fn draw_frame(
         size: egui::Vec2,
         zoom: f32,
-    ) -> Vec<String> {
+        draw: impl Fn(&mut Ui),
+    ) -> (egui::FullOutput, Vec<String>) {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         ctx.set_visuals(if zoom > 1. {
@@ -881,22 +1239,12 @@ mod tests {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| {
-                        if zoom > 1. {
-                            ui.horizontal_top(|ui| show(ui, d, s, 3, line));
-                        } else {
-                            show(ui, d, s, 3, line);
-                        }
+                        draw(ui);
                     });
             })
         };
         frame();
         let out = frame();
-        let ax = out.platform_output.accesskit_update.unwrap();
-        assert!(
-            ax.nodes
-                .iter()
-                .any(|(_, n)| n.label().is_some_and(|s| s.starts_with("Geometric spot.")))
-        );
         let mut texts = Vec::new();
         for item in &out.shapes {
             if let Shape::Text(t) = &item.shape {
@@ -911,9 +1259,31 @@ mod tests {
                 texts.push(t.galley.text().to_owned());
             }
         }
-        texts
+        (out, texts)
     }
 
+    fn render(
+        d: &Design,
+        s: &Spots,
+        line: Option<usize>,
+        size: egui::Vec2,
+        zoom: f32,
+    ) -> Vec<String> {
+        let (out, texts) = draw_frame(size, zoom, |ui| {
+            if zoom > 1. {
+                ui.horizontal_top(|ui| show(ui, d, s, 3, line));
+            } else {
+                show(ui, d, s, 3, line);
+            }
+        });
+        let ax = out.platform_output.accesskit_update.unwrap();
+        assert!(
+            ax.nodes
+                .iter()
+                .any(|(_, n)| n.label().is_some_and(|s| s.starts_with("Geometric spot.")))
+        );
+        texts
+    }
     #[test]
     fn range_and_legend_survive_narrow_and_wide_layouts() {
         let d = achromat();
@@ -948,6 +1318,52 @@ mod tests {
     }
 
     #[test]
+    fn all_area_hits_override_roundoff_in_the_weighted_fraction() {
+        let mut p = Design::load(include_str!("../../../examples/crown.json"), 1)
+            .unwrap()
+            .prescription()
+            .clone();
+        for (line, weight) in p.wavelengths.iter_mut().zip([1., 3., 6.]) {
+            line.weight = weight;
+        }
+        let d = Design::compile(p, 2).unwrap();
+        let spots = scene(&d);
+        let plot = Plot::new(&d, &spots, 1, None, None).unwrap();
+        assert_eq!(plot.readings.hits, 1536);
+        assert_eq!(plot.readings.transmission, "100.00%");
+    }
+
+    #[test]
+    fn unresolved_main_line_does_not_hide_faint_transmission() {
+        use meridian_project::schema::Shape;
+        let crown = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
+        let n = crown.system_at(0).surfaces()[1].n_after;
+        let mut p = crown.prescription().clone();
+        p.surfaces.remove(0);
+        // The rear stop is at the F-line focus of the front surface.
+        // Only the other wavelengths have a nonsingular pupil map.
+        p.surfaces[0].shape = Shape::Sphere { radius: 50. };
+        p.surfaces[0].gap = 50. * n / (n - 1.);
+        p.surfaces[1].shape = Shape::Plane {};
+        p.stop = "rear".into();
+        p.object.beam_diameter = 0.001;
+        p.wavelengths[1].weight = 2f64.powi(-60);
+        p.wavelengths[2].weight = 2f64.powi(-60);
+        p.imaging
+            .as_mut()
+            .unwrap()
+            .fields
+            .retain(|f| f.angle_deg == 0.);
+        let d = Design::compile(p, 2).unwrap();
+        let spots = scene(&d);
+        let plot = Plot::new(&d, &spots, 0, None, None).unwrap();
+        assert_eq!(plot.readings.hits, 1024);
+        assert_eq!(plot.readings.unresolved_label, ">99.99%");
+        assert_eq!(plot.readings.transmission, "<0.01%");
+        assert_eq!(plot.message, Some("Unresolved samples"));
+    }
+
+    #[test]
     fn unresolved_faint_line_never_claims_perfect_transmission() {
         let d = achromat();
         let mut report = d.compare(&AtomicBool::new(false)).unwrap();
@@ -975,7 +1391,7 @@ mod tests {
         let size = vec2(470., 420.);
         let labels = render(&dark, &blocked, None, size, 1.);
         assert!(
-            labels.iter().any(|s| s == "No rays reached the detector"),
+            labels.iter().any(|s| s == "No area rays transmitted"),
             "{labels:?}"
         );
 
@@ -994,5 +1410,214 @@ mod tests {
         assert!(!labels.iter().any(|s| s == "0 µm"));
         let single = render(&d, &spots, Some(0), size, 1.);
         assert!(single.iter().any(|s| s.contains("this line’s centroid")));
+    }
+
+    fn study(d: Design) -> Study {
+        let spots = scene(&d);
+        Study {
+            design: Arc::new(d),
+            spots,
+        }
+    }
+
+    fn paired_frame(
+        a: &Study,
+        b: &Study,
+        field: usize,
+        line: Option<usize>,
+        size: egui::Vec2,
+        zoom: f32,
+    ) -> (Vec<Rect>, Vec<String>) {
+        let (out, texts) = draw_frame(size, zoom, |ui| pair(ui, a, b, field, line));
+        let ax = out.platform_output.accesskit_update.unwrap();
+        for role in ["Reference.", "Current."] {
+            assert!(
+                ax.nodes
+                    .iter()
+                    .any(|(_, n)| n.label().is_some_and(|l| l.starts_with(role))),
+                "{role} {:?}",
+                ax.nodes
+                    .iter()
+                    .filter_map(|(_, n)| n.label())
+                    .collect::<Vec<_>>()
+            );
+        }
+        let titles: Vec<_> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t)
+                    if matches!(t.galley.text(), "Reference" | "Current")
+                        || t.galley.text().starts_with("Det") =>
+                {
+                    Some(t.galley.rect.translate(t.pos.to_vec2()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(titles.len(), 4);
+        for pair in titles.chunks_exact(2) {
+            assert!(pair[1].left() > pair[0].right() + 2., "{titles:?}");
+        }
+        let charts: Vec<_> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Rect(r) if r.fill == SCOPE && r.rect.width() > 100. => Some(r.rect),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(charts.len(), 2);
+        assert_eq!(charts[0].size(), charts[1].size());
+        assert_eq!(charts[0].width(), charts[0].height());
+        assert_eq!(charts[0].top(), charts[1].top());
+        assert!(charts[0].right() < charts[1].left());
+        // Compare a real marker in each rendered chart against the shared
+        // calibration and each design's own polychromatic centroid.
+        if line == Some(0) {
+            let max = a.spots.fields[field]
+                .extent_m
+                .max(b.spots.fields[field].extent_m);
+            for (s, chart) in [a, b].into_iter().zip(&charts) {
+                let f = &s.spots.report.fields[field];
+                if let Some(origin) = f.combined.and_then(|m| m.spot.current) {
+                    let xy = f.lines[0].samples[0].sensor_m.unwrap();
+                    let axes = Axes {
+                        square: chart.shrink(19.),
+                        limit_m: limit(max).unwrap(),
+                        origin_m: origin.centroid_m,
+                    };
+                    let expected = axes.point(xy);
+                    assert!(out.shapes.iter().any(
+                        |s| matches!(&s.shape,Shape::Circle(c) if c.center.distance(expected)<0.01)
+                    ));
+                }
+            }
+        }
+        (charts, texts)
+    }
+
+    #[test]
+    fn nominally_identical_lines_use_one_key_for_both_marker_sets() {
+        use meridian_project::{comparison::check_sampling, schema::WavelengthUnit};
+        let mut p = achromat().prescription().clone();
+        p.wavelengths[0].value = 486.1327000000005;
+        let a = study(Design::compile(p.clone(), 1).unwrap());
+        p.units.wavelength = WavelengthUnit::Um;
+        for (line, value) in
+            p.wavelengths
+                .iter_mut()
+                .zip([0.4861327000000005, 0.5875618, 0.6562725])
+        {
+            line.value = value;
+        }
+        let b = study(Design::compile(p, 2).unwrap());
+        check_sampling(&a.design, &b.design).unwrap();
+        // Converting this borderline wavelength to SI straddles the
+        // standard-line display threshold by one binary64 step.
+        assert_eq!(line_label(&a.design, 0), "#1");
+        assert_eq!(line_label(&b.design, 0), "F");
+        // paired_frame checks for an actual circle at each first hit.
+        let (_, text) = paired_frame(&a, &b, 3, Some(0), vec2(800., 600.), 1.);
+        assert!(text.iter().any(|label| label.starts_with("F  ")));
+    }
+
+    #[test]
+    fn paired_axes_and_origins_survive_field_and_line_switches() {
+        let a = study(Design::load(include_str!("../../../examples/crown.json"), 1).unwrap());
+        let b = study(achromat());
+        for (w, h, zoom) in [
+            (450., 485., 1.),
+            (796., 566., 1.25),
+            (1260., 520., 1.5),
+            (1800., 760., 2.),
+        ] {
+            for f in 0..4 {
+                let size = vec2(w, h);
+                let (charts, all) = paired_frame(&a, &b, f, None, size, zoom);
+                let range = all.iter().find(|s| s.starts_with('±')).unwrap();
+                for label in [
+                    "EE50 radius",
+                    "EE80 radius",
+                    "Transmission",
+                    "Unresolved",
+                    "1536 of 1536 hits shown",
+                    "Detector z  103.39 mm",
+                ] {
+                    assert_eq!(all.iter().filter(|s| *s == label).count(), 2, "{all:?}");
+                }
+                for i in 0..3 {
+                    let (isolated, one) = paired_frame(&a, &b, f, Some(i), size, zoom);
+                    assert_eq!(isolated, charts);
+                    assert!(one.contains(range));
+                    assert!(one.iter().any(|s| s == "512 of 512 hits shown"));
+                    if f == 3 && i == 0 {
+                        for label in [
+                            "F  486.1327 nm",
+                            "89.363 µm",
+                            "56.981 µm",
+                            "−2.453 µm",
+                            "+0.273 µm",
+                        ] {
+                            assert!(one.iter().any(|s| s == label), "{one:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn paired_missing_origins_and_dark_fields_show_no_spurious_zero() {
+        let size = vec2(450., 485.);
+        let a = study(achromat());
+        let mut p = a.design.prescription().clone();
+        p.surfaces.last_mut().unwrap().gap = 9989.135791;
+        paired_frame(
+            &study(Design::compile(p.clone(), 1).unwrap()),
+            &a,
+            3,
+            None,
+            size,
+            1.,
+        );
+        p.surfaces.last_mut().unwrap().gap = 96.39;
+        p.name = "長\u{202e}\n".repeat(600);
+        let mut b = study(Design::compile(p, 2).unwrap());
+        let mut report = b.design.compare(&AtomicBool::new(false)).unwrap();
+        let f = &mut report.fields[3];
+        f.unresolved_flux = 0.25;
+        f.valid_flux = 0.75;
+        f.combined = None;
+        f.lines[2].metrics = None;
+        f.lines[2].unresolved_flux = 1.;
+        b.spots = prepare(Arc::new(report), &|| Ok(())).unwrap();
+        let (_, all) = paired_frame(&a, &b, 3, None, size, 1.);
+        for label in [
+            "Unresolved samples",
+            "25.00%",
+            "Unavailable",
+            "Detector z  104.39 mm",
+        ] {
+            assert!(all.iter().any(|s| s == label), "{all:?}");
+        }
+        let (_, line) = paired_frame(&a, &b, 3, Some(0), size, 1.);
+        assert!(line.iter().any(|s| s == "Line centroid"));
+        let mut p = a.design.prescription().clone();
+        p.imaging.as_mut().unwrap().fields[3].angle_deg = 80.;
+        p.surfaces[1].semi_diameter = 0.001;
+        let dark = study(Design::compile(p, 1).unwrap());
+        let (_, blocked) = paired_frame(&dark, &dark, 3, None, size, 1.);
+        assert_eq!(
+            blocked
+                .iter()
+                .filter(|s| *s == "No area rays transmitted")
+                .count(),
+            2
+        );
+        assert!(!blocked.iter().any(|s| s.starts_with('±')));
+        for labels in [all, blocked] {
+            assert!(!labels.iter().any(|s| s == "0 µm"));
+        }
     }
 }
