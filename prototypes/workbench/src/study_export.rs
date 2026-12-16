@@ -171,7 +171,7 @@ impl Export {
         if let Some(path) = &self.success {
             ui.heading("Study exported");
             ui.add_space(6.);
-            ui.label("Open metrics.csv for the full table. The study.json file records your selection and prescriptions.");
+            ui.label("Use Open to load study.json and recompute this view. Open metrics.csv in a spreadsheet for the full table.");
             egui::ScrollArea::vertical()
                 .max_height(100.)
                 .show(ui, |ui| {

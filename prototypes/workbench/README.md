@@ -18,7 +18,9 @@ pin. Hold Command/Control and
 use Left/Right to change field or Up/Down to change spectrum. In the
 study choose **Open** to inspect a version 1.1 project. **Export…**
 (Command/Control + Shift + E) writes the [full results](../../docs/study-export.md)
-for the displayed design or pair to a new folder. **Back to lens**
+for the displayed design or pair to a new folder. **Open…** inside
+the study accepts [study.json](../../docs/imaging-study.md#reopen-a-study)
+to retrace the designs at the saved field and wavelength. **Back to lens**
 or Escape returns to your editable project, including unsaved changes.
 See the [walkthrough](../../docs/imaging-study.md) for the scale, units,
 sampling and interpretation of the two designs. On Linux,

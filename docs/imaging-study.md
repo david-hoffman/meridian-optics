@@ -155,4 +155,32 @@ same dialog. **Cancel** or Escape requests cancellation during writing.
 Wait for the result before closing. A write that has already completed
 can still report success. Export uses the inputs you inspected.
 Reload a changed source file to include its new values.
-The study cannot edit spectral projects or reopen exports yet.
+Spectral projects are read-only.
+
+## Reopen a study
+
+1. After [exporting the pair](#export-a-comparison), choose **Unpin**
+   and change the field or wavelength. You can also close the workbench
+   and start another session.
+2. Within **File → Imaging study**, choose **Open…** or **By path…**
+   and select **study.json** in your export. Use the study's Open
+   command, separate from the lens editor. Only this one file is needed.
+   You can move it or give it a different name.
+3. Wait for **Recomputed from embedded prescriptions**. The workbench
+   traces both designs again and restores the +6° field and F line.
+   The reference crown should appear at left with its wider spot.
+   Check the RMS radii and the ±200 µm scale, then choose **Back to
+   lens** to return to your original edit.
+
+![Recomputed crown and achromat comparison at the saved field and wavelength](screenshots/study-reopen-pair.png)
+
+A saved pair replaces the previous pin and current design together.
+A saved single replaces the current design and clears any previous pin.
+If the file is invalid or cancelled, the previous pin remains available.
+No partial pair appears. Choose a different file or use **Retry** after
+repairing an invalid record.
+
+The workbench reads the prescriptions inside the record. It ignores the
+CSV files, summaries and original project locations. A different software
+or glass revision can change the recomputed results. Keep the full
+[export](study-export.md) when you need the numbers from the original run.

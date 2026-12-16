@@ -30,6 +30,7 @@ pub(super) struct Workspace {
     field: usize,
     reset_scroll: [bool; 2],
     start_on_axis: bool,
+    restored: bool,
     line: Option<usize>,
 }
 
@@ -64,6 +65,7 @@ impl Bench {
                 field: 0,
                 reset_scroll: [true; 2],
                 start_on_axis: true,
+                restored: false,
                 line: None,
             });
         }
@@ -185,7 +187,7 @@ impl Bench {
                     ui.horizontal(|ui| {
                         if ui
                             .button("Open…")
-                            .on_hover_text("Inspect a version 1.1 project")
+                            .on_hover_text("Inspect a version 1.1 project or reopen an exported study")
                             .clicked()
                         {
                             picker = Some(false);
@@ -243,6 +245,9 @@ impl Bench {
                             scroll = scroll.vertical_scroll_offset(0.);
                         }
                         scroll.show(ui, |ui| {
+                                if study.restored {
+                                    ui.label("Recomputed from embedded prescriptions");
+                                }
                                 if let Some(reference) = &study.reference {
                                     match comparison {
                                         Some(Ok(())) => {
@@ -352,6 +357,7 @@ impl Workspace {
             self.start_on_axis = matches!(source, Source::Example(_));
             self.line = None;
         }
+        self.restored = false;
         self.source = source;
         self.result = None;
         self.error = None;
@@ -360,9 +366,20 @@ impl Workspace {
 
     fn collect(&mut self) {
         match self.job.poll() {
-            Some(Ok(study)) => {
+            Some(Ok(loaded)) => {
+                let study = loaded.current;
                 let fields = &study.design().imaging().unwrap().fields;
-                if self.start_on_axis {
+                if let Some(saved) = loaded.saved {
+                    // Replace both roles together. A restored single clears
+                    // the old pin even if it would have been compatible.
+                    self.reference = saved.reference.map(|study| Reference {
+                        snapshot: Arc::new(study),
+                        comparison: None,
+                    });
+                    self.restored = true;
+                    self.field = saved.field;
+                    self.line = saved.line;
+                } else if self.start_on_axis {
                     self.start_on_axis = false;
                     self.field = fields.iter().position(|f| f.angle_deg == 0.).unwrap_or(0);
                 }
