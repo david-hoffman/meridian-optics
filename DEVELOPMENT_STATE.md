@@ -87,23 +87,37 @@ scientific output.
 
 ## In progress and next actions
 
-1. U01 (#5) remains open. Check U10 (#19) frames on `development/mac-frames` in [PR #25](https://github.com/david-hoffman/meridian-optics/pull/25). Before
+1. U01 (#5) remains open. U10 [PR #25](https://github.com/david-hoffman/meridian-optics/pull/25)
+   merged as `8285c50`. All eight jobs passed at `f232777`. Four arm64
+   [macOS frames](https://github.com/david-hoffman/meridian-optics/actions/runs/49724802185)
+   visually confirmed row 200, invalid draft and recovery. The runner
+   provided 1000 × 642 then 640 × 480 at 1×. Events were app-local. Before
    adoption verify physical keyboard, candidate-list IME, mixed-density
    displays, screen-reader speech, dialogs and a loaded worker on both
    platforms. Keep the toolkit out of the project and optics crates.
-2. Integrate and independently exercise U09 transactions (#18), U11
-   interrupted saves (#20) U12 worker cancellation (#21) and U13 linked plots (#23). Then
-   connect U02–U04 and test the saved singlet workflow. M2 packaging
-   and the integrated M3 workspace and validation report remain open.
-3. G01 on `development/compute-baseline` (#6) passed four benchmark tests
+2. U09, U12 and U14 on `development/transactions` (#18, #21, #24)
+   implement [transactional edits](docs/editing.md) and [latest-only
+   CPU jobs](docs/worker.md). Independent review found double rounding
+   in equivalent units, now covered by regression tests. A 991-triplet
+   unit sweep and 40 repetitions of the eight worker tests passed. The
+   worker reuses exit rays on focus changes, rejects stale completions and
+   caps selection storage. Compiler diagnostics still expose row and field
+   information as text. U15 (#28) addresses cancellation delays during
+   large pupil generation and reduction.
+3. Verify U11 interrupted saves (#20) and U13 linked plots (#23).
+   Integrate these in a provisional workbench, check the singlet workflow
+   and exercise cancellation under load. U02–U05 need end-user evidence.
+4. G01 [PR #27](https://github.com/david-hoffman/meridian-optics/pull/27)
+   merged as `fce6261` after all four CI jobs passed. Four benchmark tests passed
    in debug and release plus the complete optimized parity matrix. See
    [measured latency, memory and raw data](docs/benchmarks.md). Independent
    review reproduced all 32 timing summaries, the two 256-ray reference
    cases and scalar parity across 53,340 additional boundary inputs.
    This shared Linux host was sometimes throttled. Repeat the CPU timings
    alongside each device measurement.
-4. G02 now tests a separate wgpu prototype. No physical GPU is exposed
-   here. Require real Vulkan and Metal measurements under [the compute
+5. G02 now tests a separate wgpu prototype. No physical GPU is exposed
+   here. Review G04 (#26) aperture cancellation and critical-angle guards.
+   Require real Vulkan and Metal measurements under [the compute
    gates](docs/compute.md). Software devices can test the protocol only.
    Keep automatic routing disabled.
 

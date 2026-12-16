@@ -1,0 +1,585 @@
+//! Single-document, latest-only CPU spot jobs. See docs/worker.md.
+//! The UI owns drafts and its last displayed frame. Only completed jobs
+//! matching the current immutable request can leave this worker.
+
+use crate::{
+    Design,
+    job::{JobError, Report, Run},
+    schema::Sampling,
+};
+use meridian_core::{Cancelled, RayResult, spot};
+use std::{
+    io,
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::{self, JoinHandle},
+};
+
+/// Bound memory for selected layout paths independently of the area sample.
+pub const MAX_LAYOUT_RAYS: usize = 64;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ticket {
+    /// Unique within this worker. Revisions can recur across undo and preview.
+    pub id: u64,
+    pub revision: u64,
+    pub sampling: Sampling,
+    pub gap_m: f64,
+    /// Oversized selections retain just the first 65 IDs to report the error.
+    pub layout_ids: Arc<[u64]>,
+}
+
+/// One launch and terminal state per sample, in stable order.
+pub struct Exits {
+    pub pupil: spot::Pupil,
+    pub results: Vec<RayResult>,
+}
+
+pub struct Frame {
+    pub report: Report,
+    pub exits: Arc<Exits>,
+    /// Same indices as exits.results. Failures have no detector position.
+    pub intercepts_m: Vec<Option<[f64; 2]>>,
+    pub reprojected: bool,
+}
+
+pub struct Completion {
+    pub ticket: Ticket,
+    pub design: Arc<Design>,
+    pub result: Result<Arc<Frame>, JobError>,
+}
+
+struct Request {
+    ticket: Ticket,
+    design: Arc<Design>,
+    cancel: AtomicBool,
+}
+
+impl Request {
+    fn check(&self) -> Result<(), JobError> {
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled.into());
+        }
+        Ok(())
+    }
+}
+
+// Keep the most recent complete frame. A revision alone is insufficient:
+// distinct documents and unrelated preview edits can use the same number.
+struct Cache {
+    design: Arc<Design>,
+    layout_ids: Arc<[u64]>,
+    frame: Arc<Frame>,
+}
+
+impl Cache {
+    fn matches(&self, request: &Request) -> bool {
+        if self.layout_ids != request.ticket.layout_ids {
+            return false;
+        }
+        // Compare all source fields except the detector gap, including IDs
+        // used by failure counts and any future sampling settings.
+        let mut source = self.design.prescription().clone();
+        let current = request.design.prescription();
+        source.surfaces.last_mut().unwrap().gap = current.surfaces.last().unwrap().gap;
+        &source == current
+    }
+
+    fn refocus(&self, design: &Design) -> Result<Report, JobError> {
+        let exits = &self.frame.exits;
+        let mut spot = spot::analyze(
+            &exits.results,
+            &exits.pupil.weights,
+            design.rear_z_m(),
+            design.gap_m(),
+        )?;
+        spot.best = spot.best.filter(|s| design.clears_optics(s.gap_m));
+        let old = &self.frame.report;
+        Ok(Report {
+            revision: design.revision(),
+            first_order: old.first_order,
+            spot,
+            status_counts: old.status_counts.clone(),
+            failures: old.failures.clone(),
+        })
+    }
+}
+
+fn compute(request: &Request, cache: &mut Option<Cache>) -> Result<Arc<Frame>, JobError> {
+    request.check()?;
+    let ticket = &request.ticket;
+    let design = &request.design;
+    if ticket.layout_ids.len() > MAX_LAYOUT_RAYS {
+        return Err(format!("select at most {MAX_LAYOUT_RAYS} layout rays").into());
+    }
+    let count = ticket.sampling.rings * ticket.sampling.azimuths;
+    if ticket.layout_ids.iter().any(|&id| id >= count as u64) {
+        return Err("layout ray ID outside the pupil sample".into());
+    }
+    let (report, exits, reprojected) = match cache.as_ref() {
+        Some(hit) if hit.matches(request) => {
+            request.check()?;
+            (hit.refocus(design)?, hit.frame.exits.clone(), true)
+        }
+        _ => {
+            *cache = None;
+            let Run {
+                pupil,
+                results,
+                report,
+            } = design.analyze(&ticket.layout_ids, &request.cancel)?;
+            (report, Arc::new(Exits { pupil, results }), false)
+        }
+    };
+
+    request.check()?;
+    let rear_z_m = design.rear_z_m();
+    let mut intercepts_m = Vec::with_capacity(exits.results.len());
+    for chunk in exits.results.chunks(4096) {
+        request.check()?;
+        for ray in chunk {
+            intercepts_m.push(spot::intercept(ray.outcome, rear_z_m, ticket.gap_m)?);
+        }
+    }
+    request.check()?;
+    let frame = Arc::new(Frame {
+        report,
+        exits,
+        intercepts_m,
+        reprojected,
+    });
+    *cache = Some(Cache {
+        design: design.clone(),
+        layout_ids: ticket.layout_ids.clone(),
+        frame: frame.clone(),
+    });
+    Ok(frame)
+}
+
+#[derive(Default)]
+struct State {
+    // The running task holds its own Arc. The slot holds only the latest
+    // request, even if the user makes many edits while a trace winds down.
+    current: Option<Arc<Request>>,
+    pending: bool,
+    ready: Option<Completion>,
+    stop: bool,
+}
+
+impl State {
+    fn replace(&mut self, next: Option<Arc<Request>>) {
+        if let Some(old) = self.current.take() {
+            old.cancel.store(true, Ordering::Relaxed);
+        }
+        self.ready = None;
+        self.pending = next.is_some();
+        self.current = next;
+    }
+
+    fn publish(&mut self, job: &Arc<Request>, result: Result<Arc<Frame>, JobError>) -> bool {
+        // This allocation owns the snapshot, all settings and the request ID.
+        // Pointer identity also distinguishes retries of exactly the same job.
+        if !self
+            .current
+            .as_ref()
+            .is_some_and(|now| Arc::ptr_eq(now, job))
+        {
+            return false;
+        }
+        self.ready = Some(Completion {
+            ticket: job.ticket.clone(),
+            design: job.design.clone(),
+            result,
+        });
+        true
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    state: Mutex<State>,
+    work: Condvar,
+}
+
+impl Shared {
+    fn next(&self) -> Option<Arc<Request>> {
+        let mut state = self
+            .work
+            .wait_while(self.state.lock().unwrap(), |s| !s.stop && !s.pending)
+            .unwrap();
+        state.pending = false;
+        state.current.clone()
+    }
+}
+
+/// One sleeping CPU thread, one pending request and one completion slot.
+/// Drop cancels any work and joins the thread.
+pub struct SpotWorker {
+    shared: Arc<Shared>,
+    thread: Option<JoinHandle<()>>,
+    serial: u64,
+}
+
+impl SpotWorker {
+    /// Call wake on the worker thread when a result is ready. It should
+    /// request a repaint and return promptly. Always get data through poll.
+    pub fn new(wake: impl Fn() + Send + 'static) -> io::Result<Self> {
+        let mut cache = None;
+        Self::start(wake, move |request| compute(request, &mut cache))
+    }
+
+    fn start(
+        wake: impl Fn() + Send + 'static,
+        mut execute: impl FnMut(&Request) -> Result<Arc<Frame>, JobError> + Send + 'static,
+    ) -> io::Result<Self> {
+        let shared = Arc::new(Shared::default());
+        let worker = shared.clone();
+        let thread = thread::Builder::new()
+            .name("meridian-spot".into())
+            .spawn(move || {
+                while let Some(request) = worker.next() {
+                    // Keep the next edit usable if a calculation unwinds.
+                    let result = catch_unwind(AssertUnwindSafe(|| execute(&request)))
+                        .unwrap_or_else(|_| Err("spot calculation panicked".into()));
+                    let published = worker.state.lock().unwrap().publish(&request, result);
+                    if published {
+                        // Never call application code while holding the mutex.
+                        let _ = catch_unwind(AssertUnwindSafe(&wake));
+                    }
+                }
+            })?;
+        Ok(Self {
+            shared,
+            thread: Some(thread),
+            serial: 0,
+        })
+    }
+
+    /// Replace any running, pending or uncollected request. The snapshot
+    /// includes the detector gap and full sampling settings from the design.
+    /// Unsupported imaging jobs and bad selections return errors via poll.
+    pub fn submit(&mut self, design: &Design, layout_ids: &[u64]) -> Ticket {
+        self.serial = self.serial.checked_add(1).expect("request ID exhausted");
+        let ticket = Ticket {
+            id: self.serial,
+            revision: design.revision(),
+            sampling: design.prescription().analysis,
+            gap_m: design.gap_m(),
+            layout_ids: layout_ids[..layout_ids.len().min(MAX_LAYOUT_RAYS + 1)].into(),
+        };
+        let request = Arc::new(Request {
+            ticket: ticket.clone(),
+            design: Arc::new(design.clone()),
+            cancel: AtomicBool::new(false),
+        });
+        self.shared.state.lock().unwrap().replace(Some(request));
+        self.shared.work.notify_one();
+        ticket
+    }
+
+    /// Discard uncollected successes and errors, even after a wake signal.
+    pub fn cancel(&mut self) {
+        self.shared.state.lock().unwrap().replace(None);
+    }
+
+    /// True until the latest request is collected or cancelled.
+    pub fn is_busy(&self) -> bool {
+        self.shared.state.lock().unwrap().current.is_some()
+    }
+
+    /// Collect the current request once. Never wait for computation.
+    pub fn poll(&mut self) -> Option<Completion> {
+        let mut state = self.shared.state.lock().unwrap();
+        let ready = state.ready.take()?;
+        state.current = None;
+        Some(ready)
+    }
+}
+
+impl Drop for SpotWorker {
+    fn drop(&mut self) {
+        {
+            let mut state = self.shared.state.lock().unwrap();
+            state.replace(None);
+            state.stop = true;
+        }
+        self.shared.work.notify_one();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::Shape;
+    use std::{
+        sync::mpsc::{self, Receiver},
+        time::{Duration, Instant},
+    };
+
+    const TIMEOUT: Duration = Duration::from_secs(5);
+
+    fn singlet() -> Design {
+        Design::load(include_str!("../../../examples/singlet.json"), 7).unwrap()
+    }
+
+    fn worker() -> (SpotWorker, Receiver<()>) {
+        let (send, receive) = mpsc::channel();
+        (
+            SpotWorker::new(move || send.send(()).unwrap()).unwrap(),
+            receive,
+        )
+    }
+
+    fn run(
+        worker: &mut SpotWorker,
+        ready: &Receiver<()>,
+        design: &Design,
+        layout: &[u64],
+    ) -> Completion {
+        let ticket = worker.submit(design, layout);
+        assert!(worker.is_busy());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let done = worker.poll().unwrap();
+        assert_eq!(ticket, done.ticket);
+        assert_eq!(done.design.to_json(), design.to_json());
+        assert_eq!(done.design.revision(), ticket.revision);
+        assert!(!worker.is_busy());
+        assert!(worker.poll().is_none());
+        done
+    }
+
+    #[test]
+    fn focus_only_reuses_exits_and_matches_a_complete_cpu_job() {
+        let (mut w, ready) = worker();
+        let mut p = singlet().prescription().clone();
+        p.surfaces[0].semi_diameter = 4.0;
+        let layout = [0, 2047];
+        let original = Design::compile(p.clone(), 8).unwrap();
+        let a = run(&mut w, &ready, &original, &layout).result.unwrap();
+        assert!(!a.reprojected);
+        assert_eq!(a.exits.results[0].path.len(), 2);
+        assert_eq!(a.exits.results[2047].path.len(), 1);
+        assert!(a.intercepts_m[2047].is_none());
+        p.surfaces[1].gap = 48.625;
+        let focused = Design::compile(p, 9).unwrap();
+        let b = run(&mut w, &ready, &focused, &layout).result.unwrap();
+        assert!(b.reprojected);
+        assert!(Arc::ptr_eq(&a.exits, &b.exits));
+        assert_ne!(a.intercepts_m[0], b.intercepts_m[0]);
+        assert_eq!(a.report.revision, 8);
+        assert_eq!(b.report.revision, 9);
+        let fresh = focused.analyze(&layout, &AtomicBool::new(false)).unwrap();
+        assert_eq!(b.report.spot, fresh.report.spot);
+        assert_eq!(b.report.first_order, fresh.report.first_order);
+        assert_eq!(b.report.failures, fresh.report.failures);
+        assert_eq!(b.report.status_counts, fresh.report.status_counts);
+        assert_eq!(b.exits.results, fresh.results);
+        for (point, ray) in b.intercepts_m.iter().zip(fresh.results) {
+            assert_eq!(
+                *point,
+                spot::intercept(ray.outcome, focused.rear_z_m(), focused.gap_m()).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn projected_best_focus_must_still_clear_unsampled_glass() {
+        let (mut w, ready) = worker();
+        let mut p = singlet().prescription().clone();
+        p.object.beam_diameter = 2.;
+        p.surfaces[0].semi_diameter = 3.;
+        p.surfaces[0].shape = Shape::Sphere { radius: 20. };
+        p.surfaces[0].gap = 59.;
+        p.surfaces[1].shape = Shape::Sphere { radius: 10. };
+        for (i, gap) in [20., 21.].into_iter().enumerate() {
+            p.surfaces[1].gap = gap;
+            let design = Design::compile(p.clone(), i as u64).unwrap();
+            let frame = run(&mut w, &ready, &design, &[]).result.unwrap();
+            assert_eq!(frame.reprojected, i == 1);
+            assert!(frame.report.spot.current.is_some());
+            assert!(frame.report.spot.best.is_none());
+        }
+    }
+
+    #[test]
+    fn same_revision_different_model_sampling_or_paths_invalidates_exits() {
+        let (mut w, ready) = worker();
+        let mut p = singlet().prescription().clone();
+        for i in 0..5 {
+            match i {
+                1 => p.surfaces[0].shape = Shape::Sphere { radius: 55. },
+                2 => p.analysis.rings /= 2,
+                3 => p.surfaces[1].id = "exit".to_owned(),
+                _ => (),
+            }
+            let d = Design::compile(p.clone(), 7).unwrap();
+            let id = u64::from(i == 4);
+            let done = run(&mut w, &ready, &d, &[id]);
+            assert_eq!(done.ticket.sampling, p.analysis);
+            let frame = done.result.unwrap();
+            assert!(!frame.reprojected);
+            assert_eq!(
+                frame.exits.results.len(),
+                p.analysis.rings * p.analysis.azimuths
+            );
+            assert!(!frame.exits.results[id as usize].path.is_empty());
+        }
+    }
+
+    #[test]
+    fn blocked_trace_is_cancelled_and_pending_previews_coalesce() {
+        let (started, jobs) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let (wake, ready) = mpsc::channel();
+        let (check, cancelled) = mpsc::channel();
+        let mut w = SpotWorker::start(
+            move || wake.send(()).unwrap(),
+            move |r| {
+                if r.ticket.id == 1 {
+                    // Gate a real CPU trace after its first of four chunks.
+                    let mut chunks = 0;
+                    let job = r.design.run(meridian_core::Paths::None, &r.cancel, |_| {
+                        chunks += 1;
+                        if chunks == 1 {
+                            started.send(r.ticket.id).unwrap();
+                            gate.recv_timeout(TIMEOUT).unwrap();
+                        }
+                        Ok(())
+                    });
+                    let error = job.err().expect("obsolete trace must stop");
+                    check.send((chunks, error.is::<Cancelled>())).unwrap();
+                    return Err(error);
+                }
+                started.send(r.ticket.id).unwrap();
+                compute(r, &mut None)
+            },
+        )
+        .unwrap();
+        let committed = singlet();
+        let mut draft = committed.prescription().clone();
+        draft.analysis.rings = 1024;
+        let dense = Design::compile(draft, 8).unwrap();
+        let first = w.submit(&dense, &[]);
+        assert_eq!(jobs.recv_timeout(TIMEOUT).unwrap(), first.id);
+        for _ in 0..100 {
+            w.submit(&dense, &[0]);
+        }
+        // Cancel the last preview and restore the earlier committed revision.
+        w.cancel();
+        assert!(!w.is_busy());
+        let latest = w.submit(&committed, &[1]);
+        release.send(()).unwrap();
+        assert_eq!(cancelled.recv_timeout(TIMEOUT).unwrap(), (1, true));
+        assert_eq!(jobs.recv_timeout(TIMEOUT).unwrap(), latest.id);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let done = w.poll().unwrap();
+        assert_eq!(done.ticket, latest);
+        assert_eq!(done.result.unwrap().report.revision, 7);
+        assert!(jobs.try_recv().is_err());
+        assert!(ready.try_recv().is_err());
+    }
+
+    #[test]
+    fn rapidly_moving_the_sensor_publishes_only_the_last_requested_gap() {
+        let (mut w, ready) = worker();
+        let mut p = singlet().prescription().clone();
+        let mut latest = w.submit(&singlet(), &[]);
+        for step in 0..128 {
+            p.surfaces[1].gap = 48.0 + f64::from(step) / 128.0;
+            let design = Design::compile(p.clone(), 7).unwrap();
+            latest = w.submit(&design, &[0]);
+        }
+        // Older wake signals can already be queued by the event loop.
+        let deadline = Instant::now() + TIMEOUT;
+        let done = loop {
+            if let Some(done) = w.poll() {
+                break done;
+            }
+            ready
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap();
+        };
+        assert_eq!(done.ticket, latest);
+        let spot = done.result.unwrap().report.spot.current.unwrap();
+        assert_eq!(spot.gap_m, latest.gap_m);
+        assert_eq!(spot.gap_m, done.design.gap_m());
+    }
+
+    #[test]
+    fn stale_success_and_error_arriving_last_cannot_replace_a_current_completion() {
+        let (mut w, ready) = worker();
+        let d = singlet();
+        let first = w.submit(&d, &[]);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let (old, old_frame) = {
+            let s = w.shared.state.lock().unwrap();
+            (
+                s.current.clone().unwrap(),
+                s.ready.as_ref().unwrap().result.as_ref().unwrap().clone(),
+            )
+        };
+        let latest = w.submit(&d, &[]);
+        assert_ne!(first.id, latest.id);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        {
+            let mut state = w.shared.state.lock().unwrap();
+            assert!(!state.publish(&old, Ok(old_frame)));
+            assert!(!state.publish(&old, Err("late error".into())));
+        }
+        let done = w.poll().unwrap();
+        assert_eq!(done.ticket, latest);
+        assert!(done.result.is_ok());
+        assert!(w.poll().is_none());
+    }
+
+    #[test]
+    fn cancellation_after_wake_discards_success_or_failure_and_allows_retry() {
+        let (mut w, ready) = worker();
+        let d = singlet();
+        for ids in [&[][..], &[2048]] {
+            w.submit(&d, ids);
+            ready.recv_timeout(TIMEOUT).unwrap();
+            w.cancel();
+            assert!(w.poll().is_none());
+            assert!(!w.is_busy());
+        }
+        let bad = run(&mut w, &ready, &d, &[0; MAX_LAYOUT_RAYS * 100]);
+        assert_eq!(bad.ticket.layout_ids.len(), MAX_LAYOUT_RAYS + 1);
+        assert!(bad.result.is_err());
+        let comparison = Design::load(include_str!("../../../examples/crown.json"), 7).unwrap();
+        let err = run(&mut w, &ready, &comparison, &[]).result.err().unwrap();
+        assert!(err.to_string().contains("compare"));
+        assert!(run(&mut w, &ready, &d, &[]).result.is_ok());
+    }
+
+    #[test]
+    fn dropping_a_busy_worker_cancels_and_joins_without_delivering() {
+        let (wake, ready) = mpsc::channel();
+        let (start, started) = mpsc::channel();
+        let (finish, finished) = mpsc::channel();
+        let mut w = SpotWorker::start(
+            move || wake.send(()).unwrap(),
+            move |r| {
+                start.send(()).unwrap();
+                let start = Instant::now();
+                while r.check().is_ok() && start.elapsed() < TIMEOUT {
+                    thread::yield_now();
+                }
+                finish.send(r.check().is_err()).unwrap();
+                Err(Cancelled.into())
+            },
+        )
+        .unwrap();
+        w.submit(&singlet(), &[]);
+        started.recv_timeout(TIMEOUT).unwrap();
+        drop(w);
+        assert!(finished.try_recv().unwrap());
+        assert!(ready.try_recv().is_err());
+    }
+}
