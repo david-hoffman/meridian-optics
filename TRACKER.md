@@ -85,11 +85,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U69 | M2 | Done | U60,U65 | Private Linux package notices | Prefix and clean Debian installs verified both release notice files through rollback. Purge preserved projects. See docs/debian-pilot.md. #143. |
 | U70 | M2 | Active | U51,U55 | Release compiler inputs | 26 portable checks passed. Verify 146 inputs from the same private Mac link and confirm the staged binary. See docs/apple-bindings.md. #146. |
 | U71 | M2 | Active | U66 | History before Save | Two Undos can collapse and Save can write the pre-Undo lens. Compare queued and paced input, clipboard and saved model. #148. |
-| U72 | M2 | Active | U44 | Stale plot interaction | After a cancelled retrace or row change, keep previous plots from selecting or editing the wrong surface. #149. |
+| U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
 | U73 | M2 | Active | U67 | Accessible focus before paste | Check a row change immediately before paste and Enter on an unedited cell. Compare results across redraws. #150. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U74 | M2 | Active | U66 | History after row removal | Check repeated Undo and subsequent Save when the first Undo removes the focused cell. #154. |
+| U75 | M2 | Active | U72 | Identify the plotted trace | Distinguish the displayed result and the edited prescription in the detector, layout and Details after cancellation. #155. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -111,7 +113,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
-| W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W08 | M4 | Active | W04 | Local asphere geometry | Evaluate conic and even polynomial sag and normals in SI. Verify the domain, exact rim, scale and limiting cases independently. #156. |
+| W01 | M4 | Open | I05,W04,W08 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |

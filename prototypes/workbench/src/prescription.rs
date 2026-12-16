@@ -822,6 +822,24 @@ impl Table {
         {
             self.last_cell_click = None;
         }
+        self.remember_selection(editor);
+    }
+
+    // Undo and redo can move a surface while only Plots is visible. Record
+    // the new row before a diagram click can reuse the old row number.
+    pub(super) fn sync_hidden(&mut self, editor: &Editor) {
+        self.sync_selection(editor);
+        self.remember_selection(editor);
+    }
+
+    pub(super) fn select_from_plot(&mut self, editor: &Editor, row: Option<usize>) {
+        self.selected_surface = row;
+        self.reveal = true;
+        // Undo may arrive before the next paint of the table.
+        self.remember_selection(editor);
+    }
+
+    fn remember_selection(&mut self, editor: &Editor) {
         self.previous = self
             .selected_surface
             .map(|row| (row, editor.design().surface_id(row).into()));

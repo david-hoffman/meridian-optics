@@ -98,7 +98,10 @@ to the built-in example. Save your work before discarding any edits.
 4. Change the first semi-diameter to `4 mm`. The 10 mm beam overfills it.
    The calculated transmission is **64.06%** (1,312 of 2,048 sampled rays).
    Choose **Details**, then **Rejected**. Use **Home** and **Enter**
-   for sample 1,312 or **End** and **Enter** for 2,047. The prescription
+   for sample 1,312 or **End** and **Enter** for 2,047. When the footer
+   says [previous plots](../../docs/linked-views.md#u72--inspect-a-previous-trace-safely),
+   wait for the new trace or choose **Retry** after cancellation.
+   With a current result, the prescription
    highlights the surface where the ray failed. Follow its
    [path to the front aperture](../../docs/linked-views.md). A skew ray is
    projected onto the y–z plane, so its x displacement is hidden.

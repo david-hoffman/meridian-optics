@@ -106,3 +106,44 @@ repository root run
 ```sh
 cargo test --locked --manifest-path prototypes/workbench/Cargo.toml optics::
 ```
+
+## U72 · Inspect a previous trace safely
+
+After a change to the prescription, watch the status bar. While
+**Tracing · previous plots** is visible, you can still inspect the
+rays from the last completed calculation. A cancelled or failed
+calculation keeps those plots too. Use **Retry** to calculate the
+current lens. A click on the old detector cannot start a focus edit.
+
+For example, insert a plane between two surfaces. The old rear face
+was S2 and is now S3. Selecting a ray in a previous plot must never
+select the new plane as the failing surface. In older builds this
+could happen after cancellation. Check any changes made from an old
+plot against the intended surface.
+
+In the Linux trial below the designer added a third surface and
+cancelled the calculation for 1,048,576 rays. Clicking the front
+face in the old layout highlighted S1 in that view. The grid kept
+the new S3 plane selected. Its 5 mm gap is in the current lens.
+The 49.153 mm gap and 39.263 µm RMS radius on the right belong to
+the earlier two-surface lens. Retry before using these readings.
+
+![Previous layout with S1 highlighted while S3 remains selected in the edited grid](screenshots/previous-plots.png)
+
+The grid and plots now exchange selections only at matching design
+revisions. A fresh trace clears the old selected ray even if the same
+launch number fails on the same row. Changing the detector gap can
+reuse the same traced rays and keep the selection. A drag started
+on the current detector can finish across its own previews. A press
+on old geometry cannot turn into a gap commit as a new result arrives.
+
+From `prototypes/workbench`, run the focused checks with
+
+```sh
+cargo test --locked --offline -- plots::tests
+```
+
+The tests control result arrival between press and release. They
+also cover a different document at the same revision, an independent
+slider preview and Undo while only **Plots** is visible. For the
+native cancellation and retry workflow see [the X11 trial](foreground.md).

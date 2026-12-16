@@ -763,13 +763,13 @@ impl Bench {
                 self.table.show(ui, &mut self.editor);
             });
         });
-        if self.table.selected_surface != prev {
+        if self.table.selected_surface != prev
+            && self
+                .display
+                .as_ref()
+                .is_some_and(|d| d.design.revision() == self.editor.design().revision())
+        {
             self.plots.selected_ray = None;
-        }
-        // A draft owns its cell. Allow inspection of a ray from the last
-        // completed run without forcing its failure onto the draft's row.
-        if !self.table.editing() || self.plots.selected_ray.is_none() {
-            self.plots.selected_surface = self.table.selected_surface;
         }
         let detector = if ui.available_height() < 158. {
             tight
@@ -803,15 +803,28 @@ impl Bench {
 
     fn right(&mut self, ui: &mut Ui) {
         if let Some(d) = &self.display {
+            // Previous plots remain inspectable. Both row numbers and
+            // surface IDs can be reused after deleting and inserting rows.
+            let linked = d.design.revision() == self.editor.design().revision();
+            // Ignore the press itself while a previous result is visible.
+            // Ignoring edits only until collection could commit its old gap.
+            let continuing = self.preview.is_some() && self.plots.dragging_detector();
+            let focusable = (linked && self.current() || continuing)
+                && !self.table.editing()
+                && !self.ignore_pointer
+                && !self.blocked();
+            self.plots.bind(&d.frame, focusable);
+            if linked && (!self.table.editing() || self.plots.selected_ray.is_none()) {
+                self.plots.selected_surface = self.table.selected_surface;
+            }
             let prev = self.plots.selected_surface;
             let edit = self.plots.show(ui, &d.design, &d.frame, &d.views);
-            if let Some(act) = edit
-                && (self.current() || self.preview.is_some())
-            {
+            if let Some(act) = edit {
                 self.focus(act);
             }
-            if self.plots.selected_surface != prev && !self.table.editing() {
-                self.table.selected_surface = self.plots.selected_surface;
+            if linked && self.plots.selected_surface != prev && !self.table.editing() {
+                self.table
+                    .select_from_plot(&self.editor, self.plots.selected_surface);
             }
         } else {
             ui.centered_and_justified(|ui| {
@@ -873,6 +886,9 @@ impl Bench {
                 if narrow && !self.show_plots {
                     detector = Some(self.left(ui));
                 } else {
+                    if narrow {
+                        self.table.sync_hidden(&self.editor);
+                    }
                     self.right(ui);
                 }
             });
