@@ -1,0 +1,142 @@
+"""U51. Exercise the pinned rustc dep-info grammar without an Apple SDK."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+import verify_apple_inputs as verify
+
+
+class AppleInputs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.app = Path(temp.name).resolve() / "work bench"
+        cls.artifacts = cls.app / "target/debug"
+        deps = cls.artifacts / "deps"
+        deps.mkdir(parents=True)
+        cls.exe = cls.artifacts / "meridian-workbench"
+        cls.exe.write_bytes(b"fixture")
+        cls.output = cls.app / "Cargo.toml"
+        cls.output.write_text("")
+        crate = "objc2-app-kit-0.2.2"
+        cls.src = cls.app / "registry/src/sample" / crate
+        cls.archive = cls.app / "registry/cache/sample" / (crate + ".crate")
+        cls.archive.parent.mkdir(parents=True)
+        (cls.src / "src/generated").mkdir(parents=True)
+        (cls.src / "examples").mkdir()
+        sources = {
+            "Cargo.toml": "",
+            "examples/text.rs": "An example",
+            "src/lib.rs": ('#![doc = include_str!("../examples/text.rs")]\nmod generated;\n'
+                           'pub const TARGET: Option<&str> = option_env!("MACOSX_DEPLOYMENT_TARGET");\n'),
+            "src/generated/mod.rs": '#[path = "One.rs"] mod one;\n',
+            "src/generated/One.rs": "// Example source\n",
+            "src/generated/Other.rs": "// Not read\n",
+        }
+        with tarfile.open(cls.archive, "w:gz") as tar:
+            for name, content in sources.items():
+                file = cls.src / name
+                file.write_text(content)
+                tar.add(file, arcname=f"{crate}/{name}")
+        stem = "objc2_app_kit-f0123456789abcde"
+        cls.dep = deps / (stem + ".d")
+        lib = cls.src / "src/lib.rs"
+        subprocess.run(["rustc", "--crate-name", "objc2_app_kit", "--crate-type", "lib",
+                        "--emit=dep-info,metadata,link", "--out-dir", deps,
+                        "-Cextra-filename=-f0123456789abcde", lib], check=True)
+        cls.original = cls.dep.read_bytes()
+        cls.package = verify.REGISTRY + "#objc2-app-kit@0.2.2"
+        cls.prediction = {
+            "crate": "objc2-app-kit", "version": "0.2.2", "features": ["One"],
+            "archive_sha256": sha256(cls.archive.read_bytes()).hexdigest(),
+            "paths": ["src/generated/One.rs", "src/generated/mod.rs"], "packaged": 3,
+        }
+        cls.binding = dict(
+            reason="compiler-artifact", package_id=cls.package,
+            manifest_path=str(cls.src / "Cargo.toml"), features=["One"],
+            target=dict(name="objc2_app_kit", kind=["lib"], src_path=str(lib)),
+            profile=dict(test=False), fresh=True,
+            filenames=[str(deps / f"lib{stem}.{extension}") for extension in ("rlib", "rmeta")])
+        cls.application = dict(
+            reason="compiler-artifact", package_id="path+file:///sample#meridian-workbench@0.1.0",
+            target=dict(name="meridian-workbench", kind=["bin"]),
+            manifest_path=str(cls.output), profile=dict(test=False), executable=str(cls.exe))
+        cls.done = dict(reason="build-finished", success=True)
+
+    def check(self, *messages):
+        payload = b"".join(json.dumps(row).encode() + b"\n" for row in messages)
+        return verify.compare([self.prediction], payload, self.app, self.artifacts)
+
+    def test_real_dep_info_and_unrelated_stale_artifact(self):
+        stale = self.dep.with_name("objc2_app_kit-deadbeefdeadbeef.d")
+        stale.write_text("different compile")
+        self.check(self.binding, self.application, self.done)
+
+    def test_optional_rustc_environment_trailer(self):
+        raw, env = self.original.rsplit(b"\n\n", 1)
+        self.assertTrue(env.startswith(b"# env-dep:MACOSX_DEPLOYMENT_TARGET"))
+        self.dep.write_bytes(raw + b"\n")
+        try:
+            self.check(self.binding, self.application, self.done)
+        finally:
+            self.dep.write_bytes(self.original)
+
+    def test_require_exact_successful_build_and_package_identity(self):
+        a, b, done = self.application, self.binding, self.done
+        for events in [
+            (a, done), (b, done), (b, a), (b, b, a, done), (b, a, a, done),
+            (b, a, dict(done, success=False)), (b, a, done, done),
+            (dict(b, features=[]), a, done), (dict(b, filenames=b["filenames"][:1]), a, done),
+            (dict(b, package_id=b["package_id"] + "9"), a, done),
+            (dict(b, profile=dict(test=True)), a, done), (dict(b, target=dict(name=None)), a, done),
+            (dict(b, manifest_path=str(self.app / "Cargo.toml")), a, done),
+        ]:
+            with self.assertRaises(ValueError):
+                self.check(*events)
+
+    def test_incomplete_malformed_duplicate_and_changed_rules(self):
+        for data in [
+            b"", self.original[:-1], self.original + self.original,
+            self.original + b"unexpected:\n",
+            self.original.replace(b"One.rs", b"Other.rs", 1),
+            self.original.replace(b"One.rs", b"Other.rs"),
+            self.original.replace(b"generated/One", b"generated/../generated/One"),
+            self.original.replace(b"generated/One", b"generated/mod"),
+        ]:
+            self.dep.write_bytes(data)
+            try:
+                with self.assertRaises(ValueError):
+                    self.check(self.binding, self.application, self.done)
+            finally:
+                self.dep.write_bytes(self.original)
+
+    def test_changed_input_or_archive(self):
+        for path in [self.src / "src/lib.rs", self.src / "src/generated/One.rs", self.archive]:
+            raw = path.read_bytes()
+            try:
+                path.write_bytes(raw + b" ")
+                with self.assertRaises(ValueError):
+                    self.check(self.binding, self.application, self.done)
+            finally:
+                path.write_bytes(raw)
+
+    def test_missing_or_linked_dependency_record(self):
+        other = self.dep.with_suffix(".copy")
+        self.dep.rename(other)
+        try:
+            with self.assertRaises((ValueError, OSError)):
+                self.check(self.binding, self.application, self.done)
+            self.dep.symlink_to(other)
+            with self.assertRaises(ValueError):
+                self.check(self.binding, self.application, self.done)
+        finally:
+            other.replace(self.dep)
+
+
+if __name__ == "__main__":
+    unittest.main()
