@@ -20,8 +20,8 @@ The grid and workbench share this source. The collector verifies its exact
 version, location, target selection and SHA-256 over sorted relative paths
 and file hashes, including the MIT and Chromium notices from the original
 AccessKit revision. Every other third-party package must be from crates.io.
-The macOS inventory uses Cargo target resolution on Linux. A native Mac
-build and inspection of the final bundle still need to be done.
+The [Mac pilot](macos-local-install.md) reproduced the same inventory on
+Apple Silicon. A final distribution bundle still needs a separate review.
 
 ## Local packaging tests
 

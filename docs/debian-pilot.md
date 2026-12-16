@@ -102,3 +102,7 @@ diameter failed the whole-document check even with the correct detector
 gap. Ubuntu CI uses its existing debug executable as both versions for
 an additional installation and launcher check. The different-build
 comparison above uses release binaries.
+
+The [Ubuntu 24.04 runner](https://github.com/david-hoffman/meridian-optics/actions/runs/49732961774/job/153203197741)
+at `a6242d2` also passed all three launches, saves and the purge check
+with its debug build. Each save retained 48.62540776710226 mm.

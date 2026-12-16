@@ -233,14 +233,14 @@ scientific output.
    committed gap announcements. U32 and U33 need isolated install tests
    against the audited source. Verify each on the appropriate OS.
 
-15. U32 and U33 on `development/install-pilots` test isolated installs
+15. U32 and U33 [PR #60](https://github.com/david-hoffman/meridian-optics/pull/60) merged as `d205956` after six successful checks at `a6242d2`. It tested isolated installs
    without uploading binaries. The [Debian 13 pilot](docs/debian-pilot.md)
    launched two builds through GIO. The three saved prescriptions retained
    a 48.62540776710226 mm gap after upgrade, rollback and purge. A negative
    check rejected a changed beam. Interrupted launches left no test processes.
    The [Mac bundle pilot](docs/macos-local-install.md) passed five portable
-   checks. Confirm LaunchServices, Mach-O inspection and the bundled probe
-   in native CI. U17 reviewed [1,009 generated files](docs/apple-bindings.md)
+   checks. Hosted Apple Silicon macOS 26.7.3 passed launch, private
+   recovery, quit, dependency inspection and five bundled probe frames. U17 reviewed [1,009 generated files](docs/apple-bindings.md)
    and [dispatch alternatives](docs/dispatch-updates.md). No supported
    stable upgrade removes the legacy dependency. Maintain the distribution hold.
 16. U35 (#58) measures idle CPU and wake-up. U36 (#59) reproduced lost
@@ -249,6 +249,24 @@ scientific output.
    on the last row. U16 needs human confirmation of native Mac selections.
    U34 moves view preparation off the foreground in an isolated experiment.
    Review cancellation, fit reuse and late completions before adopting it.
+
+17. U16, U23 and U36 on `development/native-focus` cover input, focus
+   and file selection. The [200-interface test](docs/long-prescription.md)
+   exercises a 4 mm beam and 25,600 interactions at each of two gaps.
+   Both scales preserved cell focus through a compact resize. An extra
+   regression protects intentional scrolling when the footer changes.
+   Linux Orca [repeated announcements](docs/screen-reader.md) passed.
+   Twenty-one gap announcements matched their source decimals and units.
+   The final Linux desktop passed 49 regular tests and five probe
+   frames. The independent 110-digit vector check agreed with both
+   70-digit meridional cases. The Mac probe now checks its own native
+   cell and text-field accessibility tree. The [manual Mac mode](prototypes/workbench/macos/README.md) needs
+   human approval of two panels. Apple does not allow the program to
+   generate that approval. A synthetic test caught an unintended write
+   in an early test helper. The guard now rejects all twelve wrong choices
+   before dispatch. No unexpected paths were accessed in the final trace.
+   U37 (#61) covers exact counts on clipped resizes. U38 (#62) checks
+   caret CPU usage. U39 (#63) adds a separate launch diameter control.
 
 ## Resume from a fresh checkout
 

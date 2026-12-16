@@ -11,7 +11,7 @@ python3 macos/smoke.py
 
 After a successful run, archive `prototypes/workbench/target/macos-smoke/` in CI. If `CARGO_TARGET_DIR` is set, look for `macos-smoke/` there instead. The application has a 45-second timeout. On an isolated Linux display the same harness can be checked with `python3 macos/smoke.py --linux-control`, which writes separate output to `target/linux-control/`.
 
-The script compiles the actual workbench entry module as a temporary library with one additional child module. The other modules and built-in example come from the checkout. The child drives `Bench::update` in a native eframe window. It supplies egui input and shortcuts inside the process and reads only the app's own framebuffer. Native panels may take focus. Run in an isolated session and leave the panels untouched. The [grid helper](../../grid/macos/smoke.py) converts RGB data to PNG using Python's standard library.
+The script compiles the workbench entry module as a temporary library with a probe child module. In that temporary copy, a guard before dialog dispatch rejects positive choices except for the exact typed fixture submitted with Enter. It runs even when a native response arrives in the initial update. A changed dispatch site stops the build for review. The other modules and built-in example come from the checkout. The child drives `Bench::update` in a native eframe window. It supplies egui input and shortcuts inside the process and reads only the app's own framebuffer. Native panels may take focus. Run the default checks unattended in an isolated session. The [grid helper](../../grid/macos/smoke.py) converts RGB data to PNG using Python's standard library.
 
 | Capture | Expected workbench state |
 | --- | --- |
@@ -23,10 +23,44 @@ The script compiles the actual workbench entry module as a temporary library wit
 
 The probe waits for matching editor, worker and plot revisions. It checks the [128-ring reference](../../../docs/validation.md#error-budgets) within 10⁻⁸ mm in gap and 10⁻⁶ µm in RMS radius, allowing for rounding of the tabulated values. It checks for the masthead, panel colors and visible spot samples in the wide view. `probe.txt` records revisions, ray counts, optical results, window geometry and physical pixel sizes. Review all five images for readability.
 
+## U23 native accessibility
+
+After the five frames, the Mac probe reads `accessibilityChildren` on its own content view. The first read can return a placeholder while AccessKit requests a tree from egui. The probe waits up to five seconds per phase. It requires eight native cell roles and checks the rear gap title, help and full value of 49.152542372881356 mm.
+
+The helper calls `setAccessibilityFocused:` on that cell. Only a matching AccessKit focus event may enter the probe. F2 opens the gap text field and Escape must restore the cell, clean document and redo history. Both actions use in-app events. Check the `AppKit gap` lines in `probe.txt`.
+
+When the probe window is key, its `accessibilityFocusedUIElement` and the target's `isAccessibilityFocused` must agree. Otherwise that phase reports `native focus unverified`. The tree, action and local state checks still run. The probe never forces activation or uses system-wide accessibility APIs. It does not establish VoiceOver speech, navigation or actual key translation. The Linux control skips the AppKit checks.
+
 ## U16 file dialogs
 
-After the five frames, the Mac probe opens both native pickers through the workbench's Command + O and Command + Shift + S handlers. The temporary launcher links a small [AppKit helper](panels.m) built with Xcode command-line tools. It checks the visible sheet's class and message, checks the Open settings or proposed Save As name, then sends `cancel:` to that panel on the main queue. Each cancellation must return through the application's asynchronous picker and leave the unnamed project and redo history intact. A missing panel or immediate backend failure fails the check. The test never grants desktop permissions, sends system events or reads other applications' windows.
+In the automatic run, the Mac probe then opens both native pickers through the workbench's Command + O and Command + Shift + S handlers. The temporary launcher links a small [AppKit helper](panels.m) built with Xcode command-line tools. It checks the visible sheet's class and message, checks the Open settings or proposed Save As name, then sends `cancel:` to that panel on the main queue. Each cancellation must return through the application's asynchronous picker and leave the unnamed project and redo history intact. A missing panel or immediate backend failure fails the check. The test never grants desktop permissions, sends system events or reads other applications' windows.
 
 On both operating systems the probe also cancels a typed path with Escape, saves to a fresh file in its temporary working directory, checks the exact project text and reopens it through the path dialog. Verify the cancellation lines and both typed path results in `probe.txt`. The Linux control omits AppKit checks.
 
-The run uses synthetic egui shortcuts. Approving a file selection in the native panel, real Command-key translation, desktop focus, clipboard, IME and VoiceOver still require separate checks on macOS.
+## Optional manual acceptance
+
+Apple documents that [the OK action](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29) cannot be triggered programmatically on macOS 10.15 and later. Both [Save](https://developer.apple.com/documentation/appkit/nssavepanel) and [Open](https://developer.apple.com/documentation/appkit/nsopenpanel) run in a separate system process. The [Open selection](https://developer.apple.com/documentation/appkit/nsopenpanel/urls) is exposed through a getter-only property.
+
+To check affirmative choices in a graphical Mac session, run this separately from CI and the application bundle pilot.
+
+```sh
+python3 macos/smoke.py --manual-native
+```
+
+1. Manual mode skips the two automatic cancellation sheets. Wait for the terminal to print **Manual Save As** and the private folder. The probe has applied Best RMS to the original project.
+2. In the Save sheet, press Command + Shift + G, enter that exact folder and press Return. Keep the proposed name `Meridian.json` and save. Cancel if prompted to replace a file.
+3. At **Manual Open**, choose `Bench 01.json` from the same folder. This is the original project with its longer detector gap.
+
+The test uses a separate instance of the production `Dialogs` picker. It compares each returned path to the exact fixture path before submitting the expected file to the production worker. A different path or cancellation fails the test. Save As must preserve undo and the 48.625407767 mm gap. Open must clear undo and restore 49.152542373 mm. Both checks compare the project text on disk to the editor.
+
+The probe has four minutes after building. Check `target/macos-manual/probe.txt` for `Native Save As verified` and `Native Open verified`. The temporary projects are deleted on exit. This procedure needs no Accessibility, Automation or Screen Recording permission. It leaves actual app shortcut translation, desktop focus, clipboard, IME and VoiceOver for separate checks.
+
+The automatic probe checks every picker handoff before forwarding it
+to a file worker. Only the expected typed Enter may submit `Bench 01.json`.
+A temporary test library inserts the guard at the production dispatch
+point and rejects a missing or ambiguous insertion site. The installed
+application contains no probe code. Private Linux tests with a synthetic
+picker passed two positive flows and rejected twelve unexpected choices,
+including an immediate affirmative response in cancellation mode and
+alternative spellings of the requested paths. A system-call trace showed
+no access to the unexpected fixture. Native Mac confirmation is outstanding.

@@ -1,5 +1,9 @@
 //! Drive Bench on its real window thread with app-local events only.
-use super::{Bench, egui};
+use super::{
+    Bench,
+    dialogs::{DialogResult, Dialogs},
+    egui,
+};
 use egui::{Context, Event, Key, Modifiers, ViewportCommand};
 use std::{
     fs,
@@ -10,7 +14,18 @@ use std::{
 
 const COPY: &str = "Bench 01.json";
 
+#[derive(Clone, Copy, Debug)]
+#[repr(i32)]
+pub enum GapCheck {
+    Request = 0,
+    Focus = 1,
+    Editor = 2,
+    Restored = 3,
+}
+
+#[derive(Clone, Copy)]
 enum Step {
+    Accessibility(GapCheck),
     Capture(&'static str),
     Command(Key, Modifiers),
     Resize,
@@ -20,10 +35,12 @@ enum Step {
     Press(Key),
     Saved,
     Reopened,
+    Choose(Key),
+    Verified(Key),
 }
 use Step::*;
 
-const STEPS: &[Step] = &[
+const FRAMES: &[Step] = &[
     Capture("initial"),
     Command(Key::F, Modifiers::SHIFT),
     Capture("best-rms"),
@@ -33,18 +50,18 @@ const STEPS: &[Step] = &[
     Capture("dark"),
     Resize,
     Capture("narrow"),
-    #[cfg(target_os = "macos")]
+];
+
+const CANCEL_NATIVE: &[Step] = &[
     Command(Key::O, Modifiers::NONE),
-    #[cfg(target_os = "macos")]
     Dismiss(Key::O),
-    #[cfg(target_os = "macos")]
     Cancelled("native Open"),
-    #[cfg(target_os = "macos")]
     Command(Key::S, Modifiers::SHIFT),
-    #[cfg(target_os = "macos")]
     Dismiss(Key::S),
-    #[cfg(target_os = "macos")]
     Cancelled("native Save As"),
+];
+
+const TYPED: &[Step] = &[
     Command(Key::O, Modifiers::ALT),
     Press(Key::Escape),
     Cancelled("typed Open"),
@@ -58,9 +75,30 @@ const STEPS: &[Step] = &[
     Reopened,
 ];
 
+// The temporary library calls this before the application dispatches any
+// dialog choice. Only typed Enter may submit the exact relative fixture.
+// A native selection can arrive in the very frame that opens the sheet.
+thread_local! {
+    static TYPED_SUBMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(super) fn guard_shell_choice(choice: &DialogResult) {
+    if let DialogResult::Open(path) | DialogResult::SaveAs(path) = choice {
+        assert!(
+            TYPED_SUBMIT.get() && path.as_os_str() == COPY,
+            "Unexpected file selection in automatic probe"
+        );
+    }
+}
+
 struct Probe {
     bench: Bench,
+    steps: Vec<Step>,
+    // Intercept manual panel choices before the file worker sees a path.
+    picker: Dialogs,
     cancel_sheet: fn(bool, bool) -> bool,
+    check_gap: fn(GapCheck, bool) -> i32,
+    received_focus: bool,
     wait_since: Option<Instant>,
     step: usize,
     handled: bool,
@@ -74,12 +112,27 @@ impl eframe::App for Probe {
         // Model an active editor without asking the OS to focus this window.
         raw.focused = true;
         raw.modifiers = Modifiers::NONE;
-        for event in raw.events.drain(..) {
-            if let Event::Screenshot { image, .. } = event {
-                self.image = Some(image);
+        // Accept only the app-local focus response requested in the previous step.
+        let gap = super::prescription::detector_gap_id(&self.bench.editor);
+        raw.events.retain(|event| match event {
+            Event::Screenshot { image, .. } => {
+                self.image = Some(image.clone());
+                false
             }
-        }
-        let (key, modifiers) = match STEPS.get(self.step) {
+            Event::AccessKitActionRequest(r)
+                if matches!(
+                    self.steps.get(self.step),
+                    Some(Accessibility(GapCheck::Focus))
+                ) && r.target == egui::accesskit::NodeId(gap.value())
+                    && r.action == egui::accesskit::Action::Focus
+                    && r.data.is_none() =>
+            {
+                self.received_focus = true;
+                true
+            }
+            _ => false,
+        });
+        let (key, modifiers) = match self.steps.get(self.step) {
             Some(Command(key, extra)) => (*key, Modifiers::COMMAND | *extra),
             Some(Press(key)) => (*key, Modifiers::NONE),
             Some(Paste) => {
@@ -101,14 +154,16 @@ impl eframe::App for Probe {
     }
 
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        TYPED_SUBMIT.set(matches!(self.steps.get(self.step), Some(Press(Key::Enter))));
         self.bench.update(ctx, frame);
+        TYPED_SUBMIT.set(false);
         // Keep clipboard and external commands local even on unexpected input.
         ctx.output_mut(|out| out.commands.clear());
         if std::mem::replace(&mut self.handled, true) {
             return; // another layout pass in this native frame
         }
         assert!(self.bench.failed.is_none(), "{:?}", self.bench.failed);
-        let Some(step) = STEPS.get(self.step) else {
+        let Some(step) = self.steps.get(self.step) else {
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         };
@@ -130,6 +185,41 @@ impl eframe::App for Probe {
                 };
                 self.requested_image = false;
                 capture(ctx, name, &image);
+            }
+            Accessibility(phase) => {
+                let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                let expired = elapsed > Duration::from_secs(5);
+                let result = (self.check_gap)(*phase, expired);
+                assert!(
+                    (0..=2).contains(&result),
+                    "AppKit gap {phase:?} check {result}"
+                );
+                if result == 0 || (!self.received_focus && !matches!(phase, GapCheck::Request)) {
+                    assert!(
+                        !expired,
+                        "Timed out in gap {phase:?}, focus action received={}",
+                        self.received_focus
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                self.wait_since = None;
+                if !matches!(phase, GapCheck::Request) {
+                    assert_eq!(self.bench.table.selected_surface, Some(1));
+                    let editing = matches!(phase, GapCheck::Editor);
+                    assert_eq!(self.bench.table.editing(), editing);
+                    if !editing {
+                        let gap = super::prescription::detector_gap_id(&self.bench.editor);
+                        assert!(ctx.memory(|m| m.has_focus(gap)));
+                        assert!(!self.bench.dirty() && self.bench.editor.can_redo());
+                    }
+                }
+                let status = match (phase, result) {
+                    (GapCheck::Request, _) => "eight cells, requested rear gap focus",
+                    (_, 2) => "window not key, native focus unverified",
+                    _ => "native focus verified",
+                };
+                println!("AppKit gap {phase:?} · {status}");
             }
             Resize => {
                 // The hosted Mac provides 642 points below its menu and title bars.
@@ -195,10 +285,68 @@ impl eframe::App for Probe {
                 assert_eq!(self.bench.editor.can_redo(), saved);
                 println!("Typed {} verified", if saved { "Save As" } else { "Open" });
             }
+            Choose(key) => {
+                if !self.bench.current() {
+                    return;
+                }
+                let saving = *key == Key::S;
+                let name = if saving { "Meridian.json" } else { COPY };
+                let dir = std::env::current_dir().unwrap();
+                if !self.picker.pending() {
+                    assert_eq!(self.bench.dirty(), saving);
+                    let action = if saving { "Save As" } else { "Open" };
+                    eprintln!("Manual {action} · choose {name} in {}", dir.display());
+                    if saving {
+                        self.picker.save_as(ctx);
+                    } else {
+                        self.picker.open(ctx);
+                    }
+                    return;
+                }
+                let Some(choice) = self.picker.poll() else {
+                    return; // use the same asynchronous wake as the application
+                };
+                let selected = match (saving, choice) {
+                    (true, DialogResult::SaveAs(p)) | (false, DialogResult::Open(p)) => p,
+                    _ => panic!("Native selection cancelled or unexpected"),
+                };
+                // Never inspect, canonicalize or pass on an unexpected path.
+                let expected = dir.join(name);
+                assert!(
+                    selected.as_os_str() == expected.as_os_str(),
+                    "Choose the exact private fixture"
+                );
+                if saving {
+                    self.bench
+                        .files
+                        .save_as(ctx, expected, self.bench.editor.design());
+                } else {
+                    self.bench.files.open(ctx, expected);
+                }
+            }
+            Verified(key) => {
+                if self.bench.files.busy() || !self.bench.current() {
+                    return;
+                }
+                let saved = *key == Key::S;
+                let path = std::env::current_dir().unwrap().join(if saved {
+                    "Meridian.json"
+                } else {
+                    COPY
+                });
+                assert!(!self.bench.error && !self.bench.dirty());
+                assert_eq!(self.bench.files.path(), Some(path.as_path()));
+                let design = self.bench.editor.design();
+                assert_eq!(fs::read_to_string(path).unwrap(), design.to_json());
+                assert_eq!(self.bench.editor.can_undo(), saved);
+                let gap = if saved { 48.625407767 } else { 2_900. / 59. };
+                assert!((design.gap_m() * 1e3 - gap).abs() < 1e-8);
+                println!("Native {} verified", if saved { "Save As" } else { "Open" });
+            }
             Command(..) | Press(..) | Paste => {}
         }
         self.step += 1;
-        if self.step == STEPS.len() {
+        if self.step == self.steps.len() {
             println!("Workbench probe complete");
         }
         ctx.request_repaint();
@@ -274,7 +422,38 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     fs::write(format!("{name}-{w}-{h}.rgb"), rgb).unwrap();
 }
 
-pub fn run(cancel_sheet: fn(bool, bool) -> bool) -> eframe::Result {
+pub fn run(
+    cancel_sheet: fn(bool, bool) -> bool,
+    check_gap: fn(GapCheck, bool) -> i32,
+) -> eframe::Result {
+    let manual = cfg!(target_os = "macos")
+        && std::env::args_os()
+            .nth(1)
+            .is_some_and(|arg| arg == "--manual-native");
+    let mut steps = FRAMES.to_vec();
+    if cfg!(target_os = "macos") {
+        steps.extend([
+            Accessibility(GapCheck::Request),
+            Accessibility(GapCheck::Focus),
+            Press(Key::F2),
+            Accessibility(GapCheck::Editor),
+            Press(Key::Escape),
+            Accessibility(GapCheck::Restored),
+        ]);
+    }
+    if cfg!(target_os = "macos") && !manual {
+        steps.extend_from_slice(CANCEL_NATIVE);
+    }
+    steps.extend_from_slice(TYPED);
+    if manual {
+        steps.extend([
+            Command(Key::F, Modifiers::SHIFT),
+            Choose(Key::S),
+            Verified(Key::S),
+            Choose(Key::O),
+            Verified(Key::O),
+        ]);
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280., 820.])
@@ -287,7 +466,11 @@ pub fn run(cancel_sheet: fn(bool, bool) -> bool) -> eframe::Result {
         Box::new(move |cc| {
             Ok(Box::new(Probe {
                 bench: Bench::new(&cc.egui_ctx)?,
+                steps,
+                picker: Dialogs::default(),
                 cancel_sheet,
+                check_gap,
+                received_focus: false,
                 wait_since: None,
                 step: 0,
                 handled: false,

@@ -79,3 +79,13 @@ pilot registers no file associations and makes no changes to Applications.
 The pilot uses no signing identity or notarization service, bypasses no
 Gatekeeper checks and publishes nothing. It does not establish whether a
 downloaded, quarantined or signed package can ship.
+
+## Hosted result
+
+At `a6242d2` the [Apple Silicon runner](https://github.com/david-hoffman/meridian-optics/actions/runs/49732961774/job/153203197153)
+reported macOS 26.7.3. Both executables declared a minimum OS of 11.0
+and linked 13 direct dependencies each. The combined notice digest
+matched. LaunchServices started the release app, the private recovery
+store appeared and the process quit normally. The separate bundled
+probe passed the five frames and file workflow. The pilot removed both
+bundles. The stated minimum OS has not been tested.

@@ -68,6 +68,7 @@ struct Bench {
     dark: bool,
     show_plots: bool,
     focus_origin: f64,
+    announced_gap: Option<u64>,
 }
 
 impl Bench {
@@ -102,6 +103,7 @@ impl Bench {
             dark: false,
             show_plots: false,
             focus_origin: 0.,
+            announced_gap: None,
         };
         bench.load(design);
         bench.theme(ctx);
@@ -116,6 +118,7 @@ impl Bench {
         self.recovered = false;
         self.saved = design.to_json().to_owned();
         self.focus_origin = design.gap_m() * 1000.;
+        self.announced_gap = None;
         self.editor = Editor::new(design);
         self.preview = None;
         self.table = Table::default();
@@ -196,8 +199,8 @@ impl Bench {
                 self.preview = Some(mm);
                 self.failed = None;
                 self.cancelled = false;
-            } else {
-                self.editor.commit()?;
+            } else if self.editor.commit()? {
+                self.announced_gap = Some(self.editor.design().revision());
             }
             Ok::<_, meridian_project::editor::Diagnostic>(())
         })();
@@ -513,6 +516,101 @@ mod tests {
             paint(&mut bench, &ctx, true, vec![]);
         }
         (bench, ctx)
+    }
+
+    #[test]
+    fn committed_focus_announces_the_gap_without_moving_the_active_cell() {
+        use egui::accesskit::{Live, Role};
+        let (mut b, ctx) = start();
+        ctx.enable_accesskit();
+        let tree = |b: &mut Bench| {
+            paint(b, &ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap()
+        };
+        let aperture = tree(&mut b)
+            .nodes
+            .into_iter()
+            .find(|(_, n)| {
+                n.role() == Role::Cell && n.label().unwrap().contains("Clear semi-diameter")
+            })
+            .unwrap()
+            .0;
+        let raw = Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Focus,
+            target: aperture,
+            data: None,
+        });
+        paint(&mut b, &ctx, true, vec![raw]);
+        assert_eq!(tree(&mut b).focus, aperture);
+        let status = |tree: egui::accesskit::TreeUpdate| {
+            tree.nodes
+                .into_iter()
+                .find(|(_, n)| n.role() == Role::Status)
+                .unwrap()
+        };
+        b.focus(FocusEdit::Commit(48.625));
+        let after = tree(&mut b);
+        assert_eq!(after.focus, aperture);
+        let (id, node) = status(after);
+        assert_eq!(node.live(), Some(Live::Polite));
+        assert_eq!(node.label(), Some("Detector gap 48.625 mm"));
+        #[cfg(target_os = "macos")]
+        assert_eq!(node.value(), node.label());
+        b.editor.undo().unwrap();
+        let (undo_id, node) = status(tree(&mut b));
+        assert_eq!(id, undo_id);
+        assert_eq!(node.live(), None);
+        ctx.memory_mut(|m| m.request_focus(prescription::detector_gap_id(&b.editor)));
+        b.focus(FocusEdit::Commit(48.625));
+        assert_eq!(status(tree(&mut b)).1.live(), None);
+        // Leaving that cell must not replay the previous refocus announcement.
+        ctx.memory_mut(|m| m.surrender_focus(prescription::detector_gap_id(&b.editor)));
+        assert_eq!(status(tree(&mut b)).1.live(), None);
+    }
+
+    #[test]
+    fn spoken_focus_uses_the_exact_prescription_cell_and_unit() {
+        use egui::accesskit::{Live, Role};
+        use meridian_project::schema::{LengthUnit, Shape};
+        for (unit, scale, target_mm, cell, suffix) in [
+            (LengthUnit::M, 0.001, 45.004, "0.045004", "m"),
+            (LengthUnit::Mm, 1., 51., "51", "mm"),
+            (LengthUnit::Um, 1000., 48.625, "48625", "µm"),
+        ] {
+            let (mut b, ctx) = start();
+            ctx.enable_accesskit();
+            let mut p = b.editor.design().prescription().clone();
+            p.units.length = unit;
+            p.object.launch_z *= scale;
+            p.object.beam_diameter *= scale;
+            for row in &mut p.surfaces {
+                if let Shape::Sphere { radius } = &mut row.shape {
+                    *radius *= scale;
+                }
+                row.gap *= scale;
+                row.semi_diameter *= scale;
+            }
+            b.load(Design::compile(p, 1).unwrap());
+            paint(&mut b, &ctx, true, vec![]);
+            b.focus(FocusEdit::Commit(target_mm));
+            assert_eq!(b.editor.text(1, Column::Gap).as_deref(), Some(cell));
+            let tree = paint(&mut b, &ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            let (_, status) = tree
+                .nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::Status)
+                .unwrap();
+            assert_eq!(status.live(), Some(Live::Polite));
+            assert_eq!(
+                status.label().unwrap(),
+                format!("Detector gap {cell} {suffix}")
+            );
+        }
     }
 
     #[test]

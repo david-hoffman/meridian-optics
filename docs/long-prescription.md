@@ -1,0 +1,76 @@
+# U36 · Keep row 200 in view
+
+The [fixture generator](../tools/long_prescription.py) puts 198 air-to-air
+planes in front of the [singlet](../examples/singlet.json). Each has a 5 mm
+clear radius and a 0.125 mm gap. They transmit the entire 4 mm beam without
+changing direction. Both powered surfaces and the detector move forward by
+24.75 mm. The stop remains on the front lens surface at row 199.
+
+## Reproduce the optical check
+
+Run from the checkout root with Python 3 and a built CLI. Omitting `--cli`
+uses Cargo with the locked dependencies cached for offline use. The generator
+writes only to a new path. The optical check needs no display.
+
+```sh
+cargo build --locked -p meridian-cli
+python3 tools/long_prescription.py --write long.json
+python3 tools/long_prescription.py --cli target/debug/meridian
+python3 -m unittest discover -s tools -p test_long_prescription.py
+```
+
+| Detector gap in mm | Centroid RMS radius in µm |
+| ---: | ---: |
+| 49.152542372881356 | 2.463196593809 |
+| 48.93712567890123 | 3.768847229154 |
+| 49.069174375741 (minimum) | 0.821258927550 |
+
+The reference solves scalar Snell refraction at 70 decimal digits in one
+meridian. It samples 16 equal-area annuli at the midpoints in squared
+radius. Eight azimuths per ring give a zero centroid. For signed
+rear-vertex intercepts `c` and exit slopes `s`, the mean squared miss at
+gap `g` is the mean of `(c + s g)²`. Its minimum is at `−Σ(c s)/Σ(s²)`.
+Both cases check all 128 launches, detector points and 25,600 ordered
+interactions. The two 0.01 mm⁻¹ powers separated by 5 mm of index 1.5
+give an effective focal length of 3000/59 mm and back focus of 2900/59 mm.
+
+The height solve stops below 10⁻⁶⁴ mm residual. Binary64 comparisons use
+absolute tolerances of 10⁻¹⁵ m for coordinates, allowing accumulated spacer
+roundoff, and 10⁻¹⁴ m for fitted gaps and derived focal lengths, allowing
+division and summation error. The 10⁻¹⁷ m RMS guard covers cancellation
+when projecting millimetre-scale rays into micrometre spots. Air-plane
+directions and transverse coordinates must match exactly. Each powered
+hit and final exit uses the same coordinate budget and a 10⁻¹⁴ absolute
+tolerance on each direction cosine after refraction and normalization.
+An independent 110-digit vector calculation using sphere intersections
+and the tangential refraction condition reproduced both spot values and
+the fitted minimum. The worst observed coordinate difference over the
+51,200 path records was 2.12 × 10⁻¹⁷ m.
+
+## Exercise the native workbench
+
+1. Open `long.json` at 1280 × 820. Click the first radius. Press End, then
+   Right. Resize to 640 × 580. Check that the selected rear gap remains
+   visible. Copy it to confirm all digits. Up and Down should reach the
+   5 mm front gap and return.
+2. Press Enter, type `0` and press Enter again. Expect a positive-length
+   error on row 200 and the original RMS. Escape restores the value.
+3. Paste `48.93712567890123 mm` and press Enter. Undo and redo should
+   alternate between 2.463 and 3.769 µm. Save As `edited.json`. Reopen the
+   original, then the copy. Check the last gap and its keyboard focus.
+4. Run `python3 tools/long_prescription.py --saved edited.json` to compare
+   the copy with the expected edit and the CLI's canonical bytes.
+
+In private Linux Xvfb sessions the original release lost cell focus after
+the resize and showed the first rows. A debug build with the fix kept the
+selected cell visible at 1× and 2× through the resize, return to wide mode,
+height reduction to 570 and shrink to 510 × 570. Clipboard reads, exact
+Save As bytes and direct AT-SPI queries for focus, bounds, errors and RMS
+passed at both scales. The AT-SPI GetItems cache warning persisted.
+Physical monitors, speech and macOS remain separate checks.
+
+The [510 × 570 frame](screenshots/row-200.png) shows row 200 with the
+entire edited gap directly beneath the selected cell. The UI preserves
+an intentional scroll away from the selected row when a footer appears
+or the pane changes. A partially visible row at the edge of a scroll area
+can show a fragment of its label.
