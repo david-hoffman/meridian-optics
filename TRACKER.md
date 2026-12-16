@@ -112,7 +112,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
-| G05 | GPU | Active | G01,G04 | Hosted Metal parity | Both Vulkan software sweeps and fallback passed the new checker. Check all eight device rows or explicit no-adapter fallback on the hosted Mac. #108. |
+| G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
 | G02 | GPU | Blocked | G01,G04 | Device experiment | Software sweep passed in PR #31. Repeat on physical Vulkan and Metal hosts. No qualifying adapters available here. See prototypes/gpu. #6. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |

@@ -21,6 +21,14 @@ These software Vulkan implementations exercise the upload layout,
 shader and fallback path. They cannot establish hardware accuracy,
 hardware throughput or a routing threshold.
 
+The [hosted Metal sweep](../prototypes/gpu/README.md#g05-hosted-metal-results)
+on the Apple Paravirtual device also matched the CPU statuses on all
+2,236,928 launches. Twelve rays in the largest three-doublet batch
+required CPU retracing after the shader’s aperture guard. Maximum detector displacement
+was 0.003120249 µm for the singlet and 0.006850957 µm for the longer
+train. The second value is diagnostic. This was a debug build on a
+virtual device. Its elapsed times cannot inform routing.
+
 Keep automatic routing disabled. Repeat the full numerical sweep and
 matched CPU measurements on independently confirmed physical Metal and
 Vulkan hosts. The [probe workflow](../.github/workflows/gpu.yml) requires

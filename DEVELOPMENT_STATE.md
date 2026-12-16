@@ -9,7 +9,7 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* On `development/rapid-cell-entry`, U61 (#131) preserves [rapid
+* In [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138) on `development/rapid-cell-entry`, U61 (#131) preserves [rapid
   input across cells](docs/long-prescription.md#u61--rapid-entry-across-cells).
   Recheck projects entered with an earlier build. On `4ba8088`,
   55, Tab, 6 and Enter could store 556 mm and leave the gap at 5 mm.
@@ -37,12 +37,11 @@ GPU decision. The Lab rows remain parked.
   comparison](docs/trace-evidence.md). Confirm both platform checks
   in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
   before I05. Preserve the archived inputs and reference values.
-  G05 (#108) on `development/metal-sweep` checks the [hosted
-  Metal sweep](prototypes/gpu/README.md#hosted-metal-parity).
-  Inspect the GPU workflow in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
-  and record adapter, status, guard counts,
-  percentiles and maxima or the explicit CPU-only outcome. Never infer
-  a routing decision from a virtual adapter.
+* G05 (#108) on `development/metal-sweep` passed the hosted Mac check
+  in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112).
+  See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
+  on `development/metal-evidence`. G02 and G03 still need matched
+  physical measurements. Automatic routing remains disabled.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
@@ -118,7 +117,7 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #101 is #102, #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134 and `development/rapid-cell-entry`. These branches build on each
+#133, #134, #138 and `development/metal-evidence`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -952,6 +951,15 @@ scientific output.
    on Sway at 2×. After U64, five portable controls, 36 independent
    checks, X11 Pinyin and Sway at both scales passed. AT-SPI can still
    print cache warnings. Native Mac checks remain separate.
+
+51. The Metal job on `1a68997` used the Apple Paravirtual device.
+   The transcript checker and an independent review confirmed eight
+   rows, 140 chunks and 2,236,928 launches. All 2,236,916 definite
+   device statuses agreed with the scalar CPU. The shader deferred
+   12 rays near an aperture in the largest three-doublet batch.
+   All final IDs and statuses matched in order. The largest point
+   displacement was 0.006850957 µm in that batch. No physical GPU
+   performance or broader accuracy qualification follows from this run.
 
 ## Resume from a fresh checkout
 
