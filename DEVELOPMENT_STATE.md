@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 M1 passed both target CI platforms. M2 desktop toolkit qualification is
-active, alongside independent M3 glass and field work. The [tracker](TRACKER.md) owns task state, and
+active. M3 has a verified file-based comparison. G02 has started. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -66,7 +66,10 @@ scientific output.
   All eight push and PR jobs passed at `bb1af00`, including the
   [desktop matrix](https://github.com/david-hoffman/meridian-optics/actions/runs/49723637126).
   This [prototype](prototypes/grid/README.md) uses synthetic data.
-* I01–I03 on `development/imaging` (#8, #10, #13) passed independent
+* I01–I03 [PR #22](https://github.com/david-hoffman/meridian-optics/pull/22)
+  merged as `c4e0bd0` after six green checks at `3ee595d`, including
+  [both PR platforms](https://github.com/david-hoffman/meridian-optics/actions/runs/49724482731).
+  The changes passed independent
   numerical review, Linux debug and release tests (83 Rust checks,
   14 Python tests) and the notice audit. [Two CC0 glasses](docs/glass.md)
   are pinned by revision and digest. Six stationary-path reference rays
@@ -84,19 +87,25 @@ scientific output.
 
 ## In progress and next actions
 
-1. U01 (#5) remains open. Test Mac frames with U10 (#19). Before
+1. U01 (#5) remains open. Check U10 (#19) frames on `development/mac-frames` in [PR #25](https://github.com/david-hoffman/meridian-optics/pull/25). Before
    adoption verify physical keyboard, candidate-list IME, mixed-density
    displays, screen-reader speech, dialogs and a loaded worker on both
    platforms. Keep the toolkit out of the project and optics crates.
 2. Integrate and independently exercise U09 transactions (#18), U11
-   interrupted saves (#20) and U12 worker cancellation (#21). Then
+   interrupted saves (#20) U12 worker cancellation (#21) and U13 linked plots (#23). Then
    connect U02–U04 and test the saved singlet workflow. M2 packaging
    and the integrated M3 workspace and validation report remain open.
-3. G01 (#6) measures four f64 CPU variants on two workloads. Review
-   the raw data and reproducible benchmark before G02. No physical GPU
-   is exposed here. Require real Vulkan and Metal measurements under
-   [the compute gates](docs/compute.md). Software devices can test the
-   protocol only. Keep automatic routing disabled.
+3. G01 on `development/compute-baseline` (#6) passed four benchmark tests
+   in debug and release plus the complete optimized parity matrix. See
+   [measured latency, memory and raw data](docs/benchmarks.md). Independent
+   review reproduced all 32 timing summaries, the two 256-ray reference
+   cases and scalar parity across 53,340 additional boundary inputs.
+   This shared Linux host was sometimes throttled. Repeat the CPU timings
+   alongside each device measurement.
+4. G02 now tests a separate wgpu prototype. No physical GPU is exposed
+   here. Require real Vulkan and Metal measurements under [the compute
+   gates](docs/compute.md). Software devices can test the protocol only.
+   Keep automatic routing disabled.
 
 ## Resume from a fresh checkout
 

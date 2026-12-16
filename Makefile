@@ -4,6 +4,7 @@ check:
 	cargo fmt --all -- --check
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
+	cargo test --release --locked -p meridian-core --example benchmark
 	python3 tools/notices.py --check
 	python3 data/glass/reference.py
 	python3 tools/field_reference.py > /dev/null

@@ -1,11 +1,13 @@
 # Compute backends and the GPU decision
 
-**Proposed path.** Start with a Rust CPU tracer in double precision (`f64`).
-Keep it available on every platform for reproducible analysis, exports and
-verification. The first candidate for GPU acceleration is a large interactive
-spot diagram for sequential plane and spherical surfaces. A GPU preview must
-be visibly identified and easy to recompute on the CPU. These are design
-targets. No GPU performance or accuracy has been demonstrated yet.
+The double-precision CPU tracer is the reference for every platform,
+including scientific analysis and exports. The [G01 benchmark](benchmarks.md)
+compares scalar and four-lane paths with one or four workers. Its two
+workloads and CPU reduction define the measurement boundary for G02.
+The first candidate for GPU acceleration is a large interactive spot
+diagram for sequential plane and spherical surfaces. A preview must be
+visibly identified and easy to recompute on CPU. No hardware or workload
+is currently qualified for automatic GPU routing.
 
 ## What crosses the backend boundary
 
