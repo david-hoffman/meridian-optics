@@ -95,8 +95,8 @@ scientific output.
    adoption verify physical keyboard, candidate-list IME, mixed-density
    displays, screen-reader speech, dialogs and a loaded worker on both
    platforms. Keep the toolkit out of the project and optics crates.
-2. U09, U12 and U14 on `development/transactions` (#18, #21, #24)
-   implement [transactional edits](docs/editing.md) and [latest-only
+2. U09, U12 and U14 [PR #30](https://github.com/david-hoffman/meridian-optics/pull/30)
+   merged as `86e7da8` after four green checks at `d08e833`. These implement [transactional edits](docs/editing.md) and [latest-only
    CPU jobs](docs/worker.md). Independent review found double rounding
    in equivalent units, now covered by regression tests. A 991-triplet
    unit sweep and 40 repetitions of the eight worker tests passed. The
@@ -104,8 +104,13 @@ scientific output.
    caps selection storage. Compiler diagnostics still expose row and field
    information as text. U15 (#28) addresses cancellation delays during
    large pupil generation and reduction.
-3. Verify U11 interrupted saves (#20) and U13 linked plots (#23).
-   Integrate these in a provisional workbench, check the singlet workflow
+3. U11 on `development/project-files` (#20) adds [local saves](docs/storage.md).
+   Eight repository and 20 independent Linux checks passed. Review
+   exposed stage and backup corruption, access checks and filename limits.
+   The corrected implementation verifies identity and contents again
+   before publication. It assumes cooperative local writers. Test U16
+   file dialogs (#29) and U13 linked plots (#23) in the provisional
+   workbench. Check the saved singlet workflow
    and exercise cancellation under load. U02–U05 need end-user evidence.
 4. G01 [PR #27](https://github.com/david-hoffman/meridian-optics/pull/27)
    merged as `fce6261` after all four CI jobs passed. Four benchmark tests passed
@@ -115,7 +120,7 @@ scientific output.
    cases and scalar parity across 53,340 additional boundary inputs.
    This shared Linux host was sometimes throttled. Repeat the CPU timings
    alongside each device measurement.
-5. G02 now tests a separate wgpu prototype. No physical GPU is exposed
+5. G02 tests a separate wgpu prototype on `development/gpu-device`. No physical GPU is exposed
    here. Review G04 (#26) aperture cancellation and critical-angle guards.
    Require real Vulkan and Metal measurements under [the compute
    gates](docs/compute.md). Software devices can test the protocol only.
