@@ -10,6 +10,21 @@ const MINT: Color = Color::from_rgb(101, 232, 209);
 const TEAL: Color = Color::from_rgb(8, 119, 109);
 const INK: Color = Color::from_rgb(23, 46, 67);
 
+fn pressed(ctx: &Context, wanted: Key, required: Modifiers) -> bool {
+    ctx.input(|i| {
+        i.events.iter().any(|event| match event {
+            egui::Event::Key {
+                key,
+                pressed: true,
+                repeat: false,
+                modifiers,
+                ..
+            } => *key == wanted && modifiers.matches_exact(required),
+            _ => false,
+        })
+    })
+}
+
 fn beam_label(metres: f64) -> String {
     let mm = metres * 1e3;
     if !mm.is_finite() {
@@ -130,6 +145,51 @@ impl Bench {
             .map(|b| b.gap_m * 1000.)
     }
 
+    fn paraxial(&self) -> Result<f64, &str> {
+        if self.preview.is_some() || self.table.editing() || self.editor.has_draft() {
+            return Err("Finish the current edit before changing focus");
+        }
+        if self.blocked()
+            || self.ignore_pointer
+            || !self.current()
+            || self.editor.design().revision() != self.requested
+        {
+            return Err("A current CPU result is required for paraxial focus");
+        }
+        let display = self.display.as_ref().unwrap();
+        let gap = display
+            .paraxial_gap_m
+            .as_ref()
+            .copied()
+            .map_err(|e| e.message.as_str())?;
+        // SI can represent detector positions beyond this plot's mm range.
+        // Check the actual position after conversion through the document unit.
+        let unit = display.design.prescription().units.length.metres();
+        let stored = gap / unit * unit;
+        if !((display.design.rear_z_m() + stored) * 1e3).is_finite() {
+            return Err("Paraxial focus is outside the layout's millimetre range");
+        }
+        Ok(gap)
+    }
+
+    fn set_paraxial(&mut self) {
+        if let Err(reason) = self.paraxial() {
+            self.message(reason.to_owned(), true);
+            return;
+        }
+        // Recalculate from the current document on activation. Never commit
+        // a rounded display value or a result from the previous document.
+        match self.editor.set_paraxial_focus() {
+            Ok(true) => {
+                self.announced_gap = Some(self.editor.design().revision());
+                self.message("", false);
+                self.submit();
+            }
+            Ok(false) => self.message("The detector is already at paraxial focus", false),
+            Err(e) => self.message(e.to_string(), true),
+        }
+    }
+
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
         if self.blocked() || self.preview.is_some() {
             return;
@@ -141,13 +201,7 @@ impl Bench {
         if hit(alt, Key::D) {
             self.dark = !self.dark;
             self.theme(ctx);
-        } else if ctx.input(|i| {
-            i.events.iter().any(|e| {
-                matches!(e, egui::Event::Key {
-            key: Key::N, pressed: true, repeat: false, modifiers, ..
-        } if modifiers.matches_exact(NEW.modifiers))
-            })
-        }) {
+        } else if pressed(ctx, NEW.logical_key, NEW.modifiers) {
             self.ask(ctx, Action::New);
         } else if hit(alt, Key::O) {
             self.ask(ctx, Action::Open(true));
@@ -162,11 +216,14 @@ impl Bench {
         } else if !self.table.editing() && !self.editor.has_draft() {
             if hit(shift, Key::B) {
                 self.begin_beam(ctx);
+            } else if pressed(ctx, Key::P, shift) && !Self::queued_edit(ctx) {
+                self.set_paraxial();
             } else if hit(shift, Key::Z) || hit(cmd, Key::Y) {
                 self.history(true);
             } else if hit(cmd, Key::Z) {
                 self.history(false);
             } else if hit(shift, Key::F)
+                && !Self::queued_edit(ctx)
                 && let Some(gap) = self.best()
             {
                 self.focus(FocusEdit::Commit(gap));
@@ -511,6 +568,16 @@ impl Bench {
                     && let Some(gap) = best
                 {
                     self.focus(FocusEdit::Commit(gap));
+                }
+                let target = self.paraxial();
+                let tooltip = match target {
+                    Ok(m) => format!("Set the gap to the paraxial back focal distance ({m} m)\nCommand/Control + Shift + P"),
+                    Err(reason) => reason.to_owned(),
+                };
+                if ui.add_enabled(target.is_ok(), Button::new("Paraxial"))
+                    .on_hover_text(&tooltip).on_disabled_hover_text(tooltip).clicked()
+                {
+                    self.set_paraxial();
                 }
             });
         });

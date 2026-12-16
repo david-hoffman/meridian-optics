@@ -228,3 +228,60 @@ fn keys_and_string_tags_are_mandatory_even_when_serde_accepts_other_forms() {
             .contains("row 1, medium.index")
     );
 }
+
+// Independent axial conjugates in docs/first-order.md. Exercise the actual
+// placement action, including conversion from SI back to the source unit.
+fn check_paraxial(input: &Value, expected_mm: Option<f64>) {
+    let mut editor = meridian_project::editor::Editor::load(&input.to_string(), 1).unwrap();
+    if let Some(mm) = expected_mm {
+        assert!(editor.set_paraxial_focus().unwrap());
+        let gap = editor.design().gap_m();
+        assert!(
+            (gap - mm * 1e-3).abs() < 1e-14,
+            "{gap} m vs {mm} mm, {input}"
+        );
+    } else {
+        assert!(editor.set_paraxial_focus().is_err(), "{input}");
+        assert!(!editor.can_undo());
+    }
+}
+
+#[test]
+fn paraxial_placement_uses_the_signed_back_focus_in_the_image_medium() {
+    for (spacing, rear_radius, index, expected_mm) in [
+        (5, -50, 1.25, Some(7250. / 89.)), // immersed
+        (200, -100, 1., None),             // positive EFL, virtual focus
+        (450, -100, 1., None),             // afocal
+        (500, -100, 1., Some(1400.)),      // negative EFL, forward focus
+    ] {
+        let mut input = example();
+        input["surfaces"][0]["gap"] = json!(spacing);
+        input["surfaces"][1]["shape"]["radius"] = json!(rear_radius);
+        input["surfaces"][1]["medium"]["index"] = json!(index);
+        check_paraxial(&input, expected_mm);
+    }
+}
+
+#[test]
+fn paraxial_placement_must_clear_the_wider_front_rim() {
+    // The front rim lies at z = 90 mm. A spacing change d moves the
+    // absolute detector position by 5d/6, even though the BFL falls by d/6.
+    for (unit, scale) in [("m", 0.001), ("mm", 1.), ("um", 1000.)] {
+        let mut input = example();
+        input["units"]["length"] = json!(unit);
+        input["object"]["launch_z"] = json!(-scale);
+        input["object"]["beam_diameter"] = json!(scale);
+        let front = &mut input["surfaces"][0];
+        front["shape"]["radius"] = json!(225. * scale);
+        front["semi_diameter"] = json!(180. * scale);
+        front["medium"]["index"] = json!(6);
+        let rear = &mut input["surfaces"][1];
+        rear["shape"] = json!({"kind":"plane"});
+        rear["semi_diameter"] = json!(5. * scale);
+        rear["gap"] = json!(100. * scale);
+        for d in [-1e-9, 0., 1e-9] {
+            input["surfaces"][0]["gap"] = json!((54. + d) * scale);
+            check_paraxial(&input, (d > 0.).then_some(36. - d / 6.));
+        }
+    }
+}

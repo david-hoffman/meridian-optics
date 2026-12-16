@@ -11,7 +11,8 @@ keep, choose **Keep editing**, save it, then start the new project.
 The [starting prescription](../examples/blank.json) has one plane in air,
 a 10 mm diameter parallel beam and a detector 5 mm behind the plane.
 The plane also serves as the stop. The rays stay parallel, so the
-**Afocal** readout and a disabled **Best RMS** button are expected.
+**Afocal** readout is expected. Both **Paraxial** and **Best RMS** are
+disabled.
 
 ![A single plane in air. The parallel rays produce the same spot size at every gap.](screenshots/blank-plane.png)
 
@@ -19,23 +20,33 @@ The plane also serves as the stop. The rays stay parallel, so the
 
 Click **+ Insert** with the first row selected. The new plane inherits
 the medium and clear radius. Insert it while the medium is still air.
-For each entry below, click the cell and press Enter. Replace the selected
-text and press Enter again.
+For the first three entries, click the cell and press Enter. Replace the
+selected text and press Enter again. Use the Detector panel for the last step.
 
 | Row | Column | Enter | Effect |
 | --- | --- | ---: | --- |
 | 1 | Radius | `50` | Places the first center of curvature to the right |
 | 1 | Medium | `1.5` | Fills the 5 mm space after the front surface with glass |
 | 2 | Radius | `-50` | Places the rear center of curvature to the left |
-| 2 | Gap | `49.152542372881356` | Sets the detector at the example's paraxial focus |
+| 2 | Gap | Click **Paraxial** in the Detector panel | Places the detector at the calculated back focus |
 
 Keep both clear semi-diameters at 10 mm and the second medium as air.
-Use the full gap given above. The BFL label displays a rounded value.
+Wait for the CPU trace after entering the rear radius, then press
+**Paraxial** or Command/Control + Shift + P. The command uses the
+[back focal length](first-order.md) from the rear vertex, including the
+index of the image medium. It is unavailable for a virtual focus, an
+afocal system or a position that cannot be resolved clear of every rim.
+Finish or discard a pending edit before using it.
+
 With row 2 selected, the line below the grid shows the exact entry.
+The calculated gap is `49.15254237288135` mm. For an exact match to
+the saved example's detector setting use `49.152542372881356` mm in the
+gap cell instead. Those values differ by one binary64 step. They
+produce the same rounded readouts. Undo preserves the distinction.
 **From open** compares the gap with the starting 5 mm. Adding a surface
 also changes the vertex from which the gap is measured.
 
-![The constructed singlet transmits 2,048 rays and shows 39.263 µm geometric RMS radius.](screenshots/built-singlet.png)
+![The constructed singlet at paraxial focus transmits 2,048 rays and shows 39.263 µm geometric RMS radius.](screenshots/built-singlet.png)
 
 To make all four edits in one transaction, start with the two planes
 in air. Select the first **Radius** cell and paste the following
@@ -53,7 +64,10 @@ Undo returns to two planes. Redo reapplies the lens.
    JSON file with **File → Save as**. Pin the result and lock the plot scale.
 2. Click **Best RMS**. The detector moves toward the lens to 48.625408 mm.
    The RMS radius falls to **13.108 µm**. The ray count stays the same.
-3. Undo. Start another new project and open the saved file. Check the
+3. Select **Paraxial**. The radius returns to **39.263 µm**. Select it
+   again and undo once. The gap returns to best RMS because the repeated
+   command adds no history. Undo again to return to the saved setting.
+4. Start another new project and open the saved file. Check the
    original gap and **39.263 µm** again. The new surface IDs remain
    `s1` and `s2`. The built-in example uses `front` and `rear`.
 

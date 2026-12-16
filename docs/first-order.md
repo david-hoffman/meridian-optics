@@ -39,7 +39,95 @@ The implementation accumulates A − 1 and D − 1 separately to preserve small 
 
 All elementary matrices have determinant one. A nonfinite determinant or |AD − BC − 1| greater than √ε signals severe numerical loss. The solver reports a numerical error in this case and for nonfinite focal results. These are diagnostic checks. Accuracy outside the tested designs requires separate verification.
 
+## U41 · Can the detector reach paraxial focus?
+
+For the collimated 1.0 model, the requested gap is the signed back focal
+length `−n′ A/C` measured from the last vertex in the image medium. The
+command uses the paraxial solution independently of clipping or sampled
+RMS. A negative EFL alone cannot disqualify it. The sign of A matters too.
+
+A small positive computed gap can represent contact. For example, a
++18 mm spherical face from air into index 1.5 followed by a plane 54 mm
+away puts the paraxial focus exactly at the plane. Rounding during the
+transfer can leave a residual of about 6.3 × 10⁻¹⁸ m. Testing that residual
+against zero would allow an unresolved placement.
+
+`Design::paraxial_gap_m()` checks the computed gap and its conversion to
+file units and back. It returns the original binary64 BFL in metres if
+the position is resolved. The worker can prepare eligibility with the
+rest of the display. On activation `Editor::set_paraxial_focus()` repeats
+the check against the committed design and changes only the final gap
+through the usual compiler and history. An identical SI position or an
+unchanged file value creates no revision. No tolerance applies to the
+distance from the current detector position. For example, the singlet's
+stored 49.152542372881356 mm differs by one binary64 step from the
+computed 49.15254237288135 mm. One explicit edit can move between them.
+
+### Resolution test
+
+The check bounds the first matrix column from independent intervals for
+the initial height and reduced angle, A = 1 and C = 0. Each translation
+updates A by `(t/n) C`. Each powered interface updates C by `−P A`.
+The extrema of each update occur at interval endpoints because the
+expression is affine in each argument separately. Each fused multiply-add
+rounds once. Expanding the resulting minimum down and maximum up by one
+representable number gives outward bounds. The uncertainty accumulates
+with the operations and surface powers, including cancellation in A and C.
+
+Length intervals include the neighboring binary64 file values, the
+unit scale and rounding of their product. Each translation also includes
+the actual difference between compiled vertices. For a nonzero index
+change, the bound on each decimal index's rounding error is half the
+larger adjacent spacing. Incident air is exactly 1. Equal stored indices
+denote identical media for this test and give exactly zero power.
+For adjacent indices, rounding preserves their order, so an interval
+for the magnitude of one interface power can include zero. Only the
+signs of the final A and C need to be resolved.
+
+A and C must have resolved opposite signs. This gives a lower bound on
+forward BFL from the smallest possible `n′ |A|` and largest `|C|`. For
+each positive-radius cap, the highest rim is bounded using the largest
+height h and the smallest radius R. With `u = min(h/R, 1)`, the sag is
+`h u / (1 + sqrt(1 − u²))`, at most h. A plane or a negative-radius cap
+has its maximum z at its vertex. The lowest plausible detector z, including
+file conversion, must strictly exceed every vertex and rim upper bound.
+
+This is a conservative numerical guard. It may decline a real but
+unresolved clearance, especially in a long train, near an afocal
+cancellation or close to a rim. It supplies no physical tolerance for
+assembly or manufacture. It leaves signed first-order reports unchanged.
+
 ## Reproducible checks
+
+### Independent detector placement checks
+
+Run `cargo test --locked -p meridian-project --test prescription paraxial`.
+The [tests](../crates/meridian-project/tests/prescription.rs) exercise the
+editor action on 13 synthetic inputs. Distances below are in millimetres.
+At the rear surface let L be the signed distance to the first surface's
+focus. Refraction gives `BFL = n′ / (n/L + (n′ − n)/R)`, with zero surface
+power for a plane. This gives an independent check by axial conjugates.
+
+* A +50 front radius into index 1.5 focuses at 150. At spacing 5, a −50 rear radius into index 1.25 gives BFL = 7250/89. With a −100 rear radius into air at spacing t, BFL = 200(150 − t)/(450 − t). At t = 200 the focus is virtual (−40). At t = 450 the system is afocal. At t = 500 the focus lies ahead (+1400) despite the negative EFL.
+* A +225 front radius into index 6 focuses at 270. Its rim at height 180 reaches z = 90. A narrow rear plane to air at 54 + d gives BFL = 36 − d/6 and detector z = 90 + 5d/6. For d = −10⁻⁹, 0 and +10⁻⁹, only the last position clears the front rim. Repeat the same physical design in m, mm and µm.
+
+The 10⁻¹⁴ m tolerance on accepted gaps is below the smallest tested
+change in BFL. Acceptance itself must match exactly. These cases check
+placement and unit conversion. They establish no general clearance tolerance.
+
+A separate development sweep used rational axial conjugates on decimal
+inputs. For each positive spherical radius R and candidate detector
+distance D from that vertex, the exact clearance test for 0 < D ≤ R is
+`D(2R − D) > h²`. A distance greater than R clears the entire cap.
+The sweep checked the predicted focus and the actual SI and file positions
+against all surfaces. Among 11,034 designs the action rejected all 9,631
+invalid targets and accepted 1,251 clear targets, including three exact
+no-ops. It declined another 131 nominal positives within a spacing
+perturbation of 10⁻¹¹ mm from contact and 21 near afocal cancellation.
+Those counts describe a one-time stress test. The small reproducible
+fixtures above cover the key acceptance boundaries.
+
+### Transfer matrix checks
 
 Run `cargo test --locked -p meridian-core first_order`. The following hand calculations use millimetres. Tests convert to SI and use an absolute tolerance of 10⁻¹² on the well-conditioned matrix entries, lengths and dimensionless results.
 

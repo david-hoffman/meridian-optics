@@ -15,6 +15,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D08 | M1 | Done | D03 | Rotational symmetry on a pupil rim | Disk tests preserve the exact sampled radius across all azimuths. A 0.9375 mm rim and its adjacent interior float distinguish full annuli. #9. |
 | D05 | M1 | Done | D03,D08 | General spot and refocus | Weighted 2D centroid, flux, RMS, valid best gap, convergence, complete loss and a minimum inside glass checked. See docs/validation.md. #3. |
 | D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
+| D10 | M1 | Active | D05 | Centroid with dominant weights | Check both ray orders with weights 1 and 2⁻⁶⁰ against exact moments. Correct centroid, energy and distortion. #74. |
+| D11 | M1 | Active | D05 | Underflow in best focus | Resolve a 2⁻⁶³ m crossover or return a numerical diagnostic when position × slope underflows. #75. |
 | D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
@@ -52,7 +54,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U38 | M2 | Done | U35 | Idle text editing | Steady caret matched 14 original visible states. Focused editing used below 0.04% in paired Linux tests. See docs/idle.md. #62. |
 | U39 | M2 | Done | U09,U18,U31 | Incident beam diameter | Changing 10 to 25 mm passed 1,312 of 2,048 rays. X11 verified units, history, Pinyin and restored pending input. See docs/beam.md. #63. |
 | U40 | M2 | Done | U09,U11,U18 | New optical project | Built a singlet from a plane in air. Saved file reproduced 2,048 rays and 4,096 interactions. See docs/build-singlet.md. #66. |
-| U41 | M2 | Active | U18,U40,D04 | Paraxial detector placement | Set the positive, unobstructed back focal distance using the current design. Verify units, unavailable positions and undo. #68. |
+| U41 | M2 | Done | U18,U40,D04 | Paraxial detector placement | Independent conjugates verify signed BFL, immersion and rim contact. Keyboard, pointer and exact undo covered. See docs/first-order.md. #68. |
 | U42 | M2 | Active | U18 | Wayland source notices | Verify locked blur and server decoration sources, feature selection and full license references in the package notices. #69. |
 | U43 | M2 | Active | U36,U40 | Compact prescription | Fit two rows in a 770 × 600 window without losing edit controls or selected rows in longer systems. #71. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
@@ -64,7 +66,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
 | I07 | M3 | Done | I02 | Immersed distortion | The ideal image height includes object and image indices. An immersed system checks the correction. #17. |
 | I03 | M3 | Done | I01,I02,D05,I06,I07 | Polychromatic comparison | Both saved designs match an independent calculation over 12,816 records. See Comparison.html and docs/achromat.md for color, fields, fans and convergence. #13. |
-| I04 | M3 | Open | I03,U05 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I08 | M3 | Active | I03,U15 | Interruptible spectral analysis | Cancel large pupil, imaging fit and energy threshold passes. Compare scalar results at ties and on saved designs. #73. |
+| I09 | M3 | Active | I03,U12 | Spectral worker | Run 1.1 comparisons on the latest snapshot. Test equal revisions, cancellation, shutdown and CLI parity. #76. |
+| I04 | M3 | Open | I03,U05,I08,I09,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |

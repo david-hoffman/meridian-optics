@@ -71,6 +71,7 @@ jobs:
           test -f "$capture/beam-restored.png"
           test -f "$capture/blank-plane.png"
           test -f "$capture/built-singlet.png"
+          test -f "$capture/built-paraxial.png"
           test -f "$capture/built-reopened.png"
           mkdir -p target/linux-smoke
           cp "$capture/"*.png target/linux-smoke/

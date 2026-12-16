@@ -1,6 +1,8 @@
 //! GUI-independent prescription transactions. See docs/editing.md.
 //! Row arguments are zero-based. A row carries its following gap and medium.
 
+mod placement;
+
 use crate::{
     Design, DesignError, MAX_BYTES, MAX_SURFACES,
     schema::{Interface, LengthUnit, Medium, Prescription, Shape},
