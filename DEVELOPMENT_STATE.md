@@ -28,6 +28,7 @@ GPU decision. The Lab rows remain parked.
   Check each head SHA and wait for success before merging into main.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
   comparison](docs/trace-evidence.md). Confirm both platform checks
+  in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
   before I05. Preserve the archived inputs and reference values.
   G05 (#108) is preparing a complete hosted Metal parity check.
   Never infer a routing decision from a virtual adapter.
@@ -48,9 +49,11 @@ GPU decision. The Lab rows remain parked.
   record](docs/imaging-study.md#reopen-a-study). Check [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
   on both platforms, including the hosted Mac paired-study.png after reopening.
   I04 still depends on the U05 installation checks.
-* U51 (#104) is checking the Apple bindings selected for the private
-  workbench against actual compiler inputs. Preserve all three U17
-  holds pending distribution review. W04 (#105) prepares independent
+* U51 (#104) on `development/apple-inputs` checks the Apple bindings
+  selected for the private workbench against [compiler
+  inputs](docs/apple-bindings.md#verify-the-native-compiler-inputs).
+  Check the hosted Apple Silicon job before changing U51 to Done.
+  Preserve all three U17 holds pending distribution review. W04 (#105) prepares independent
   asphere references. Keep W01 and W02 gated on I05.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -715,6 +718,18 @@ scientific output.
    benchmark checks, 34 Python tests and a clean archive replay.
    The path probe is skipped during normal workspace test discovery.
    The replay runs it explicitly with all seven input files.
+
+38. U51 recorded both Apple target graphs from the locked archives.
+   The 1,002 generated children and seven module roots resolve to 146
+   predicted files on each target. An independent Cargo graph check
+   confirmed the features. Linux tests exercised actual compiler
+   dependency records and malformed variants. A deliberate false gate
+   separated from a declaration by a comment or blank line exposed an
+   assumption in the predictor. Both cases now require review. Native
+   compiler verification does not establish linker retention or resolve
+   licensing. The Intel graph has no native run. All ten inventory and
+   dependency-record tests, 18 other workbench audit and local package
+   tests, make check and the locked release tests passed on Linux.
 
 ## Resume from a fresh checkout
 
