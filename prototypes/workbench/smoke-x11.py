@@ -160,9 +160,17 @@ class Window:
     def path(self, shortcut, file):
         self.key(shortcut)
         time.sleep(0.2)
-        self.paste(str(file))
-        self.key('Return')
+        self.submit_path(file)
         time.sleep(0.4)
+
+    def submit_path(self, path):
+        # PathEntry ignores Enter in a frame that changes the path. Wait for
+        # the field to copy back the full paste before sending Enter. A click
+        # after a dropped Enter would silently dismiss the open modal.
+        self.paste(str(path))
+        self.key('ctrl+a')
+        self.expect(str(path))
+        self.key('Return')
 
 
 def walkthrough(w):
