@@ -20,11 +20,15 @@ GPU decision. The Lab rows remain parked.
   original dependency graph and all three distribution holds remain.
 * I12 (#88) on `development/comparison-inputs` checks
   [sampling compatibility](docs/imaging.md#matching-two-projects).
-  Check the live PR before integrating the paired view.
-* U50 (#97) comes first for the workbench. Replaying input events
-  reproduced an unconfirmed filename reaching Open or Save As and a
-  discarded path crossing dialogs through undo. Use settled text only,
-  reset edit history and verify the keyboard, paste and native workflows.
+  [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100)
+  follows U49. Check its base and CI before integrating the paired view.
+* U50 (#97) on `development/path-entry` isolates input and history for
+  [typed paths](docs/path-entry.md). Reuse this field for I14.
+  Check its live PR status and rerun the native workflow on each target.
+* I16 (#99) prepares the independent per-ray reference and differences
+  for I05. Keep this evidence separate from the Rust calculation. Include
+  status, identity, first failed surface, signed field reversal and missing
+  values. Check the full validation workflow on Linux and macOS before I05.
 * For I11 (#87), pin one immutable result and link the plots at a
   common scale. Reuse I12 for wavelength, weight and pupil checks.
   Use the [independent field checks](docs/achromat.md) to compare RMS,
@@ -598,6 +602,20 @@ scientific output.
    lines and each mismatch. On Debian 13, `make check`, the locked
    release suite, four benchmark checks, 16 Python tests and both offline
    board sizes passed. The workspace had 165 Rust tests in each profile.
+
+32. U50 scopes composition, cursor and undo history to the active dialog.
+   The old implementation opened or saved unconfirmed text, normalized
+   newlines to spaces and allowed Ctrl+Z to restore a cancelled path from
+   the other dialog. A real X11 test also found that Tab could lose button
+   focus on IME deactivation. The shared editor separates composition
+   from text, rejects invalid paste and gives cancellation priority.
+   The independent review replayed 24 file operations and 42 egui
+   interaction cases on Linux, including simulated Mac shortcuts.
+   The [XIM test](docs/path-entry.md) cancelled one Pinyin candidate,
+   committed 光学 and saved `Étalon光学.json` with Space after Tab.
+   Local Linux checks included 110 ordinary workbench tests, 42 X11
+   captures and seven app-local probe frames. Two optional probes
+   were skipped. Native Mac input-method checks remain open.
 
 ## Resume from a fresh checkout
 
