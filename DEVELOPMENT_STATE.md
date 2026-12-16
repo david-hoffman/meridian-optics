@@ -9,24 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #77](https://github.com/david-hoffman/meridian-optics/pull/77),
-  `5575284`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #79](https://github.com/david-hoffman/meridian-optics/pull/79),
+  `1175b74`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* I08 (#73) and I09 (#76) on `development/spectral-worker` are the
+* D10 (#74) and D11 (#75) on `development/weighted-moments` are the
   current integration. The next independent desktop changes are U42
   (#69) source attribution and U43 (#71) compact windows. I10 (#78)
   is preparing a separate read-only native view for spectral projects.
   Preserve the editable document and file binding during each study.
-* Prioritize two numerical defects from the independent I08 checks.
-  For D10 (#74) test parallel exits at x = 1 and 0 m, weights 2⁻⁶⁰ and 1,
-  in both orders. The faint contribution can disappear in the weighted
-  centroid and change distortion from 0 to −100% at ideal x = 2⁻⁶⁰ m.
-  For D11 (#75) take equal weights, x = ±2⁻⁵⁷⁰ m at z = 0 and slopes
-  ∓2⁻⁵⁰⁷. Their intersection at 2⁻⁶³ m is lost when the covariance
-  underflows. Require a resolved answer or a numerical diagnostic.
-  Preserve the existing singlet, crown and achromat reference tolerances.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -396,7 +388,7 @@ scientific output.
    reproduced 39.262813488 µm after reopening at 1×. The explicit
    Paraxial pointer and keyboard exercises ran on Linux.
 
-23. I08 (#73) and I09 (#76) on `development/spectral-worker` give
+23. I08 (#73) and I09 (#76) merged in [PR #79](https://github.com/david-hoffman/meridian-optics/pull/79) after eight green Linux and macOS checks. They give
    multi-field projects a separate [comparison worker](docs/worker.md).
    It shares the scheduling code with the spot worker. Only the spot
    path reuses exits. The editable desktop still accepts 1.0 projects.
@@ -411,9 +403,8 @@ scientific output.
    analysis together. The saved examples exported identical files with
    and without checks. Independent tests compared 4,183 bundles, 947
    interrupts and all 12,816 saved-design ray records. A separate review
-   confirmed 216 energy threshold cases. D10 and D11 affect the earlier
-   scalar solver as well as this path. Address them before depending on
-   extreme weights or near-underflow measurements.
+   confirmed 216 energy threshold cases. Review exposed two earlier
+   solver defects, tracked under D10 and D11 below.
    Debian 13 passed 151 workspace tests per profile, four benchmark
    tests, 16 Python tests and both offline board widths. The workbench
    passed 76 ordinary tests, full X11 input and recovery, and six
@@ -421,6 +412,30 @@ scientific output.
    Vulkan tests passed on Mesa software Vulkan. Both Mesa and SwiftShader
    matched terminal states over 2,236,928 rays each with 12 CPU retries
    per implementation. Neither device qualifies as physical GPU evidence.
+
+24. D10 (#74) and D11 (#75) on `development/weighted-moments` correct
+   [weighted imaging](docs/spot.md#computation-and-checks) in both paths.
+   A ray of weight 2⁻⁶⁰ at x = 1 m followed by unit weight at x = 0
+   used to vanish from the centroid, changing the expected distortion
+   at ideal height 2⁻⁶⁰ m from zero to −100%. The updated fit uses
+   the smaller mixing fraction, and compensates signed detector
+   moments at high contrast. Constant coordinates remain exact.
+   When x = ±2⁻⁵⁷⁰ m and slopes are ∓2⁻⁵⁰⁷, a covariance product
+   can round to zero and hide a real focus at 2⁻⁶³ m. The solver now
+   reports unresolved products, including losses in rotation. It may
+   reject valid minima. Near underflow, rejection can depend on order.
+   The independent exact-rational sweep covered 5,797 cases and 500
+   targeted follow-ups. In 36 cancellation cases outside the correction
+   threshold, relative centroid error reached 2.34 × 10⁻⁹. The sparse
+   radius check improved from 11,156 binary64 steps of error to one.
+   See the [criteria and limits](docs/spot.md#independent-numerical-checks).
+   Debian 13 passed 161 workspace tests per profile, four benchmark
+   tests, 16 Python tests and both board widths. Both saved imaging
+   designs exported byte-identical summaries, rays and prescriptions.
+   All eight GPU tests passed on Mesa. Both software Vulkan devices
+   matched statuses across 2,236,928 rays each with 12 retries each.
+   The workbench passed 76 ordinary tests, the native X11 walkthrough
+   including recovery, and six Linux control frames for the Mac harness.
 
 ## Resume from a fresh checkout
 

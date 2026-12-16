@@ -114,14 +114,48 @@ make the estimated gap highly sensitive to ray errors.
 
 The CPU accumulates centered products in input order with compensated
 sums. Weight units cancel after dividing by the largest transmitted
-weight. Adding a ray of weight `w` to weight `W` moves each mean through
-`w/(W+w)` of its residual from the old mean. The increment of each
-centered product sum is the product of the two residuals times
-`Ww/(W+w)`. This follows by expanding around the updated mean. A second
-projection directly from the exit points measures each requested spot,
-avoiding cancellation in the quadratic at a sharp focus. Non-finite
-results, unresolved relative weights and nonzero weighted squared
-increments below the normal floating-point range produce errors.
+weight. When adding a sample `x` of weight `w` to an existing mean `m`
+of weight `W`, take `Δ = x − m`. The two forms of the new mean agree
+in real arithmetic. Use the smaller fraction for the update.
+
+```text
+m′ = m + [w/(W+w)] Δ      when w ≤ W
+m′ = x − [W/(W+w)] Δ      when w > W
+```
+
+If `w` is much larger than `W`, the first fraction can round to 1,
+erasing the previous contribution. Both the detector and the position
+and slope fits use the same update. The increment of each centered
+product sum is the product of the two old residuals times `Ww/(W+w)`.
+A second projection directly from the exit points measures each
+requested spot, avoiding cancellation in the quadratic at sharp focus.
+
+A weak contribution can also disappear in a rounded partial mean before
+opposite bright rays cancel. When the smallest positive transmitted
+weight is at most √ε = 2⁻²⁶ of the total transmitted weight, the detector
+pass also sums signed first moments. This threshold marks a contrast
+that could consume half the 52 fraction bits. These extra moment
+calculations require no additional ray pass.
+
+Divide all positive transmitted weights by a common power of two,
+the larger of the smallest normal binary64 number and the power of two
+at the largest weight's exponent. Each scaled weight is then below 2.
+Accumulate each scaled weight, each weighted coordinate product, and its
+fused multiply-add residual in [nonoverlapping sums](imaging.md#encircled-energy).
+For each axis, let `S` be its signed moment and `F` the scaled flux.
+Correct the rounded quotient `q` using `q + (S − q F)/F`, keeping the
+terms of both sums through subtraction. Each axis with identical
+positive-weight intercept coordinates already has its exact mean and
+skips this correction, even when the other axis has nonzero spread.
+For `N` input rays, an axis with any coordinate larger in magnitude than
+`f64::MAX/(8N)` retains the centered estimate to avoid overflow in the
+raw moment and correction.
+
+The covariance and RMS fits still use centered residuals in input order.
+Severe cancellation can remain sensitive to rounding, particularly above
+the threshold or near underflow. Non-finite results, unresolved relative
+weights and nonzero weighted squared increments below the normal
+floating-point range produce errors.
 
 Run `cargo test --locked -p meridian-core spot` and repeat with `--release`.
 
@@ -140,3 +174,79 @@ Run `cargo test --locked -p meridian-core spot` and repeat with `--release`.
   RMS. With 128 rings and 16 azimuths an aperture at 0.9375 mm passes 80
   rays. One representable step smaller passes 64. The centroid must stay
   within 10⁻¹² m of the axis.
+
+### Covariance at very small scales
+
+An unresolved signed covariance can hide a real forward focus. For
+example, two equal rays at x = ±2⁻⁵⁷⁰ m with slopes ∓2⁻⁵⁰⁷ cross at
+2⁻⁶³ m. The centered product −2⁻¹⁰⁷⁶ rounds to zero in binary64.
+The radial and [directional](imaging.md) fits report `SpotError::Numerical`
+if a weighted product of nonzero residuals falls below the normal range,
+even when another component is much larger. This conservative check
+includes a product that rounds to a nonzero subnormal. The same check
+applies to a nonzero final covariance and to its stationary gap.
+
+A zero residual or exactly cancelling sum remains valid. As with any
+finite-precision fit, near cancellation can lose significant digits
+even when all terms are normal. For the RMS radius and projected slope
+spread, if dividing a positive sum by its weight would give a subnormal
+variance or zero, divide their square roots instead. This keeps precision
+when the variance is tiny but its square root is well resolved.
+
+The directional fits also check normalization and projection. A nonzero
+component of the ideal image direction must stay normal after division
+by the reference radius. When a contribution is needed, a nonzero
+position or slope product that falls below normal range on rotation,
+or a subnormal projected sum, returns a numerical diagnostic. A genuine
+zero covariance weight needs no projection. A zero projected slope
+needs no position term. The test with relative direction (2⁻¹⁰⁰, 1),
+positions (±2⁻¹⁰⁰⁰, 0) m and slopes (∓1, ∓2⁻¹⁰⁰) illustrates the risk.
+The tangential focus 2⁻¹⁰⁰¹ m is representable even though its projected
+position numerator 2⁻¹¹⁰⁰ m vanishes in binary64.
+
+### Independent numerical checks
+
+Run the tests in both profiles from the repository root.
+
+```sh
+cargo test --locked -p meridian-core spot::
+cargo test --locked -p meridian-core imaging::
+cargo test --locked --release -p meridian-core
+```
+
+The [imaging checks](imaging.md#reproduce-the-checks) include exact
+weighted centroids when opposite bright rays cancel. The extreme-scale
+fixtures use algebraic solutions. With one nonzero intercept x and
+N equal weights, the RMS radius is |x|√(N−1)/N. A 24-case sweep at
+N = 4,096 and 65,536 used static and converging rays, with x between
+1.001 and 1.99 times 2⁻⁵¹¹ m. The worst observed error dropped from
+11,156 binary64 steps to one, within the two-step test tolerance.
+
+An independent development sweep represented each input as an exact
+rational. With position P and slope Q along an axis, it used the
+difference of exact moments ⟨PQ⟩ − ⟨P⟩⟨Q⟩ and ⟨Q²⟩ − ⟨Q⟩². The
+negative ratio gives the best gap. For the radial gap, add the two
+axis contributions before division. At a specified detector, round
+each intercept once before computing the exact centroid. Evaluate
+energy thresholds about the returned center. The reference used 100
+decimal digits for square roots.
+
+The main comparisons allowed 3 × 10⁻¹³ relative error or eight binary64
+steps and 10⁻¹¹ percentage points of absolute distortion error. The
+following observations describe the fixtures, without a universal bound.
+
+* Among 4,498 weighted cases, 4,426 met the tight tolerance and 36
+  required numerical diagnostics. Another 36 had substantial cancellation
+  outside the correction range. In those cases the largest relative
+  center error was 2.34 × 10⁻⁹ and the largest distortion error was
+  2.34 × 10⁻⁷ percentage points. The tests also exercised 384 fixed-axis
+  cases after a moving orthogonal coordinate exposed a one-step center
+  shift on a constant axis.
+* Among 986 covariance cases, 177 matched the resolved reference and 809
+  returned numerical diagnostics. The earlier implementation silently
+  lost 280 positive radial minima. In a further 116 rotation cases, the
+  directional fits rejected 80 unresolved inputs and matched all 36
+  resolved controls.
+* A diagnostic can depend on ray order when a single incremental term
+  is near underflow. Some mathematically valid minima are deliberately
+  unavailable, even when their final gap would be representable.

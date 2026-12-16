@@ -15,8 +15,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D08 | M1 | Done | D03 | Rotational symmetry on a pupil rim | Disk tests preserve the exact sampled radius across all azimuths. A 0.9375 mm rim and its adjacent interior float distinguish full annuli. #9. |
 | D05 | M1 | Done | D03,D08 | General spot and refocus | Weighted 2D centroid, flux, RMS, valid best gap, convergence, complete loss and a minimum inside glass checked. See docs/validation.md. #3. |
 | D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
-| D10 | M1 | Active | D05 | Centroid with dominant weights | Check both ray orders with weights 1 and 2⁻⁶⁰ against exact moments. Correct centroid, energy and distortion. #74. |
-| D11 | M1 | Active | D05 | Underflow in best focus | Resolve a 2⁻⁶³ m crossover or return a numerical diagnostic when position × slope underflows. #75. |
+| D10 | M1 | Done | D05 | Centroid with dominant weights | Retain faint rays in detector moments at high contrast. Signed cancellation and constant-axis checks in docs/spot.md. #74. |
+| D11 | M1 | Done | D05 | Underflow in best focus | Unresolved products report Numerical. Sparse tiny RMS agrees within one binary64 step on 24 cases. See docs/spot.md. #75. |
 | D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |

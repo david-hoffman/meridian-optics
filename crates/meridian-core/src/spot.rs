@@ -215,12 +215,41 @@ pub(crate) struct Sum {
 
 impl Sum {
     pub(crate) fn add_square(&mut self, weight: f64, delta: f64) -> Result<(), SpotError> {
-        let term = weight * delta * delta;
-        if weight > 0.0 && delta != 0.0 && !term.is_normal() {
+        self.add_product(weight, delta, delta)
+    }
+
+    // A lost signed increment can turn a real focus into a zero gap.
+    // A zero weight or a genuine zero residual is still valid.
+    pub(crate) fn add_product(&mut self, weight: f64, x: f64, y: f64) -> Result<(), SpotError> {
+        let term = weight * x * y;
+        if !term.is_normal() && weight != 0.0 && x != 0.0 && y != 0.0 {
             return Err(SpotError::Numerical);
         }
         self.add(term);
         Ok(())
+    }
+
+    pub(crate) fn stationary_gap(&self, qq: &Self) -> Result<f64, SpotError> {
+        let gap = -self.value / qq.value;
+        // Normal increments can leave a subnormal sum after cancellation.
+        if self.value != 0.0 && (!self.value.is_normal() || !gap.is_normal()) {
+            return Err(SpotError::Numerical);
+        }
+        Ok(gap)
+    }
+
+    pub(crate) fn rms(&self, flux: f64) -> Result<f64, SpotError> {
+        let variance = self.value / flux;
+        let radius = if variance < f64::MIN_POSITIVE && self.value > 0.0 {
+            // Keep the precision of a normal sum when division loses bits.
+            self.value.sqrt() / flux.sqrt()
+        } else {
+            variance.sqrt()
+        };
+        if !radius.is_finite() {
+            return Err(SpotError::Numerical);
+        }
+        Ok(radius)
     }
 
     pub(crate) fn add(&mut self, term: f64) {
@@ -231,12 +260,147 @@ impl Sum {
     }
 }
 
-// For a new point with weight w and an existing cloud of weight W,
-// update means by a = w/(W+w) and centered sums by b = Ww/(W+w).
-pub(crate) fn factors(flux: &mut Sum, w: f64) -> (f64, f64) {
+// Keep the signed sum as nonoverlapping terms, smallest first. Each
+// ordered FastTwoSum retains the low part lost by the floating addition.
+#[derive(Default)]
+pub(crate) struct Expansion(Vec<f64>);
+
+impl Expansion {
+    pub(crate) fn add(&mut self, mut x: f64) {
+        let mut next = 0;
+        for i in 0..self.0.len() {
+            let mut y = self.0[i];
+            if x.abs() < y.abs() {
+                std::mem::swap(&mut x, &mut y);
+            }
+            let high = x + y;
+            let low = y - (high - x);
+            if low != 0.0 {
+                self.0[next] = low;
+                next += 1;
+            }
+            x = high;
+        }
+        self.0.truncate(next);
+        if x != 0.0 {
+            self.0.push(x);
+        }
+    }
+
+    fn add_product(&mut self, x: f64, y: f64) {
+        let product = x * y;
+        self.add(product);
+        let residual = x.mul_add(y, -product);
+        if residual != 0.0 {
+            self.add(residual);
+        }
+    }
+
+    fn value(&self) -> f64 {
+        self.0.iter().sum()
+    }
+
+    pub(crate) fn times_four(&self) -> Self {
+        Self(self.0.iter().map(|x| x * 4.).collect())
+    }
+
+    pub(crate) fn nonnegative(&self) -> bool {
+        self.0.last().is_none_or(|&x| x > 0.0)
+    }
+}
+
+// A light contribution can disappear in a rounded partial mean and
+// become decisive when two brighter rays cancel. At high weight contrast
+// retain signed detector moments alongside the centered variance fit.
+struct Moments {
+    unit: f64,
+    limit: f64,
+    weight: Expansion,
+    first: Option<[f64; 2]>,
+    varies: [bool; 2],
+    sums: [Option<Expansion>; 2],
+}
+
+impl Moments {
+    fn new(largest: f64, count: usize) -> Self {
+        Self {
+            // An exact binary shift avoids rounding the relative weights.
+            unit: f64::from_bits(largest.to_bits() & 0x7ff0_0000_0000_0000).max(f64::MIN_POSITIVE),
+            // Each scaled weight is < 2. Leave room for a signed sum
+            // and its quotient correction. Keep the centered estimate
+            // on an axis where the raw numerator could overflow.
+            limit: f64::MAX / (8. * count as f64),
+            weight: Expansion::default(),
+            first: None,
+            varies: [false; 2],
+            sums: std::array::from_fn(|_| Some(Expansion::default())),
+        }
+    }
+
+    fn add(&mut self, xy: [f64; 2], w: f64) {
+        let w = w / self.unit;
+        self.weight.add(w);
+        let first = self.first.get_or_insert(xy);
+        for (k, (sum, x)) in self.sums.iter_mut().zip(xy).enumerate() {
+            self.varies[k] |= x != first[k];
+            if x.abs() > self.limit {
+                *sum = None;
+            } else if let Some(s) = sum {
+                s.add_product(w, x);
+            }
+        }
+    }
+
+    fn refine(self, center: &mut [f64; 2]) {
+        let total = self.weight.value();
+        for (k, sum) in self.sums.into_iter().enumerate() {
+            // Constant axes already have their exact means, even where
+            // a product residual would underflow on one axis alone.
+            if !self.varies[k] {
+                continue;
+            }
+            if let Some(mut s) = sum {
+                // Correct the rounded quotient, including the low parts
+                // of the denominator.
+                let q = s.value() / total;
+                for &w in &self.weight.0 {
+                    s.add_product(-q, w);
+                }
+                center[k] = q + s.value() / total;
+            }
+        }
+    }
+}
+
+// Update from the heavier endpoint. If w greatly exceeds W, w/(W+w)
+// can round to 1 and erase the entire old mean. The equivalent step
+// from the new sample uses the smaller fraction W/(W+w) directly.
+pub(crate) struct MeanStep {
+    from_sample: bool,
+    fraction: f64,
+}
+
+impl MeanStep {
+    pub(crate) fn update(&self, mean: f64, sample: f64, delta: f64) -> f64 {
+        let anchor = if self.from_sample { sample } else { mean };
+        self.fraction.mul_add(delta, anchor)
+    }
+}
+
+// Keep the centered product factor Ww/(W+w) and input order unchanged.
+pub(crate) fn factors(flux: &mut Sum, w: f64) -> (MeanStep, f64) {
     let old = flux.value;
     flux.add(w);
-    (w / flux.value, w * (old / flux.value))
+    let prior = old / flux.value;
+    let from_sample = w > old;
+    let fraction = if from_sample { -prior } else { w / flux.value };
+    (
+        MeanStep {
+            from_sample,
+            fraction,
+        },
+        w * prior,
+    )
 }
 
 /// Fit a detector position in the homogeneous image medium. Supply weights
@@ -285,6 +449,7 @@ pub fn analyze_checked<E: From<SpotError>>(
     let (mut mean_p, mut mean_q) = ([0.0; 2], [0.0; 2]);
     let (mut pq, mut qq) = (Sum::default(), Sum::default());
     let mut flux = Sum::default();
+    let mut min_weight = f64::INFINITY;
     for (i, (r, &w)) in samples.clone().enumerate() {
         if i.is_multiple_of(CHECK_INTERVAL) {
             check()?;
@@ -302,18 +467,19 @@ pub fn analyze_checked<E: From<SpotError>>(
         // of how far the initial detector lies from focus.
         let p = ray.at(0.0);
         valid.add(w);
+        min_weight = min_weight.min(w);
         let relative = w / max_weight;
         if !relative.is_normal() {
             return Err(SpotError::Numerical.into());
         }
-        let (a, b) = factors(&mut flux, relative);
+        let (step, b) = factors(&mut flux, relative);
         for k in 0..2 {
             let dp = p[k] - mean_p[k];
             let dq = ray.slope[k] - mean_q[k];
-            pq.add(b * dq * dp);
+            pq.add_product(b, dq, dp)?;
             qq.add_square(b, dq)?;
-            mean_p[k] = a.mul_add(dp, mean_p[k]);
-            mean_q[k] = a.mul_add(dq, mean_q[k]);
+            mean_p[k] = step.update(mean_p[k], p[k], dp);
+            mean_q[k] = step.update(mean_q[k], ray.slope[k], dq);
         }
     }
     if gap_m <= min_gap {
@@ -340,6 +506,9 @@ pub fn analyze_checked<E: From<SpotError>>(
     // Subtracting raw second moments can destroy a nearly perfect focus.
     let mut measure = |gap: f64| -> Result<Spot, E> {
         let mut centroid_m = [0.0; 2];
+        // Weight disparity alone could consume half the fraction bits.
+        let mut moments = (min_weight / valid.value <= f64::EPSILON.sqrt())
+            .then(|| Moments::new(max_weight, results.len()));
         let (mut flux, mut variance) = (Sum::default(), Sum::default());
         for (i, (r, &w)) in samples.clone().enumerate() {
             if i.is_multiple_of(CHECK_INTERVAL) {
@@ -349,18 +518,21 @@ pub fn analyze_checked<E: From<SpotError>>(
                 continue;
             }
             if let Some(xy) = intercept(r.outcome, rear_z_m, gap)? {
-                let (a, b) = factors(&mut flux, w / max_weight);
+                if let Some(sums) = &mut moments {
+                    sums.add(xy, w);
+                }
+                let (step, b) = factors(&mut flux, w / max_weight);
                 for k in 0..2 {
                     let delta = xy[k] - centroid_m[k];
                     variance.add_square(b, delta)?;
-                    centroid_m[k] = a.mul_add(delta, centroid_m[k]);
+                    centroid_m[k] = step.update(centroid_m[k], xy[k], delta);
                 }
             }
         }
-        let rms_radius_m = (variance.value / flux.value).sqrt();
-        if !rms_radius_m.is_finite() {
-            return Err(SpotError::Numerical.into());
+        if let Some(sums) = moments {
+            sums.refine(&mut centroid_m);
         }
+        let rms_radius_m = variance.rms(flux.value)?;
         Ok(Spot {
             gap_m: gap,
             centroid_m,
@@ -369,10 +541,7 @@ pub fn analyze_checked<E: From<SpotError>>(
     };
     analysis.current = Some(measure(gap_m)?);
     if qq.value > 0.0 {
-        let best = -pq.value / qq.value;
-        if !best.is_finite() {
-            return Err(SpotError::Numerical.into());
-        }
+        let best = pq.stationary_gap(&qq)?;
         if best > min_gap {
             analysis.best = Some(measure(best)?);
         }
@@ -643,6 +812,33 @@ mod tests {
     }
 
     #[test]
+    fn preserve_light_ray_when_the_dominant_ray_arrives_last() {
+        // With t < 2^-53, t/(1+t) rounds to t. Include scales where
+        // the smaller supplied weight is subnormal and the largest finite.
+        for (t, scale) in [
+            (2f64.powi(-60), 2f64.powi(-1014)),
+            (2f64.powi(-60), 1.),
+            (2f64.powi(-60), 2f64.powi(1023)),
+            (f64::MIN_POSITIVE, 1.),
+        ] {
+            for offset in [0., -t, -2. * t] {
+                let mut rays = [
+                    result(0, [1., -1., 0.], [0., 0., 1.]),
+                    result(1, [offset, -offset, 0.], [0., 0., 1.]),
+                ];
+                let mut weights = [t * scale, scale];
+                for _ in 0..2 {
+                    let fit = analyze(&rays, &weights, 0., 1.).unwrap();
+                    let center = t + offset;
+                    assert_eq!(fit.current.unwrap().centroid_m, [center, -center]);
+                    rays.reverse();
+                    weights.reverse();
+                }
+            }
+        }
+    }
+
+    #[test]
     fn weight_units_do_not_change_focus() {
         let rays = [
             result(0, [0.001, 0.0, 0.0], [-0.1, 0.0, 1.0]),
@@ -699,6 +895,48 @@ mod tests {
             last = errors;
         }
         assert!(last[0] < 2e-9 && last[1] < 2e-9 && last[2] < 2e-8);
+    }
+
+    #[test]
+    fn covariance_checks_sign_boundary_and_exact_zeros() {
+        let fit = |x, y, dx, dy| {
+            let rays = [
+                result(0, [x, y, 0.], [dx, dy, 1.]),
+                result(1, [-x, -y, 0.], [-dx, -dy, 1.]),
+            ];
+            analyze(&rays, &[1., 1.], 0., 1.)
+        };
+        let d = 2.0_f64.powi(-507);
+        // The single centered product is -2*x*d. At |product| = 2^-1022
+        // the crossover is still resolved exactly in binary64.
+        let x = 2.0_f64.powi(-516);
+        let best = fit(x, 0., -d, 0.).unwrap().best.unwrap();
+        assert_eq!((best.gap_m, best.rms_radius_m), (x / d, 0.));
+        assert_eq!(fit(x, 0., d, 0.).unwrap().best, None);
+        // Subnormal, rounded to 1 ULP from 0.75 ULP, and lost to zero.
+        for x in [x / 2., 3. * 2.0_f64.powi(-570), 2.0_f64.powi(-570)] {
+            for slope in [d, -d] {
+                assert_eq!(fit(x, 0., slope, 0.), Err(SpotError::Numerical));
+            }
+        }
+        // Each component product is normal. Opposing terms cancel
+        // exactly, or leave a subnormal covariance one input step away.
+        let m = f64::MIN_POSITIVE;
+        assert_eq!(fit(m, -m, -1., -1.).unwrap().best, None);
+        assert_eq!(fit(m, -m.next_down(), -1., -1.), Err(SpotError::Numerical));
+        // Normal covariance divided by a large slope variance.
+        assert_eq!(fit(m / 2., 0., -2., 0.), Err(SpotError::Numerical));
+    }
+
+    #[test]
+    fn rms_preserves_normal_sum_before_subnormal_division() {
+        let mut rays = vec![result(0, [0.; 3], [0., 0., 1.]); 4096];
+        let x = 1.3 * 2.0_f64.powi(-510);
+        rays[4095] = result(4095, [x, 0., 0.], [0., 0., 1.]);
+        let a = analyze(&rays, &[1.; 4096], 0., 1.).unwrap();
+        let expected = x * 4095.0_f64.sqrt() / 4096.;
+        assert!((a.current.unwrap().rms_radius_m / expected - 1.).abs() <= 2. * f64::EPSILON);
+        assert_eq!(a.best, None);
     }
 
     #[test]
