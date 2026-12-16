@@ -741,7 +741,11 @@ impl Bench {
         if self.table.selected_surface != prev {
             self.plots.selected_ray = None;
         }
-        self.plots.selected_surface = self.table.selected_surface;
+        // A draft owns its cell. Allow inspection of a ray from the last
+        // completed run without forcing its failure onto the draft's row.
+        if !self.table.editing() || self.plots.selected_ray.is_none() {
+            self.plots.selected_surface = self.table.selected_surface;
+        }
         let detector = if ui.available_height() < 158. {
             tight
         } else {

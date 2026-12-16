@@ -185,6 +185,28 @@ def walkthrough(w):
     w.expect('4')
     w.capture('clipped')
     verify_labels('1312 / 2048 rays', 'RMS 19.968 µm')
+
+    def failed_at_front(name, ray):
+        # Start from the rear radius. A blue stripe must appear on the front row.
+        w.capture(name)
+        stripe = f'{w.shots / name}.png[2x24+27+216]'
+        blue = command('identify', '-format', '%[fx:mean.b-mean.g]', stripe)
+        check(float(blue) > 0.2, f'{name} did not highlight the front surface')
+        verify_labels(f'Ray {ray}', 'S1   clipped')
+
+    w.click(180, 270)
+    w.expect('-50')
+    w.click(640, 222)  # Red incoming ray
+    failed_at_front('failed-ray', 1412)
+    w.click(180, 270)
+    w.expect('-50')
+    w.click(1074, 588)  # 736 rejected
+    w.key('End', 'Return')
+    failed_at_front('rejected-end', 2047)
+    w.click(855, 340)  # Ray path
+    verify_labels('Ray 2047   ·   failed at S1   ·   Projected layout coordinates')
+    w.click(920, 126)  # Close Details
+
     # A clipped beam should change the actual focus calculation.
     w.key('ctrl+shift+f')
     w.gap(BEST_CLIPPED)

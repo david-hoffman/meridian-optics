@@ -47,6 +47,7 @@ pub struct Plots {
     live: Layer,
     details: bool,
     tab: usize,
+    rejected: RejectedList,
 }
 
 #[derive(Clone, Copy)]
@@ -280,6 +281,13 @@ impl Plots {
             ui.label("Waiting for a matching optical result");
             return self.drag.take().map(|_| FocusEdit::Cancel);
         }
+        // A new result can reject the same launch at another surface. Drop
+        // the stale ray instead of moving the selected prescription cell.
+        if let Some(failed) = self.selected_ray.and_then(|id| views.failed_by_id(id))
+            && self.selected_surface != Some(failed.surface)
+        {
+            self.selected_ray = None;
+        }
         let previous = (self.selected_ray, self.selected_surface);
         let theme = Theme::new(ui.visuals().dark_mode);
         let height = ui.available_height();
@@ -425,7 +433,9 @@ impl Plots {
                 self.selected_ray = None;
             } else {
                 self.selected_ray = ray;
-                if ray.is_none() {
+                if let Some(failed) = ray.and_then(|id| v.failed_by_id(id)) {
+                    self.selected_surface = Some(failed.surface);
+                } else if ray.is_none() {
                     self.selected_surface = None;
                 }
             }
@@ -815,6 +825,7 @@ impl Plots {
                 .clicked()
             {
                 self.tab = 1;
+                self.rejected.enter = true;
                 self.details = true;
             }
         } else {
@@ -1006,6 +1017,7 @@ impl Plots {
 
     fn show_details(&mut self, ui: &mut Ui, d: &Design, run: &Frame, v: &Views) {
         egui::Window::new("Trace details")
+            .enabled(ui.is_enabled())
             .open(&mut self.details)
             .default_width(422.)
             .vscroll(true)
@@ -1083,7 +1095,9 @@ impl Plots {
                         .iter()
                         .enumerate()
                     {
-                        ui.selectable_value(&mut self.tab, i, *title);
+                        if ui.selectable_value(&mut self.tab, i, *title).clicked() && i == 1 {
+                            self.rejected.enter = true;
+                        }
                     }
                 });
                 if self.tab == 3 {
@@ -1123,9 +1137,15 @@ impl Plots {
                         });
                     return;
                 }
+                if self.tab == 1 {
+                    if let Some(ray) = self.rejected.show(ui, v.revision, &v.failed, self.selected_ray) {
+                        self.selected_ray = Some(ray.id);
+                        self.selected_surface = Some(ray.surface);
+                    }
+                    return;
+                }
                 let n = match self.tab {
                     0 => v.spots.len(),
-                    1 => v.failed.len(),
                     _ => v.surfaces.len(),
                 };
                 if n == 0 {
@@ -1134,7 +1154,6 @@ impl Plots {
                 }
                 ui.monospace(match self.tab {
                     0 => "Ray ID           x             y",
-                    1 => "Ray ID    Surface    Status",
                     _ => "Surface    Vertex z     Clear radius",
                 });
                 egui::ScrollArea::vertical()
@@ -1152,14 +1171,6 @@ impl Plots {
                                             "{:<8} {:>12.5} {:>12.5}",
                                             a.id, a.xy_um[0], a.xy_um[1]
                                         ),
-                                    )
-                                }
-                                1 => {
-                                    let a = v.failed[i];
-                                    (
-                                        Some(a.id),
-                                        Some(a.surface),
-                                        format!("{:<8} S{:<8} {}", a.id, a.surface + 1, a.status),
                                     )
                                 }
                                 _ => {
@@ -1193,6 +1204,224 @@ impl Plots {
                         }
                     });
             });
+    }
+}
+
+#[derive(Default)]
+struct RejectedList {
+    enter: bool,
+    focus: Option<(usize, egui::Id)>,
+    offset: f32,
+}
+
+impl RejectedList {
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        revision: u64,
+        rows: &[optics::Rejected],
+        selected: Option<u64>,
+    ) -> Option<optics::Rejected> {
+        if rows.is_empty() {
+            if let Some((_, id)) = self.focus {
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
+            *self = Self::default();
+            ui.label("No samples in this table");
+            return None;
+        }
+        ui.monospace("Ray ID    Surface    Status");
+        ui.small("↑ ↓   Home / End   Page Up / Down   ·   Enter or Space selects");
+        // An even pitch stays representable through the millionth row.
+        const PITCH: f32 = 28.;
+        let height = ui.available_height().clamp(64., 280.);
+        let row_height = PITCH - ui.spacing().item_spacing.y;
+        let base = ui.make_persistent_id(("rejections", revision));
+        let id = |i: usize| {
+            let ray = rows[i];
+            base.with((i, ray.id, ray.surface, ray.status))
+        };
+        let mut target = std::mem::take(&mut self.enter).then_some(0);
+        let mut activation = None;
+        if let Some((i, old)) = self.focus
+            && ui.is_enabled()
+            && ui.input(|s| s.focused)
+            && ui.memory(|m| m.has_focus(old) && m.allows_interaction(ui.layer_id()))
+        {
+            if i >= rows.len() || id(i) != old {
+                // The same screen slot may now contain an unrelated ray.
+                ui.memory_mut(|m| m.surrender_focus(old));
+                target = Some(0);
+            } else {
+                let page = (height / PITCH).floor() as usize - 1;
+                let last = rows.len() - 1;
+                (target, activation) = Self::navigate(ui, rows, i, page);
+                // A wheel or scrollbar can move the old widget outside the
+                // virtual range. Move focus to the nearest complete row.
+                if target.is_none() {
+                    let first = (self.offset / PITCH).ceil() as usize;
+                    let end =
+                        (((self.offset + height - row_height) / PITCH).floor() as usize).min(last);
+                    let visible = i.clamp(first.min(end), end);
+                    if visible != i {
+                        target = Some(visible);
+                    }
+                }
+            }
+        }
+        if let Some(i) = target {
+            ui.memory_mut(|m| {
+                m.move_focus(egui::FocusDirection::None);
+                if let Some((old, key)) = self.focus
+                    && old != i
+                {
+                    m.surrender_focus(key);
+                }
+            });
+            let y = i as f32 * PITCH;
+            self.offset = self.offset.clamp((y + PITCH - height).max(0.), y);
+        }
+        // Own the offset even on return from an empty result. ScrollArea
+        // otherwise remembers the previous table's last position.
+        let maximum = (rows.len() as f32 * PITCH - height).max(0.);
+        let area = egui::ScrollArea::vertical()
+            .id_salt("rejected")
+            .max_height(height)
+            .animated(false)
+            .vertical_scroll_offset(self.offset.min(maximum));
+        let mut reveal = None;
+        let out = area.show_rows(ui, row_height, rows.len(), |ui, range| {
+            for i in range {
+                let ray = rows[i];
+                let key = id(i);
+                let (_, rect) = ui.allocate_space(vec2(ui.available_width(), row_height));
+                let response = ui.interact(rect, key, Sense::click());
+                if response.clicked() {
+                    activation = Some(ray);
+                }
+                if response.clicked() || target == Some(i) {
+                    response.request_focus();
+                }
+                if response.has_focus() {
+                    self.focus = Some((i, key));
+                    if target.is_some() || response.gained_focus() || response.clicked() {
+                        response.scroll_to_me(None);
+                        reveal = Some(rect);
+                    }
+                }
+                Self::paint_row(
+                    ui,
+                    response,
+                    ray,
+                    i + 1,
+                    rows.len(),
+                    Some(ray.id) == selected,
+                );
+            }
+        });
+        self.offset = out.state.offset.y;
+        if let Some(rect) = reveal {
+            // The floating details window can itself be shorter than the table.
+            ui.scroll_to_rect(rect, None);
+        }
+        activation
+    }
+
+    fn navigate(
+        ui: &Ui,
+        rows: &[optics::Rejected],
+        current: usize,
+        page: usize,
+    ) -> (Option<usize>, Option<optics::Rejected>) {
+        let mut target = None;
+        let mut activation = None;
+        let last = rows.len() - 1;
+        // Preserve event order, including End and Enter in one frame.
+        ui.input_mut(|s| {
+            s.events.retain(|event| {
+                use egui::Key;
+                let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = event
+                else {
+                    return true;
+                };
+                if !modifiers.is_none() {
+                    return true;
+                }
+                let at = target.unwrap_or(current);
+                target = Some(match key {
+                    Key::ArrowUp => at.saturating_sub(1),
+                    Key::ArrowDown => (at + 1).min(last),
+                    Key::Home => 0,
+                    Key::End => last,
+                    Key::PageUp => at.saturating_sub(page),
+                    Key::PageDown => (at + page).min(last),
+                    Key::Enter | Key::Space => {
+                        activation = Some(rows[at]);
+                        at
+                    }
+                    _ => return true,
+                });
+                false
+            })
+        });
+
+        (target, activation)
+    }
+
+    fn paint_row(
+        ui: &Ui,
+        response: egui::Response,
+        ray: optics::Rejected,
+        position: usize,
+        total: usize,
+        active: bool,
+    ) {
+        let rect = response.rect;
+        let caption = format!(
+            "Ray {} · S{} · {} · {} of {}",
+            ray.id,
+            ray.surface + 1,
+            ray.status,
+            position,
+            total
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &caption)
+        });
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_selected(active);
+            node.set_description(
+                "Move with arrows, Home, End or Page Up and Down. Press Enter or Space to select.",
+            );
+        });
+        let paint = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+        if response.hovered() || active {
+            paint.rect_filled(
+                rect,
+                3.,
+                ui.style()
+                    .interact_selectable(&response, active)
+                    .weak_bg_fill,
+            );
+        }
+        if response.has_focus() {
+            let blue = Theme::new(ui.visuals().dark_mode).blue;
+            paint.rect_stroke(rect, 3., (1.5, blue), egui::StrokeKind::Inside);
+        }
+        let value = format!("{:<8} S{:<8} {}", ray.id, ray.surface + 1, ray.status);
+        paint.text(
+            rect.left_center() + vec2(6., 0.),
+            Align2::LEFT_CENTER,
+            value,
+            FontId::monospace(13.),
+            ui.visuals().text_color(),
+        );
+        response.on_hover_text(caption);
     }
 }
 
@@ -1382,6 +1611,186 @@ mod tests {
     use egui::{Event, Modifiers, PointerButton, RawInput};
     use meridian_project::worker::SpotWorker;
     use std::{sync::mpsc, time::Duration};
+
+    fn rejection_keys(keys: &[egui::Key]) -> Vec<Event> {
+        keys.iter()
+            .map(|&key| Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn rejected_navigation_keeps_the_real_ray_in_view_and_activates_only_on_request() {
+        use egui::Key::{ArrowDown, ArrowUp, End, Enter, Home, PageDown, PageUp, Space};
+        let rows = (0..65_536)
+            .map(|i| optics::Rejected {
+                // Trace callers can supply non-contiguous, unordered IDs.
+                id: 1_000_000 - i * 3,
+                surface: 1,
+                status: "clipped",
+            })
+            .collect::<Vec<_>>();
+        for size in [vec2(422., 350.), vec2(258., 163.)] {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut list = RejectedList {
+                enter: true,
+                ..Default::default()
+            };
+            let mut paint = |keys: &[egui::Key]| {
+                let mut activated = None;
+                let events = rejection_keys(keys);
+                let output = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            activated = list.show(ui, 2, &rows, None).or(activated);
+                        });
+                    },
+                );
+                let tree = output.platform_output.accesskit_update.unwrap();
+                assert!(tree.nodes.len() < 64, "offscreen rows must stay virtual");
+                let (_, node) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+                let index = list.focus.unwrap().0;
+                let ray = rows[index];
+                let expected = format!(
+                    "Ray {} · S2 · clipped · {} of {}",
+                    ray.id,
+                    index + 1,
+                    rows.len()
+                );
+                assert_eq!(node.label(), Some(expected.as_str()));
+                let bounds = node.bounds().unwrap();
+                assert!(bounds.y0 >= 0. && bounds.y1 <= size.y as f64);
+                assert!(
+                    output.shapes.iter().any(|s| {
+                        let Shape::Text(t) = &s.shape else {
+                            return false;
+                        };
+                        t.galley.text().starts_with(&ray.id.to_string())
+                            && s.clip_rect
+                                .contains_rect(Rect::from_min_size(t.pos, t.galley.size()))
+                    }),
+                    "focused ray {} must be visible",
+                    ray.id
+                );
+                (index, activated)
+            };
+            assert_eq!(paint(&[]), (0, None));
+            for i in 1..25 {
+                assert_eq!(paint(&[ArrowDown]), (i, None));
+            }
+            let (page, _) = paint(&[PageDown]);
+            assert!(page > 25);
+            assert_eq!(paint(&[PageUp]), (24, None));
+            let last = rows.len() - 1;
+            assert_eq!(paint(&[End]), (last, None));
+            assert_eq!(paint(&[]), (last, None));
+            assert_eq!(paint(&[Enter]), (last, Some(rows[last])));
+            assert_eq!(paint(&[ArrowUp, Space]), (last - 1, Some(rows[last - 1])));
+            assert_eq!(paint(&[Home]), (0, None));
+            assert_eq!(paint(&[End, Enter]), (last, Some(rows[last])));
+        }
+    }
+
+    #[test]
+    fn rejected_replacement_does_not_retarget_enter_or_claim_other_controls_keys() {
+        let ctx = egui::Context::default();
+        let mut list = RejectedList {
+            enter: true,
+            ..Default::default()
+        };
+        let row = optics::Rejected {
+            id: 31,
+            surface: 0,
+            status: "clipped",
+        };
+        let lens = egui::Id::new("lens");
+        let paint = |list: &mut RejectedList, rows: &[optics::Rejected], key| {
+            let mut pending = false;
+            let _ = ctx.run(
+                RawInput {
+                    events: rejection_keys(&[key]),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        assert!(list.show(ui, 7, rows, None).is_none());
+                        pending = ui.input(|s| s.key_pressed(key));
+                        ui.interact(ui.available_rect_before_wrap(), lens, Sense::click());
+                    });
+                },
+            );
+            pending
+        };
+        paint(&mut list, &[row], egui::Key::Enter);
+        let old = list.focus.unwrap();
+        let replacement = optics::Rejected { id: 39, ..row };
+        paint(&mut list, &[replacement], egui::Key::Enter);
+        assert_ne!(old, list.focus.unwrap());
+        let many = vec![replacement; 80];
+        paint(&mut list, &many, egui::Key::End);
+        assert!(list.offset > 0.);
+        ctx.memory_mut(|m| m.request_focus(lens));
+        assert!(paint(&mut list, &many, egui::Key::End));
+        assert!(ctx.memory(|m| m.has_focus(lens)));
+        assert!(paint(&mut list, &[], egui::Key::End));
+        assert!(list.focus.is_none());
+        assert!(paint(&mut list, &many, egui::Key::End));
+        assert!(ctx.memory(|m| m.has_focus(lens)));
+        assert_eq!(list.offset, 0.);
+    }
+
+    #[test]
+    fn opening_a_path_dialog_blocks_rejected_ray_keys_in_the_same_frame() {
+        use egui::Key;
+        let ctx = egui::Context::default();
+        let mut bench = crate::Bench::new(&ctx).unwrap();
+        let mut p = bench.editor.design().prescription().clone();
+        p.surfaces[0].semi_diameter = 4.;
+        bench.load(Design::compile(p, 2).unwrap());
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while !bench.current() {
+            bench.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        let paint = |b: &mut crate::Bench, events| {
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(770., 600.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| b.paint(ctx),
+            );
+        };
+        bench.show_plots = true;
+        bench.plots.details = true;
+        bench.plots.tab = 1;
+        bench.plots.rejected.enter = true;
+        for _ in 0..3 {
+            paint(&mut bench, vec![]);
+        }
+        let (_, id) = bench.plots.rejected.focus.unwrap();
+        assert!(ctx.memory(|m| m.has_focus(id)));
+        let mut events = rejection_keys(&[Key::O, Key::End, Key::Enter]);
+        if let Event::Key { modifiers, .. } = &mut events[0] {
+            *modifiers = Modifiers::COMMAND | Modifiers::ALT;
+        }
+        paint(&mut bench, events);
+        assert!(bench.dialogs.pending());
+        assert!(bench.plots.selected_ray.is_none());
+    }
 
     #[test]
     fn dense_border_counts_and_marks_match_a_launch_order_scan() {
@@ -1673,6 +2082,133 @@ mod tests {
             )
         );
     }
+
+    #[test]
+    fn layout_and_rejected_rows_link_the_selected_ray_to_its_failed_surface() {
+        use meridian_project::schema::{Medium::Constant, Shape::Plane};
+        let ctx = egui::Context::default();
+        let mut b = crate::Bench::new(&ctx).unwrap();
+        let mut p = b.editor.design().prescription().clone();
+        // Parallel bundles give distinct paths clipping at S2 and S3.
+        p.object.launch_z = -20.;
+        for s in &mut p.surfaces {
+            s.shape = Plane {};
+            s.medium = Constant { index: 1. };
+            s.gap = 20.;
+        }
+        p.surfaces[1].semi_diameter = 4.5;
+        let mut last = p.surfaces[1].clone();
+        last.id = "last".into();
+        last.semi_diameter = 4.;
+        p.surfaces.push(last);
+        b.load(Design::compile(p, 2).unwrap());
+        let ready = |b: &mut crate::Bench| {
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while !b.current() {
+                b.collect();
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+        };
+        ready(&mut b);
+        let paint = |b: &mut crate::Bench, events| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+                events,
+                ..Default::default()
+            };
+            ctx.run(input, |ctx| b.paint(ctx))
+        };
+        let click = |b: &mut crate::Bench, pos| {
+            let _ = paint(b, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                let button = Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                let _ = paint(b, vec![button]);
+            }
+            let _ = paint(b, vec![]);
+        };
+        let _ = paint(&mut b, vec![]);
+        // Pick the segment between S1 and S2. Three or four vertices end
+        // at S2 or S3. A transmitted path (five vertices) keeps the last cell.
+        for (n, row) in [(4, 2), (3, 1), (3, 1), (5, 1)] {
+            let width = if n == 5 { 1.25 } else { 1.5 };
+            let frame = paint(&mut b, vec![]);
+            let pos = frame.shapes.iter().find_map(|s| match &s.shape {
+                Shape::Path(q) if q.points.len() == n && q.stroke.width == width => {
+                    Some(q.points[1].lerp(q.points[2], 0.5))
+                }
+                _ => None,
+            });
+            click(&mut b, pos.unwrap());
+            let id = b.plots.selected_ray.unwrap();
+            let views = &b.display.as_ref().unwrap().views;
+            let failure = views.failed_by_id(id).map(|f| f.surface);
+            assert_eq!(failure, (n < 5).then_some(row));
+            assert_eq!(b.plots.selected_surface, Some(row));
+            assert_eq!(b.table.selected_surface, Some(row));
+        }
+        // The rejected table links even a ray omitted from the sparse layout.
+        let first = b.display.as_ref().unwrap().views.failed[0];
+        assert_eq!(first.surface, 2);
+        b.plots.details = true;
+        b.plots.tab = 1;
+        for _ in 0..3 {
+            let _ = paint(&mut b, vec![]);
+        }
+        let prefix = format!("{} ", first.id);
+        let frame = paint(&mut b, vec![]);
+        let pos = frame.shapes.iter().find_map(|s| match &s.shape {
+            Shape::Text(t)
+                if t.galley.text().starts_with(&prefix) && t.galley.text().contains("clipped") =>
+            {
+                Some(t.pos + 0.5 * t.galley.size())
+            }
+            _ => None,
+        });
+        let pos = pos.unwrap();
+        // An open draft owns its cell while the plots inspect the last run.
+        use meridian_project::recovery::DraftText;
+        let draft = DraftText {
+            row: 0,
+            column: crate::Column::Radius,
+            text: "bad".into(),
+        };
+        b.table.restore_draft(&ctx, &mut b.editor, draft.clone());
+        click(&mut b, pos);
+        assert_eq!(DraftText::from(b.editor.draft().unwrap()), draft);
+        assert_eq!(b.table.selected_surface, Some(0));
+        assert_eq!(b.plots.selected_ray, Some(first.id));
+        assert_eq!(b.plots.selected_surface, Some(2));
+        b.table.discard(&mut b.editor);
+        let _ = paint(&mut b, vec![]);
+        assert_eq!(b.plots.selected_ray, None);
+        assert_eq!(b.plots.selected_surface, Some(0));
+
+        click(&mut b, pos);
+        assert_eq!(b.plots.selected_ray, Some(first.id));
+        assert_eq!(b.plots.selected_surface, Some(2));
+        assert_eq!(b.table.selected_surface, Some(2));
+
+        // A later result can move the same ID to S1. Keep the selected cell.
+        b.editor
+            .stage(0, crate::Column::SemiDiameter, "3 mm")
+            .unwrap();
+        b.editor.commit().unwrap();
+        b.submit();
+        ready(&mut b);
+        let _ = paint(&mut b, vec![]);
+        let views = &b.display.as_ref().unwrap().views;
+        assert_eq!(views.failed_by_id(first.id).unwrap().surface, 0);
+        assert_eq!(b.table.selected_surface, Some(2));
+        assert_eq!(b.plots.selected_surface, Some(2));
+        assert_eq!(b.plots.selected_ray, None);
+    }
+
     #[test]
     fn small_spots_and_nonrepresentative_failed_paths_retain_their_scale() {
         let limit = range(0.03908639238);

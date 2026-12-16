@@ -74,7 +74,9 @@ to the built-in example. Save your work before discarding any edits.
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
 4. Change the first semi-diameter to `4 mm`. The 10 mm beam overfills it.
    The calculated transmission is **64.06%** (1,312 of 2,048 sampled rays).
-   Choose **Details**, then **Rejected**. Select sample 1,312 and follow its
+   Choose **Details**, then **Rejected**. Use **Home** and **Enter**
+   for sample 1,312 or **End** and **Enter** for 2,047. The prescription
+   highlights the surface where the ray failed. Follow its
    [path to the front aperture](../../docs/linked-views.md). A skew ray is
    projected onto the y–z plane, so its x displacement is hidden.
 5. Undo the aperture edit, set best focus again and choose **File → Save as**.

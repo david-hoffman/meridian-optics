@@ -9,25 +9,18 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #86](https://github.com/david-hoffman/meridian-optics/pull/86),
-  `eb7d2d0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #89](https://github.com/david-hoffman/meridian-optics/pull/89),
+  `1ac912c`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* I10 (#78) on `development/native-study` adds a read-only
-  [spectral study](docs/imaging-study.md). Check the live PRs before
-  integration. The next M2 fixes are U44 (#82) and U45 (#83). Use two plane
-  surfaces in air with clear semi-diameters 10 and 4 mm, launch
-  z = −20 mm and 20 mm gaps. Of 2,048 rays, 736 clip at S2. Selecting
-  a red segment must link S2 to the table. Keyboard navigation must
-  reach all rejected rays through ID 2047, beyond the visible rows.
-  Keep invalid drafts intact when another surface is selected. Block
-  input to Trace details when a file dialog is active.
-* U48 (#90) fixes a setup failure in [PR #89](https://github.com/david-hoffman/meridian-optics/pull/89).
-  An unused Microsoft feed returned HTTP 403 in the hosted Ubuntu job
-  before the X11 test started. Use only the runner's signed Ubuntu
-  sources for refresh and installation. Verify grid, GPU and workbench
-  jobs on the new head before integration.
+* U44 (#82) and U45 (#83) on `development/rejected-rays` link a failed
+  ray to its prescription row and provide keyboard navigation in the
+  [rejected list](docs/linked-views.md#follow-a-rejected-ray). Check
+  remote reviews and the latest CI before merging.
+* U49 (#91) will test an isolated Linux build without the unused KDE
+  blur client. Follow [the protocol audit](docs/kde-blur.md) and keep
+  the current release hold in place.
 * U47 (#85) tests synthesized Orca output in a private Linux audio session.
   I11 (#87) will pin a study and link both plots at a common scale.
   For I12 (#88) check compatibility with exact weight ratios and
@@ -526,7 +519,33 @@ scientific output.
    The Mac harness
    switches designs and verifies the +6° F radius of 56.981 µm before
    returning to the unsaved lens, saving it and checking its reopened
-   inputs. Desktop paired plots, view persistence and report export stay open.
+   inputs. The first Ubuntu job stopped at an unrelated Microsoft
+   repository returning HTTP 403. U48 (#90) confines update and install
+   steps to Ubuntu’s signed sources on 24.04 and fails on absent sources
+   or index errors. [PR #89](https://github.com/david-hoffman/meridian-optics/pull/89)
+   merged after independent review and all 12 checks passed, including
+   both hosted desktops, grid and GPU smoke tests. The two hosted Mac
+   runs produced byte-identical study frames. Paired plots, view
+   persistence and report export stay open.
+
+28. U44 and U45 preserve the launch ID and the first rejecting surface
+   when selecting from the sparse layout or full failure table. If a new
+   trace changes the failure, selection clears. A pending invalid draft
+   retains its own cell. The list distinguishes keyboard focus from
+   activation and keeps the focused row visible without creating a
+   widget for every sample. Home, End, page keys, arrows, Space, Enter
+   and accessibility actions share the same selection. An open dialog
+   disables the separate Trace details window, including a shortcut
+   and navigation received in one frame.
+   On Debian 13 the integrated workbench passed 103 tests per profile
+   with the two optional checks skipped, Clippy, notice verification,
+   38 X11 frames and seven Linux control frames. Independent X11 trials
+   saw the original pointer failure without U44 and the End failure
+   with U44 alone. With both fixes, layout ID 1412 and keyboard ID 2047
+   selected S1 on the clipped singlet. The [two-plane fixture](docs/linked-views.md)
+   linked S2 at both 1280 × 820 and 770 × 600. A 26 mm beam moved the
+   first loss to S1 and cleared the stale ray. A synthetic test navigated
+   a list of 1,048,576 IDs. Physical Mac input remains open under U01.
 
 ## Resume from a fresh checkout
 
