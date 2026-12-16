@@ -13,6 +13,8 @@ use std::{
 };
 
 const COPY: &str = "Bench 01.json";
+const LONG: &str = "Long singlet.json";
+const EDITED: &str = "Long copy.json";
 const BUILT: &str = "Constructed singlet.json";
 const PAIR: &str = "Pinned pair";
 const RECORD: &str = "Pinned pair/study.json";
@@ -49,6 +51,9 @@ enum Step {
     Pointer(bool),
     PasteLens,
     PastePair,
+    PasteGap(&'static str),
+    RearGap(u64),
+    InvalidGap,
     Choose(Key),
     Verified(Key),
 }
@@ -216,6 +221,36 @@ const CONSTRUCT: &[Step] = &[
     Paste(BUILT),
     Submit(BUILT),
     Reopened(BUILT),
+    // Open the 200-surface fixture in the actual workbench. Navigate while
+    // wide, then exercise the last row across a switch to compact mode.
+    Command(Key::O, Modifiers::ALT),
+    Paste(LONG),
+    Submit(LONG),
+    Reopened(LONG),
+    Find("Plane"),
+    Pointer(true),
+    Pointer(false),
+    Press(Key::End),
+    Press(Key::ArrowRight),
+    Resize,
+    RearGap(1),
+    Press(Key::Enter),
+    PasteGap("0"),
+    Press(Key::Enter),
+    InvalidGap,
+    Press(Key::Escape),
+    RearGap(1),
+    PasteGap("48.93712567890123 mm"),
+    Press(Key::Enter),
+    RearGap(2),
+    Command(Key::Z, Modifiers::NONE),
+    RearGap(3),
+    Command(Key::Z, Modifiers::SHIFT),
+    Capture("row-200"),
+    Command(Key::S, Modifiers::ALT),
+    Paste(EDITED),
+    Submit(EDITED),
+    Saved(EDITED),
 ];
 
 // The temporary library calls this before the application dispatches any
@@ -326,6 +361,11 @@ impl eframe::App for Probe {
                 raw.events.push(Event::Paste(PAIR.into()));
                 return;
             }
+            Some(PasteGap(value)) => {
+                assert_eq!(self.bench.table.selected_surface, Some(199));
+                raw.events.push(Event::Paste((*value).into()));
+                return;
+            }
             Some(PasteLens) => {
                 assert_eq!(self.bench.table.selected_surface, Some(0));
                 assert_eq!(self.bench.editor.design().prescription().surfaces.len(), 2);
@@ -370,6 +410,8 @@ impl eframe::App for Probe {
                 if !self.requested_image {
                     if matches!(*name, "study" | "paired-study") {
                         assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
+                    } else if *name == "row-200" {
+                        check_rear_gap(ctx, &self.bench, 4, false);
                     } else {
                         check_result(&self.bench, name);
                         if *name == "constructed" {
@@ -477,6 +519,18 @@ impl eframe::App for Probe {
                 check_result(bench, "constructed");
                 println!("Imaging study returned to unsaved lens");
             }
+            RearGap(revision) => {
+                if !self.bench.current() {
+                    return;
+                }
+                check_rear_gap(ctx, &self.bench, *revision, false);
+            }
+            InvalidGap => check_rear_gap(ctx, &self.bench, 1, true),
+            PasteGap(value) => {
+                let draft = self.bench.editor.draft().expect("Missing detector draft");
+                assert_eq!((draft.row, draft.column), (199, super::Column::Gap));
+                assert_eq!(draft.text, *value);
+            }
             PasteLens => {
                 let draft = self.bench.editor.draft().expect("No paste preview");
                 assert_eq!(draft.row, 0);
@@ -544,13 +598,21 @@ impl eframe::App for Probe {
                 );
                 let path = self.bench.files.path().expect("missing project path");
                 assert_eq!(path, fs::canonicalize(name).unwrap());
-                assert_eq!(
-                    fs::read_to_string(path).unwrap(),
-                    self.bench.editor.design().to_json()
-                );
+                let text = fs::read_to_string(path).unwrap();
+                let expected = self.bench.editor.design().to_json();
+                if *name == LONG {
+                    // The generator uses its own whitespace and number formatting.
+                    assert_eq!(super::Design::load(&text, 1).unwrap().to_json(), expected);
+                } else {
+                    assert_eq!(text, expected);
+                }
                 // Save preserves history. Opening the same saved project clears it.
                 let saved = matches!(step, Saved(_));
                 assert_eq!(self.bench.editor.can_redo(), saved && *name == COPY);
+                if *name == EDITED {
+                    assert!(saved && self.bench.editor.can_undo());
+                    assert_eq!(self.bench.editor.design().revision(), 4);
+                }
                 if *name == BUILT {
                     assert_eq!(self.bench.editor.can_undo(), saved);
                     if !saved {
@@ -647,6 +709,53 @@ fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
     })
 }
 
+// docs/long-prescription.md derives both radii independently of this worker.
+fn check_rear_gap(ctx: &Context, bench: &Bench, revision: u64, invalid: bool) {
+    let edited = matches!(revision, 2 | 4);
+    let (gap, rms) = if edited {
+        ("48.93712567890123", 3.768847229154)
+    } else {
+        ("49.152542372881356", 2.463196593809)
+    };
+    let design = bench.editor.design();
+    let display = bench.display.as_ref().unwrap();
+    let report = &display.frame.report;
+    assert!(bench.current() && bench.dark && !bench.show_plots);
+    assert_eq!(design.prescription().surfaces.len(), 200);
+    assert_eq!(design.stop(), 198);
+    assert_eq!(design.revision(), revision);
+    assert_eq!(report.revision, revision);
+    assert_eq!(display.design.to_json(), design.to_json());
+    assert_eq!(bench.editor.text(199, super::Column::Gap).unwrap(), gap);
+    assert_eq!(display.frame.exits.results.len(), 128);
+    assert_eq!(report.spot.transmitted, 128);
+    let spot = report.spot.current.unwrap();
+    assert_eq!(spot.gap_m, design.gap_m());
+    let actual = spot.rms_radius_m * 1e6;
+    assert!((actual - rms).abs() < 1e-11);
+    assert!(visible_text(ctx, &format!("RMS {rms:.3} µm")).is_some());
+    assert_eq!(bench.dirty(), edited || invalid);
+    assert_eq!(bench.editor.can_undo(), edited);
+    assert_eq!(bench.editor.can_redo(), revision == 3);
+    assert_eq!(bench.table.editing(), invalid);
+    assert_eq!(bench.table.selected_surface, Some(199));
+    assert!(visible_text(ctx, "200").is_some() && visible_text(ctx, "rear").is_some());
+    let id = super::prescription::detector_gap_id(&bench.editor);
+    let cell = ctx.read_response(id).unwrap();
+    assert!(cell.interact_rect.contains_rect(cell.rect.shrink(1.)));
+    if invalid {
+        let draft = bench.editor.draft().unwrap();
+        let message = "row 200, Gap — expected a positive length";
+        assert_eq!(draft.diagnostics[0].to_string(), message);
+        assert!(visible_text(ctx, message).is_some());
+    } else {
+        assert!(ctx.memory(|m| m.has_focus(id)));
+        assert!(visible_text(ctx, "128 / 128 rays").is_some());
+        assert!(visible_text(ctx, &format!("{gap} mm")).is_some());
+    }
+    println!("Row 200 revision={revision} invalid={invalid} gap_mm={gap} rms_um={actual:.12}");
+}
+
 fn check_result(bench: &Bench, name: &str) {
     let display = bench.display.as_ref().unwrap();
     let frame = &display.frame;
@@ -696,7 +805,8 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     println!("{name} window={inner:?} content={size:?} px/point={scale} buffer={w} × {h}");
     assert!((size.x * scale - w as f32).abs() < 2.);
     assert!((size.y * scale - h as f32).abs() < 2.);
-    assert_eq!(size.x < 955., name == "narrow");
+    let compact = matches!(name, "narrow" | "row-200");
+    assert_eq!(size.x < 955., compact);
     let count = |pixels: &[egui::Color32], [r, g, b]: [u8; 3]| {
         pixels
             .iter()
@@ -710,11 +820,11 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
         count(lower, [23, 41, 58]) > w * 5,
         matches!(
             name,
-            "dark" | "narrow" | "constructed" | "study" | "paired-study"
+            "dark" | "narrow" | "row-200" | "constructed" | "study" | "paired-study"
         ),
         "incorrect panel theme in {name}"
     );
-    if name != "narrow" {
+    if !compact {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
         if name == "paired-study" {
             // Check the two roles and their samples separately. The F legend
