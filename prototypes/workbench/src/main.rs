@@ -7,6 +7,7 @@ mod focus_curve;
 mod optics;
 mod plots;
 mod prescription;
+mod restore;
 mod shell;
 #[path = "../../shared/system_fonts.rs"]
 mod system_fonts;
@@ -17,6 +18,7 @@ use files::{FileEvent, Files};
 use meridian_project::{
     Design,
     editor::{Column, Editor},
+    recovery::{Entry, Recovered},
     worker::{Frame, SpotWorker},
 };
 use optics::{Views, layout_ids};
@@ -36,6 +38,7 @@ struct Display {
 enum Action {
     Open(bool),
     Reset,
+    Restore,
     Quit,
 }
 
@@ -52,6 +55,10 @@ struct Bench {
     cancelled: bool,
     failed: Option<String>,
     files: Files,
+    recovery: Option<restore::Recovery>,
+    restoration: Option<Entry>,
+    recovery_start_error: Option<String>,
+    recovered: bool,
     dialogs: Dialogs,
     saved: String,
     notice: String,
@@ -82,6 +89,10 @@ impl Bench {
             cancelled: false,
             failed: None,
             files: Files::default(),
+            recovery: None,
+            restoration: None,
+            recovery_start_error: None,
+            recovered: false,
             dialogs: Dialogs::default(),
             saved: String::new(),
             notice: String::new(),
@@ -99,6 +110,10 @@ impl Bench {
 
     fn load(&mut self, design: Design) {
         self.worker.cancel();
+        if let Some(recovery) = &mut self.recovery {
+            recovery.replaced();
+        }
+        self.recovered = false;
         self.saved = design.to_json().to_owned();
         self.focus_origin = design.gap_m() * 1000.;
         self.editor = Editor::new(design);
@@ -111,6 +126,18 @@ impl Bench {
         self.submit();
     }
 
+    fn open_recovered(&mut self, ctx: &Context, item: Recovered) {
+        self.files = Files::default();
+        self.load(item.design);
+        self.saved.clear();
+        self.recovered = true;
+        self.show_plots = false;
+        if let Some(draft) = item.draft {
+            self.table.restore_draft(ctx, &mut self.editor, draft);
+        }
+        self.message("Recovered a copy. Use Save As to keep it.", false);
+    }
+
     fn dirty(&self) -> bool {
         self.editor.design().to_json() != self.saved
             || self.editor.has_draft()
@@ -118,7 +145,13 @@ impl Bench {
     }
 
     fn blocked(&self) -> bool {
-        self.files.busy() || self.dialogs.pending() || self.confirm.is_some()
+        self.files.busy()
+            || self.dialogs.pending()
+            || self.confirm.is_some()
+            || self
+                .recovery
+                .as_ref()
+                .is_some_and(|r| r.visible || r.loading)
     }
 
     fn message(&mut self, text: impl Into<String>, error: bool) {
@@ -192,6 +225,11 @@ impl Bench {
                     self.dialogs.open(ctx)
                 }
             }
+            Action::Restore => {
+                if let (Some(r), Some(entry)) = (&mut self.recovery, self.restoration.take()) {
+                    r.restore(entry);
+                }
+            }
             Action::Reset => {
                 self.files = Files::default();
                 self.load(Design::load(EXAMPLE, 1).expect("tested built-in singlet"));
@@ -235,6 +273,7 @@ impl Bench {
                 Ok(FileEvent::Opened(design)) => self.load(design),
                 Ok(FileEvent::Saved(text)) => {
                     self.saved = text;
+                    self.recovered = false;
                     self.message("Project saved", false);
                 }
                 Ok(FileEvent::Recovery(p)) => {
@@ -267,6 +306,15 @@ impl eframe::App for Bench {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.paint(ctx);
     }
+
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+        // Leave the last checkpoint intact on unconfirmed teardown.
+        if self.quitting
+            && let Some(r) = &mut self.recovery
+        {
+            r.finish();
+        }
+    }
 }
 
 impl Bench {
@@ -282,6 +330,33 @@ impl Bench {
 
     fn paint(&mut self, ctx: &Context) {
         self.collect();
+        // Paint the disabled document before collecting the result. A key,
+        // paste or pointer release sent while loading must never reach the
+        // freshly restored edit, including Enter and Escape.
+        if self.recovery.as_ref().is_some_and(|r| r.loading) {
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            }
+            self.panels(ctx);
+            if let Some(r) = &mut self.recovery {
+                let item = r.poll();
+                if !r.loading {
+                    ctx.request_repaint();
+                }
+                if let Some(item) = item {
+                    self.open_recovered(ctx, item);
+                }
+            }
+            return;
+        }
+        if let Some(r) = &mut self.recovery {
+            r.collect_background(
+                self.confirm.is_none()
+                    && !self.files.busy()
+                    && !self.dialogs.pending()
+                    && self.preview.is_none(),
+            );
+        }
         // A cancelled drag may report drag_stopped in the very same frame.
         // Suppress all resulting edits through the matching pointer release.
         let (aborted, held) = ctx.input(|i| {
@@ -297,12 +372,16 @@ impl Bench {
                 self.focus(FocusEdit::Cancel);
             }
         }
-        if ctx.input(|i| i.viewport().close_requested())
-            && !self.quitting
-            && (self.dirty() || self.blocked())
-        {
-            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            self.ask(ctx, Action::Quit);
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
+            if self.dirty() || self.blocked() {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.ask(ctx, Action::Quit);
+            } else {
+                self.quitting = true;
+            }
+        }
+        if self.quitting {
+            return;
         }
         // The status bar and toolbar reserve space before the editor draws.
         // Rebuild this frame if any later widget changes their data.
@@ -327,13 +406,33 @@ impl Bench {
                 "Synchronize the prescription, status and displayed optical revision",
             );
         }
+        if let Some(r) = &mut self.recovery {
+            let dirty = self.editor.design().to_json() != self.saved
+                || (self.preview.is_none() && self.editor.has_draft());
+            r.observe(
+                ctx,
+                &self.editor,
+                self.files.path(),
+                dirty,
+                self.preview.is_some(),
+            );
+        }
         // Never put a second modal into the same focus pass. The closing
         // discard prompt would consume the path field's focus request.
         if self.confirm.is_some() {
             self.confirm_discard(ctx);
+            if self.confirm.is_none() {
+                self.restoration = None;
+            }
             if self.dialogs.pending() {
                 ctx.request_repaint();
             }
+            return;
+        }
+        if let Some(entry) = self.recovery.as_mut().and_then(|r| r.show(ctx)) {
+            self.restoration = Some(entry);
+            self.ask(ctx, Action::Restore);
+            ctx.request_repaint();
             return;
         }
         if let Some(choice) = self.dialogs.poll() {
@@ -360,7 +459,14 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Meridian Optics",
         options,
-        Box::new(|cc| Ok(Box::new(Bench::new(&cc.egui_ctx)?))),
+        Box::new(|cc| {
+            let mut app = Bench::new(&cc.egui_ctx)?;
+            match restore::Recovery::start(&cc.egui_ctx) {
+                Ok(r) => app.recovery = Some(r),
+                Err(err) => app.recovery_start_error = Some(err.to_string()),
+            }
+            Ok(Box::new(app))
+        }),
     )
 }
 
@@ -426,6 +532,76 @@ mod tests {
         if b.current() {
             assert_eq!(b.display.unwrap().design.revision(), b.requested);
         }
+    }
+
+    #[test]
+    fn recovered_draft_is_pending_and_the_copy_stays_dirty_after_escape() {
+        use meridian_project::recovery::DraftText;
+        for text in ["-51", "0\t光学"] {
+            let (mut b, ctx) = start();
+            b.focus(FocusEdit::Commit(48.625));
+            let model = b.editor.design().clone();
+            let draft = DraftText {
+                row: 1,
+                column: Column::Radius,
+                text: text.to_owned(),
+            };
+            b.open_recovered(
+                &ctx,
+                Recovered {
+                    design: model.clone(),
+                    draft: Some(draft.clone()),
+                },
+            );
+            paint(&mut b, &ctx, true, vec![]);
+            assert_eq!(b.editor.design().to_json(), model.to_json());
+            let pending = b.editor.draft().unwrap();
+            assert_eq!(DraftText::from(pending), draft);
+            assert_eq!(pending.diagnostics.is_empty(), text == "-51");
+            assert!(b.recovered && b.table.editing() && b.dirty());
+            assert!(!b.editor.can_undo());
+            assert_eq!(b.table.selected_surface, Some(1));
+            assert!(b.files.path().is_none());
+            b.save(&ctx, false, true);
+            assert!(!b.dialogs.pending());
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![Event::Key {
+                    key: Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+            assert!(!b.editor.has_draft() && !b.table.editing());
+            assert!(b.dirty() && b.recovered);
+            assert_eq!(b.editor.design().to_json(), model.to_json());
+            b.ask(&ctx, Action::Reset);
+            assert!(matches!(b.confirm, Some(Action::Reset)));
+            b.execute(&ctx, Action::Reset);
+            assert!(!b.dirty() && !b.recovered);
+        }
+    }
+
+    #[test]
+    fn recovered_example_without_a_draft_still_requires_save_as() {
+        let (mut b, ctx) = start();
+        let example = b.editor.design().clone();
+        b.open_recovered(
+            &ctx,
+            Recovered {
+                design: example,
+                draft: None,
+            },
+        );
+        assert!(b.recovered && b.dirty());
+        assert!(!b.table.editing() && b.files.path().is_none());
+        b.ask(&ctx, Action::Quit);
+        assert!(matches!(b.confirm, Some(Action::Quit)));
+        assert!(!b.quitting);
     }
 
     #[test]

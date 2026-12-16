@@ -31,8 +31,8 @@ source bytes, including spacing and line endings. The files named
 `*.meridian-recovery-*.json` contain the validated working revision.
 Base names longer than 128 bytes use a short `project` prefix. Both
 forms are ordinary projects. Keep these copies private. They accumulate
-until explicitly removed. Desktop discovery, retention and recovery for
-untitled documents belong to U03.
+until explicitly removed. The [desktop session journal](recovery.md)
+separately discovers interrupted edits, including those in untitled documents.
 
 ## Guarantees and limits
 

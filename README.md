@@ -13,6 +13,8 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 Open an untitled singlet, edit the prescription, pin the original blur and
 choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
+The workbench [checkpoints unsaved edits](docs/recovery.md), including
+pending cell text, in a private local directory in plaintext.
 The provisional UI supports on-axis constant-index projects. Use the offline
 study for spectral designs. A packaged alpha is still in development.
 

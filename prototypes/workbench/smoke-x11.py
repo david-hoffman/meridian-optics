@@ -4,15 +4,18 @@
 Run cargo build --locked in prototypes/workbench, then python3 smoke-x11.py.
 Requires Linux, Xvfb, xauth, xdotool, xclip, dbus-run-session, ImageMagick
 and software OpenGL. No input goes to an existing display or clipboard.
+The interruption check kills one disposable child only after its checkpoint
+has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate screen-reader output (requires gdbus and at-spi2-core).
 """
 import argparse
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 import json
 from math import isclose
 import os
 from pathlib import Path
+import signal
 import shutil
 import subprocess
 import sys
@@ -217,35 +220,162 @@ def walkthrough(w):
     verify_labels('Optical layout', 'Detector spot')
 
 
-def exercise(binary, shots):
-    # This entry point runs only inside xvfb-run and dbus-run-session.
-    if AT_SPI_PYTHON:
-        command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
-                '--object-path', '/org/a11y/bus', '--method',
-                'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
+def wait_for(probe, reason):
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        result = probe()
+        if result:
+            return result
+        time.sleep(0.08)
+    raise RuntimeError(reason)
+
+
+def interrupted_session(binary, shots):
+    # Only use the private profile prepared by main. Every project, user data
+    # file, selection and process manipulated by this check belongs to it.
+    data = Path(os.environ['XDG_DATA_HOME'])
+    check(data == Path.cwd() / 'XDG_DATA_HOME'
+          and Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Recovery test requires the disposable profile')
+    journal = data / 'meridian-optics/recovery-v1'
+    source = Path.cwd() / 'source project.json'
+    copy = Path.cwd() / 'recovered project.json'
+    raw = '−8.125 mm\t42.8e+ µm'
+
+    def checkpoints():
+        return set(journal.glob('meridian-*.draft'))
+
+    def header(path):
+        return json.loads(path.read_bytes().split(b'\n', 2)[1])
+
+    def with_draft(paths):
+        for path in paths:
+            with suppress(FileNotFoundError):
+                if raw.encode() in path.read_bytes():
+                    return path
+        return None
+
+    with session(binary, shots) as w:
+        w.path('ctrl+alt+s', source)
+        wait_for(source.is_file, 'Could not create the original test project')
+        original, initial = source.read_bytes(), source.stat()
+        model = json.loads(original)
+        check(model['surfaces'][1]['gap'] == float(INITIAL), 'Unexpected starting project')
+
+        # The committed focus and the rejected two-cell paste exercise separate
+        # parts of the journal. The paste starts on row two, away from the default.
+        w.key('ctrl+shift+f')
+        best = w.gap(BEST)
+        w.click(180, 270)
+        w.expect('-50')
+        w.paste(raw)
+        w.key('Return', 'ctrl+a')
+        w.expect(raw)
+        crashed = wait_for(lambda: with_draft(checkpoints()),
+                           'Checkpoint never included the raw invalid paste')
+        check(checkpoints() == {crashed}, 'Expected one active session')
+        check(not (journal.stat().st_mode & 0o077 or crashed.stat().st_mode & 0o077),
+              'Recovery data must be private')
+        w.capture('recovery-before-interruption')
+        # Intentionally bypass all normal exit handlers on this test child only.
+        w.process.kill()
+        check(w.process.wait(timeout=6) == -signal.SIGKILL, 'Child exited unexpectedly')
+
+    # The source path is a byte array in the v1 JSON header. Only the
+    # interrupted edit should be associated with a named project.
+    interrupted = crashed.read_bytes()
+    check(header(crashed)['source'] == list(os.fsencode(source)),
+          'Interrupted session does not identify its source')
+    with session(binary, shots) as w:
+        w.capture('recovery-prompt')
+        verify_labels('Recover a session', 'Open a copy')
+        w.click(415, 455)  # Open a copy, without consuming the interrupted session.
+        restored = wait_for(lambda: with_draft(checkpoints() - {crashed}),
+                            'Restored draft did not get its own checkpoint')
+        check(header(restored)['source'] is None,
+              'Restored copy must be untitled')
+        w.capture('recovery-restored-draft')
+        # The reopened editor should already have keyboard focus.
+        w.key('ctrl+a')
+        w.expect(raw)
+        w.key('Return', 'ctrl+a')
+        w.expect(raw)
+        w.key('Escape')
+        w.expect('-50')
+        w.gap(best)
+        wait_for(lambda: restored.exists() and header(restored)['draft'] is None,
+                 'Cancelling the paste must leave the valid edits unsaved')
+        w.path('ctrl+alt+s', copy)
+        wait_for(copy.is_file, 'Could not save a recovered copy')
+        model['surfaces'][1]['gap'] = float(best)
+        check(json.loads(copy.read_bytes()) == model, 'Recovered project lost edits')
+        wait_for(lambda: checkpoints() == {crashed},
+                 'Save As did not retire the new session')
+        check(crashed.read_bytes() == interrupted, 'Restore changed the original checkpoint')
+        w.capture('recovery-saved')
+
+    # A fresh launch must still offer the interrupted edit. Discard is a
+    # two-step operation, with no deletion until the explicit confirmation.
+    with session(binary, shots) as w:
+        w.click(510, 455)  # Discard…
+        time.sleep(0.65)  # The confirmation has a 600 ms double-click guard.
+        w.capture('recovery-confirm-discard')
+        verify_labels('Permanently delete this copy', 'Keep')
+        check(crashed.read_bytes() == interrupted, 'Unconfirmed discard deleted the copy')
+        w.click(445, 472)  # Permanently delete this copy
+        wait_for(lambda: not any(journal.iterdir()), 'Discard left recovery entries')
+        w.capture('recovery-empty')
+        verify_labels('No interrupted sessions found.')
+
+    final = source.stat()
+    check(source.read_bytes() == original and os.path.samestat(initial, final)
+          and initial.st_mtime_ns == final.st_mtime_ns,
+          'Recovery changed the original project')
+    check(not any(journal.iterdir()), 'Session shutdown left a recovery file')
+    print('Recovery preserved the source, invalid draft and full-precision edit', flush=True)
+
+
+@contextmanager
+def session(binary, shots):
     app = subprocess.Popen([binary])
     try:
         window = Window(app, Path(shots))
         try:
-            walkthrough(window)
+            yield window
         except Exception:
             with suppress(Exception):
                 window.capture('failure', None)
             raise
     finally:
-        app.terminate()
-        try:
-            app.wait(timeout=4)
-        except subprocess.TimeoutExpired:
-            app.kill()
-            app.wait()
+        if app.poll() is None:
+            app.terminate()
+            try:
+                app.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                app.kill()
+                app.wait()
+
+
+def exercise(binary, shots, mode):
+    # This entry point runs only inside xvfb-run and dbus-run-session.
+    if AT_SPI_PYTHON:
+        command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
+                '--object-path', '/org/a11y/bus', '--method',
+                'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
+    if mode == 'all':
+        with session(binary, shots) as window:
+            walkthrough(window)
+    interrupted_session(binary, shots)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
-    binary = parser.parse_args().binary.resolve()
+    parser.add_argument('--recovery-only', action='store_true',
+                        help='Only exercise the interrupted-session workflow')
+    args = parser.parse_args()
+    binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error(f'Build the workbench first. Missing executable {binary}')
     for exe in ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
@@ -269,7 +399,7 @@ def main():
         child = subprocess.run([
             'xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp',
             'dbus-run-session', '--', sys.executable, '-c', WORKER,
-            SCRIPT, 'exercise', binary, shots,
+            SCRIPT, 'exercise', binary, shots, 'recovery' if args.recovery_only else 'all',
         ], cwd=temporary, env=env)
         if child.returncode:
             raise SystemExit(child.returncode)

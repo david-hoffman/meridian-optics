@@ -4,6 +4,8 @@ pub mod editor;
 mod export;
 mod imaging_export;
 pub mod job;
+#[cfg(unix)]
+pub mod recovery;
 pub mod schema;
 mod spectrum;
 #[cfg(unix)]

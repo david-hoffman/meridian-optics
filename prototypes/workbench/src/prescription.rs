@@ -32,6 +32,7 @@ pub struct Table {
     offset: f32,
     draft: Option<String>,
     composing: bool,
+    focus_restored: bool,
     error: Option<String>,
 }
 
@@ -190,6 +191,30 @@ impl Table {
             self.error = Some(err.to_string());
             return;
         }
+        self.begin_text(ctx, value);
+        ctx.memory_mut(|m| m.request_focus(draft_id()));
+    }
+
+    pub fn restore_draft(
+        &mut self,
+        ctx: &Context,
+        editor: &mut Editor,
+        draft: meridian_project::recovery::DraftText,
+    ) {
+        self.select(draft.row, draft.column as usize);
+        self.begin_text(ctx, draft.text);
+        // During restore the loading frame still contains the old document.
+        // Request focus only when the draft has an accessibility node.
+        self.focus_restored = true;
+        // Recompute diagnostics without applying even a valid recovery.
+        self.error = self
+            .stage(editor)
+            .and_then(|()| editor.preview())
+            .err()
+            .map(|e| e.to_string());
+    }
+
+    fn begin_text(&mut self, ctx: &Context, value: String) {
         // Reset undo history when switching anchors. Seed the editor with
         // the original full-precision text even when typing to replace.
         let mut state = egui::text_edit::TextEditState::default();
@@ -198,7 +223,6 @@ impl Table {
             CCursor::new(value.chars().count()),
         )));
         state.store(ctx, draft_id());
-        ctx.memory_mut(|m| m.request_focus(draft_id()));
         self.draft = Some(value);
         self.composing = false;
         self.error = None;
@@ -254,6 +278,13 @@ impl Table {
         events.retain(|event| {
             let row = self.selected_surface.unwrap();
             match event {
+                Event::Paste(text) | Event::Text(text)
+                    if text.len() > meridian_project::MAX_BYTES =>
+                {
+                    // Reject before handing a known oversized paste to the
+                    // text layout engine or replacing the recoverable draft.
+                    self.error = Some("Paste exceeds 8 MiB. Previous text retained.".into());
+                }
                 Event::Key {
                     key,
                     pressed: true,
@@ -689,6 +720,10 @@ impl Table {
                     .return_key(None),
             )
         };
+        if ui.is_enabled() && std::mem::take(&mut self.focus_restored) {
+            response.request_focus();
+            ui.ctx().request_repaint();
+        }
         ui.ctx().accesskit_node_builder(draft_id(), |node| {
             node.set_label(label);
             if let Some(err) = &self.error {
@@ -735,8 +770,14 @@ impl Table {
                 }
             });
         });
-        if changed {
-            self.error = self.stage(editor).err().map(|e| e.to_string());
+        if changed && let Err(e) = self.stage(editor) {
+            // A sequence of individually small inputs can also exceed the
+            // limit. Keep the visible text and the journal in agreement.
+            self.draft = editor.draft().map(|d| d.text.clone());
+            self.error = Some(format!("{e}. Previous text retained."));
+            *finish = None;
+        } else if changed {
+            self.error = None;
         }
     }
 }
@@ -868,6 +909,20 @@ mod tests {
                 });
             })
         }
+    }
+
+    #[test]
+    fn oversized_paste_preserves_the_recoverable_text() {
+        let mut p = Probe::new();
+        let oversized = || Event::Paste("x".repeat(meridian_project::MAX_BYTES + 1));
+        p.frame(vec![oversized()]);
+        assert!(!p.table.editing() && !p.editor.has_draft());
+        p.frame(vec![Event::Paste("33 mm".into())]);
+        p.frame(vec![oversized()]);
+        assert_eq!(p.table.draft.as_deref(), Some("33 mm"));
+        assert_eq!(p.editor.draft().unwrap().text, "33 mm");
+        assert!(p.table.error.as_ref().unwrap().contains("8 MiB"));
+        assert_eq!(p.editor.design().revision(), 1);
     }
 
     #[test]

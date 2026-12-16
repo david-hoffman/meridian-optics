@@ -112,8 +112,8 @@ scientific output.
    exposed stage and backup corruption, access checks and filename limits.
    The corrected implementation verifies identity and contents again
    before publication. It assumes cooperative local writers. The
-   desktop supports explicit recovery copies for named documents. Automatic
-   discovery, unsaved documents and migration remain U03 and R02 work.
+   desktop supports explicit recovery copies for named documents. U25 adds automatic
+   discovery below. Migration remains U03 and R02 work.
 4. G01 [PR #27](https://github.com/david-hoffman/meridian-optics/pull/27)
    merged as `fce6261` after all four CI jobs passed. Four benchmark tests passed
    in debug and release plus the complete optimized parity matrix. See
@@ -155,21 +155,39 @@ scientific output.
    The number of rays affects initial view construction and drawing cost.
    Measure responsiveness on large documents before desktop qualification.
 8. U16 (#29) native GTK chooser tests passed in private X11 and Wayland
-   sessions. Test macOS file selection separately. On `development/native-input`,
+   sessions. Test macOS file selection separately. [PR #47](https://github.com/david-hoffman/meridian-optics/pull/47)
+   merged as `36f8f32` after ten checks at `c4330ef`.
    U22 and U24 passed the [X11 IME exercise](docs/ime.md) with a local
-   Noto fallback. U23 [Orca results](docs/screen-reader.md) include a
-   keyboard-only stall on one of three launches. Reproduce that stall.
+   Noto fallback. The running workbench saved and displayed a Unicode
+   filename. U23 [Orca results](docs/screen-reader.md) include a
+   keyboard-only stall on one of three launches. Reproduce that stall under U30 (#49).
    Physical Mac input and monitor transitions remain unverified. U17 (#33) checked
    [254 package records](docs/workbench-licenses.md). Keep binary releases
    on hold for KDE protocol obligations, Apple SDK terms and dispatch
    [attribution](docs/dispatch.md). The notice verifier and stricter release check are separate.
 
-9. U25 (#43) adds crash checkpoints for untitled designs and drafts.
-   U26 (#44) measures dense plots. U27 (#45) caught a frame where the
+9. U25 (#43) on `development/session-recovery` adds a private local
+   [journal](docs/recovery.md) for unsaved designs and pending edits.
+   The source and draft remain separate. A Linux interrupted-process test
+   confirmed the exact Unicode paste, restored keyboard focus, Save As,
+   unchanged source and explicit deletion. Independent stress tests
+   interrupted an 8 MiB write and completed 288 concurrent updates. Five
+   initial recovery worker tests passed in 20 repetitions. The final
+   workbench passed 42 tests with one conditional system-font test
+   skipped. Twelve independent cases covered loading-time input, close
+   requests, overlapping dialogs, live previews and publication. The
+   accessible Linux run caught a crash when a restored field took focus
+   before its node existed. Focus now waits for that control to be drawn.
+   The Linux release
+   suite passed 123 tests. Input received while loading must stay with
+   the disabled window. Enter, Escape and paste have regression coverage.
+   Hardware power-loss behavior remains unverified. U31 (#50) covers
+   unsupported in-place changes between 1.0 and 1.1.
+10. U26 (#44) measures dense plots. U27 (#45) caught a frame where the
    previous status remained visible after editing. The fix requests a
    second layout pass before presentation. No stale status was observed
-   in the repeated Linux runs up to 1,048,576 rays. Investigate sustained
-   preview overhead and the debug overlay when dragging the detector.
+   in the repeated Linux runs up to 1,048,576 rays. U29 (#48) covers the
+   debug overlay on sustained drags and tests the displayed target.
 
 ## Resume from a fresh checkout
 
