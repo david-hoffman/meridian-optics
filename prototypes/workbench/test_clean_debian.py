@@ -1,8 +1,12 @@
 """Portable U60 controls. No Docker daemon or package installation required."""
+from hashlib import sha256
+import io
+import json
 import os
 from pathlib import Path
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -21,7 +25,7 @@ class CleanDebian(unittest.TestCase):
 
             with patch('subprocess.run', side_effect=malformed) as run:
                 with self.assertRaises(RuntimeError):
-                    pilot.trial(Path(root), Path(root) / 'unused')
+                    pilot.trial(Path(root), Path(root) / 'unused', ['a' * 64, 'b' * 64])
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
@@ -30,6 +34,7 @@ class CleanDebian(unittest.TestCase):
             archive = tmp / 'input.tar'
             archive.write_bytes(b'private package')
             commands = []
+            checksums = ['a' * 64, 'b' * 64]
 
             def capture(args, **options):
                 commands.append(args)
@@ -38,6 +43,7 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(options['env']['HOME'], str(options['cwd']))
                 self.assertNotIn('private-proxy', repr(args))
                 if 'build' in args:
+                    self.assertNotIn(checksums[0], args)
                     proxies = ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY']
                     self.assertEqual([args[i + 1] for i, a in enumerate(args) if a == '--build-arg'], proxies)
                     self.assertEqual(set(options['env']), {'HOME', 'PATH', *proxies})
@@ -51,6 +57,7 @@ class CleanDebian(unittest.TestCase):
                 else:
                     self.assertEqual(set(options['env']), {'HOME', 'PATH'})
                     self.assertEqual(options['stdin'].read(), b'private package')
+                    self.assertEqual(args[-3:], ['pilot', *checksums])
                     self.assertEqual(args[args.index('--network') + 1], 'none')
                     for flag in ('--rm', '--init', '--security-opt=no-new-privileges', '--pull=never'):
                         self.assertIn(flag, args)
@@ -60,7 +67,7 @@ class CleanDebian(unittest.TestCase):
             with patch.dict(os.environ, DOCKER_CONFIG=str(tmp), DOCKER_HOST='tcp://invalid',
                             HTTP_PROXY='private-proxy', HTTPS_PROXY='private-proxy', NO_PROXY='local'):
                 with patch('subprocess.run', side_effect=capture):
-                    pilot.trial(tmp, archive)
+                    pilot.trial(tmp, archive, checksums)
             self.assertEqual(len(commands), 2)
             self.assertIn('sha256:' + 'a' * 64, commands[-1])
 
@@ -70,16 +77,19 @@ class CleanDebian(unittest.TestCase):
             private = tmp / 'private manuscript'
             private.write_bytes(b'not for Docker')
 
-            def build(_, binary, rev, credits, *, root_owner):
+            def build(_, source, rev, *, root_owner):
                 self.assertTrue(root_owner)
                 package = tmp / str(rev)
                 package.write_bytes(b'package')
-                return package, f'0~pilot{rev}', 'pilot', {pilot.PILOT['EXE']: binary.name}
+                files = {pilot.PILOT['EXE']: source.binary.name}
+                return pilot.PILOT['Package'](package, f'0~pilot{rev}', 'pilot', files,
+                                              sha256(b'package').hexdigest())
 
-            with patch.dict(pilot.PILOT, build=build, notices=lambda: b'test'):
+            stock = pilot.PILOT['Source'](private, b'test')
+            with patch.dict(pilot.PILOT, build=build):
                 with self.assertRaises(RuntimeError):
-                    pilot.payload(tmp, private, private)
-                archive = pilot.payload(tmp, private, tmp / 'candidate')
+                    pilot.payload(tmp, (stock, stock))
+                archive, _ = pilot.payload(tmp, (stock, stock._replace(binary=tmp / 'candidate')))
             with tarfile.open(archive) as stream:
                 self.assertEqual(sorted(stream.getnames()), sorted([
                     'previous.deb', 'candidate.deb', 'records.json', 'examples/singlet.json',
@@ -90,6 +100,139 @@ class CleanDebian(unittest.TestCase):
                     self.assertTrue(member.isfile())
                     self.assertEqual(member.mode, 0o644)
                     self.assertNotIn(private.read_bytes(), stream.extractfile(member).read())
+
+
+class PreparedLinux(unittest.TestCase):
+    def test_inputs(self):
+        parse = pilot.PILOT['parse']
+        old, new = Path('old'), Path('new')
+        with patch.dict(os.environ, CARGO_TARGET_DIR='stock'):
+            default = Path('stock/release/meridian-workbench')
+            self.assertEqual(parse([]), (default, default, False))
+            self.assertEqual(parse(['--previous', 'old']), (old, default, False))
+            self.assertEqual(parse(['--prepared', 'new']), (new, new, True))
+            for clean in (True, False):
+                for prepared, flags in [(False, ['--previous', 'old', '--binary', 'new']),
+                                        (True, ['--previous-prepared', 'old', '--prepared', 'new'])]:
+                    self.assertEqual(parse(flags, clean=clean), (old, new, prepared))
+        bad = ['--previous old --prepared new', '--previous-prepared old --binary new',
+               '--prepared tree --binary new', '--previous-prepared old',
+               '--prep new', '--prepared new --prepared other']
+        for clean in (True, False):
+            for case in bad + (['', '--prepared new', '--binary new'] if clean else []):
+                with self.subTest(case=case, clean=clean), patch('sys.stderr', io.StringIO()):
+                    with self.assertRaises(SystemExit):
+                        parse(case.split(), clean=clean)
+
+    def setUp(self):
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        self.tmp = Path(private.name).resolve()
+        self.roots = (self.tmp / 'earlier μ', self.tmp / 'new')
+        self.exe = []
+        for root in self.roots:
+            path = root / 'prototypes/workbench/target/release/meridian-workbench'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'\x7fELF\x02\x01' + bytes(12) + b'\x3e\x00' + root.name.encode())
+            path.chmod(0o755)
+            self.exe.append(path)
+        self.body = b'Pinned text\n'
+        self.audit = SimpleNamespace(prepared_notices=self.render, NOTICE_BODY_SHA256=self.sha(self.body))
+        mock = patch.dict('sys.modules', audit_linux=self.audit)
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    @staticmethod
+    def sha(data):
+        return sha256(data).hexdigest()
+
+    def render(self, root, path):
+        self.assertEqual(path, self.exe[self.roots.index(root)])
+        return b'Executable SHA-256  ' + self.sha(path.read_bytes()).encode() + b'\n' + self.body
+
+    def sources(self):
+        return pilot.PILOT['sources'](*self.roots, True)
+
+    def test_wrong_notices_and_shortcuts(self):
+        for wrong in [self.render(self.roots[1], self.exe[1]),
+                      self.render(self.roots[0], self.exe[0]) + b'changed']:
+            self.audit.prepared_notices = lambda *_: wrong
+            with self.assertRaisesRegex(RuntimeError, 'notices'):
+                self.sources()
+        self.audit.prepared_notices = self.render
+        alias = self.tmp / 'alias'
+        alias.symlink_to(self.roots[0])
+        with self.assertRaises(RuntimeError):
+            pilot.PILOT['sources'](alias, self.roots[1], True)
+        marker = self.roots[0] / 'prototypes/shared/wayland-protocols-misc/MERIDIAN-CHANGES.txt'
+        marker.parent.mkdir(parents=True)
+        marker.write_text('Meridian U65 private Linux build. Modified wayland-protocols-misc 0.3.12.')
+        with self.assertRaisesRegex(RuntimeError, 'prepared'):
+            pilot.PILOT['sources'](self.exe[1], self.exe[0], False)
+
+    def test_swap_after_audit(self):
+        previous, candidate = self.sources()
+        self.exe[0].write_bytes(self.exe[1].read_bytes())
+        with patch('subprocess.run', side_effect=AssertionError('Unexpected packaging')):
+            for swapped in (previous, candidate._replace(credits=previous.credits)):
+                with self.assertRaisesRegex(RuntimeError, 'changed'):
+                    pilot.PILOT['build'](self.tmp, swapped, 1)
+
+    def test_host_license_after_audit(self):
+        source, _ = self.sources()
+        (self.tmp / 'LICENSE').write_bytes(b'Substituted project license')
+        build = pilot.PILOT['build']
+        with patch.dict(build.__globals__, HERE=self.tmp / 'prototypes/workbench'), \
+                patch('subprocess.run', side_effect=AssertionError('Unexpected packaging')):
+            with self.assertRaisesRegex(RuntimeError, 'LICENSE'):
+                build(self.tmp, source, 1)
+
+    def test_archive_integrity(self):
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode='w') as output:
+            for name, data in [('exe', b'workbench'), ('notice', b'credits')]:
+                item = tarfile.TarInfo('./' + name)
+                item.size = len(data)
+                output.addfile(item, io.BytesIO(data))
+        files = {Path('exe'): self.sha(b'workbench'), Path('notice'): self.sha(b'credits')}
+        with patch('subprocess.check_output', return_value=raw.getvalue()):
+            verify = pilot.PILOT['verify_members']
+            verify(b'archive', files)
+            for path in files:
+                with self.assertRaisesRegex(RuntimeError, 'changed'):
+                    verify(b'archive', files | {path: self.sha(b'other')})
+        deb = self.tmp / 'checked.deb'
+        deb.write_bytes(b'substituted')
+        package = pilot.PILOT['Package'](deb, '1', 'pilot', files, self.sha(b'archive'))
+        with self.assertRaisesRegex(RuntimeError, 'changed'):
+            package.read()
+
+    def test_prepared_transport(self):
+        def build(tmp, source, rev, *, root_owner):
+            self.assertTrue(root_owner)
+            deb = tmp / f'{rev}.deb'
+            data = source.binary.read_bytes()
+            deb.write_bytes(data + source.credits)
+            files = {pilot.PILOT['EXE']: self.sha(data), pilot.PILOT['CREDITS']: self.sha(source.credits)}
+            return pilot.PILOT['Package'](deb, str(rev), 'pilot', files, self.sha(deb.read_bytes()))
+
+        with patch.dict(pilot.PILOT, build=build):
+            previous, candidate = self.sources()
+            with self.assertRaisesRegex(RuntimeError, 'two different'):
+                pilot.payload(self.tmp, (previous, previous))
+            archive, checksums = pilot.payload(self.tmp, (previous, candidate))
+        with tarfile.open(archive) as stream:
+            records = json.load(stream.extractfile('records.json'))
+            for index, role in enumerate(('previous', 'candidate')):
+                path = self.exe[index]
+                data = path.read_bytes()
+                credits = self.render(self.roots[index], path)
+                self.assertEqual(stream.extractfile(role + '.deb').read(), data + credits)
+                self.assertEqual(checksums[index], self.sha(data + credits))
+                self.assertEqual(records[index][2], {
+                    str(pilot.PILOT['EXE']): self.sha(data),
+                    str(pilot.PILOT['CREDITS']): self.sha(credits),
+                })
 
 
 if __name__ == '__main__':

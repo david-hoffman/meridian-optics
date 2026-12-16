@@ -1,5 +1,6 @@
 """U65 diagnostic controls, using only the original locked Linux cache."""
 
+from hashlib import sha256
 import os
 from pathlib import Path
 import tempfile
@@ -36,6 +37,50 @@ class LinuxAudit(unittest.TestCase):
             (root / prep.APP / "Cargo.lock").write_bytes((prep.ROOT / prep.APP / "Cargo.lock").read_bytes())
             with self.assertRaisesRegex(ValueError, "Plasma in prepared lockfile"):
                 audit.inventory(root)
+
+    def test_notices_bind_the_audited_elf_and_reproduce_all_records(self):
+        root, executable, deps = self.make_output("release", prepared=True)
+        # Reuse a real verified inventory for the renderer and artifact controls.
+        mit, records = audit.inventory(root)
+        sample = b"\x7fELF\x02\x01" + bytes(10) + b"\x03\0\x3e\0" + b"\0".join(audit.PROTOCOLS)
+        candidate = deps / "meridian_workbench-123"
+        with (patch.object(audit, "inventory", return_value=(mit, records)) as verified,
+              patch.object(audit.subprocess, "check_output") as inspect):
+            inspect.side_effect = lambda cmd: (b" .symtab SYMTAB " if cmd[0] == "readelf"
+                                               else b"\n".join(audit.SYMBOLS))
+            for raw in (sample, sample + b"changed"):
+                executable.write_bytes(raw)
+                candidate.write_bytes(raw)
+                data = audit.prepared_notices(root, executable)
+                verified.assert_called_with(root)
+                line, body = data.split(b"\n", 1)
+                self.assertEqual(line, b"Executable SHA-256  " + sha256(raw).hexdigest().encode())
+                self.assertEqual(sha256(body).hexdigest(), audit.NOTICE_BODY_SHA256)
+            self.assertNotIn(bytes(root), data)
+            self.assertNotIn(bytes(prep.ROOT), data)
+            self.assertNotIn(bytes(prep.cargo_home()), data)
+            text = body.decode()
+            for required in (mit, "Redistribution review pending", "Meridian U30",
+                             "Meridian U49", "Meridian U65", audit.INVENTORY_SHA256):
+                self.assertIn(required, text)
+            for key, features, checksum, terms, authors, texts, credits, assets in records:
+                for value in (" ".join(key), checksum, terms, *features, *authors, *credits, *assets,
+                              *texts, *texts.values()):
+                    self.assertIn(value, text)
+            with (patch.object(audit, "NOTICE_BODY_SHA256", "0" * 64),
+                  self.assertRaisesRegex(ValueError, "notice body")):
+                audit.prepared_notices(root, executable)
+            candidate.write_bytes(b"other build")
+            with self.assertRaisesRegex(ValueError, "matching Cargo output"):
+                audit.prepared_notices(root, executable)
+            candidate.write_bytes(raw)
+            inspect.side_effect = None
+            inspect.return_value = b"stripped"
+            with self.assertRaisesRegex(ValueError, "Missing ELF symbol table"):
+                audit.prepared_notices(root, executable)
+            (deps / f"{MISC_UNIT}.d").unlink()
+            with self.assertRaisesRegex(ValueError, "mixed build origins"):
+                audit.prepared_notices(root, executable)
 
     def test_misc_archive_edits_and_provenance(self):
         original = audit.graph(notices.ROOT, False)[0][notices.MISC]
@@ -89,10 +134,12 @@ class LinuxAudit(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing positive"):
                 audit.markers(symbols.replace(marker, b""), data.replace(marker, b""))
 
-    def make_output(self, profile):
+    def make_output(self, profile, *, prepared=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve() / "private copy"
+        if prepared:
+            prep.prepare(root)
         release = root / prep.APP / "target" / profile
         deps = release / "deps"
         deps.mkdir(parents=True)
