@@ -95,12 +95,19 @@ def report(raw, args, log, binary, libs):
     linked = Path(args[args.index('-o') + 1])
     flag = args.index('-map')
     require(args.count('-o') == args.count('-map') == 1 and args.count('/usr/bin/clang') == 1
-            and args[flag - 1:flag + 3] == ['-Xlinker', '-map', '-Xlinker', str(log)]
-            and linked.parent == binary.parent / 'deps'
-            and re.fullmatch(r'meridian_workbench-[0-9a-f]{16}', linked.name)
-            and not linked.is_symlink() and not binary.is_symlink()
-            and linked.is_file() and linked.stat().st_size and linked.samefile(binary),
-            'Link output does not match the release executable')
+            and args[flag - 1:flag + 3] == ['-Xlinker', '-map', '-Xlinker', str(log)],
+            'Unexpected private link or map arguments')
+    require(linked.parent == binary.parent / 'deps'
+            and re.fullmatch(r'meridian_workbench-[0-9a-f]{16}', linked.name),
+            'Unexpected workbench linker output path')
+    require(not linked.is_symlink() and not binary.is_symlink()
+            and linked.is_file() and binary.is_file(),
+            'Expected regular release files')
+    # Cargo copies on macOS to avoid a Gatekeeper race. Require the
+    # complete bytes to match for both the copy and hard-link fallback.
+    executable = binary.read_bytes()
+    require(executable and linked.read_bytes() == executable,
+            'Release executable differs from linker output')
     # Symbols can contain non-UTF8 literal data. Use only the file index.
     lines = raw.decode(errors='surrogateescape').split('\n')
     require(lines[:3] == [f'# Path: {linked}', '# Arch: arm64', '# Object files:']
@@ -165,7 +172,7 @@ def report(raw, args, log, binary, libs):
     require(live['application'] and stripped and members,
             'Missing workbench code, audited archives or dead-strip evidence')
     entries = Counter(objects.values())
-    output = [f'U55 binary SHA-256 {sha256(binary.read_bytes()).hexdigest()}',
+    output = [f'U55 binary SHA-256 {sha256(executable).hexdigest()}',
               f'Link map SHA-256 {sha256(raw).hexdigest()}']
     for path, label in sorted(libs.items(), key=lambda item: item[1]):
         status = 'yes' if path in args else 'unknown'
