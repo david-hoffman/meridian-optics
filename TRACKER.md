@@ -29,17 +29,17 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
 | U16 | M2 | Active | U11 | File dialogs | Test asynchronous Linux portal and macOS dialogs, cancellation and manual path entry. #29. |
 | U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
-| U18 | M2 | Active | U09,U11,U12,U15 | Integrated desktop evaluation | Exercise a live worker with linked optical views, edits, undo, files and theme changes. Keep toolkit provisional. #34. |
+| U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
-| U22 | M2 | Active | U06 | Candidate input | Check Fcitx selection and cancellation in an isolated Linux window. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Verify Orca announces cells, edits, errors and recovery. Physical VoiceOver still required. #40. |
-| U24 | M2 | Active | U06 | Font fallback | Chinese text round-tripped through XIM but rendered missing glyphs. Check installed font coverage and fallback. #41. |
+| U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and cell values. One of three keyboard-only startup trials stalled. See docs/screen-reader.md. #40. |
+| U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Active | U11 | Recovery journal | Checkpoint valid designs and drafts, ignore live journals and offer interrupted work as a separate copy. #43. |
 | U26 | M2 | Active | U12,U13,U15 | Dense workbench | Bound drawing and interaction cost for million-ray samples, preserve full results and record latency. #44. |
-| U27 | M2 | Active | U12 | Edit frame consistency | A stale status appeared on an undo frame. Rebuild the UI pass before presentation and retest under load. #45. |
-| U28 | M2 | Active | U10 | Hosted Mac resize | Request 770 × 600 within the 642-point desktop. Verify all five frames in CI. #46. |
+| U27 | M2 | Done | U12 | Edit frame consistency | Synchronize UI before presenting an edit. No stale status seen in repeated loaded runs at 16,384 to 1,048,576 rays. #45. |
+| U28 | M2 | Done | U10 | Hosted Mac resize | Hosted Mac captured and verified all five frames including 770 × 600 in PR #42. #46. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

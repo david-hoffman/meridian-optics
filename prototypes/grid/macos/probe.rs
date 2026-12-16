@@ -182,6 +182,7 @@ pub(crate) fn run() -> eframe::Result {
         "Meridian Optics · Grid smoke",
         options,
         Box::new(|cc| {
+            super::system_fonts::install(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::light());
             Ok(Box::new(Probe::default()))
         }),

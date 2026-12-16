@@ -24,6 +24,7 @@ def build(tmp):
     source = tmp / 'src/bin' / BINARY
     grid = source / 'grid'
     grid.mkdir(parents=True)
+    (grid.parents[1] / 'shared').symlink_to(ROOT.parent / 'shared', target_is_directory=True)
     original = (ROOT / 'src/main.rs').read_text(encoding='utf-8')
     (grid / 'mod.rs').write_text(original + '\npub(crate) mod probe;\n', encoding='utf-8')
     shutil.copyfile(ROOT / 'src/view.rs', grid / 'view.rs')

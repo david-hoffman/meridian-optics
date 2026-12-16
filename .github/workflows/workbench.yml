@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'prototypes/workbench/**'
+      - 'prototypes/shared/**'
       - 'prototypes/grid/macos/smoke.py'
       - 'crates/meridian-core/**'
       - 'crates/meridian-project/**'
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - 'prototypes/workbench/**'
+      - 'prototypes/shared/**'
       - 'prototypes/grid/macos/smoke.py'
       - 'crates/meridian-core/**'
       - 'crates/meridian-project/**'

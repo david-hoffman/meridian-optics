@@ -5,6 +5,8 @@ use eframe::egui::{
     text::{CCursor, CCursorRange},
 };
 
+#[path = "../../shared/system_fonts.rs"]
+mod system_fonts;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -214,6 +216,7 @@ fn main() -> eframe::Result {
         "Meridian Optics · Grid proof",
         options,
         Box::new(|cc| {
+            system_fonts::install(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::light());
             Ok(Box::new(Grid::default()))
         }),
