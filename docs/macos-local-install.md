@@ -41,6 +41,10 @@ an executable or a bundle.
 ## What a passing run establishes
 
 1. The offline, locked release build uses the workbench manifest.
+   The [link map check](apple-bindings.md#u55--interpret-the-private-release-link)
+   matches the application and eight library identities to the Cargo
+   release build. It records live and discarded symbol rows where the
+   linker provides attribution. Unattributed code remains unresolved.
    The collector verifies the locked sources, terms, assets and notice
    digest. The bundle contains exactly a property list, a byte-identical
    executable, the project [LICENSE](../LICENSE) and the complete audited

@@ -68,7 +68,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
 | U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Linux passed five size and scale combinations. Verify the ninth integrated frame on the hosted Mac. See docs/long-prescription.md. #113. |
 | U54 | M2 | Active | U36,U46 | Surface name keyboard focus | After a surface name click, keep cell focus and allow End then Right to reach the last gap. #114. |
-| U55 | M2 | Active | U33 | Linked Apple inputs | Use the private pilot link map to check live objects and distinguish dispatch versions. Preserve U17 release holds. #117. |
+| U55 | M2 | Active | U33 | Linked Apple inputs | Portable tests passed. Verify the eight release archives and symbol counts on Apple Silicon. See docs/apple-bindings.md. #117. |
 | U56 | M2 | Active | U36,U46 | Rapid edits on a new surface | A click release and text in one frame can edit the previous surface. Check event ordering before accepting U54. #118. |
 | U57 | M2 | Active | U07,U22,U24,U50 | Wayland composition | Check cancellation, Unicode input and saving without XWayland on a private Sway display. #121. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
