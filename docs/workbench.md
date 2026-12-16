@@ -26,7 +26,7 @@ The starting example displays lengths in mm. Light travels to the right along +z
 | 2 | Sphere | −50 | 49.153 | Air, index 1 | 10 |
 | 3 | Detector | Plane | — | — | Unbounded |
 
-The object is at infinity on axis in air. The incident beam is 10 mm in **diameter**. Keep the beam control separate from clear semi-diameter. Initialize the detector at the full-precision paraxial back focal distance. Display rounding must never overwrite the stored value.
+The object is at infinity on axis in air. The incident beam is 10 mm in **diameter**. The [Beam control](beam.md) changes the launch diameter independently of each clear semi-diameter. Initialize the detector at the full-precision paraxial back focal distance. Display rounding must never overwrite the stored value.
 
 - Arrow keys navigate cells. Enter edits or commits, Tab commits and advances, Escape discards the draft. Entering `0.005 m` in the first gap displays `5 mm`. Provide an explicit Plane choice. Reject zero radius with a link to that choice.
 - A pasted rectangle either validates and applies in one undo step or stays in a preview with row-specific errors. Undo within an active text editor edits the draft first.

@@ -11,7 +11,8 @@ another editor has since saved it.
 1. Start with **Open a copy** after a crash. To defer the choice, close
    the prompt and use **File → Recover a session** later. The newest
    checkpoint appears first. Hover over a filename for its path.
-2. Review the last valid prescription and plot. The pending cell or paste
+2. Review the last valid prescription and plot. A pending [beam edit](beam.md)
+   reopens in its own field. In the grid the pending cell or paste
    stays selected. Correct it and press Enter, or press Escape to keep
    the last valid values. The program rechecks the draft, including its
    row and column. Valid drafts also wait for your decision.
@@ -44,9 +45,12 @@ a separate recovery worker. All disk calls are synchronous.
 2. Checkpoint dirty edits in order with
    `journal.checkpoint(editor.design(), source, draft.as_ref())`. Supply the
    absolute [project path](storage.md) or `None`. Build the optional edit
-   with `let draft = editor.draft().map(DraftText::from);`. Snapshot both
-   values together. Debounce repeated edits and retain the most recent
-   pending snapshot. A checkpoint leaves the document dirty.
+   with `let draft = editor.draft().map(DraftText::from);`. For a pending
+   incident beam diameter, use
+   `journal.checkpoint_beam(editor.design(), source, text)` instead.
+   Keep the last valid design and the exact active field together.
+   Debounce repeated edits and retain the most recent pending snapshot.
+   A checkpoint leaves the document dirty.
 3. Call `journal.clear()` after a successful save of the current state or
    an explicit discard. Serialize this with outstanding writes and preserve
    newer edits. Dropping a journal releases the session lock and leaves any
@@ -58,8 +62,10 @@ a separate recovery worker. All disk calls are synchronous.
    out of the chooser. A later scan can discover it once released.
 5. On selection, `entry.restore(revision)` revalidates the checkpoint with
    a fresh revision. Start a **dirty untitled document** with
-   `Editor::new(recovered.design)`. If present, restore the text with
-   `editor.stage(d.row, d.column, &d.text)`. Recompute diagnostics through
+   `Editor::new(recovered.design)`. Restore `recovered.draft` with
+   `editor.stage(d.row, d.column, &d.text)`. If `recovered.beam_draft`
+   is present, populate the beam field verbatim, including an empty string.
+   The two draft types are mutually exclusive. Recompute diagnostics through
    the [editor](editing.md) and leave commit or cancellation to the user.
    Require Save As. Never bind the recovered editor to the recorded source.
 6. Restore leaves the checkpoint available. Use `entry.discard()` only
@@ -86,15 +92,26 @@ requests mode 0700. Existing directories must already be private.
 Files request mode 0600. Contents include design data, paths and possibly
 sensitive pasted text in plaintext. Keep the directory local and private.
 
-Each session replaces a single `meridian-*.draft` file. Version 1 stores
-a format marker, one JSON header up to 64 KiB, canonical project JSON up
-to 8 MiB, optional verbatim UTF-8 text up to 8 MiB and a little-endian
-64-bit FNV-1a checksum for accidental damage. The header includes byte
-lengths, an absolute Unix path of up to 8192 bytes when named, and the
-zero-based row and column of the draft. Undo history, diagnostics, view
-state and analysis results stay out of the checkpoint. Readers reject
-unknown versions, bad checksums, invalid models and inconsistent sizes.
-Discovery skips unrelated files and never deletes damaged entries.
+Each session replaces a single `meridian-*.draft` file. It contains a
+format marker, one JSON header up to 64 KiB, canonical project JSON up
+to 8 MiB, optional verbatim UTF-8 text and a little-endian
+64-bit FNV-1a checksum for accidental damage. Header lengths count bytes.
+A named source has an absolute Unix path of up to 8192 bytes. Grid text may
+use up to 8 MiB. The single beam field allows up to 4 KiB. Unconfirmed
+input-method predictions stay outside the draft until committed.
+
+Journal versions are separate from project schema versions. Existing
+records with a grid or no pending edit keep the version 1 format. A grid
+draft specifies its zero-based row and column. Only a pending incident
+beam field uses version 2, with an explicit `beam_len`, no grid position
+and a version 1.0 project. A reader that supports only version 1 reports
+the incompatible checkpoint and leaves it intact. Reopen with a compatible
+workbench to recover the beam text.
+
+Undo history, diagnostics, view state and analysis results stay out of the
+checkpoint. Readers reject unknown versions, bad checksums, invalid models
+and inconsistent sizes. Discovery skips unrelated files and never deletes
+damaged entries.
 
 Publication locks a new private sibling, syncs its bytes, reads it back
 and validates the model before publication. An exclusive hard link creates

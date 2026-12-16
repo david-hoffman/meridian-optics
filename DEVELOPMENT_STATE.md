@@ -269,7 +269,8 @@ scientific output.
    U37 (#61) covers exact counts on clipped resizes. U38 (#62) checks
    caret CPU usage. U39 (#63) adds a separate launch diameter control.
 
-18. U34, U35 and U38 on `development/background-display` move [view
+18. U34, U35 and U38 [PR #65](https://github.com/david-hoffman/meridian-optics/pull/65)
+   merged as `093f645` after six successful jobs at `5413706`. They move [view
    preparation](docs/worker.md) off the UI and use a [steady caret](docs/idle.md).
    The same single worker prepares the full table, density overview and
    through-focus fit before publishing an immutable result. The worker
@@ -280,7 +281,26 @@ scientific output.
    tests in both modes. The optional million-ray timing test ran separately.
    U37 must preserve the visible sample and exact counts on clipped views.
    A rejected experimental index produced a spurious grid at ±2 µm.
-   U39 needs a distinct raw beam draft in recovery and overfill checks.
+
+19. U39 (#63) on `development/beam-diameter` adds an [incident beam
+   editor](docs/beam.md) and preserves pending text in a separate v2
+   checkpoint. Version 1 grid records retain their original format.
+   Independent review checked 37,620 inputs against the compiler, project
+   size boundaries, older readers, composition, paste and stale results.
+   Only Apply recompiles geometry. The maximum 4,096-surface model still
+   took over 100 ms on Apply in a shared-host trial. Extreme diameters
+   can exceed the numerical range of the solver. The workbench labels
+   failed results and permits undo.
+   Linux passed 137 workspace tests in each profile, four benchmark tests,
+   16 Python tests, both board sizes, 60 ordinary desktop tests in each
+   profile, five control frames and X11 interrupt and restart checks.
+   Fcitx Pinyin cancellation and commitment passed. AT-SPI reported a
+   cache warning but returned the expected focused error, RMS and counts.
+   U40 (#66) is testing construction from a new one-plane document. Start
+   with Insert while the medium is still air. Check the full-precision
+   gap against the saved example. U37 (#61) is comparing exact clipped
+   views with a full launch-order scan. U01, U16, U17, U23 and G02 retain
+   the platform and redistribution limits above.
 
 ## Resume from a fresh checkout
 

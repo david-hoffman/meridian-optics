@@ -21,11 +21,17 @@ const RETRY: Duration = Duration::from_secs(2);
 struct Mark {
     revision: u64,
     draft: Option<DraftText>,
+    beam: Option<String>,
     source: Option<PathBuf>,
 }
 
 enum Command {
-    Write(Box<Design>, Option<PathBuf>, Option<DraftText>),
+    Write(
+        Box<Design>,
+        Option<PathBuf>,
+        Option<DraftText>,
+        Option<String>,
+    ),
     Clear,
     Restore(Entry),
     Discard(Entry),
@@ -72,34 +78,37 @@ fn run(
     let store = open()?;
     let mut journal = store.journal();
     for command in commands {
-        let result = match command {
-            Command::Write(design, source, draft) => Report::Updated(
-                journal
-                    .checkpoint(&design, source.as_deref(), draft.as_ref())
-                    .map_err(|e| io::Error::other(format!("Could not checkpoint this edit. {e}"))),
-            ),
-            Command::Clear => {
-                Report::Updated(journal.clear().map_err(|e| {
+        let result =
+            match command {
+                Command::Write(design, source, draft, beam) => {
+                    let result = match beam {
+                        Some(text) => journal.checkpoint_beam(&design, source.as_deref(), &text),
+                        None => journal.checkpoint(&design, source.as_deref(), draft.as_ref()),
+                    };
+                    Report::Updated(result.map_err(|e| {
+                        io::Error::other(format!("Could not checkpoint this edit. {e}"))
+                    }))
+                }
+                Command::Clear => Report::Updated(journal.clear().map_err(|e| {
                     io::Error::other(format!("Could not clear the recovery copy. {e}"))
-                }))
-            }
-            Command::Restore(entry) => Report::Restored(entry.restore(1).and_then(|r| {
-                if r.design.imaging().is_some() {
-                    return Err(io::Error::other(
-                        "Multi-field recovery is unavailable in the singlet workbench",
-                    ));
+                })),
+                Command::Restore(entry) => Report::Restored(entry.restore(1).and_then(|r| {
+                    if r.design.imaging().is_some() {
+                        return Err(io::Error::other(
+                            "Multi-field recovery is unavailable in the singlet workbench",
+                        ));
+                    }
+                    Ok(Box::new(r))
+                })),
+                Command::Discard(entry) => Report::Discarded(entry.discard()),
+                Command::Scan => Report::List(store.scan()),
+                Command::Finish => {
+                    if let Err(e) = journal.clear() {
+                        eprintln!("Could not remove the active recovery copy. {e}");
+                    }
+                    break;
                 }
-                Ok(Box::new(r))
-            })),
-            Command::Discard(entry) => Report::Discarded(entry.discard()),
-            Command::Scan => Report::List(store.scan()),
-            Command::Finish => {
-                if let Err(e) = journal.clear() {
-                    eprintln!("Could not remove the active recovery copy. {e}");
-                }
-                break;
-            }
-        };
+            };
         if reports.send(result).is_err() {
             break;
         }
@@ -314,6 +323,7 @@ impl Recovery {
         source: Option<&Path>,
         dirty: bool,
         preview: bool,
+        beam: Option<&str>,
     ) {
         if self.disconnected || self.loading {
             return;
@@ -329,6 +339,7 @@ impl Recovery {
                 dirty
                     && last.revision == design.revision()
                     && last.source.as_deref() == source
+                    && last.beam.as_deref() == beam
                     && match (last.draft.as_ref(), draft) {
                         (None, None) => true,
                         (Some(old), Some(d)) => {
@@ -343,6 +354,7 @@ impl Recovery {
                 revision: design.revision(),
                 source: source.map(Path::to_owned),
                 draft: draft.map(DraftText::from),
+                beam: beam.map(str::to_owned),
             });
             // Even with continuous typing, send the latest state after one interval.
             let due = if dirty { now + INTERVAL } else { now };
@@ -358,6 +370,7 @@ impl Recovery {
                         Box::new(design.clone()),
                         mark.source.clone(),
                         mark.draft.clone(),
+                        mark.beam.clone(),
                     ),
                     None => Command::Clear,
                 });
@@ -489,7 +502,7 @@ impl Recovery {
                             ui.label(format!(
                                 "{elapsed}   ·   {status}{}",
                                 if entry.has_draft {
-                                    "   ·   Cell draft"
+                                    "   ·   Pending edit"
                                 } else {
                                     ""
                                 }
@@ -630,7 +643,7 @@ mod tests {
     fn due(r: &mut Recovery, ctx: &Context, editor: &Editor, dirty: bool) {
         assert!(r.next_write.is_some());
         r.next_write = Some(Instant::now());
-        r.observe(ctx, editor, None, dirty, false);
+        r.observe(ctx, editor, None, dirty, false, None);
         assert!(r.writing);
     }
 
@@ -643,7 +656,7 @@ mod tests {
         let mut editor = Editor::load(SOURCE, 1).unwrap();
         editor.stage(1, Column::Gap, "47.1 mm").unwrap();
         editor.commit().unwrap();
-        r.observe(&ctx, &editor, None, true, false);
+        r.observe(&ctx, &editor, None, true, false, None);
         editor.stage(1, Column::Gap, "45.5 mm").unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         r.next_write = Some(Instant::now());
@@ -651,7 +664,7 @@ mod tests {
             assert!(Instant::now() < deadline);
             r.collect_background(false);
             assert!(!r.visible);
-            r.observe(&ctx, &editor, None, true, true);
+            r.observe(&ctx, &editor, None, true, true, None);
             thread::yield_now();
         }
         assert!(r.deferred_open);
@@ -751,7 +764,7 @@ mod tests {
         let mut r = f.start(&ctx);
         settle(&mut r);
         let editor = Editor::load(SOURCE, 1).unwrap();
-        r.observe(&ctx, &editor, None, true, false);
+        r.observe(&ctx, &editor, None, true, false, None);
         due(&mut r, &ctx, &editor, true);
         // The write can finish, but remains in flight until it is collected.
         r.restore(entry);
@@ -763,7 +776,7 @@ mod tests {
             thread::yield_now();
         }
         assert!(r.loading && r.writing);
-        r.observe(&ctx, &editor, None, false, false);
+        r.observe(&ctx, &editor, None, false, false, None);
         assert!(r.mark.is_some());
         let item = settle(&mut r).unwrap();
         assert_eq!(item.design.to_json(), editor.design().to_json());
@@ -780,7 +793,7 @@ mod tests {
         let mut r = f.start(&ctx);
         settle(&mut r);
         f.mode(0o755);
-        r.observe(&ctx, &editor, None, true, false);
+        r.observe(&ctx, &editor, None, true, false, None);
         due(&mut r, &ctx, &editor, true);
         settle(&mut r);
         assert!(r.checkpoint_error.is_some() && r.next_write.unwrap() > Instant::now());
@@ -796,7 +809,7 @@ mod tests {
         assert!(r.checkpoint_error.is_none() && r.error.is_some());
         assert_eq!(f.1.scan().unwrap().active, 1);
         f.mode(0o755);
-        r.observe(&ctx, &editor, None, false, false);
+        r.observe(&ctx, &editor, None, false, false, None);
         settle(&mut r);
         assert!(r.checkpoint_error.is_some());
         f.mode(0o700);
@@ -815,10 +828,10 @@ mod tests {
         settle(&mut r);
         let mut a = Editor::load(SOURCE, 1).unwrap();
         a.stage(0, Column::Gap, "old text").unwrap();
-        r.observe(&ctx, &a, None, true, false);
+        r.observe(&ctx, &a, None, true, false, None);
         let first = r.next_write;
         a.stage(0, Column::Gap, "new text").unwrap();
-        r.observe(&ctx, &a, None, true, false);
+        r.observe(&ctx, &a, None, true, false, None);
         assert_eq!(first, r.next_write);
         f.mode(0o755);
         due(&mut r, &ctx, &a, true);
@@ -828,7 +841,7 @@ mod tests {
         r.replaced();
         let mut b = Editor::load(&SOURCE.replace("Focus a singlet", "Replacement"), 1).unwrap();
         b.stage(0, Column::Gap, "new text").unwrap();
-        r.observe(&ctx, &b, None, true, false);
+        r.observe(&ctx, &b, None, true, false, None);
         settle(&mut r);
         assert!(r.checkpoint_error.is_none());
         // Unconfirmed teardown preserves the last published edit.
@@ -850,7 +863,7 @@ mod tests {
         let mut r = f.start(&ctx);
         settle(&mut r);
         let editor = Editor::load(SOURCE, 1).unwrap();
-        r.observe(&ctx, &editor, None, true, false);
+        r.observe(&ctx, &editor, None, true, false, None);
         due(&mut r, &ctx, &editor, true);
         r.finish();
         let catalog = f.1.scan().unwrap();
@@ -895,5 +908,84 @@ mod tests {
         frame(1., None);
         frame(1.1, Some((64., 38., true)));
         assert_eq!(frame(1.2, Some((64., 38., false))), (true, true));
+    }
+    #[test]
+    fn restoring_a_beam_needs_explicit_confirmation() {
+        use egui::{Event, Key, Modifiers, RawInput};
+        let key = |key, pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        for original in ["", "−0 µm\t光学\r\n\0", "25 mm", "10 mm"] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let f = Fixture::new();
+            f.1.journal()
+                .checkpoint_beam(&Design::load(SOURCE, 1).unwrap(), None, original)
+                .unwrap();
+            let mut r = f.start(&ctx);
+            settle(&mut r);
+            r.restore(f.1.scan().unwrap().entries.remove(0));
+            let mut b = crate::Bench::new(&ctx).unwrap();
+            b.recovery = Some(r);
+            let paint = |b: &mut crate::Bench, events: Vec<Event>| {
+                ctx.run(
+                    RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| b.paint(ctx),
+                )
+            };
+            let stop = Instant::now() + Duration::from_secs(4);
+            while b.recovery.as_ref().unwrap().loading {
+                assert!(Instant::now() < stop);
+                paint(
+                    &mut b,
+                    vec![
+                        Event::Paste("100".into()),
+                        key(Key::Enter, true),
+                        key(Key::Enter, false),
+                    ],
+                );
+            }
+            for _ in 0..3 {
+                paint(&mut b, vec![]);
+            }
+            assert!(b.recovered && b.dirty() && b.files.path().is_none());
+            assert_eq!(b.beam.as_ref().unwrap().text, original);
+            assert!(!b.editor.has_draft() && !b.editor.can_undo() && !b.table.editing());
+            assert_eq!(b.editor.beam_diameter_text(), "10");
+            let mark = b.recovery.as_ref().unwrap().mark.as_ref().unwrap();
+            assert_eq!(mark.beam.as_deref(), Some(original));
+            assert!(mark.source.is_none());
+            if original == "25 mm" {
+                paint(&mut b, vec![key(Key::Enter, true), key(Key::Enter, false)]);
+                assert_eq!(b.editor.beam_diameter_text(), "25");
+                assert!(b.editor.can_undo());
+            } else {
+                paint(
+                    &mut b,
+                    vec![key(Key::Escape, true), key(Key::Escape, false)],
+                );
+                assert_eq!(b.editor.beam_diameter_text(), "10");
+            }
+            assert!(b.beam.is_none() && b.dirty());
+            assert!(
+                b.recovery
+                    .as_ref()
+                    .unwrap()
+                    .mark
+                    .as_ref()
+                    .unwrap()
+                    .beam
+                    .is_none()
+            );
+            b.recovery.as_mut().unwrap().finish();
+            assert_eq!(f.1.scan().unwrap().entries.len(), 1);
+        }
     }
 }

@@ -73,6 +73,15 @@ In a prescription cell or a typed file path, the insertion point stays
 visible while the field has focus. Hold Shift and use the arrow keys to
 select text. See the [idle CPU checks](../../docs/idle.md) for both themes.
 
+## Change the incident beam
+
+Open **Beam** or press Command/Control + Shift + B. With the example
+at its original gap, enter `0.008 m` and press Enter. The 8 mm beam
+gives **19.939 µm** RMS. Reopen the field and try `25 mm`. Each clear
+semi-diameter is still 10 mm. Only 1,312 rays reach the detector.
+Undo restores 8 mm. The [beam walkthrough](../../docs/beam.md) shows
+the expected plot and how to recover a pending edit.
+
 ## Inspect a dense spot
 
 **Sampled** means the plot draws [representative hits](../../docs/dense-plots.md).
@@ -97,7 +106,9 @@ and ImageMagick. Run `python3 smoke-x11.py`. It starts a private display and
 clipboard, tests the workflow and prints the screenshot directory.
 The interruption test terminates only a test child after a checkpoint,
 restarts it and checks the restored draft, source and separate Save As.
-Use `python3 smoke-x11.py --recovery-only` for just that scenario. Set
+Use `python3 smoke-x11.py --recovery-only` for the interrupted grid edit.
+Use `--beam-only` for the diameter workflow. The optional Pinyin check
+adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well. See
 the [macOS frame harness](macos/README.md) for its separate procedure.

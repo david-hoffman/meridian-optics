@@ -301,6 +301,64 @@ impl Editor {
         })
     }
 
+    /// Exact editable diameter in the file's length unit.
+    pub fn beam_diameter_text(&self) -> String {
+        self.current.prescription().object.beam_diameter.to_string()
+    }
+
+    // A version 1.0 incident beam has no aperture constraint. Changing just
+    // this scalar leaves the validated interface geometry and units intact.
+    fn beam_candidate(&self, raw: &str) -> Result<Option<f64>, Diagnostic> {
+        self.ready()?;
+        let source = self.current.prescription();
+        if source.schema.major != 1 || source.schema.minor != 0 {
+            return Err(Diagnostic::model(
+                "incident beam diameter editing requires a version 1.0 design",
+            ));
+        }
+        if raw.len() > MAX_BYTES {
+            return Err(Diagnostic::model("draft exceeds 8 MiB"));
+        }
+        let diameter = length(raw.trim(), source.units.length).map_err(Diagnostic::model)?;
+        if diameter <= 0.0 {
+            return Err(Diagnostic::model("beam diameter must be positive"));
+        }
+        let current = source.object.beam_diameter;
+        if diameter == current {
+            return Ok(None);
+        }
+        self.next_revision()?;
+        crate::checked_beam_diameter(diameter, source.units.length.metres())?;
+        // Only this one JSON number changes. The cached length includes the
+        // final newline. Rust's Display spelling can differ from serde_json's.
+        let width = |value: f64| {
+            serde_json::to_string(&value)
+                .map(|s| s.len())
+                .map_err(|e| crate::invalid("file", &e.to_string()))
+        };
+        if self.current.to_json().len() - width(current)? + width(diameter)? > MAX_BYTES {
+            return Err(crate::invalid("file", "formatted prescription exceeds 8 MiB").into());
+        }
+        Ok(Some(diameter))
+    }
+
+    /// Check a caller-owned text field without consuming a revision or history.
+    /// Returns false for an unchanged value, including equivalent mixed units.
+    pub fn validate_beam_diameter(&self, text: &str) -> Result<bool, Diagnostic> {
+        Ok(self.beam_candidate(text)?.is_some())
+    }
+
+    /// Commit one incident beam edit in file units or with an explicit length
+    /// suffix. Overfilling a clear aperture is allowed. Returns true on change.
+    pub fn set_beam_diameter(&mut self, text: &str) -> Result<bool, Diagnostic> {
+        let Some(diameter) = self.beam_candidate(text)? else {
+            return Ok(false);
+        };
+        let mut p = self.current.prescription().clone();
+        p.object.beam_diameter = diameter;
+        self.publish(p)
+    }
+
     fn ready(&self) -> Result<(), Diagnostic> {
         if self.has_draft() {
             return Err(Diagnostic::model(
@@ -803,5 +861,188 @@ mod tests {
         assert!(e.commit().is_err());
         assert_eq!(e.draft().unwrap().text, "45");
         assert_eq!(e.text(1, Column::Gap).unwrap(), "47");
+    }
+
+    #[test]
+    fn beam_validation_is_read_only_and_one_edit_is_one_history_step() {
+        for (unit, wanted) in [
+            (LengthUnit::M, 0.0051_f64),
+            (LengthUnit::Mm, 5.1),
+            (LengthUnit::Um, 5100.0),
+        ] {
+            let mut p = editor().design().prescription().clone();
+            p.units.length = unit;
+            let mut e = Editor::new(Design::compile(p.clone(), 40).unwrap());
+            let before = e.design().to_json().to_owned();
+            assert_eq!(e.beam_diameter_text(), "10");
+            for raw in [
+                "0.0051 m",
+                "0.51E−2m",
+                " 5.1 mm ",
+                "5100µm",
+                "5100 μm",
+                "5.1e3 um",
+            ] {
+                assert!(e.validate_beam_diameter(raw).unwrap());
+            }
+            assert_eq!(e.design().to_json(), before);
+            assert!(!e.has_draft() && !e.can_undo());
+            assert!(e.set_beam_diameter("0.0051 m").unwrap());
+            assert_eq!(e.design().revision(), 41);
+            p.object.beam_diameter = wanted;
+            assert_eq!(e.design().prescription(), &p);
+            assert_eq!(e.beam_diameter_text(), wanted.to_string());
+            assert!(!e.validate_beam_diameter("5100 µm").unwrap());
+            assert!(!e.set_beam_diameter("5.1 mm").unwrap());
+            assert!(e.undo().unwrap());
+            assert_eq!(e.design().to_json(), before);
+            assert_eq!(e.design().revision(), 42);
+            assert!(!e.can_undo());
+            assert!(!e.set_beam_diameter("10").unwrap());
+            assert!(e.set_beam_diameter("bad").is_err());
+            assert!(e.redo().unwrap());
+            assert_eq!(e.design().revision(), 43);
+            assert_eq!(e.design().prescription(), &p);
+            let adjacent = wanted.next_up().to_string();
+            assert!(e.set_beam_diameter(&adjacent).unwrap());
+            assert_eq!(e.beam_diameter_text(), adjacent);
+            let restored = Editor::load(e.design().to_json(), 1).unwrap();
+            assert_eq!(restored.design().prescription(), e.design().prescription());
+        }
+    }
+
+    #[test]
+    fn beam_errors_leave_history_and_grid_diagnostics_untouched() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        for text in [
+            "", "-0", "−1", "1 cm", "NaN", "inf", "5\t6", "1e309", "1e-400", "5e-324",
+        ] {
+            let error = e.validate_beam_diameter(text).unwrap_err();
+            assert_eq!(e.set_beam_diameter(text).unwrap_err(), error);
+            assert_eq!((error.row, error.column), (None, None));
+        }
+        assert!(!e.has_draft() && !e.can_undo() && !e.can_redo());
+        e.stage(0, Column::Radius, "+8 mm").unwrap();
+        let invalid = e.commit().unwrap_err();
+        assert!(e.validate_beam_diameter("6").is_err());
+        assert!(e.set_beam_diameter("6").is_err());
+        assert_eq!(e.draft().unwrap().text, "+8 mm");
+        assert_eq!(e.draft().unwrap().diagnostics, [invalid]);
+        assert_eq!(e.design().to_json(), before);
+        assert_eq!(e.design().revision(), 40);
+
+        let mut imaging = Editor::load(include_str!("../../../examples/crown.json"), 7).unwrap();
+        let before = imaging.design().to_json().to_owned();
+        for text in ["5", "10"] {
+            assert!(imaging.validate_beam_diameter(text).is_err());
+            assert!(imaging.set_beam_diameter(text).is_err());
+        }
+        assert_eq!(imaging.design().to_json(), before);
+        assert!(!imaging.can_undo());
+
+        let mut exhausted = Editor::load(SINGLET, u64::MAX).unwrap();
+        assert!(exhausted.validate_beam_diameter("5").is_err());
+        assert!(exhausted.set_beam_diameter("5").is_err());
+        assert!(!exhausted.set_beam_diameter("0.01 m").unwrap());
+    }
+
+    #[test]
+    fn beam_change_retraces_the_pupil_and_leaves_clear_apertures_fixed() {
+        use crate::worker::SpotWorker;
+        use std::{
+            sync::{Arc, mpsc},
+            time::Duration,
+        };
+        let mut e = editor();
+        let (wake, ready) = mpsc::channel();
+        let mut worker = SpotWorker::new(move || wake.send(()).unwrap()).unwrap();
+        let mut run = |d: &Design| {
+            let ticket = worker.submit(d, &[]);
+            ready.recv_timeout(Duration::from_secs(5)).unwrap();
+            let complete = worker.poll().unwrap();
+            assert_eq!(complete.ticket, ticket);
+            complete.result.unwrap()
+        };
+        let original = run(e.design());
+        assert_eq!(original.report.spot.transmitted, 2048);
+        let mut expected = e.design().prescription().clone();
+        expected.object.beam_diameter = 25.;
+        assert!(e.set_beam_diameter("25 mm").unwrap());
+        assert_eq!(e.design().prescription(), &expected);
+        let clipped = run(e.design());
+        assert!(!clipped.reprojected && !Arc::ptr_eq(&original.exits, &clipped.exits));
+        // The unchanged front aperture passes 82 equal-area ring midpoints
+        // out of 128 because (10 / 12.5)^2 = 0.64.
+        assert_eq!(clipped.report.spot.transmitted, 82 * 16);
+        assert!(e.undo().unwrap());
+        let restored = run(e.design());
+        assert_eq!(restored.report.spot.current, original.report.spot.current);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn beam_save_as_preserves_the_exact_prescription_on_reopen() {
+        use crate::storage::ProjectFile;
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let mut e = editor();
+        let diameter = 5.1_f64.next_up();
+        assert!(e.set_beam_diameter(&diameter.to_string()).unwrap());
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("meridian-beam-{}-{stamp}.json", std::process::id()));
+        ProjectFile::create(&path, e.design()).unwrap();
+        let reopened = ProjectFile::open(&path, 42);
+        std::fs::remove_file(path).unwrap();
+        let (_, restored) = reopened.unwrap();
+        assert_eq!(restored.prescription().object.beam_diameter, diameter);
+        assert_eq!(restored.to_json(), e.design().to_json());
+    }
+
+    #[test]
+    fn beam_validation_matches_full_compile_at_si_radius_limits() {
+        for unit in [LengthUnit::M, LengthUnit::Mm, LengthUnit::Um] {
+            let mut p = editor().design().prescription().clone();
+            p.units.length = unit;
+            let e = Editor::new(Design::compile(p.clone(), 40).unwrap());
+            for raw in [
+                "5e-324",
+                "1e-323",
+                "1e-320",
+                "1e-317",
+                "1.7976931348623157e308",
+            ] {
+                p.object.beam_diameter = raw.parse().unwrap();
+                let expected = Design::compile(p.clone(), 41)
+                    .map(|_| true)
+                    .map_err(Diagnostic::from);
+                assert_eq!(e.validate_beam_diameter(raw), expected, "{raw} {unit:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn beam_validation_counts_the_exact_json_number_width_at_the_file_limit() {
+        let mut p = editor().design().prescription().clone();
+        p.name.extend(std::iter::repeat_n(
+            'x',
+            MAX_BYTES - editor().design().to_json().len(),
+        ));
+        let mut e = Editor::new(Design::compile(p, 40).unwrap());
+        assert_eq!(e.design().to_json().len(), MAX_BYTES);
+        // JSON uses 10.0 for the original diameter. 10.1 fits, 100.0 does not.
+        let mut oversized = e.design().prescription().clone();
+        oversized.object.beam_diameter = 100.;
+        let error = Diagnostic::from(Design::compile(oversized, 41).unwrap_err());
+        assert_eq!(e.validate_beam_diameter("100").unwrap_err(), error);
+        assert_eq!(e.set_beam_diameter("100").unwrap_err(), error);
+        assert!(e.validate_beam_diameter("10.1").unwrap());
+        assert!(e.set_beam_diameter("10.1").unwrap());
+        assert_eq!(e.design().to_json().len(), MAX_BYTES);
+        assert_eq!(e.design().revision(), 41);
     }
 }
