@@ -108,3 +108,69 @@ comparison above uses release binaries.
 The [Ubuntu 24.04 runner](https://github.com/david-hoffman/meridian-optics/actions/runs/49732961774/job/153203197741)
 at `a6242d2` also passed all three launches, saves and the purge check
 with its debug build. Each save retained 48.62540776710226 mm.
+
+## U60 · Clean Debian 13 runtime
+
+The private prefix above can see libraries already installed by the
+developer. On a clean Debian 13 slim image, installing the original
+package without recommended dependencies left two gaps. Glutin loads
+`libwayland-egl.so.1` for Wayland, and the file dialog can load
+`libdbus-1.so.3`. Both evade a check of directly linked libraries.
+The pilot now depends on `libwayland-egl1` and `libdbus-1-3`. It checks
+the runtime library cache **before** adding Xvfb or D-Bus tools.
+
+### Repeat the trial
+
+Use an ordinary Debian amd64 account with access to a trusted, local
+Docker daemon on `/var/run/docker.sock`. Docker access is privileged.
+Use only trusted builds from the same dependency and asset inventory.
+Prepare the host packaging tools and notices cache as above. The two
+executable digests must differ. For example, keep a copy of the debug
+build from `55f4eb7` and use the one from `4ba8088` as the candidate.
+From `prototypes/workbench`, run the portable controls and then the
+[opt-in trial](../prototypes/workbench/clean_debian.py).
+
+```sh
+python3 -B test_clean_debian.py -v
+python3 -B clean_debian.py --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
+```
+
+1. The host creates each disposable archive twice with root ownership
+   recorded in the package. Only the container installs it. The ordinary
+   prefix test continues to record the caller's identity.
+2. Docker prepares a public dependency cache from a digest-pinned
+   `debian:13-slim` image and Debian's signed package indexes. The
+   empty-context build receives only the Dockerfile and standard
+   `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` settings if present. It
+   can reuse the local build cache. Repository versions can change.
+3. A separate container with networking disabled, no host mounts and
+   no new privileges receives two packages, their expected metadata,
+   the test scripts and the public singlet over standard input. Verify
+   there is no Rust toolchain, C compiler, Python or Xvfb before the
+   first install. Check the desktop libraries, add the test tools from
+   the local cache, then check file owners, modes, hashes and versions.
+4. A disposable non-root user opens the launcher under Xvfb and follows
+   the same keyboard sequence as U32. Check earlier file contents at
+   every stage. Verify removal of the package, launcher and application
+   files. Docker removes the test container. The public build cache can
+   remain on the host.
+
+### Evidence from 16 December 2026
+
+On Debian 13.8 amd64 with Mesa 25.0.7, software OpenGL and two distinct
+debug builds, the three launches saved **48.62540776710226 mm**.
+Each saved project had SHA-256
+`3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c`.
+All three digests and the unrelated file survived package removal.
+The unprivileged U32 pilot also passed with these binaries.
+
+| Build | Executable SHA-256 | Repeated root-owned archive SHA-256 |
+| --- | --- | --- |
+| U58 | `66b8a54111aa9290209d53fc6b3f585a289ff749e8f58a95f8452db69e7e8f7c` | `b886d06489f8077ac9cbdb8156afc2fd005c01bfdff6a27cb31c175306de0864` |
+| U59 | `e2e07da2bc4e3e9b7edc38f0885aad22a0a57eac693dae9c04d36ef45f5ced67` | `5355028bfce10500d45ef6bfede06675cf9c70a857c8a43705fea692d42445b5` |
+
+The hashes describe this build host and notice inventory. The trial
+checks file contents, without promising unchanged inode identity.
+Its display is virtual. Presence of a Wayland library does not establish
+a successful Wayland launch or a working desktop portal. Clean desktop
+testing, macOS installation and U17 review remain separate release gates.
