@@ -57,16 +57,22 @@ GPU decision. The Lab rows remain parked.
   inputs](docs/apple-bindings.md#verify-the-native-compiler-inputs).
   Check the hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
   before changing U51 to Done.
-  Preserve all three U17 holds pending distribution review. W04 (#105) prepares independent
-  asphere references. Keep W01 and W02 gated on I05.
+  Preserve all three U17 holds pending distribution review. U55 (#117)
+  is checking the live object files in the private pilot's linker map.
+* W04 (#105) on `development/conic-reference` supplies [asphere
+  references](docs/conics.md). W05 (#119) is deriving analytic phase
+  and disk-mode checks. Keep W01 and W02 gated on I05.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
   Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
   U53 (#113) on `development/mac-long-lens` extends the integrated
   window check to [row 200](docs/long-prescription.md#u53-integrated-window-check).
-  Verify the ninth capture, gap and save checks on hosted macOS.
-  U54 (#114) is investigating why a surface name click leaves the
-  keyboard without a focused cell. Clicking a radius still works.
+  Verify the ninth capture, gap and save checks on hosted macOS in
+  [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116).
+  U54 (#114) is fixing keyboard focus after clicking a surface name,
+  double-clicking a cell or choosing Edit. Before accepting it, check
+  U56 (#118). A click release and first typed character in the same
+  input frame can start an edit on the previous surface.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -77,7 +83,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115 and U53. These branches build on each
+#106, #107, #109, #110, #112, #115, #116 and W04. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -806,6 +812,16 @@ scientific output.
    U50 was updated to the verified main commit following #100 and
    includes the readback before submitting typed paths. Check its new
    head `f03e451` on both platforms before merging #101.
+
+42. W04 verified the [published examples](data/validation/conic-reference.json)
+   with an 80-digit Decimal reference. An independent direct-sag
+   calculation at 102 digits checked 39 entries, three polynomial
+   intersections and 305 ideal focusing paths including optical length.
+   Both computer algebra and explicit examples distinguish tangent,
+   wrong-sheet and multiple incident hits. Mutating the skew A4
+   coefficient failed the independent detector checks. Seven reference
+   tests passed on Python 3.12 and 3.13. This is validation preparation.
+   No project file or production ray path accepts an asphere yet.
 
 ## Resume from a fresh checkout
 
