@@ -1,4 +1,4 @@
-"""U49 diagnostic controls, using only the original locked Linux cache."""
+"""U65 diagnostic controls, using only the original locked Linux cache."""
 
 import os
 from pathlib import Path
@@ -11,31 +11,69 @@ import notices
 import prepare_linux as prep
 
 
+MISC_UNIT = "wayland_protocols_misc-0123456789abcdef"
+
+
 class LinuxAudit(unittest.TestCase):
-    def test_prepared_inventory_keeps_shared_lgpl(self):
+    def test_prepared_inventory_preserves_retained_notices(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = prep.prepare(Path(tmp) / "test stage")
             audit.inventory(root)
-            original = notices.supplements
+            original = notices.collect
 
-            def without_lgpl(key, texts, shared):
-                if key != notices.MISC:
-                    original(key, texts, shared)
+            def without_gtk(pkg, checksum):
+                texts, credits, assets = original(pkg, checksum)
+                if pkg["name"] == notices.MISC[0]:
+                    del texts["protocols/gtk-primary-selection.xml"]
+                return texts, credits, assets
 
-            with (patch.object(notices, "supplements", without_lgpl),
+            with (patch.object(notices, "collect", without_gtk),
                   self.assertRaisesRegex(ValueError, "changed prepared Linux inventory")):
                 audit.inventory(root)
+            with (patch.object(prep, "MISC", prep.WINIT),
+                  self.assertRaisesRegex(ValueError, "local origin.*wayland-protocols-misc")):
+                audit.graph(root, True)
             (root / prep.APP / "Cargo.lock").write_bytes((prep.ROOT / prep.APP / "Cargo.lock").read_bytes())
             with self.assertRaisesRegex(ValueError, "Plasma in prepared lockfile"):
                 audit.inventory(root)
 
+    def test_misc_archive_edits_and_provenance(self):
+        original = audit.graph(notices.ROOT, False)[0][notices.MISC]
+        checksum = notices.locked_sources()[notices.MISC]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = prep.prepare(Path(tmp) / "stage") / prep.MISC
+            self.assertIn(checksum, audit.misc_sources(original, directory, checksum))
+            with self.assertRaisesRegex(ValueError, "Unexpected misc archive"):
+                audit.misc_sources(original, directory, "0" * 64)
+            for name in ("LICENSE.txt", ".cargo_vcs_info.json", "protocols/virtual-keyboard-unstable-v1.xml",
+                         "src/lib.rs", "src/protocol_macro.rs", "MERIDIAN-CHANGES.txt"):
+                with self.subTest(file=name):
+                    path = directory / name
+                    raw = path.read_bytes()
+                    path.write_bytes(b"changed")
+                    with self.assertRaises(ValueError):
+                        audit.misc_sources(original, directory, checksum)
+                    path.write_bytes(raw)
+            lib = directory / "src/lib.rs"
+            raw = lib.read_bytes()
+            for edit in [raw.partition(b"\n")[2], raw + b"pub mod server_decoration {}\n"]:
+                lib.write_bytes(edit)
+                with self.assertRaisesRegex(ValueError, "misc module"):
+                    audit.misc_sources(original, directory, checksum)
+            lib.write_bytes(raw)
+            (directory / audit.SERVER_XML).touch()
+            with self.assertRaisesRegex(ValueError, "misc file selection"):
+                audit.misc_sources(original, directory, checksum)
+
     def test_only_plasma_is_removed(self):
         old = {notices.PLASMA: {"client,wayland-client"},
+               notices.MISC: {"client,wayland-client"},
                audit.WINIT: {"wayland,wayland-protocols-plasma,x11"},
                notices.ATSPI: {""}}
-        new = {audit.WINIT: {"wayland,x11"}, notices.ATSPI: {""}}
+        new = {audit.WINIT: {"wayland,x11"}, notices.ATSPI: {""}, notices.MISC: old[notices.MISC]}
         audit.compare_features(old, new)
-        for wrong in (old, {audit.WINIT: {"wayland,x11"}}, {**new, audit.WINIT: {"x11"}}):
+        for wrong in (old, {audit.WINIT: {"wayland,x11"}, notices.ATSPI: {""}},
+                      {**new, notices.MISC: {"client"}}, {**new, audit.WINIT: {"x11"}}):
             with self.assertRaises(ValueError):
                 audit.compare_features(old, wrong)
 
@@ -65,7 +103,53 @@ class LinuxAudit(unittest.TestCase):
                             (deps / "winit-123.d", prep.WINIT / "src/lib.rs"),
                             (deps / "accesskit_atspi_common-123.d", prep.ATSPI / "src/lib.rs")]:
             dep.write_bytes(b"target: " + bytes(root / source).replace(b" ", b"\\ ") + b"\n")
+        src = str(root / prep.MISC / "src").replace(" ", "\\ ")
+        inputs = f"{src}/lib.rs {src}/protocol_macro.rs"
+        depfile = deps / f"{MISC_UNIT}.d"
+        depfile.write_text(
+            f"{depfile}: {inputs}\n\n"
+            f"{deps}/lib{MISC_UNIT}.rlib: {inputs}\n\n"
+            f"{deps}/lib{MISC_UNIT}.rmeta: {inputs}\n\n"
+            f"{src}/lib.rs:\n{src}/protocol_macro.rs:\n", encoding="utf-8")
         return root, binary, deps
+
+    def test_misc_requires_both_local_rust_sources(self):
+        root, binary, deps = self.make_output("release")
+        depfile = deps / f"{MISC_UNIT}.d"
+        raw = depfile.read_bytes()
+        depfile.unlink()
+        with self.assertRaisesRegex(ValueError, "mixed build origins"):
+            audit.artifact(root, binary)
+        for changed in (raw.split(b"lib.rs")[0] + b"lib.rs\n",
+                        raw.replace(b"/src/lib.rs", b"/registry/src/lib.rs"),
+                        raw.replace(b"/src/protocol_macro.rs", b"/registry/src/protocol_macro.rs"),
+                        raw.replace(b"/lib.rs", b"/lib.rs /protocols/server-decoration.xml", 1)):
+            depfile.write_bytes(changed)
+            with self.assertRaisesRegex(ValueError, "mixed build origins"):
+                audit.artifact(root, binary)
+        depfile.write_bytes(raw)
+        (deps / "wayland_protocols_misc-456.d").write_bytes(b"target: /registry/src/lib.rs\n")
+        with self.assertRaisesRegex(ValueError, "mixed build origins"):
+            audit.artifact(root, binary)
+
+    def test_misc_rejects_incomplete_or_mixed_output_rules(self):
+        for profile in ("release", f"{prep.TARGET}/release"):
+            root, binary, deps = self.make_output(profile)
+            depfile = deps / f"{MISC_UNIT}.d"
+            raw = depfile.read_bytes()
+            dep, lib, meta, leaves = raw.split(b"\n\n")
+            for changed in (dep + b"\n", raw.replace(bytes(depfile), b""),
+                            raw.replace(lib, lib.replace(b"/src/lib.rs", b"/old/lib.rs")),
+                            raw.replace(meta, lib), raw.replace(b".rmeta:", b".old:"),
+                            raw.replace(leaves, b""), raw + b"/registry/src/lib.rs:\n"):
+                depfile.write_bytes(changed)
+                with self.assertRaisesRegex(ValueError, "mixed build origins"):
+                    audit.artifact(root, binary)
+            depfile.unlink()
+            renamed = MISC_UNIT.split("-")[0] + "-stale"
+            (deps / f"{renamed}.d").write_bytes(raw.replace(MISC_UNIT.encode(), renamed.encode()))
+            with self.assertRaisesRegex(ValueError, "mixed build origins"):
+                audit.artifact(root, binary)
 
     def test_mixed_artifacts_and_escaped_spaces(self):
         root, binary, deps = self.make_output("release")
@@ -93,7 +177,8 @@ class LinuxAudit(unittest.TestCase):
                 (deps / "meridian_workbench-copy").write_bytes(binary.read_bytes())
                 self.assertEqual(audit.artifact(root, binary), binary)
                 for item in (candidate, deps, binary, binary.with_suffix(".d"),
-                             deps / "winit-123.d", deps / "accesskit_atspi_common-123.d"):
+                             deps / "winit-123.d", deps / "accesskit_atspi_common-123.d",
+                             deps / f"{MISC_UNIT}.d"):
                     saved = item.with_name(item.name + ".saved")
                     item.rename(saved)
                     for kind in ("symlink", "fifo"):

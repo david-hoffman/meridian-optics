@@ -1,6 +1,7 @@
-"""U49 offline checks. Requires the original locked Linux Cargo cache."""
+"""U49 and U65 offline checks. Requires the original locked Linux Cargo cache."""
 from hashlib import sha256
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -39,6 +40,10 @@ class Preparation(unittest.TestCase):
         self.assertEqual(winit.pop("checksum"), prep.ARCHIVE_SHA256)
         self.assertTrue(winit.pop("source").startswith("registry+"))
         winit["dependencies"].remove(plasma)
+        misc = next(p for p in expected if p["name"] == "wayland-protocols-misc")
+        self.assertEqual(misc["version"], "0.3.12")
+        self.assertEqual(misc.pop("checksum"), prep.MISC_ARCHIVE_SHA256)
+        self.assertTrue(misc.pop("source").startswith("registry+"))
         self.assertEqual(packages(first), expected)
         source = first / prep.WINIT
         self.assertEqual(sha256((source / "LICENSE").read_bytes()).hexdigest(),
@@ -51,14 +56,46 @@ class Preparation(unittest.TestCase):
                      f"{prep.WAYLAND}/types/mod.rs", f"{prep.WAYLAND}/window/state.rs"):
             self.assertIn("Modified by Meridian", (source / name).read_text().splitlines()[0])
 
+    def test_misc_retains_the_other_protocols_and_notices(self):
+        archive, = prep.cargo_home().glob(f"registry/cache/*/{prep.MISC_CRATE}.crate")
+        self.assertEqual(sha256(archive.read_bytes()).hexdigest(), prep.MISC_ARCHIVE_SHA256)
+        with tarfile.open(archive) as tar:
+            original = {Path(m.name).relative_to(prep.MISC_CRATE): tar.extractfile(m).read()
+                        for m in tar}
+        original.pop(Path("Cargo.lock"))
+        original.pop(Path("protocols/server-decoration.xml"))
+        lib = original.pop(Path("src/lib.rs"))
+        root = prep.prepare(self.dest) / prep.MISC
+        staged = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        changes = staged.pop(Path("MERIDIAN-CHANGES.txt")).decode()
+        for term in (prep.MISC_REVISION, prep.MISC_ARCHIVE_SHA256,
+                     "LICENSE.txt", "server-decoration.xml"):
+            self.assertIn(term, changes)
+        header, body = staged.pop(Path("src/lib.rs")).split(b"\n", 1)
+        self.assertIn(b"Modified by Meridian U65", header)
+        self.assertEqual(body, lib[:lib.index(b"pub mod server_decoration {")])
+        self.assertEqual(staged, original)
+        self.assertEqual({p.name for p in staged if p.suffix == ".xml"},
+                         {"gtk-primary-selection.xml", "input-method-unstable-v2.xml",
+                          "virtual-keyboard-unstable-v1.xml"})
+        self.assertEqual(sha256(staged[Path("LICENSE.txt")]).hexdigest(),
+                         "1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161")
+        self.assertEqual(json.loads(staged[Path(".cargo_vcs_info.json")]),
+                         {"git": {"sha1": prep.MISC_REVISION}, "path_in_vcs": "wayland-protocols-misc"})
+        with patch.object(prep, "MISC_REVISION", "unreviewed"):
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                prep.patched_misc(archive.read_bytes())
+
     def test_pins_before_parsing(self):
         manifest = (prep.ROOT / prep.APP / "Cargo.toml").read_bytes()
         lock = (prep.ROOT / prep.APP / "Cargo.lock").read_bytes()
         for inputs in ((manifest + b" ", lock), (manifest, lock + b" ")):
             with self.assertRaises(ValueError):
                 prep.pair(*inputs)
-        with patch.object(tarfile, "open", side_effect=AssertionError), self.assertRaises(ValueError):
-            prep.patched(b"unverified")
+        for prepare in (prep.patched, prep.patched_misc):
+            with patch.object(tarfile, "open", side_effect=AssertionError):
+                with self.assertRaises(ValueError):
+                    prepare(b"unverified")
 
     def test_malformed_tar(self):
         for offset, kind in (("../escape", tarfile.REGTYPE), ("link", tarfile.SYMTYPE),
@@ -78,13 +115,20 @@ class Preparation(unittest.TestCase):
         root = prep.prepare(self.dest)
         for relative in ("LICENSE", prep.APP / "Cargo.lock", prep.APP / "Cargo.toml",
                          prep.WINIT / "LICENSE", prep.ATSPI / "LICENSE-MIT",
-                         prep.WINIT / prep.WAYLAND / "window/state.rs"):
+                         prep.WINIT / prep.WAYLAND / "window/state.rs", prep.MISC / "src/lib.rs",
+                         prep.MISC / "LICENSE.txt", prep.MISC / "MERIDIAN-CHANGES.txt",
+                         prep.MISC / "protocols/input-method-unstable-v2.xml"):
             path = root / relative
             raw = path.read_bytes()
             path.write_bytes(raw + b" ")
             with self.assertRaises(ValueError):
                 prep.verify(root)
             path.write_bytes(raw)
+        removed = root / prep.MISC / "protocols/server-decoration.xml"
+        removed.write_bytes(b"restored")
+        with self.assertRaisesRegex(ValueError, "wayland-protocols-misc"):
+            prep.verify(root)
+        removed.unlink()
         (root / prep.WINIT / "link").symlink_to(root / "LICENSE")
         with self.assertRaisesRegex(ValueError, "Unexpected"):
             prep.verify(root)
@@ -97,6 +141,21 @@ class Preparation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Linux dependency graph"):
                 prep.prepare(self.dest)
         self.assertEqual(list(self.dest.parent.iterdir()), [])
+
+    def test_missing_or_ambiguous_misc_archive(self):
+        cache = self.dest.parent / "cache"
+        registry = cache / "registry/cache"
+        for name in ("one", "two"):
+            (registry / name).mkdir(parents=True)
+        (registry / "one" / f"{prep.CRATE}.crate").touch()
+        with patch.object(prep, "cargo_home", return_value=cache):
+            with self.assertRaisesRegex(ValueError, "one cached wayland-protocols-misc"):
+                prep.prepare(self.dest)
+            for name in ("one", "two"):
+                (registry / name / f"{prep.MISC_CRATE}.crate").touch()
+            with self.assertRaisesRegex(ValueError, "one cached wayland-protocols-misc"):
+                prep.prepare(self.dest)
+        self.assertEqual(list(self.dest.parent.iterdir()), [cache])
 
     def test_preexisting_paths_and_missing_cache(self):
         parent = self.dest.parent

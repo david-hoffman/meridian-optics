@@ -1,4 +1,4 @@
-"""U49. Check a private Linux preparation and its unstripped executable offline.
+"""U65. Check a private Linux preparation and its unstripped executable offline.
 Run after the locked build. This diagnostic never authorizes distribution.
 """
 
@@ -17,9 +17,10 @@ import prepare_linux as prep
 
 
 WINIT = ("winit", "0.30.13")
+SERVER_XML = "protocols/server-decoration.xml"
 # Pin the full Linux inventory, including the feature sets, attributions,
 # change markings, assets, supplements and license texts (not a release file).
-INVENTORY_SHA256 = "ba1724d165fbd51f82dbe8c65458ee402beef6132bb855b5ab51ca945df64b9f"
+INVENTORY_SHA256 = "9fceaa87df9ec75d8d135eb6e7534e6c95884511c157faade1e8976293767cb7"
 
 
 def graph(root, prepared):
@@ -39,6 +40,7 @@ def graph(root, prepared):
     local[n.ATSPI] = prep.ATSPI, "MIT"
     if prepared:
         local[WINIT] = prep.WINIT, "Apache-2.0"
+        local[n.MISC] = prep.MISC, "MIT"
     tree = cargo("tree", "--target", prep.TARGET, "--edges", "normal,build",
                  "--prefix", "none", "--format", "{p}\t{f}")
     active = {}
@@ -60,6 +62,8 @@ def graph(root, prepared):
 
 
 def compare_features(stock, staged):
+    if stock.get(n.MISC) != {"client,wayland-client"}:
+        raise ValueError("Review stock misc protocol selection")
     if (n.PLASMA not in stock
             or not any(n.PLASMA[0] in f.split(",") for f in stock[WINIT])):
         raise ValueError("Review stock Plasma selection")
@@ -102,6 +106,35 @@ def winit_sources(original, directory, checksum):
     return change
 
 
+def misc_sources(original, directory, checksum):
+    # Independently account for every file in this small upstream package.
+    # prep.verify also checks the complete staged tree against MISC_SHA256.
+    if checksum != prep.MISC_ARCHIVE_SHA256:
+        raise ValueError("Unexpected misc archive")
+    files = dict(n.archive(original, checksum))
+    change = Path("MERIDIAN-CHANGES.txt")
+    del files[Path("Cargo.lock")], files[Path(SERVER_XML)]
+    present = {p.relative_to(directory) for p in directory.rglob("*") if p.is_file()}
+    if present != set(files) | {change}:
+        raise ValueError("Unexpected misc file selection")
+    # Match the final module by name and XML, independent of line numbers.
+    lib = Path("src/lib.rs")
+    keep, marker, omitted = files.pop(lib).partition(b"pub mod server_decoration {")
+    header, _, body = prep.read(directory / lib).partition(b"\n")
+    if (not marker or SERVER_XML.encode() not in omitted or body != keep
+            or not header.startswith(b"// Modified by Meridian U65 ")):
+        raise ValueError("Unexpected misc module edit or missing change marking")
+    for path, raw in files.items():
+        if prep.read(directory / path) != raw:
+            raise ValueError(f"Unexpected misc modification to {path}")
+    vcs = json.loads(files[Path(".cargo_vcs_info.json")])
+    notice = prep.read(directory / change).decode()
+    if (vcs != {"git": {"sha1": prep.MISC_REVISION}, "path_in_vcs": n.MISC[0]}
+            or prep.MISC_REVISION not in notice or checksum not in notice):
+        raise ValueError("Missing misc provenance")
+    return notice
+
+
 def inventory(root):
     checksums = n.locked_sources()
     if n.PLASMA[0].encode() in prep.read(root / prep.APP / "Cargo.lock"):
@@ -110,27 +143,34 @@ def inventory(root):
     original, old = graph(n.ROOT, False)
     staged, active = graph(root, True)
     compare_features(old, active)
-    change = winit_sources(original[WINIT], root / prep.WINIT, checksums[WINIT])
+    changes = {
+        WINIT: winit_sources(original[WINIT], root / prep.WINIT, checksums[WINIT]),
+        n.MISC: misc_sources(original[n.MISC], root / prep.MISC, checksums[n.MISC]),
+    }
     checksums[n.ATSPI] = n.ATSPI_SHA256
-    # Read Plasma solely as the independently pinned source of the complete
-    # LGPL text for the still-active misc server-decoration XML (U42).
-    collected = {k: n.collect(original[k] if k == WINIT else pkg, checksums[k])
+    collected = {k: n.collect(original[k] if k in changes else pkg, checksums[k])
                  for k, pkg in staged.items() if k[0] not in n.LOCAL}
-    plasma = n.collect(original[n.PLASMA], checksums[n.PLASMA])
     shared = {
         "mit": collected["serde", "1.0.230"][0]["LICENSE-MIT"],
         "apache": collected["serde", "1.0.230"][0]["LICENSE-APACHE"],
-        "lgpl": plasma[0][n.LGPL],
         "atspi": collected["atspi-common", "0.9.0"][0]["LICENSE-MIT.txt"],
     }
-    collected[WINIT][0]["MERIDIAN-CHANGES.txt"] = change
     records = []
     for key in sorted(staged):
         pkg = staged[key]
         if key[0] in n.LOCAL:
             continue
         texts, credits, assets = collected[key]
-        n.supplements(key, texts, shared)
+        if key in changes:
+            texts["MERIDIAN-CHANGES.txt"] = changes[key]
+        if key == n.MISC:
+            # collect verified the stock XML and Git blob. Exclude only
+            # this absent source and its Plasma-supplied LGPL supplement.
+            blob, source = n.PROTOCOL_FILES[key][SERVER_XML]
+            credits.remove(f"{SERVER_XML}  •  Git blob {blob}\n{source}")
+            del texts[SERVER_XML]
+        else:
+            n.supplements(key, texts, shared)
         if any(not body.strip() for body in texts.values()):
             raise ValueError(f"Empty notice for {key}")
         records.append([key, sorted(active[key]), checksums[key], pkg["license"],
@@ -140,8 +180,9 @@ def inventory(root):
     digest = sha256(payload).hexdigest()
     if digest != INVENTORY_SHA256:
         raise ValueError(f"Review changed prepared Linux inventory {digest}")
-    print(f"Linux inventory {digest}. {len(records) - 2} registry packages, U30 and U49.")
-    print("Plasma absent from lock and active graph. Misc LGPL and winit Apache/W3C notices retained.")
+    print(f"Linux inventory {digest}. {len(records) - 3} registry packages, U30, U49 and U65.")
+    print("Plasma absent from lock and active graph. KDE server decoration omitted from misc.")
+    print("Misc MIT and three XML notices retained alongside winit Apache/W3C notices.")
 
 
 SYMBOLS = (b"meridian_workbench::", b"winit::platform_impl::linux::wayland::",
@@ -149,7 +190,8 @@ SYMBOLS = (b"meridian_workbench::", b"winit::platform_impl::linux::wayland::",
 PROTOCOLS = (b"xdg_wm_base", b"XOpenDisplay", b"org.a11y.atspi")
 FORBIDDEN = (b"wayland_protocols_plasma", b"wayland-protocols-plasma", b"org_kde_kwin_blur",
              b"kwin_blur", b"KWinBlur", b"org_kde_kwin_server_decoration",
-             b"wayland_protocols_misc::server_decoration")
+             b"wayland_protocols_misc::server_decoration", b"wayland_protocols_misc17server_decoration",
+             b"OrgKdeKwinServerDecoration", b"server-decoration.xml")
 
 
 def regular_file(path):
@@ -158,6 +200,23 @@ def regular_file(path):
     if path.is_symlink() or not path.is_file() or path.resolve() != absolute:
         raise ValueError(f"Expected a regular file at {path}")
     return absolute
+
+
+def misc_rules(root, dep):
+    # Pinned rustc 1.90 writes literal output paths and escapes spaces in
+    # input names. The three output rules must agree with both input rules.
+    if not re.fullmatch(r"wayland_protocols_misc-[0-9a-f]{16}\.d", dep.name):
+        return False
+    outputs = (dep, dep.with_name(f"lib{dep.stem}.rlib"), dep.with_name(f"lib{dep.stem}.rmeta"))
+    sources = [bytes(root / prep.MISC / "src" / name).replace(b" ", b"\\ ")
+               for name in ("lib.rs", "protocol_macro.rs")]
+    raw = prep.read(dep)
+    for order in (sources, sources[::-1]):
+        suffix = b": " + b" ".join(order) + b"\n\n"
+        rules = b"".join(bytes(path) + suffix for path in outputs)
+        if raw == rules + b"".join(name + b":\n" for name in order):
+            return True
+    return False
 
 
 def artifact(root, path):
@@ -185,6 +244,11 @@ def artifact(root, path):
         if not files or any(f.is_symlink() or token not in prep.read(f).partition(b"\n")[0] + b" "
                             for f in files):
             raise ValueError(f"Missing or mixed build origins for {source}")
+    # rustc lists only the two Rust sources for misc. Its procedural
+    # macro's XML inputs are verified in the pinned source tree above.
+    misc = list(deps.glob("wayland_protocols_misc-*.d"))
+    if not misc or not all(misc_rules(root, f) for f in misc):
+        raise ValueError("Missing or mixed build origins for wayland-protocols-misc")
     return path
 
 
@@ -230,4 +294,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, KeyError, tarfile.TarError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"Cannot verify U49. {exc}")
+        sys.exit(f"Cannot verify U65. {exc}")
