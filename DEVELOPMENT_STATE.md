@@ -9,14 +9,15 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* **D12 (#160) takes priority before W08.** At (0.01875,
-  0.025000000000000005) m the compensated radius can select
-  0.03125 m when the nearest float is one step higher. This can
-  change a boundary decision. Verify a correction against exact
-  integer midpoint squares, both tie directions, subnormal radii
-  and traced examples. Preserve D08 and D09 regression controls.
-
-* **Check earlier saved values.** U71 (#148) on `development/history-order`
+* **Recheck designs that depend on a ray exactly at a rim.**
+  D12 (#160) on `development/radius-midpoint` corrected the [CPU
+  radius](docs/radius.md). At (0.01875, 0.025000000000000005) m the
+  old calculation returned 0.03125 m. The correct value is one
+  binary64 step higher. An axial ray formerly admitted through a
+  plane at this aperture must be clipped. Preserve the exact
+  interval checks when integrating W08.
+* **Check earlier saved values.** U71 (#148) in [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161)
+  on `development/history-order`
   fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
   On `31a7a90`, a rapid Save could retain 6 mm after Undo restored
   the 5 mm front gap. U73 (#150) fixes [paste after an accessibility
@@ -172,8 +173,8 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153, #157 and
-`development/history-order`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161 and
+`development/radius-midpoint`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1125,6 +1126,19 @@ scientific output.
    asks for Save again, including during a trace failure. After
    clicking Insert, select the highlighted cell before typing.
    Selection alone did not give it native keyboard focus.
+
+61. D12 reproduced a transmitted ray in place of Clipped and a
+   subnormal radius one step too large. Two independent reviews
+   checked the normal-range error bound and integer fallback.
+   All 251,745 interval checks passed under Python 3.12 and 3.13.
+   A separate review checked 101,768 cases and both directions of
+   the six plane and sphere decisions. The 182 workspace tests
+   passed in each profile. Four CPU variants agreed on all eight
+   G01 workloads. All eight GPU tests and the software Vulkan
+   sweep passed with 12 CPU retries among 2,236,928 launches, zero
+   status mismatches and a maximum coordinate difference of
+   0.009523108 µm. Do not infer hardware performance from these
+   results. W08 still needs its own independent checks.
 
 ## Resume from a fresh checkout
 

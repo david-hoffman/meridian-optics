@@ -41,18 +41,23 @@ before interpreting tiny asymmetric residuals.
 
 The last bit of the platform `hypot` result can vary. Even the apparently
 equivalent `sqrt(x*x + y*y)` can skip a required radius entirely because
-it rounds three operations before taking the square root. D09 uses the
-same compensated Euclidean norm in the sampler and the tracer.
+it rounds three operations before taking the square root. The sampler,
+aperture comparison and axial intersection use one binary64 radius.
+D12 extends the D09 compensation with an [exact midpoint
+comparison](radius.md). A radius that rounds to the rim is still
+included. The next representable radius outside it is excluded.
 
-First sort the magnitudes so `a ≥ b` and scale both by the same power of two
-if necessary to keep the dominant square and its rounding residual in range.
-For rounded squares `A` and `B`, put `S = A+B`. FastTwoSum recovers the
-addition error as `(A−S)+B`. Fused multiply-add recovers each product error.
-Starting from `h = √S`, apply one Newton correction, then undo the scaling.
+For ordinary inputs sort the magnitudes so `a ≥ b`. For rounded squares
+`A` and `B`, put `S = A+B`. FastTwoSum recovers the addition error as
+`(A−S)+B`. Fused multiply-add recovers each product error. Starting from
+`h = √S`, apply a Newton correction. A final residual check decides
+whether to use this result or compare integer squares directly.
 
 ```text
 e = ((A−S)+B) + (fma(a,a,−A) + fma(b,b,−B))
-r = h + (fma(−h,h,S) + e) / (2h)
+d = (fma(−h,h,S) + e) / (2h)
+r = h + d
+remainder = (h−r) + d
 ```
 
 Either zero component gives the other magnitude directly. To reproduce

@@ -597,3 +597,88 @@ fn a_shallow_ray_hitting_a_nearly_flat_vertex_is_resolved() {
     near_vector(position, [0.0; 3]);
     near_vector(direction, [2.0 / 3.0, 0.0, 5.0_f64.sqrt() / 3.0]);
 }
+
+#[test]
+fn midpoint_neighbors_change_aperture_and_axial_sphere_decisions() {
+    // Squared integer heights one above and one below odd midpoint squares.
+    let unit = 2_f64.powi(-58);
+    let n = (1_u64 << 53) + 1;
+    let (u, v) = ((3 * n - 4) / 5, (4 * n + 3) / 5);
+    let a = (1_u64 << 27) + 2;
+    let b = a * a / 2;
+    let failed = |reason| Outcome::Failed { surface: 0, reason };
+    for (x, y, edge, outside) in [(u, v, n - 1, true), (a, b, b, false)] {
+        let (x, y, edge) = (x as f64 * unit, y as f64 * unit, edge as f64 * unit);
+        let expected = if outside { edge.next_up() } else { edge };
+        for xy in [[x, y], [-y, x], [-x, -y], [y, -x]] {
+            let launch = |limit, radius| {
+                let s = Surface {
+                    vertex_z: 0.,
+                    radius,
+                    semi_diameter: limit,
+                    n_after: 1.,
+                };
+                trace(&[s], &[xy]).unwrap()[0]
+            };
+            if outside {
+                assert_eq!(launch(edge, None), failed(Failure::Clipped));
+                assert_eq!(launch(edge, Some(edge)), failed(Failure::Miss));
+            } else {
+                assert!(matches!(launch(edge, None), Outcome::Transmitted { .. }));
+                assert!(matches!(
+                    launch(edge.next_up(), Some(edge.next_up())),
+                    Outcome::Transmitted { .. }
+                ));
+            }
+            assert_eq!(launch(expected, Some(expected)), failed(Failure::Grazing));
+            for power in [-970, -700, 0, 700, 970] {
+                let scale = 2_f64.powi(power);
+                assert_eq!(
+                    radial_distance(xy[0] * scale, xy[1] * scale),
+                    expected * scale
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn midpoint_ties_include_the_overflow_boundary() {
+    for (m, rounded) in [
+        (1_801_439_850_948_199_u64, 9_007_199_254_740_996_u64),
+        (1_801_439_850_948_201, 9_007_199_254_741_004),
+    ] {
+        let step = 2_f64.powi(-58);
+        assert_eq!(
+            radial_distance((3 * m) as f64 * step, (4 * m) as f64 * step),
+            rounded as f64 * step
+        );
+    }
+    let x = 6_081_690_782_099_583. * 2_f64.powi(970);
+    let y = 16_956_756_496_728_720. * 2_f64.powi(970);
+    assert_eq!(radial_distance(x, y.next_down()), f64::MAX);
+    assert_eq!(radial_distance(x, y), f64::INFINITY);
+    assert_eq!(radial_distance(x, y.next_up()), f64::INFINITY);
+}
+
+#[test]
+fn subnormal_midpoint_rounds_once() {
+    // (t² + 1/2)² exceeds the exact squared height by 1/4 quantum².
+    let t = (1_u64 << 26) - 1;
+    let x = f64::from_bits(t * t);
+    let y = f64::from_bits(t);
+    assert_eq!(radial_distance(x, y), x);
+    assert_eq!(radial_distance(y.next_up(), x), x.next_up());
+}
+
+#[test]
+fn midpoint_tail_distinguishes_equality_from_rounding_up() {
+    // The upper integer part of the squared radius equals the midpoint
+    // square in both cases. Only the second smaller square leaves a tail.
+    for extra in [0, 1] {
+        let t = (1_u64 << 25) + extra;
+        let a = ((1_u64 << 52) + 2 * t) as f64 * 2_f64.powi(-52);
+        let b = ((1_u64 << 52) + t) as f64 * 2_f64.powi(-78);
+        assert_eq!(radial_distance(a, b).to_bits(), a.to_bits() + extra);
+    }
+}
