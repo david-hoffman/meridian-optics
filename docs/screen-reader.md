@@ -1,10 +1,14 @@
 # U23 Linux screen-reader probe
 
-Orca reached and read the prescription, including exact numbers, validation help, changes and undo. **Keyboard-only startup traversal was intermittent.** The AT-SPI cache warning appeared in every tested session. It did not prevent the successful runs, and these tests cannot establish that it caused the stall.
+The [current speech test](#u47--orca-speech-through-a-private-virtual-output)
+verifies Orca’s error messages, recovery, repeat edits and interruptions
+on a private virtual output. Listening tests and VoiceOver are still open.
+The initial silent probe below exposed an intermittent startup stall.
+See the [queued-writer investigation](accessibility-lock.md) for the
+reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
+occurred with and without the stall.
 
-See the [queued-writer investigation](accessibility-lock.md) for the reproduced Linux deadlock, focused fix and repeat tests.
-
-## What ran
+## Initial silent probe
 
 - Debian 13 x86-64, Orca 48.1, AT-SPI 2.56.2 and Speech Dispatcher 0.12.0. The native debug workbench ran at 1280 × 820, 1× scale, with Mesa software rendering. The repeated runs used a build with the through-focus plot. Its SHA-256 was `1087b0d633d094ebb231ae33a80d9cb3689687bd132d6f3fb6e84d1547fad377`.
 - Each run used a separate Xvfb server, session D-Bus, accessibility bus, disposable HOME and XDG directories, memory-only GSettings and private Speech Dispatcher Unix socket. Orca and its missing dependencies came from locally unpacked Debian packages. Their SHA-256 hashes were checked against the signed Debian archive index. No system packages were installed. Subsequent runs excluded the first run's defunct Orca PID from the existing-instance test. No running screen reader was replaced.
@@ -21,7 +25,7 @@ See the [queued-writer investigation](accessibility-lock.md) for the reproduced 
 
 Both runs that started with a click completed, one before and one after the through-focus plot was added. A keyboard-only trial stopped progressing on Save after File and Open had been spoken. Orca recorded a 10.4 s active-window query and subsequent AT-SPI errors reporting “The process appears to be hung.” The frame still showed focus on Save after repeated Tab. Two fresh runs on the same build completed the keyboard-only route, giving two successful traversals in three attempts. The initial `GetItems` warning named `/org/a11y/atspi/cache` in both outcomes.
 
-## Limits
+## Limits of the initial probe
 
 The logs verify the text Orca sent through Speech Dispatcher. Pronunciation, interruption at a natural speech rate, audible quality and independent use by a screen-reader user remain untested. The probe did not establish complete chart, file-dialog or platform coverage. Ctrl+Shift+F announced the changed gap when that cell had focus. When focus remained on the aperture, the new value was heard only after navigating back to the rear gap. The clear semi-diameter editor did not repeat its label on entry in either pointer-started run. The [fixed Linux build](accessibility-lock.md) passed the repeated startup sequence. The following checks address both missing announcements.
 
@@ -64,3 +68,95 @@ The hosted [Mac result](https://github.com/david-hoffman/meridian-optics/actions
 at `e644e0d` verified eight native cells and focus on the selected gap,
 its editor and the restored cell. The separate bundled probe repeated
 the same checks successfully. Neither probe started VoiceOver.
+
+## U47 · Orca speech through a private virtual output
+
+The Linux workbench produced **recorded speech** during two keyboard
+workflows. Orca sent the expected text to Speech Dispatcher. Its eSpeak NG
+module generated audio on a private PulseAudio null sink. We recorded that
+sink's monitor at 22,050 Hz, mono, signed 16-bit PCM. No microphone, speakers
+or existing desktop participated. These tests measure the playback path.
+They cannot rate pronunciation, intelligibility or independent use. VoiceOver,
+physical devices and the rest of U23 remain open.
+
+The native release executable had SHA-256
+`b9090f198b179b1d28c8baf7de52954731bfcfd25836456472b00965e07688c9`.
+Both routes ran three times on that build and once more on `cee7b8c`
+(SHA-256 `4fb4241604e532d70a3e2aa925c4b1b29f6ec425852400295c22305e679eba7e`).
+All eight sessions reached Radius with ten Tab presses. Each logged
+one AT-SPI cache warning and no hung-process warning.
+The table gives the first pair of results.
+
+| Interaction | Dispatcher event | Duration | Active blocks |
+| --- | --- | ---: | ---: |
+| Enter 0 as radius, commit and get “use Plane for a flat surface” | End | 3.42 s | 139 |
+| Escape restores 50 and the edit prompt | End | 2.19 s | 69 |
+| Rear gap 49.152542372881356 and edit prompt | End | 7.55 s | 318 |
+| Best RMS at rear gap, 48.62540776710226 and edit prompt | End | 6.77 s | 288 |
+| Open the same clear semi-diameter editor twice | End both times | 3.13 and 3.04 s | 131 and 130 |
+| Best RMS from that column, then Ctrl+Z during “Detector gap 48.62540776710226 mm” | Stopped | 1.26 s | 51 |
+| Best RMS again without moving focus | End | 7.20 s | 314 |
+
+In the final pair the radius error played for 3.34 s (133 active blocks).
+Escape restored the value 50 and its edit prompt. Undo interrupted the
+detector announcement after 1.29 s (54 blocks). Repeating Best RMS
+without moving focus let it finish in 6.55 s (294 blocks).
+
+Durations span dispatcher playback events. Align the monitor
+to wall time using the median offset across raw byte counts at keystrokes.
+One active block means 20 ms with RMS above −45 dBFS. The largest offset
+spread was 32 ms. The figures show activity during each message.
+Buffering can move samples across adjacent boundaries. The test does not
+identify words from audio. A stop event does not prove instant silence.
+
+### Repeat on an isolated Linux machine
+
+Use an unprivileged user in a disposable **Debian 13 amd64** container
+with no sound devices, sessions or host sockets mounted. Include Mesa
+software OpenGL, AT-SPI, Bash, Python 3, gdbus, dbus-run-session, xauth,
+Xvfb, xdotool, procps and FFmpeg. The tested packages were Orca
+48.1-1+deb13u2, AT-SPI 2.56.2-1+deb13u2, Speech Dispatcher 0.12.0-5
+including `speech-dispatcher-espeak-ng` and `speech-dispatcher-audio-plugins`,
+`libespeak-ng1` and `espeak-ng-data` 1.52.0+dfsg-5, PulseAudio and
+`pulseaudio-utils` 17.0+dfsg1-2+b1 and FFmpeg 7:7.1.5-0+deb13u1.
+
+From `prototypes/workbench`, run the two captures **in sequence**.
+For packages unpacked privately, append their common extraction root
+to each Bash command. The root must contain `usr` and `etc`.
+
+```bash
+cargo build --release --locked
+bash smoke-orca.sh keyboard target/release/meridian-workbench
+bash smoke-orca.sh focus target/release/meridian-workbench
+```
+
+The probe starts with an empty environment, private home and XDG paths,
+Xvfb at 1×, fresh D-Bus and AT-SPI sessions and a private speech socket.
+It rejects a visible user bus or audio devices, disables Pulse autospawn
+and verifies only the null sink, its monitor and the private Unix protocol
+before recording. Each run prints its private evidence directory.
+Compare `orca.log`, `speech.txt` and `monitor.wav`. Keep these files local.
+
+The test used Debian packages unpacked from
+[the Debian archive](https://deb.debian.org/debian/) after checking the
+signed index and package SHA-256 hashes. These are private test tools.
+Retain the package copyright files under `usr/share/doc`, including the
+eSpeak NG GPL-3+ and Speech Dispatcher GPL-2+ notices and their individual
+exceptions. No binaries, voices, logs or recordings ship with Meridian.
+
+To verify captures without playback, use the evidence directories printed
+above as the two paths. Run in the same container with its default time zone.
+
+```bash
+env -u TZ python3 -B check-orca.py keyboard "$keyboard_dir"
+env -u TZ python3 -B check-orca.py focus "$focus_dir"
+```
+
+The optional checker expects this build’s exact keystrokes, including ten
+initial Tab presses. It matches Orca’s SSML requests to dispatcher messages
+in order and verifies which key triggered each target. It requires the
+first detector-gap announcement to stop during undo and the next to
+finish. Each target needs at least 30 active blocks. The checker rejects
+out-of-order timestamps, unaligned or out-of-range sample counts and
+timestamp spread above 100 ms. These thresholds apply to this fixture
+and speech rate only.
