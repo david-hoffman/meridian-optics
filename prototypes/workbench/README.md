@@ -50,7 +50,11 @@ audit](../../docs/workbench-licenses.md) before making a package.
    gap. Subsequent **Save** actions verify the existing file and leave
    [independent backups](../../docs/storage.md). **Save recovery copy**
    makes a separate checkpoint for a named document. Open that copy explicitly
-   for recovery. Automatic discovery and unsaved-document recovery are pending.
+   for recovery.
+6. After an interruption choose **Open a copy** in the startup prompt or
+   **File → Recover a session**. Repair or cancel any pending edit and
+   save under a new name. Read the [recovery guide](../../docs/recovery.md)
+   for the checkpoint interval, local plaintext storage and safe deletion.
 
 Use **File → Open by path** or **Save as by path** when no native file
 chooser is available. The keyboard shortcuts are Command/Control + Alt +
@@ -72,7 +76,10 @@ cargo build --locked --offline
 The Linux [X11 test](smoke-x11.py) needs Python 3, Xvfb, xauth, xdotool,
 xclip, a D-Bus session launcher, Mesa software OpenGL, libxkbcommon-x11
 and ImageMagick. Run `python3 smoke-x11.py`. It starts a private display and
-clipboard, tests the workflow and prints the screenshot directory. Set
+clipboard, tests the workflow and prints the screenshot directory.
+The interruption test terminates only a test child after a checkpoint,
+restarts it and checks the restored draft, source and separate Save As.
+Use `python3 smoke-x11.py --recovery-only` for just that scenario. Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well. See
 the [macOS frame harness](macos/README.md) for its separate procedure.

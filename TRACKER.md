@@ -36,13 +36,16 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
 | U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and cell values. One of three keyboard-only startup trials stalled. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
-| U25 | M2 | Active | U11 | Recovery journal | Checkpoint valid designs and drafts, ignore live journals and offer interrupted work as a separate copy. #43. |
+| U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Active | U12,U13,U15 | Dense workbench | Bound drawing and interaction cost for million-ray samples, preserve full results and record latency. #44. |
 | U27 | M2 | Done | U12 | Edit frame consistency | Synchronize UI before presenting an edit. No stale status seen in repeated loaded runs at 16,384 to 1,048,576 rays. #45. |
 | U28 | M2 | Done | U10 | Hosted Mac resize | Hosted Mac captured and verified all five frames including 770 × 600 in PR #42. #46. |
+| U29 | M2 | Active | U27 | Sustained preview | Eliminate the debug overlay and second pass on sustained detector drags. Verify displayed targets and plot revisions. #48. |
+| U30 | M2 | Active | U06 | Keyboard startup stall | Isolate the intermittent 10.4 s Orca query and exercise keyboard startup repeatedly under load. #49. |
+| U31 | M2 | Active | U11 | Project version integrity | Prevent in-place schema changes and check exact backups and same-version round trips. #50. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02,U11,U16,U25 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

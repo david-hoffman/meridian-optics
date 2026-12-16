@@ -173,7 +173,11 @@ impl Bench {
                             .path()
                             .and_then(|p| p.file_name())
                             .map(|n| n.to_string_lossy());
-                        let title = path.as_deref().unwrap_or("Singlet example");
+                        let title = path.as_deref().unwrap_or(if self.recovered {
+                            "Recovered copy"
+                        } else {
+                            "Singlet example"
+                        });
                         ui.add_sized(
                             [260., 26.],
                             egui::Label::new(RichText::new(title).size(15.).color(Color::WHITE))
@@ -247,6 +251,12 @@ impl Bench {
                                 ui.close();
                                 self.files.recover(ctx, self.editor.design());
                             }
+                            if let Some(r) = &mut self.recovery
+                                && ui.button("Recover a session…").clicked()
+                            {
+                                ui.close();
+                                r.scan();
+                            }
                             ui.separator();
                             if ui.button("Reset to singlet example").clicked() {
                                 ui.close();
@@ -312,6 +322,15 @@ impl Bench {
                 } else {
                     Color::from_rgb(165, 61, 25)
                 };
+                if let Some(err) = self.recovery_start_error.as_deref().or_else(|| {
+                    self.recovery
+                        .as_ref()
+                        .and_then(|r| r.checkpoint_error.as_deref())
+                }) {
+                    let alert = format!("Automatic recovery unavailable. Save your work. {err}");
+                    ui.add(egui::Label::new(RichText::new(&alert).color(warning)).truncate())
+                        .on_hover_text(alert);
+                }
                 if !self.notice.is_empty() || self.failed.is_some() {
                     let message = self.failed.as_deref().unwrap_or(&self.notice).to_owned();
                     ui.horizontal(|ui| {
@@ -332,7 +351,9 @@ impl Bench {
                 }
                 ui.horizontal(|ui| {
                     let good = if self.dark { MINT } else { TEAL };
-                    let (label, alert) = if self.files.busy() {
+                    let (label, alert) = if self.recovery.as_ref().is_some_and(|r| r.loading) {
+                        ("Restoring a copy…", true)
+                    } else if self.files.busy() {
                         ("File operation…", true)
                     } else if self.table.editing() {
                         ("Draft  ·  last valid plots", true)
