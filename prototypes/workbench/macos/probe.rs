@@ -14,6 +14,7 @@ use std::{
 
 const COPY: &str = "Bench 01.json";
 const BUILT: &str = "Constructed singlet.json";
+const PAIR: &str = "Pinned pair";
 const TSV: &str = "50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10";
 
 #[derive(Clone, Copy, Debug)]
@@ -46,6 +47,7 @@ enum Step {
     FocusGap,
     Pointer(bool),
     PasteLens,
+    PastePair,
     Choose(Key),
     Verified(Key),
 }
@@ -151,6 +153,22 @@ const CONSTRUCT: &[Step] = &[
         "56.981 µm",
     ]),
     Capture("paired-study"),
+    // Exercise the real modal, keyboard submission and asynchronous writer
+    // in the probe's private working directory. Never open a native picker.
+    Command(Key::E, Modifiers::SHIFT),
+    Study(&[
+        "Export imaging study",
+        "All fields and wavelengths",
+        "Reference   ·   Crown singlet · 100 mm",
+        "Current   ·   Cemented achromat · 100 mm",
+        "New output folder",
+    ]),
+    PastePair,
+    Study(&[PAIR]),
+    Press(Key::Enter),
+    Study(&["Study exported", PAIR, "Done"]),
+    Press(Key::Escape),
+    Study(&["Unpin", "Field 4   6°   ·   F", "89.363 µm", "56.981 µm"]),
     Command(Key::R, Modifiers::SHIFT),
     Study(&[
         "Pin reference",
@@ -272,6 +290,17 @@ impl eframe::App for Probe {
                         data: None,
                     },
                 ));
+                return;
+            }
+            Some(PastePair) => {
+                assert!(
+                    self.bench
+                        .study
+                        .as_ref()
+                        .is_some_and(|s| s.open && s.export.is_some())
+                );
+                assert!(!Path::new(PAIR).try_exists().unwrap());
+                raw.events.push(Event::Paste(PAIR.into()));
                 return;
             }
             Some(PasteLens) => {
@@ -401,7 +430,7 @@ impl eframe::App for Probe {
             }
             Study(labels) => {
                 assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
-                // A switch of example starts a new asynchronous comparison.
+                // Wait for worker results and the modal's first visible frame.
                 if let Some(label) = labels.iter().find(|s| visible_text(ctx, s).is_none()) {
                     let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
                     assert!(
@@ -566,7 +595,7 @@ impl eframe::App for Probe {
                 assert!((design.gap_m() * 1e3 - gap).abs() < 1e-8);
                 println!("Native {} verified", if saved { "Save As" } else { "Open" });
             }
-            Command(..) | Press(..) | Paste(_) | Submit(_) | Pointer(_) => {}
+            Command(..) | Press(..) | Paste(_) | PastePair | Submit(_) | Pointer(_) => {}
         }
         self.step += 1;
         if self.step == self.steps.len() {
@@ -578,8 +607,11 @@ impl eframe::App for Probe {
 
 // Find the painted label without assuming a font, scale or screen origin.
 fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
+    let layer = ctx
+        .memory(|m| m.top_modal_layer())
+        .unwrap_or_else(egui::LayerId::background);
     ctx.graphics(|g| {
-        g.get(egui::LayerId::background())?
+        g.get(layer)?
             .all_entries()
             .find_map(|item| match &item.shape {
                 egui::Shape::Text(t) if t.galley.text() == label => {

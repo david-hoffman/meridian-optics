@@ -13,6 +13,8 @@ mod restore;
 mod shell;
 mod spectral_plot;
 mod study;
+mod study_export;
+mod study_export_job;
 mod study_job;
 #[path = "../../shared/system_fonts.rs"]
 mod system_fonts;
@@ -450,7 +452,7 @@ impl Bench {
             // A pending journal write still belongs to the editable project.
             self.observe_editor(ctx);
             if ctx.input(|i| i.viewport().close_requested()) {
-                if self.dialogs.pending() {
+                if self.dialogs.pending() || self.study.as_ref().unwrap().export.is_some() {
                     ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 } else if self.dirty() {
                     ctx.send_viewport_cmd(ViewportCommand::CancelClose);

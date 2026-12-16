@@ -10,12 +10,14 @@ has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet or --beam-only for beam editing.
-Pass --study-only to inspect read-only imaging projects.
+Pass --study-only to inspect and export read-only imaging projects.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
 import argparse
+from collections import Counter
 from contextlib import contextmanager, suppress
+import csv
 import json
 from math import isclose
 import os
@@ -160,9 +162,17 @@ class Window:
     def path(self, shortcut, file):
         self.key(shortcut)
         time.sleep(0.2)
-        self.paste(str(file))
-        self.key('Return')
+        self.submit_path(file)
         time.sleep(0.4)
+
+    def submit_path(self, path):
+        # PathEntry ignores Enter in a frame that changes the path. Wait for
+        # the field to copy back the full paste before sending Enter. A click
+        # after a dropped Enter would silently dismiss the open modal.
+        self.paste(str(path))
+        self.key('ctrl+a')
+        self.expect(str(path))
+        self.key('Return')
 
 
 def walkthrough(w):
@@ -751,6 +761,43 @@ def beam_pinyin(w):
     print('XIM cancellation and committed Unicode input survived exactly', flush=True)
 
 
+def check_study_export(folder, paired):
+    # +6° and F describe the visible selection. Every field and line still belongs in the files.
+    manifest = json.loads((folder / 'study.json').read_bytes())
+    check((manifest['format'], manifest['index_base'], manifest['field'], manifest['line'])
+          == ('meridian-study-1', 0, 3, 0), 'Wrong exported study or selection')
+    designs = {'current': 'achromat.json'}
+    if paired:
+        designs['reference'] = 'crown.json'
+    else:
+        check(manifest['reference'] is None and not (folder / 'reference').exists(),
+              'An unpinned study exported a stale reference')
+    check(manifest['metrics'] == 'metrics.csv', 'Missing metrics table')
+    with (folder / 'metrics.csv').open(encoding='utf-8', newline='') as src:
+        rows = list(csv.DictReader(src))
+    keys = Counter((row['role'], row['field'], row['line']) for row in rows)
+    check(keys == Counter((role, str(i), line) for role in designs
+                          for i in range(4) for line in ('', '0', '1', '2')),
+          'Metrics must cover every field, combined spectrum and line exactly once')
+    for role, file in designs.items():
+        check(manifest[role] == f'{role}/summary.json', f'Incorrect {role} link')
+        source = json.loads((HERE.parents[1] / 'examples' / file).read_bytes())
+        exported = json.loads((folder / role / 'prescription.json').read_bytes())
+        report = json.loads((folder / role / 'summary.json').read_bytes())
+        check(manifest['inputs'][role] == exported == source and report['project'] == source['name'],
+              f'Incorrect {role} prescription or summary')
+        selected = next(r for r in rows if (r['role'], r['field'], r['line']) == (role, '3', '0'))
+        rms, dy = (56.981, 0.273) if role == 'current' else (89.363, -2.453)
+        check(isclose(float(selected['rms_radius_m']) * 1e6, rms, abs_tol=0.0005)
+              and isclose(float(selected['delta_y_m']) * 1e6, dy, abs_tol=0.0005),
+              f'Exported {role} F-line metrics disagree with the plotted selection')
+        with (folder / role / 'rays.csv').open(encoding='utf-8', newline='') as src:
+            rays = Counter((r['field'], r['line'], r['kind']) for r in csv.DictReader(src))
+        check(rays == {(str(i), str(j), kind): n for i in range(4) for j in range(3)
+                       for kind, n in [('area', 512), ('chief', 1), ('fan', 21)]},
+              f'Missing or duplicated {role} ray records')
+
+
 def study_session(w):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Study test requires the disposable profile')
@@ -838,12 +885,57 @@ def study_session(w):
     six_f = ('89.363 µm', '56.981 µm', 'F  486.1327 nm',
              'Δy vs all lines', '−2.453 µm', '+0.273 µm')
     pair('study-pair-six-f', 200, 512, *six_f)
+
+    def export(path, paired):
+        w.submit_path(path)
+        marker = path / 'study.json'
+        wait_for(lambda: marker.is_file() and marker.stat().st_size, f'No export at {path}')
+        w.capture('study-export-pair' if paired else 'study-export-single')
+        verify_labels('Study exported', 'Done')
+        check_study_export(path, paired)
+        w.key('Escape' if paired else 'Return')  # Done receives focus on success.
+
+    both = Path.cwd() / 'Étalon · λ'
+    w.key('ctrl+shift+e')
+    w.key('Return')  # An empty path cannot submit.
+    w.capture('study-export-entry')
+    verify_labels('Export imaging study', 'All fields and wavelengths', 'Choose parent…',
+                  'Reference   ·   Crown singlet · 100 mm',
+                  'Current   ·   Cemented achromat · 100 mm',
+                  entry=('New output folder', ''))
+    export(both, True)
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     pair('study-pair-compact', 200, 512, *six_f, compact=True)
+    w.click(226, 23)  # Export… at the minimum width
+    abandoned = Path('Cancelled output')
+    w.paste(str(abandoned))
+    w.key('ctrl+o', 'ctrl+a')  # Open must not reach the study through the modal.
+    w.expect(str(abandoned))
+    w.capture('study-export-compact', (510, 570))
+    verify_labels('Export imaging study', 'New output folder', 'Cancel')
+    w.key('Escape')
+    check(not abandoned.exists(), 'Cancelling created the destination')
     command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
     w.key('ctrl+shift+r')  # Unpin without replacing the current achromat.
     study('study-unpinned', 'Pin reference', 'Cemented achromat · 100 mm',
           '56.981 µm', '±150 µm on both axes')
+
+    def saved_pair():
+        return {p.relative_to(both): snapshot(p) for p in both.rglob('*') if p.is_file()}
+
+    preserved = saved_pair()
+    w.key('ctrl+shift+e')
+    w.submit_path(both)
+    w.capture('study-export-conflict')
+    verify_labels('That path already exists. Choose a new folder.')
+    w.key('ctrl+a')
+    w.expect(str(both))
+    single = Path('Étalon single')
+    export(single, False)  # Retry in the same dialog, now with a relative path.
+    check(saved_pair() == preserved, 'Export collision changed the original study')
+    for name in ('prescription.json', 'summary.json', 'rays.csv'):
+        check((single / 'current' / name).read_bytes() == preserved[Path('current') / name][0],
+              f'Unpinning changed the exported {name}')
     w.click(287, 67)
     study('study-crown-six-f', 'Crown singlet · 100 mm', '89.363 µm')
     w.key('ctrl+Left', 'ctrl+Up')  # +3° and all wavelengths
@@ -941,7 +1033,7 @@ def main():
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
                       help='Only build the singlet from a new one-plane project')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
-                      help='Only inspect read-only imaging projects alongside an edited lens')
+                      help='Inspect and export imaging studies alongside an edited lens')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')

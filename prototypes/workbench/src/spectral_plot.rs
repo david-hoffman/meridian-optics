@@ -973,14 +973,14 @@ pub(super) fn pair(
     };
     let shared = Some(a.extent_m.max(b.extent_m));
     let (Some(mut left), Some(right)) = (
-        Plot::new(&reference.design, &reference.spots, field, line, shared),
-        Plot::new(&current.design, &current.spots, field, line, shared),
+        Plot::new(reference.design(), &reference.spots, field, line, shared),
+        Plot::new(current.design(), &current.spots, field, line, shared),
     ) else {
         return;
     };
     // Use the selector's line identity for both panels. Nominally equal
     // units can round on opposite sides of the F/d/C labeling threshold.
-    left.key = &current.design;
+    left.key = current.design();
     let width = ui.available_width();
     let height = ui.available_height().clamp(485., 760.);
     let gap = 16.;
@@ -1036,7 +1036,7 @@ pub(super) fn pair(
                     });
                 }
             });
-            legend(ui, &current.design, left.selected.clone(), None);
+            legend(ui, current.design(), left.selected.clone(), None);
 
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
@@ -1413,11 +1413,12 @@ mod tests {
     }
 
     fn study(d: Design) -> Study {
-        let spots = scene(&d);
-        Study {
-            design: Arc::new(d),
-            spots,
-        }
+        let snapshot = meridian_project::worker::ImagingSnapshot::compute(
+            Arc::new(d),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        Study::prepare(snapshot, &|| Ok(())).unwrap()
     }
 
     fn paired_frame(
@@ -1512,11 +1513,11 @@ mod tests {
             line.value = value;
         }
         let b = study(Design::compile(p, 2).unwrap());
-        check_sampling(&a.design, &b.design).unwrap();
+        check_sampling(a.design(), b.design()).unwrap();
         // Converting this borderline wavelength to SI straddles the
         // standard-line display threshold by one binary64 step.
-        assert_eq!(line_label(&a.design, 0), "#1");
-        assert_eq!(line_label(&b.design, 0), "F");
+        assert_eq!(line_label(a.design(), 0), "#1");
+        assert_eq!(line_label(b.design(), 0), "F");
         // paired_frame checks for an actual circle at each first hit.
         let (_, text) = paired_frame(&a, &b, 3, Some(0), vec2(800., 600.), 1.);
         assert!(text.iter().any(|label| label.starts_with("F  ")));
@@ -1571,7 +1572,7 @@ mod tests {
     fn paired_missing_origins_and_dark_fields_show_no_spurious_zero() {
         let size = vec2(450., 485.);
         let a = study(achromat());
-        let mut p = a.design.prescription().clone();
+        let mut p = a.design().prescription().clone();
         p.surfaces.last_mut().unwrap().gap = 9989.135791;
         paired_frame(
             &study(Design::compile(p.clone(), 1).unwrap()),
@@ -1584,7 +1585,7 @@ mod tests {
         p.surfaces.last_mut().unwrap().gap = 96.39;
         p.name = "長\u{202e}\n".repeat(600);
         let mut b = study(Design::compile(p, 2).unwrap());
-        let mut report = b.design.compare(&AtomicBool::new(false)).unwrap();
+        let mut report = b.design().compare(&AtomicBool::new(false)).unwrap();
         let f = &mut report.fields[3];
         f.unresolved_flux = 0.25;
         f.valid_flux = 0.75;
@@ -1603,7 +1604,7 @@ mod tests {
         }
         let (_, line) = paired_frame(&a, &b, 3, Some(0), size, 1.);
         assert!(line.iter().any(|s| s == "Line centroid"));
-        let mut p = a.design.prescription().clone();
+        let mut p = a.design().prescription().clone();
         p.imaging.as_mut().unwrap().fields[3].angle_deg = 80.;
         p.surfaces[1].semi_diameter = 0.001;
         let dark = study(Design::compile(p, 1).unwrap());
