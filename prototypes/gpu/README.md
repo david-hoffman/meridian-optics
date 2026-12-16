@@ -1,0 +1,158 @@
+# G02 forward ray probe
+
+This separate Cargo workspace runs an experimental WGSL kernel against the
+[shared G01 rays and prescriptions](../../crates/meridian-core/examples/benchmark/corpus.rs).
+The product, exports and scientific analyses continue to use the CPU. The
+[hardware and error gates](../../docs/compute.md) remain open.
+
+## Reproduce the checks
+
+Use Rust 1.90 or later in this directory. Fetch once, then use the locked
+cache. A clean build of wgpu can use considerable RAM.
+
+```sh
+export CARGO_BUILD_JOBS=2
+cargo fetch --locked
+cargo fmt --check
+cargo clippy --locked --offline --all-targets -- -D warnings
+cargo test --release --locked --offline
+python3 inventory.py | diff -u licenses.tsv -
+cargo run --release --locked --offline
+```
+
+The last command tries Vulkan on Linux or Metal on macOS for 256 and 4,096
+rays in each scene. If initialization fails it prints the reason and checks
+whole-batch CPU fallback against the scalar reference. For device checks use
+
+```sh
+cargo test --release --locked --offline -- --include-ignored
+cargo run --release --locked --offline -- --require-device --sweep
+```
+
+The ignored tests allow a software adapter. The executable requires explicit
+`--software` to allow an unconfirmed adapter. For example, on a Linux host
+with Chromium's SwiftShader installed, this command exercises the actual WGSL
+pipeline on a CPU.
+
+```sh
+VK_DRIVER_FILES=/usr/lib/chromium/vk_swiftshader_icd.json \
+  cargo run --release --locked --offline -- --software --require-device --sweep
+```
+
+`--require-device` makes a whole-batch CPU fallback fail the check. With an
+initialized device any unexpected whole-batch fallback fails the check.
+Guarded per-ray CPU retracing is always allowed and counted.
+
+## What is measured
+
+The CPU reference traces every input in f64. Both paths use the same CPU
+detector projection, original weights and stable f64 RMS reduction. The
+executable checks ordered IDs, failure reasons and terminal surfaces exactly.
+A deferred slot has no provisional answer. It is counted separately by guard,
+then retraced from the original f64 ray. Therefore among definite device
+answers the raw status disagreement count equals the post-retry count.
+The reported errors are Euclidean transverse detector displacements for
+paired transmitted rays, using nearest-rank percentiles, and the absolute
+difference between RMS spot radii. The singlet fails above 0.1 µm maximum
+point error or 0.05 µm RMS difference. The longer train has no agreed error
+budget and remains diagnostic.
+
+### Software-only result
+
+Debian 13 x86-64 with Rust 1.90.0 release, wgpu 27.0.1, libvulkan1
+1.4.309.0-1 and Chromium 156.0.8078.79-1~deb13u1 reported SwiftShader Device
+(Subzero), CPU, Vulkan, vendor 6880, device 49374, SwiftShader driver.
+The driver library SHA-256 was
+`0370ba973a74faa50a2d191fcc14e697b51e8485ec778bafb6539064e66b9a3a`.
+All 2,236,928 rays matched IDs and statuses after retry, with zero raw
+disagreements among definite answers and zero whole-batch fallbacks. All
+12 deferrals were aperture guards in the last row (0.001144%). Errors below
+are in µm.
+
+| Scene | Rays | p50 | p95 | Max | RMS difference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| singlet_v1 | 256 | 0.000830052 | 0.002451215 | 0.002560779 | 0.000282030 |
+| singlet_v1 | 4,096 | 0.000603699 | 0.002413847 | 0.004014223 | 0.000632991 |
+| singlet_v1 | 65,536 | 0.000535966 | 0.002087702 | 0.004776183 | 0.000538930 |
+| singlet_v1 | 1,048,576 | 0.000526889 | 0.002081067 | 0.004586944 | 0.000490265 |
+| three_doublets_d_3deg_v1 | 256 | 0.001413257 | 0.004745383 | 0.005995829 | 0.001668793 |
+| three_doublets_d_3deg_v1 | 4,096 | 0.001496564 | 0.003883319 | 0.007583244 | 0.001543140 |
+| three_doublets_d_3deg_v1 | 65,536 | 0.001486126 | 0.003962751 | 0.008516483 | 0.001552397 |
+| three_doublets_d_3deg_v1 | 1,048,576 | 0.001476762 | 0.004001327 | 0.009523108 | 0.001552167 |
+
+### Outstanding hardware evidence
+
+Repeat both device commands on physical Vulkan and Metal machines, then run
+`cargo run --release --locked --offline -- --benchmark` on each. This
+requires an integrated or discrete adapter and excludes known software and
+virtual device labels. `native_candidate` is a heuristic. Confirm the
+physical hardware independently and record driver version, OS, build,
+memory and power settings. No software or VM run can qualify a GPU.
+
+The benchmark records initialization including compilation and the sentinel,
+then the first batch per case and median and p95 over 30 warm batches.
+The first batch uploads a fresh revision using the shared pipeline.
+Per-batch wall time covers packing, upload, queue, compute, download, checks
+of the wire records, retries and CPU reduction. Reference generation and
+parity comparisons are outside the timer. Compare against the fastest
+[G01 CPU path](../../docs/benchmarks.md) on each host. A 2× warm p95
+speedup and all other gates are required before considering automatic
+routing. This probe has no routing code.
+
+## Numerical and transport limits
+
+* The validated model has 1–32 centered surfaces, absolute vertex positions
+  within 16,384 m, gaps 1 µm–2 m, clear radii 1 µm–1 m and absolute
+  spherical radii 1 µm–10⁹ m. The incident medium starts at index 1.
+  Adjacent index ratios must be 0.25–4, preserving inequality to 1
+  in f32. Other prescriptions run on CPU.
+* The host subtracts vertices and normalizes directions in f64 before
+  rounding. The shader advances in vertex-local coordinates, solves the
+  curvature-scaled sphere quadratic near closest approach, chooses the
+  incident cap and applies vector Snell transmission. Launch coordinates
+  outside ±2 m from the first vertex, invalid inputs, small longitudinal
+  direction cosines, unstable intersections, near-rim clipping, severe
+  cancellation and near-critical angles defer to CPU. The guards are
+  empirical. The upload bounds alone give no general accuracy guarantee.
+* Protocol 1 uses 16-byte lanes. The uniform contains ray and interface
+  counts, dispatch nonce and version. Each 32-byte interface holds a gap,
+  signed curvature, aperture radius, index ratio and a plane or sphere tag.
+  Each 64-byte ray holds position, direction, split u64 ID, zero-based
+  terminal surface, status and a four-word stamp for version, nonce, local
+  slot and completion. Status 1 means transmission, 2–5 mean miss, clipping,
+  total internal reflection or nonforward exit, and 10–14 request retries.
+  The host rejects bad counts, stamps, IDs, statuses and invalid exit states.
+* A 67-slot round trip checks layout before the first request. The probe
+  reuses three 1 MiB ray buffers, a 1 KiB surface buffer, a 16-byte uniform
+  and the pipeline. It refreshes surfaces when revision or packed data
+  changes. Each chunk has at most 16,384 rays. Workgroups have 64 lanes
+  with a bounds check. An asynchronous map callback is polled synchronously
+  by this headless worker, with separate 20-second poll and callback limits.
+  Cancellation or superseded revisions discard the result at a chunk
+  boundary. Unsupported capabilities, reported device errors and malformed
+  readback discard the batch and rerun on CPU. The tests cover invalid WGSL,
+  logical device destruction, incomplete workgroups, stale jobs, cancellation
+  and simulated faults. Physical device removal and actual memory exhaustion
+  remain untested.
+
+## Dependency rights
+
+The probe is MIT source for development only. Its separate [lockfile](Cargo.lock)
+pins the registry sources and checksums. [licenses.tsv](licenses.tsv) records
+the locked Cargo metadata and top-level notice filenames for 61 Linux x86-64
+and 72 Apple Silicon macOS external packages, 73 distinct versions including
+build dependencies. Regenerate with `python3 inventory.py` after fetching.
+The platform drivers and Chromium are supplied by the host.
+
+Where permitted choose MIT, including legacy dual-license slash expressions.
+Include Unicode-3.0 for unicode-ident. Preserve Apache-2.0 for codespan-reporting
+and spirv, Zlib for both foldhash versions, ISC for libloading and CC0-1.0 for
+hexf-parse. Preserve applicable copyrights and additional notices, including
+cfg_aliases/NOTICES.md and unicode-width/COPYRIGHT.
+
+This inventory cannot serve as a binary notices bundle. Before any
+redistribution, gather upstream terms and credits for the packages marked
+`-` (block, gpu-alloc, gpu-alloc-types, gpu-descriptor, gpu-descriptor-types,
+hexf-parse, malloc_buf, profiling and spirv). Review nested notices and
+platform runtimes and ship all required license texts. The
+[main workspace notices](../../docs/third-party.md) cover a separate graph.
