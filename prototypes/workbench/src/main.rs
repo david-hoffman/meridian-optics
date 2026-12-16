@@ -2234,6 +2234,87 @@ mod tests {
             assert_eq!(b.editor.design().revision(), 1);
         }
     }
+
+    fn pending_radius(text: &str) -> (Bench, Context) {
+        let (mut b, ctx) = with_radius_selected();
+        await_display(&mut b);
+        ctx.enable_accesskit();
+        let frame = paint(&mut b, &ctx, true, vec![Event::Paste(text.into())]);
+        let tree = frame.platform_output.accesskit_update.unwrap();
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(id, n)| { *id == tree.focus && n.label() == Some("Row 1   ·   Radius") })
+        );
+        assert_eq!(b.editor.draft().unwrap().text, text);
+        (b, ctx)
+    }
+
+    fn click_outside_radius(b: &mut Bench, ctx: &Context, pos: Pos2) -> egui::FullOutput {
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        paint(b, ctx, true, vec![Event::PointerMoved(pos), button(true)]);
+        paint(b, ctx, true, vec![button(false)]);
+        paint(b, ctx, true, vec![])
+    }
+
+    #[test]
+    fn escape_in_file_menu_preserves_the_radius_draft() {
+        let (mut b, ctx) = pending_radius("51");
+        click_outside_radius(&mut b, &ctx, pos2(36., 69.)); // File
+        assert!(egui::Popup::is_any_open(&ctx));
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        assert!(!egui::Popup::is_any_open(&ctx));
+        let draft = b.editor.draft().expect("Escape should only dismiss File");
+        assert_eq!(draft.text, "51");
+        assert!(label(&frame, "Unsaved"));
+    }
+
+    #[test]
+    fn escape_in_trace_details_preserves_the_invalid_radius_draft() {
+        let (mut b, ctx) = pending_radius("0");
+        study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+        let errors = b.editor.draft().unwrap().diagnostics.clone();
+        assert!(!errors.is_empty());
+        let details = click_outside_radius(&mut b, &ctx, pos2(1227., 447.)); // Details
+        let tree = details.platform_output.accesskit_update.unwrap();
+        assert!(tree.nodes.iter().any(|(id, n)| {
+            *id == tree.focus && n.label().is_some_and(|s| s.starts_with("Ray 0 · "))
+        }));
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        let draft = b.editor.draft().expect("Trace details owned Escape");
+        assert_eq!(draft.text, "0");
+        assert_eq!(draft.diagnostics, errors);
+        assert!(label(&frame, "Unsaved"));
+    }
+
+    #[test]
+    fn enter_without_focus_does_not_commit_a_stale_radius_draft() {
+        let (mut b, ctx) = pending_radius("51");
+        click_outside_radius(&mut b, &ctx, pos2(698., 642.)); // Blank spot plot
+        assert!(ctx.memory(|m| m.focused().is_none()));
+        paint(&mut b, &ctx, true, vec![Event::Text("61".into())]);
+        assert_eq!(b.editor.draft().unwrap().text, "51");
+        study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+        assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+        assert_eq!(b.editor.draft().unwrap().text, "51");
+        assert!(!b.editor.can_undo());
+    }
+
+    #[test]
+    fn escape_in_the_focused_editor_still_cancels_the_radius_draft() {
+        let (mut b, ctx) = pending_radius("51");
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        assert!(!b.dirty() && !b.table.editing() && !b.editor.has_draft());
+        assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+        assert!(!b.editor.can_undo());
+    }
 }
 
 #[cfg(test)]
