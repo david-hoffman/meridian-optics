@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "meridian-workbench"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.33.3", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+meridian-core = { path = "../../crates/meridian-core" }
+meridian-project = { path = "../../crates/meridian-project" }
+rfd = { version = "=0.17.2", default-features = false, features = ["xdg-portal"] }

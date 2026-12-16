@@ -1,0 +1,485 @@
+//! U01–U04. Provisional native workbench for a validated on-axis prescription.
+#![forbid(unsafe_code)]
+
+mod dialogs;
+mod files;
+mod focus_curve;
+mod optics;
+mod plots;
+mod prescription;
+mod shell;
+
+use dialogs::{DialogResult, Dialogs};
+use eframe::egui::{self, Context, ViewportCommand};
+use files::{FileEvent, Files};
+use meridian_project::{
+    Design,
+    editor::{Column, Editor},
+    worker::{Frame, SpotWorker},
+};
+use optics::{Views, layout_ids};
+use plots::{FocusEdit, Plots};
+use prescription::Table;
+use std::sync::Arc;
+
+const EXAMPLE: &str = include_str!("../../../examples/singlet.json");
+
+struct Display {
+    design: Arc<Design>,
+    frame: Arc<Frame>,
+    views: Views,
+}
+
+#[derive(Clone, Copy)]
+enum Action {
+    Open(bool),
+    Reset,
+    Quit,
+}
+
+struct Bench {
+    editor: Editor,
+    table: Table,
+    plots: Plots,
+    curve: focus_curve::Curve,
+    worker: SpotWorker,
+    display: Option<Display>,
+    requested: u64,
+    preview: Option<f64>,
+    ignore_pointer: bool,
+    cancelled: bool,
+    failed: Option<String>,
+    files: Files,
+    dialogs: Dialogs,
+    saved: String,
+    notice: String,
+    error: bool,
+    confirm: Option<Action>,
+    quitting: bool,
+    dark: bool,
+    show_plots: bool,
+    focus_origin: f64,
+}
+
+impl Bench {
+    fn new(ctx: &Context) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let repaint = ctx.clone();
+        let worker = SpotWorker::new(move || repaint.request_repaint())?;
+        let design = Design::load(EXAMPLE, 1)?;
+        let mut bench = Self {
+            editor: Editor::new(design.clone()),
+            table: Table::default(),
+            plots: Plots::default(),
+            curve: focus_curve::Curve::default(),
+            worker,
+            display: None,
+            requested: 0,
+            preview: None,
+            ignore_pointer: false,
+            cancelled: false,
+            failed: None,
+            files: Files::default(),
+            dialogs: Dialogs::default(),
+            saved: String::new(),
+            notice: String::new(),
+            error: false,
+            confirm: None,
+            quitting: false,
+            dark: false,
+            show_plots: false,
+            focus_origin: 0.,
+        };
+        bench.load(design);
+        bench.theme(ctx);
+        Ok(bench)
+    }
+
+    fn load(&mut self, design: Design) {
+        self.worker.cancel();
+        self.saved = design.to_json().to_owned();
+        self.focus_origin = design.gap_m() * 1000.;
+        self.editor = Editor::new(design);
+        self.preview = None;
+        self.table = Table::default();
+        self.table.selected_surface = Some(0);
+        self.plots = Plots::default();
+        self.display = None;
+        self.message("", false);
+        self.submit();
+    }
+
+    fn dirty(&self) -> bool {
+        self.editor.design().to_json() != self.saved
+            || self.editor.has_draft()
+            || self.table.editing()
+    }
+
+    fn blocked(&self) -> bool {
+        self.files.busy() || self.dialogs.pending() || self.confirm.is_some()
+    }
+
+    fn message(&mut self, text: impl Into<String>, error: bool) {
+        self.notice = text.into();
+        self.error = error;
+    }
+
+    fn submit(&mut self) {
+        self.cancelled = false;
+        self.failed = None;
+        let design = self.editor.design();
+        self.requested = self.worker.submit(design, &layout_ids(design)).revision;
+    }
+
+    fn current(&self) -> bool {
+        !self.cancelled
+            && !self.worker.is_busy()
+            && self.failed.is_none()
+            && self
+                .display
+                .as_ref()
+                .is_some_and(|d| d.design.revision() == self.requested)
+    }
+
+    fn focus(&mut self, action: FocusEdit) {
+        if self.table.editing()
+            || self.blocked()
+            || (self.ignore_pointer && !matches!(action, FocusEdit::Cancel))
+        {
+            return;
+        }
+        let result = (|| {
+            let mm = match action {
+                FocusEdit::Cancel => return Ok(()),
+                FocusEdit::Preview(v) | FocusEdit::Commit(v) => v,
+            };
+            let row = self.editor.design().prescription().surfaces.len() - 1;
+            self.editor.stage(row, Column::Gap, &format!("{mm} mm"))?;
+            if matches!(action, FocusEdit::Preview(_)) {
+                let design = self.editor.preview()?;
+                self.requested = self.worker.submit(&design, &layout_ids(&design)).revision;
+                self.preview = Some(mm);
+                self.failed = None;
+                self.cancelled = false;
+            } else {
+                self.editor.commit()?;
+            }
+            Ok::<_, meridian_project::editor::Diagnostic>(())
+        })();
+        if let Err(e) = &result {
+            self.message(e.to_string(), true);
+        }
+        if result.is_err() || !matches!(action, FocusEdit::Preview(_)) {
+            self.editor.cancel();
+            self.preview = None;
+            self.submit();
+        }
+    }
+
+    fn execute(&mut self, ctx: &Context, action: Action) {
+        self.confirm = None;
+        match action {
+            Action::Quit => {
+                self.quitting = true;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            Action::Open(typed) => {
+                if typed {
+                    self.dialogs.open_path(ctx)
+                } else {
+                    self.dialogs.open(ctx)
+                }
+            }
+            Action::Reset => {
+                self.files = Files::default();
+                self.load(Design::load(EXAMPLE, 1).expect("tested built-in singlet"));
+            }
+        }
+    }
+
+    fn ask(&mut self, ctx: &Context, action: Action) {
+        if self.blocked() {
+            return;
+        }
+        if self.preview.is_some() {
+            self.focus(FocusEdit::Cancel);
+            self.ignore_pointer = true;
+        }
+        if self.dirty() {
+            self.confirm = Some(action);
+        } else {
+            self.execute(ctx, action);
+        }
+    }
+
+    fn save(&mut self, ctx: &Context, copy: bool, typed: bool) {
+        if self.blocked() {
+            return;
+        }
+        if self.table.editing() || self.editor.has_draft() {
+            self.message("Apply or cancel the draft before saving", true);
+        } else if typed {
+            self.dialogs.save_as_path(ctx);
+        } else if copy || self.files.path().is_none() {
+            self.dialogs.save_as(ctx);
+        } else {
+            self.files.save(ctx, self.editor.design());
+        }
+    }
+
+    fn collect(&mut self) {
+        if let Some(result) = self.files.poll() {
+            match result {
+                Ok(FileEvent::Opened(design)) => self.load(design),
+                Ok(FileEvent::Saved(text)) => {
+                    self.saved = text;
+                    self.message("Project saved", false);
+                }
+                Ok(FileEvent::Recovery(p)) => {
+                    self.message(format!("Recovery copy saved to {}", p.display()), false)
+                }
+                Err(e) => self.message(e, true),
+            }
+        }
+        if let Some(job) = self.worker.poll() {
+            // SpotWorker has already checked the unique request identity.
+            if job.ticket.revision != self.requested {
+                return;
+            }
+            match job.result.and_then(|frame| {
+                let views = Views::new(&job.design, frame.as_ref())?;
+                Ok(Display {
+                    design: job.design,
+                    frame,
+                    views,
+                })
+            }) {
+                Ok(d) => self.display = Some(d),
+                Err(e) => self.failed = Some(e.to_string()),
+            }
+        }
+    }
+}
+
+impl eframe::App for Bench {
+    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.paint(ctx);
+    }
+}
+
+impl Bench {
+    fn paint(&mut self, ctx: &Context) {
+        self.collect();
+        // A cancelled drag may report drag_stopped in the very same frame.
+        // Suppress all resulting edits through the matching pointer release.
+        let (aborted, held) = ctx.input(|i| {
+            (
+                !i.focused || i.key_pressed(egui::Key::Escape),
+                i.pointer.primary_down(),
+            )
+        });
+        if aborted {
+            self.plots.cancel_drag();
+            self.ignore_pointer = true;
+            if self.preview.is_some() {
+                self.focus(FocusEdit::Cancel);
+            }
+        }
+        if ctx.input(|i| i.viewport().close_requested())
+            && !self.quitting
+            && (self.dirty() || self.blocked())
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.ask(ctx, Action::Quit);
+        }
+        self.shortcuts(ctx);
+        self.panels(ctx);
+        if !held {
+            // A resize or a modal can remove the active slider before egui
+            // sends its release. Never leave a hidden draft blocking the editor.
+            if self.preview.is_some() {
+                self.focus(FocusEdit::Cancel);
+            }
+            self.ignore_pointer = false;
+        }
+        if self.preview.is_none() && self.editor.design().revision() != self.requested {
+            self.message("", false);
+            self.submit();
+            ctx.request_repaint();
+        }
+        // Never put a second modal into the same focus pass. The closing
+        // discard prompt would consume the path field's focus request.
+        if self.confirm.is_some() {
+            self.confirm_discard(ctx);
+            if self.dialogs.pending() {
+                ctx.request_repaint();
+            }
+            return;
+        }
+        if let Some(choice) = self.dialogs.poll() {
+            match choice {
+                DialogResult::Open(path) => self.files.open(ctx, path),
+                DialogResult::SaveAs(path) => self.files.save_as(ctx, path, self.editor.design()),
+                DialogResult::Cancelled => self.message(
+                    "No file selected. You can also enter a path in the File menu.",
+                    false,
+                ),
+            }
+            ctx.request_repaint();
+        }
+    }
+}
+
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280., 820.])
+            .with_min_inner_size([510., 570.]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "Meridian Optics",
+        options,
+        Box::new(|cc| Ok(Box::new(Bench::new(&cc.egui_ctx)?))),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
+
+    fn paint(bench: &mut Bench, ctx: &Context, focused: bool, events: Vec<Event>) {
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+            events,
+            focused,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| bench.paint(ctx));
+    }
+
+    fn button(x: f32, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos: pos2(x, 480.),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn start() -> (Bench, Context) {
+        let ctx = Context::default();
+        let mut bench = Bench::new(&ctx).unwrap();
+        for _ in 0..3 {
+            paint(&mut bench, &ctx, true, vec![]);
+        }
+        (bench, ctx)
+    }
+
+    #[test]
+    fn first_render_and_undo_preserve_the_unrounded_gap() {
+        let (mut b, ctx) = start();
+        let original = Design::load(EXAMPLE, 1).unwrap();
+        assert_eq!(b.editor.design().to_json(), original.to_json());
+        assert_eq!(b.editor.design().revision(), 1);
+        assert!(!b.dirty() && !b.editor.can_undo());
+        b.focus(FocusEdit::Commit(48.625));
+        b.editor.undo().unwrap();
+        for _ in 0..4 {
+            paint(&mut b, &ctx, true, vec![]);
+        }
+        assert_eq!(b.editor.design().to_json(), original.to_json());
+        assert!(!b.dirty() && b.editor.can_redo());
+    }
+
+    #[test]
+    fn resizing_away_a_detector_drag_cannot_commit_it_later() {
+        let (mut b, ctx) = start();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !b.current() {
+            assert!(std::time::Instant::now() < deadline);
+            paint(&mut b, &ctx, true, vec![]);
+            std::thread::yield_now();
+        }
+        let grip = |x, pressed| Event::PointerButton {
+            pos: pos2(x, 166.),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::PointerMoved(pos2(1124., 166.)), grip(1124., true)],
+        );
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::PointerMoved(pos2(1144., 166.))],
+        );
+        assert!(b.preview.is_some());
+        for events in [
+            vec![Event::PointerMoved(pos2(865., 166.))],
+            vec![grip(865., false)],
+        ] {
+            let raw = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(905., 770.))),
+                focused: true,
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |ctx| b.paint(ctx));
+        }
+        assert!(b.preview.is_none());
+        for _ in 0..3 {
+            paint(&mut b, &ctx, true, vec![]);
+        }
+        assert!(!b.dirty() && !b.editor.can_undo());
+        assert_eq!(b.editor.design().revision(), 1);
+    }
+
+    #[test]
+    fn escape_and_focus_loss_do_not_commit_a_drag_or_open_a_modal() {
+        for escape in [false, true] {
+            let (mut b, ctx) = start();
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![Event::PointerMoved(pos2(243., 480.)), button(243., true)],
+            );
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![Event::PointerMoved(pos2(345., 480.))],
+            );
+            assert!(b.preview.is_some());
+            let key = |key, modifiers| Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![key(Key::O, Modifiers::COMMAND | Modifiers::ALT)],
+            );
+            assert!(!b.blocked());
+            let events = if escape {
+                vec![key(Key::Escape, Modifiers::NONE)]
+            } else {
+                vec![]
+            };
+            paint(&mut b, &ctx, escape, events);
+            paint(&mut b, &ctx, true, vec![button(345., false)]);
+            assert!(!b.dirty() && b.preview.is_none() && !b.editor.can_undo());
+            assert_eq!(b.editor.design().revision(), 1);
+        }
+    }
+}

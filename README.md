@@ -6,6 +6,20 @@ An open-source optical design workbench with a double-precision CPU engine and a
 
 Download either HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
+## Try the native singlet workbench
+
+[![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
+
+Open an untitled singlet, edit the prescription, pin the original blur and
+choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
+[desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
+The provisional UI supports on-axis constant-index projects. Use the offline
+study for spectral designs. A packaged alpha is still in development.
+
+```sh
+cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml
+```
+
 ## Focus a saved lens
 
 Edit [the singlet prescription](examples/singlet.json), run a trace and reopen its best-focus copy.
@@ -43,7 +57,7 @@ Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. 
 
 The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports arbitrary forward rays through centered spheres and planes with circular clear apertures and wavelength-specific indices. The original file example uses a collimated on-axis disk. The original CLI experiment uses 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
 
-This is experimental software. An integrated desktop editor, diffraction, optimization and GPU execution remain in development or planned. Do not rely on this prototype for fabrication decisions.
+This is experimental software. Desktop qualification, diffraction, optimization and physical GPU testing are still open. Do not rely on this prototype for fabrication decisions.
 
 ## Build from source
 
@@ -65,4 +79,4 @@ make check
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)
 - [Contribution and agent handoff](AGENTS.md) · [MIT license](LICENSE)
 
-The headless workflow passed Linux and macOS CI. The [native grid experiment](prototypes/grid/README.md) uses synthetic data. Desktop qualification and packaging are still open.
+The headless workflow passed Linux and macOS CI. The separate [200-row grid experiment](prototypes/grid/README.md) uses synthetic data. Desktop qualification and packaging are still open.

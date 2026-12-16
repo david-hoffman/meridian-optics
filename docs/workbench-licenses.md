@@ -1,0 +1,103 @@
+# U17 · Workbench dependency and asset notices
+
+**Binary redistribution remains under review.** The workbench has its own
+[manifest](../prototypes/workbench/Cargo.toml) and lockfile. Its notice file
+covers the normal and build dependencies of this prototype, including the
+12 external packages in the [core workspace](third-party.md).
+
+| Target | Registry packages | Unique to target |
+| --- | ---: | ---: |
+| x86_64-unknown-linux-gnu | 222 | 111 |
+| aarch64-apple-darwin | 143 | 32 |
+| Combined | 254 | 143 |
+
+The two target graphs share 111 packages. Counts distinguish multiple
+versions of a crate and exclude Meridian’s three local MIT packages.
+The macOS inventory uses Cargo target resolution on Linux. A native Mac
+build and inspection of the final bundle still need to be done.
+
+## Open redistribution questions
+
+1. **KDE blur on Linux.** The MIT [Wayland bindings](https://docs.rs/crate/wayland-protocols-plasma/0.3.12/source/src/lib.rs)
+   generate a client from [blur.xml](https://docs.rs/crate/wayland-protocols-plasma/0.3.12/source/plasma-wayland-protocols/src/protocols/blur.xml),
+   marked LGPL-2.1-or-later by Martin Gräßlin and Marco Martin.
+   [winit’s KWin integration](https://docs.rs/crate/winit/0.30.13/source/src/platform_impl/linux/wayland/types/kwin_blur.rs)
+   references the generated types. The collector preserves the XML credits
+   and LGPL text. Determine what the linked binary contains and whether
+   source, relinking or other obligations attach to the bindings. A notice
+   alone cannot resolve that question.
+2. **Apple SDK-derived bindings.** The [objc2 maintainers](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
+   explicitly identify uncertainty around redistribution of derived SDK work.
+   Check the applicable Xcode agreement against the intended signed app,
+   including its actual contents. The file retains [the historical MIT
+   notice](https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt)
+   and the newer upstream guidance.
+3. **Dispatch attribution.** The [dispatch 0.2.0 archive](https://docs.rs/crate/dispatch/0.2.0/source/Cargo.toml.orig)
+   declares MIT and names Steven Sheldon. It omits a separate license file.
+   The notice file identifies the Cargo author and labels the shared MIT
+   text as a fallback. Confirm the original attribution with the
+   [upstream project](https://github.com/SSheldon/rust-dispatch/tree/82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748).
+
+## Generate and check
+
+Use Python 3.11 or newer and the repository Rust toolchain. Run from the
+repository root. Only the initial cache fill needs the network.
+
+```sh
+cargo fetch --locked --manifest-path prototypes/workbench/Cargo.toml \
+  --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin
+python3 prototypes/workbench/notices.py --check
+python3 prototypes/workbench/notices.py
+python3 prototypes/workbench/notices.py --release-check
+```
+
+The first Python command verifies the reviewed inventory without writing.
+The second writes `prototypes/workbench/target/THIRD-PARTY-NOTICES.txt`
+atomically. The last returns failure while the questions above are open.
+A future bundle needs the project [LICENSE](../LICENSE) and its verified
+notices, plus a separate review of any added runtime libraries, platform
+components, installer assets and toolchain artifacts.
+
+The [collector](../prototypes/workbench/notices.py) uses offline Cargo metadata
+for source identity and `cargo tree --edges normal,build` for active packages.
+The current eframe configuration uses Glow. Optional wgpu packages can
+appear in metadata even though Cargo omits them from this build. The
+collector verifies the manifest, lockfile and each selected crates.io archive
+by SHA-256. It reads members directly, credits source authors and groups
+identical texts under numbered references. The combined file contains 258
+distinct texts and has SHA-256
+`22ac0e31e936aa2a659c6e9ad3cfc52899cf3278e08b3b1d098c4127e12c3bee`.
+
+When changing dependencies, inspect the affected archives and features
+for new data, source headers, exceptions and upstream notices. Refresh the
+pins only after comparing the old and new inventories. A matching digest
+verifies reproducibility for the reviewed inputs. It cannot establish rights
+to redistribute additional artifacts.
+
+## Embedded assets and nested terms
+
+[epaint_default_fonts 0.33.3](https://docs.rs/crate/epaint_default_fonts/0.33.3/source/fonts/)
+embeds four unmodified fonts. Each entry records the font hash, the supplied
+license file and any embedded copyright and trademark strings from the
+OpenType name table.
+
+| Asset | Preserved terms |
+| --- | --- |
+| Hack-Regular.ttf | Hack-Regular.txt includes Source Foundry MIT, DejaVu public domain and Bitstream Vera reserved names |
+| NotoEmoji-Regular.ttf | OFL.txt, SIL Open Font License 1.1, Google copyright and Noto trademark |
+| Ubuntu-Light.ttf | UFL.txt, Ubuntu Font Licence 1.0, Canonical copyright and trademarks |
+| emoji-icon-font.ttf | emoji-icon-font-mit-license.txt, John Slegers MIT |
+
+The collector also records eframe’s native fallback icon under the
+[egui repository notice](https://github.com/emilk/egui/blob/44cdd653e2317d300fb8a6c9c36b03f23991e803/LICENSE-MIT).
+The embedded singlet example is Meridian’s own fixture.
+
+Additional notices include the [Chromium BSD terms in AccessKit](https://github.com/AccessKit/accesskit/blob/5801c4a49ff9b2c9ec3f77b3c31272d0da4c5cd3/LICENSE.chromium),
+W3C keyboard and cursor grants, the [MIT/X cursor terms](https://sources.debian.org/src/xcb-util-cursor/0.1.5-1/debian/copyright/),
+the rfd portal helper, the Independent JPEG Group acknowledgment, DPI’s
+libm notice, Unicode data terms, Wayland protocol notices and Khronos XML
+headers. The ANGLE supplement uses the [upstream license](https://github.com/google/angle/blob/main/LICENSE)
+identified by Git blob `0f65fd60fd68d465a2283378849f16532f5ee4f1`.
+For omitted top-level notices the collector uses the matching upstream
+monorepo license or a shared standard text and identifies that choice in
+the package index. Alternative grants are retained where supplied.

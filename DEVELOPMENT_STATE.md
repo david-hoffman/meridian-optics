@@ -2,8 +2,7 @@
 
 ## Current checkpoint
 
-M1 passed both target CI platforms. M2 desktop toolkit qualification is
-active. M3 has a verified file-based comparison. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
+M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -102,8 +101,8 @@ scientific output.
    unit sweep and 40 repetitions of the eight worker tests passed. The
    worker reuses exit rays on focus changes, rejects stale completions and
    caps selection storage. Compiler diagnostics still expose row and field
-   information as text. U15 (#28) on
-   `development/bounded-cancellation` checks pupil, fit and projection
+   information as text. U15 [PR #37](https://github.com/david-hoffman/meridian-optics/pull/37)
+   merged as `8a241f0` after six green checks at `2ee09bf`. It checks pupil, fit and projection
    passes every 4,096 samples or sooner. A separate review repeated the
    optimized worker suite 30 times. This bounds work between checks,
    without promising a particular latency.
@@ -112,10 +111,9 @@ scientific output.
    Eight repository and 20 independent Linux checks passed. Review
    exposed stage and backup corruption, access checks and filename limits.
    The corrected implementation verifies identity and contents again
-   before publication. It assumes cooperative local writers. Test U16
-   file dialogs (#29) and U13 linked plots (#23) in the provisional
-   workbench. Check the saved singlet workflow
-   and exercise cancellation under load. U02–U05 need end-user evidence.
+   before publication. It assumes cooperative local writers. The
+   desktop supports explicit recovery copies for named documents. Automatic
+   discovery, unsaved documents and migration remain U03 and R02 work.
 4. G01 [PR #27](https://github.com/david-hoffman/meridian-optics/pull/27)
    merged as `fce6261` after all four CI jobs passed. Four benchmark tests passed
    in debug and release plus the complete optimized parity matrix. See
@@ -129,15 +127,35 @@ scientific output.
    [G02 prototype](prototypes/gpu/README.md) passed on SwiftShader and
    Mesa lavapipe. On each, 2,236,928 rays matched CPU terminal status and
    surface after 12 guarded retries. G04 (#26) covers precision loss,
-   critical branches and fallback. No physical GPU is exposed here.
+   critical branches and fallback. The [hosted
+   Metal smoke](https://github.com/david-hoffman/meridian-optics/actions/runs/49725746484)
+   used Apple Paravirtual and reported no status mismatch on four small
+   cases. The adapter was correctly excluded from hardware qualification.
    Require real Vulkan and Metal measurements under [the compute
    gates](docs/compute.md). Software devices can test the protocol only.
    Keep automatic routing disabled.
 
-6. U18 (#34) evaluates a provisional native workbench. U19 (#35)
-   tracks a slider rounding defect on first render. U17 (#33) tracks
-   notices for Linux and macOS. Review the obligations for KDE Wayland
-   protocol bindings and Apple SDK terms before any binary distribution.
+6. U18 on `development/native-workbench` (#34) integrates the actual
+   singlet. The [walkthrough](prototypes/workbench/README.md) opens
+   the sample, edits a radius, checks 1,312 of 2,048 rays after clipping,
+   restores full transmission, refocuses, undoes, redoes, saves, refuses
+   a collision and reopens. Debian 13 X11 passed with AT-SPI, light and
+   dark themes and narrow mode. The cache warning persisted. Local controls
+   for the [Mac frame check](prototypes/workbench/macos/README.md) passed
+   at 1× and 2×. Review actual hosted Mac captures after CI.
+7. U13 and U20 (#23 and #36) include calibrated [linked views](docs/linked-views.md)
+   and [through-focus RMS](docs/focus-curve.md). Independent reviewers
+   checked 19,957 rays and 13,247 projections respectively. U19 and U21
+   fixed first-render precision loss and interrupted detector drags.
+   The number of rays affects initial view construction and drawing cost.
+   Measure responsiveness on large documents before desktop qualification.
+8. U16 (#29) native GTK chooser tests passed in private X11 and Wayland
+   sessions. Test macOS file selection separately. U22–U24 (#39–#41)
+   cover actual candidate input, Orca and missing glyphs. No physical Mac
+   input or monitor transition has been verified. U17 (#33) checked
+   [254 package records](docs/workbench-licenses.md). Keep binary releases
+   on hold for KDE protocol obligations, Apple SDK terms and dispatch
+   attribution. The notice verifier and stricter release check are separate.
 
 ## Resume from a fresh checkout
 
@@ -148,7 +166,11 @@ scientific output.
 2. Fetch the locked dependencies with `cargo fetch --locked`. Run
    `make check` and `cargo test --workspace --release --locked`. Run the
    [saved design walkthrough](docs/prescriptions.md) in fresh directories.
-3. Resume the earliest active or ready item, split independent tests from
+3. From `prototypes/workbench`, use `cargo fetch --locked`, then
+   `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
+   `cargo test --locked` and `cargo build --locked`. Run the platform
+   smoke script and inspect the images. See its README for dependencies.
+4. Resume the earliest active or ready item, split independent tests from
    implementation and seek independent review for physics. Record test
    evidence, update this file and TRACKER, then run `make preview` and both
    verification commands. Commit and push coherent increments. Merge only

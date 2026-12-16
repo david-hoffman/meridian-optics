@@ -1,0 +1,86 @@
+# Focus a lens in the desktop workbench
+
+This native evaluation opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
+It exercises real prescription edits, an asynchronous CPU trace and local
+files. It supports on-axis constant-index projects. The separate [three-line
+comparison](../../docs/comparison.md) remains the way to view spectral files.
+The toolkit and installers are still being evaluated. Keep the original
+design when experimenting.
+
+## Run from source
+
+Use the repository Rust toolchain and run these commands from this directory.
+On Linux the window needs a desktop session, OpenGL, the X11 keyboard library
+for X11 or a Wayland compositor, and a desktop portal or Zenity for the native
+file chooser. On macOS use a graphical session. No account or network service
+is required after fetching dependencies.
+
+```sh
+cargo fetch --locked
+cargo run --locked --offline --release
+```
+
+The workbench has a separate manifest to keep the headless CPU workspace
+free of graphics dependencies. Review the [dependency and font
+audit](../../docs/workbench-licenses.md) before making a package.
+
+## Walk through the singlet
+
+1. Check the initial detector gap of **49.152542 mm** behind the rear vertex.
+   The spot shows **39.263 µm** geometric RMS radius about the centroid. Click
+   **Pin baseline** and **Lock scale** to keep the original image for comparison.
+2. Select **Best RMS** or press Command/Control + Shift + F. The gap becomes
+   **48.625408 mm**, with RMS **13.108 µm**. All 2,048 rays still reach the
+   detector. Drag the detector or the slider to inspect intermediate gaps.
+   Escape cancels a drag. The − and + controls step by 1 µm. When the window
+   is tall enough, click the [through-focus curve](../../docs/focus-curve.md)
+   to inspect a position. Undo restores the full-precision starting value.
+3. Select the first radius. Press Enter, replace it with `8` and commit.
+   The surface cannot cover a 10 mm clear semi-diameter. The draft stays
+   available for repair while the previous design remains visible. Escape
+   discards it. Arrow keys navigate, Enter edits and Tab advances. You can
+   paste a tab-separated rectangle or enter units such as `0.0051 m`.
+4. Change the first semi-diameter to `4 mm`. The 10 mm beam overfills it.
+   The calculated transmission is **64.06%** (1,312 of 2,048 sampled rays).
+   Choose **Details**, then **Rejected**. Select sample 1,312 and follow its
+   [path to the front aperture](../../docs/linked-views.md). A skew ray is
+   projected onto the y–z plane, so its x displacement is hidden.
+5. Undo the aperture edit, set best focus again and choose **File → Save as**.
+   Select a **new** name ending in `.json`. Reopen it and check the detector
+   gap. Subsequent **Save** actions verify the existing file and leave
+   [independent backups](../../docs/storage.md). **Save recovery copy**
+   makes a separate checkpoint for a named document. Open that copy explicitly
+   for recovery. Automatic discovery and unsaved-document recovery are pending.
+
+Use **File → Open by path** or **Save as by path** when no native file
+chooser is available. The keyboard shortcuts are Command/Control + Alt +
+O or S. On macOS use Option for Alt. Command/Control + Z undoes, Shift + Z
+with the same modifier redoes. While editing a cell, undo first works on its
+draft. At narrow widths switch between **Lens** and **Plots**. Results are
+tagged with revision and sample counts. During a pending calculation the
+previous plot can remain visible. Use **Cancel** and **Retry** to test it.
+
+## Reproduce the checks
+
+```sh
+cargo fmt --check
+cargo clippy --locked --offline --all-targets -- -D warnings
+cargo test --locked --offline
+cargo build --locked --offline
+```
+
+The Linux [X11 test](smoke-x11.py) needs Python 3, Xvfb, xauth, xdotool,
+xclip, a D-Bus session launcher, Mesa software OpenGL, libxkbcommon-x11
+and ImageMagick. Run `python3 smoke-x11.py`. It starts a private display and
+clipboard, tests the workflow and prints the screenshot directory. Set
+`AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
+gdbus and the accessibility service to verify native labels as well. See
+the [macOS frame harness](macos/README.md) for its separate procedure.
+
+On Debian 13 x86-64, the X11 workflow passed with keyboard, pointer, clipboard,
+invalid drafts, clipped and clear beams, pinned sample precision, file conflicts,
+dark mode and narrow windows. Focused AT-SPI queries returned the expected
+counts and radii despite a GetItems cache warning. The separate dialog tests
+used private X11 and Wayland sessions with the GTK portal. Further checks
+include speech, candidate input, physical monitor changes, native macOS
+dialogs, sustained dense workloads and installation on clean machines.

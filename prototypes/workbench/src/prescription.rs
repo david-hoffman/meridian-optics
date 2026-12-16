@@ -1,0 +1,1018 @@
+//! Virtualized prescription grid. The editor owns transactions, including
+//! failed rectangular pastes. The grid owns selection and text input state.
+use eframe::egui::{
+    self, Align, Align2, Color32, Context, Event, FontId, Id, Key, Rect, RichText, ScrollArea,
+    Sense, StrokeKind, Ui, accesskit, pos2,
+    text::{CCursor, CCursorRange},
+    vec2,
+};
+use meridian_project::{
+    editor::{Column, Diagnostic, Editor},
+    schema::{Interface, LengthUnit, Shape},
+};
+use std::collections::HashSet;
+
+const ROW: f32 = 40.;
+const MIN_WIDTH: f32 = 386.;
+const HEADINGS: [&str; 5] = ["Surface", "Radius", "Gap", "Medium", "Semi-dia."];
+const HELP: [&str; 5] = [
+    "Interface ID in propagation order. STOP marks the aperture stop.",
+    "Signed radius. A positive radius places the centre to the right.",
+    "Distance to the next vertex. The final gap leads to the detector.",
+    "Refractive index or glass in the space after this surface.",
+    "Clear semi-diameter, measured from the optical axis.",
+];
+
+#[derive(Default)]
+pub struct Table {
+    pub selected_surface: Option<usize>,
+    previous: Option<(usize, String)>,
+    col: usize,
+    reveal: bool,
+    offset: f32,
+    draft: Option<String>,
+    composing: bool,
+    error: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Command {
+    Insert,
+    Up,
+    Down,
+    Stop,
+    Delete,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Finish {
+    Cancel,
+    Apply,
+    Advance(bool),
+}
+
+fn units(editor: &Editor) -> &'static str {
+    match editor.design().prescription().units.length {
+        LengthUnit::M => "m",
+        LengthUnit::Mm => "mm",
+        LengthUnit::Um => "µm",
+    }
+}
+
+fn accent(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(93, 218, 200)
+    } else {
+        Color32::from_rgb(8, 119, 109)
+    }
+}
+
+fn blue(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(114, 189, 255)
+    } else {
+        Color32::from_rgb(21, 101, 183)
+    }
+}
+
+fn cell_id(row: usize, col: usize) -> Id {
+    Id::new(("prescription-cell", row, col))
+}
+
+fn draft_id() -> Id {
+    Id::new("prescription-draft")
+}
+
+impl Table {
+    pub fn editing(&self) -> bool {
+        self.draft.is_some()
+    }
+
+    pub fn discard(&mut self, editor: &mut Editor) {
+        editor.cancel();
+        self.draft = None;
+        self.composing = false;
+        self.error = None;
+    }
+
+    fn column(&self) -> Column {
+        Column::ALL[self.col]
+    }
+
+    fn select(&mut self, row: usize, col: usize) {
+        self.selected_surface = Some(row);
+        self.col = col;
+        self.reveal = true;
+        self.error = None;
+    }
+
+    // Follow the ID through external undo/redo, unless the diagram picked
+    // another row in the meantime. A missing ID falls back to a valid neighbour.
+    fn sync_selection(&mut self, editor: &Editor) {
+        if self.editing() {
+            if let Some(d) = editor.draft() {
+                self.selected_surface = Some(d.row);
+                self.col = d.column as usize;
+                return;
+            }
+            // The host cancelled or replaced the document between frames.
+            // Never apply stale text to a different prescription.
+            self.draft = None;
+            self.composing = false;
+            self.error = None;
+        }
+        let Some(mut row) = self.selected_surface else {
+            return;
+        };
+        let surfaces = &editor.design().prescription().surfaces;
+        if let Some((last, id)) = &self.previous
+            && row == *last
+            && surfaces.get(row).is_none_or(|s| s.id != *id)
+        {
+            row = surfaces.iter().position(|s| s.id == *id).unwrap_or(row);
+        }
+        row = row.min(surfaces.len() - 1);
+        self.selected_surface = Some(row);
+        if self.previous.as_ref().is_none_or(|(last, _)| *last != row) {
+            self.reveal = true;
+        }
+    }
+
+    fn advance(&mut self, row: usize, count: usize, reverse: bool) -> bool {
+        let n = Column::ALL.len();
+        let index = row * n + self.col;
+        let next = if reverse {
+            index.saturating_sub(1)
+        } else {
+            (index + 1).min(count * n - 1)
+        };
+        self.select(next / n, next % n);
+        next != index
+    }
+
+    fn structure(&mut self, editor: &mut Editor, row: usize, command: Command) {
+        let p = editor.design().prescription();
+        let count = p.surfaces.len();
+        let (next, result) = match command {
+            Command::Insert => {
+                let used: HashSet<_> = p.surfaces.iter().map(|s| s.id.as_str()).collect();
+                let id = (count + 1..)
+                    .map(|n| format!("s{n}"))
+                    .find(|id| *id != p.sensor.id && !used.contains(id.as_str()))
+                    .unwrap();
+                let after = &p.surfaces[row];
+                let surface = Interface {
+                    id,
+                    shape: Shape::Plane {},
+                    medium: after.medium.clone(),
+                    semi_diameter: after.semi_diameter,
+                    gap: 0.005 / p.units.length.metres(),
+                };
+                (row + 1, editor.insert(row + 1, surface))
+            }
+            Command::Up => (row - 1, editor.reorder(row, row - 1)),
+            Command::Down => (row + 1, editor.reorder(row, row + 1)),
+            Command::Stop => (row, editor.set_stop(row)),
+            Command::Delete => (row.min(count.saturating_sub(2)), editor.delete(row)),
+        };
+        match result {
+            Ok(_) => self.select(next, self.col),
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
+    fn start(&mut self, ctx: &Context, editor: &mut Editor, row: usize) {
+        let col = self.column();
+        let Some(value) = editor.text(row, col) else {
+            return;
+        };
+        if let Err(err) = editor.stage(row, col, &value) {
+            self.error = Some(err.to_string());
+            return;
+        }
+        // Reset undo history when switching anchors. Seed the editor with
+        // the original full-precision text even when typing to replace.
+        let mut state = egui::text_edit::TextEditState::default();
+        state.cursor.set_char_range(Some(CCursorRange::two(
+            CCursor::new(0),
+            CCursor::new(value.chars().count()),
+        )));
+        state.store(ctx, draft_id());
+        ctx.memory_mut(|m| m.request_focus(draft_id()));
+        self.draft = Some(value);
+        self.composing = false;
+        self.error = None;
+        self.reveal = true;
+    }
+
+    fn stage(&mut self, editor: &mut Editor) -> Result<(), Diagnostic> {
+        let row = self.selected_surface.unwrap();
+        editor.stage(row, self.column(), self.draft.as_ref().unwrap())
+    }
+
+    fn finish(&mut self, ctx: &Context, editor: &mut Editor, finish: Finish) {
+        let row = self.selected_surface.unwrap();
+        if finish == Finish::Cancel {
+            self.discard(editor);
+        } else {
+            if let Err(err) = self.stage(editor).and_then(|()| editor.commit()) {
+                self.error = Some(err.to_string());
+                ctx.memory_mut(|m| m.request_focus(draft_id()));
+                ctx.request_repaint();
+                return;
+            }
+            self.draft = None;
+            self.composing = false;
+            self.error = None;
+            if let Finish::Advance(reverse) = finish {
+                self.advance(row, editor.design().prescription().surfaces.len(), reverse);
+            }
+        }
+        let cell = cell_id(self.selected_surface.unwrap(), self.col);
+        ctx.memory_mut(|m| m.request_focus(cell));
+        self.reveal = true;
+        ctx.request_repaint();
+    }
+
+    // Consume only this grid's keys. The native TextEdit keeps its clipboard,
+    // caret, selection, IME and local undo/redo until the transaction ends.
+    fn input(&mut self, ctx: &Context, editor: &mut Editor) -> Option<Finish> {
+        let selected = self.selected_surface?;
+        let editing = self.editing();
+        let active = ctx.memory(|m| m.focused());
+        if editing {
+            if active.is_some() && active != Some(draft_id()) {
+                return None;
+            }
+        } else if active != Some(cell_id(selected, self.col)) {
+            return None;
+        }
+        let count = editor.design().prescription().surfaces.len();
+        let mut finish = None;
+        let mut handled = false;
+        let mut events = ctx.input_mut(|i| std::mem::take(&mut i.events));
+        events.retain(|event| {
+            let row = self.selected_surface.unwrap();
+            match event {
+                Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    repeat,
+                    ..
+                } if !self.editing() => {
+                    let last_col = Column::ALL.len() - 1;
+                    match key {
+                        Key::ArrowUp => self.select(row.saturating_sub(1), self.col),
+                        Key::ArrowDown => self.select((row + 1).min(count - 1), self.col),
+                        Key::ArrowLeft => self.select(row, self.col.saturating_sub(1)),
+                        Key::ArrowRight => self.select(row, (self.col + 1).min(last_col)),
+                        Key::Home => self.select(0, self.col),
+                        Key::End => self.select(count - 1, self.col),
+                        Key::Tab if self.advance(row, count, modifiers.shift) => (),
+                        Key::Enter | Key::F2 if !repeat => self.start(ctx, editor, row),
+                        _ => return true,
+                    }
+                }
+                Event::Copy if !self.editing() => {
+                    ctx.copy_text(editor.text(row, self.column()).unwrap());
+                }
+                Event::Paste(value) | Event::Text(value)
+                    if !self.editing() && !value.is_empty() =>
+                {
+                    self.start(ctx, editor, row);
+                    return true;
+                }
+                Event::Ime(ime) => {
+                    self.composing = matches!(ime, egui::ImeEvent::Preedit(s) if !s.is_empty());
+                    return true;
+                }
+                Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    repeat: false,
+                    ..
+                } if self.editing() && !self.composing => {
+                    finish = Some(match key {
+                        Key::Escape => Finish::Cancel,
+                        Key::Enter => Finish::Apply,
+                        Key::Tab => Finish::Advance(modifiers.shift),
+                        _ => return true,
+                    });
+                }
+                _ => return true,
+            }
+            handled = true;
+            false
+        });
+        ctx.input_mut(|i| i.events = events);
+        if handled {
+            ctx.memory_mut(|m| {
+                m.move_focus(egui::FocusDirection::None);
+                if self.editing() {
+                    m.request_focus(draft_id());
+                } else {
+                    m.request_focus(cell_id(self.selected_surface.unwrap(), self.col));
+                }
+            });
+        }
+        finish
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, editor: &mut Editor) {
+        self.sync_selection(editor);
+        let enabled = ui.is_enabled() && (!editor.has_draft() || self.editing());
+        let mut finish = if enabled {
+            self.input(ui.ctx(), editor)
+        } else {
+            None
+        };
+        let size = ui.available_size();
+        ScrollArea::both()
+            .id_salt("prescription-pane")
+            .min_scrolled_width(0.)
+            .min_scrolled_height(0.)
+            .show(ui, |ui| {
+                ui.set_width(size.x.max(MIN_WIDTH));
+                ui.spacing_mut().item_spacing = vec2(5., 6.);
+                ui.spacing_mut().button_padding = vec2(7., 4.);
+                ui.spacing_mut().interact_size.y = 26.;
+                ui.horizontal(|ui| {
+                    ui.heading("Prescription");
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        let n = editor.design().prescription().surfaces.len();
+                        let noun = if n == 1 { "surface" } else { "surfaces" };
+                        ui.label(
+                            RichText::new(format!("{n} {noun}   ·   Lengths in {}", units(editor)))
+                                .color(muted(ui)),
+                        );
+                    });
+                });
+                ui.add_enabled_ui(enabled && !self.editing(), |ui| self.toolbar(ui, editor));
+
+                let reserve = if self.editing() { 120. } else { 68. };
+                let height = (size.y - 102. - reserve).max(ROW);
+                self.grid(ui, editor, height);
+                if self.editing() {
+                    self.edit_bar(ui, editor, &mut finish);
+                } else if self.error.is_none() {
+                    self.status(ui, editor);
+                }
+                if let Some(error) = &self.error {
+                    ui.colored_label(alert(ui), error);
+                    if let Some(d) = editor.draft()
+                        && d.diagnostics.len() > 1
+                    {
+                        ui.collapsing(format!("{} more errors", d.diagnostics.len() - 1), |ui| {
+                            for issue in &d.diagnostics[1..] {
+                                ui.colored_label(alert(ui), issue.to_string());
+                            }
+                        });
+                    }
+                }
+            });
+        if let Some(action) = finish {
+            self.finish(ui.ctx(), editor, action);
+        }
+        self.previous = self
+            .selected_surface
+            .map(|row| (row, editor.design().surface_id(row).into()));
+    }
+
+    fn toolbar(&mut self, ui: &mut Ui, editor: &mut Editor) {
+        let count = editor.design().prescription().surfaces.len();
+        let row = self.selected_surface.unwrap_or(count - 1);
+        let has = self.selected_surface.is_some();
+        ui.horizontal(|ui| {
+            let button = |ui: &mut Ui, label: &str, enabled, help: &str| {
+                ui.add_enabled(enabled, egui::Button::new(label))
+                    .on_disabled_hover_text(help)
+                    .on_hover_text(help).clicked()
+            };
+            if button(ui, "+ Insert", true, "Insert a plane after the selection, inheriting the medium and aperture, with a new 5 mm gap.") {
+                self.structure(editor, row, Command::Insert);
+            }
+            let stop = row == editor.design().stop();
+            if button(ui, "Delete", has && !stop, if stop { "Choose another stop before deleting this surface." } else { "Delete this surface and its following gap." }) {
+                self.structure(editor, row, Command::Delete);
+            }
+            if button(ui, "Move up", has && row > 0, "Move the surface, medium and gap up one row.") {
+                self.structure(editor, row, Command::Up);
+            }
+            if button(ui, "Move down", has && row + 1 < count, "Move the surface, medium and gap down one row.") {
+                self.structure(editor, row, Command::Down);
+            }
+            if button(ui, "Set stop", has && !stop, "Use the selected surface as the aperture stop.") {
+                self.structure(editor, row, Command::Stop);
+            }
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if button(ui, "Edit", has, "Edit the selected cell at full precision (Enter).") {
+                    self.start(ui.ctx(), editor, row);
+                }
+            });
+        });
+    }
+
+    fn grid(&mut self, ui: &mut Ui, editor: &mut Editor, height: f32) {
+        let count = editor.design().prescription().surfaces.len();
+        let scrolling = count as f32 * ROW > height;
+        let width = ui.available_width() - if scrolling { 12. } else { 0. };
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.;
+            let (r, _) = ui.allocate_exact_size(vec2(width, 29.), Sense::hover());
+            let p = ui.painter();
+            p.rect_filled(r, 3., muted(ui).linear_multiply(0.11));
+            for (i, label) in HEADINGS.iter().enumerate() {
+                let cell = bounds(r, i);
+                let right = i > 0;
+                let anchor = if right {
+                    cell.right_center() - vec2(7., 0.)
+                } else {
+                    cell.left_center() + vec2(8., 0.)
+                };
+                let align = if right {
+                    Align2::RIGHT_CENTER
+                } else {
+                    Align2::LEFT_CENTER
+                };
+                p.text(anchor, align, label, FontId::proportional(12.5), muted(ui));
+                ui.interact(cell, ui.id().with(("header", i)), Sense::hover())
+                    .on_hover_text(HELP[i]);
+            }
+            let mut scroll = ScrollArea::vertical()
+                .id_salt("prescription-rows")
+                .max_height(height)
+                .min_scrolled_height(ROW)
+                .auto_shrink([false, true]);
+            if std::mem::take(&mut self.reveal)
+                && let Some(row) = self.selected_surface
+            {
+                let top = row as f32 * ROW;
+                scroll = scroll
+                    .vertical_scroll_offset(self.offset.clamp((top + ROW - height).max(0.), top));
+            }
+            self.offset = scroll
+                .show_rows(ui, ROW, count, |ui, rows| {
+                    for row in rows {
+                        let (r, _) = ui.allocate_exact_size(vec2(width, ROW), Sense::hover());
+                        self.row(ui, editor, r, row);
+                    }
+                })
+                .state
+                .offset
+                .y;
+        });
+    }
+
+    fn row(&mut self, ui: &mut Ui, editor: &mut Editor, rect: Rect, row: usize) {
+        let p = ui.painter();
+        let selected = self.selected_surface == Some(row);
+        let name = editor.design().surface_id(row).to_owned();
+        let stop = editor.design().stop() == row;
+        let cell = bounds(rect, 0);
+        let response = ui.interact(cell, ui.id().with(("row", row)), Sense::click());
+        if selected {
+            p.rect_filled(rect, 0., blue(ui).linear_multiply(0.11));
+            p.rect_filled(rect.with_max_x(rect.min.x + 3.), 0., blue(ui));
+        } else if response.hovered() && !self.editing() {
+            p.rect_filled(rect, 0., muted(ui).linear_multiply(0.09));
+        }
+        p.hline(
+            rect.x_range(),
+            rect.bottom(),
+            (1., muted(ui).linear_multiply(0.22)),
+        );
+        let number_width = if row < 99 { 25. } else { 35. };
+        let index = cell.left_center() + vec2(number_width, 0.);
+        p.text(
+            index,
+            Align2::RIGHT_CENTER,
+            row + 1,
+            FontId::monospace(11.5),
+            muted(ui),
+        );
+        let pos = index + vec2(8., 0.);
+        let width = cell.right() - pos.x - 3.;
+        let label = p.layout_no_wrap(
+            name.clone(),
+            FontId::proportional(13.5),
+            ui.visuals().text_color(),
+        );
+        let label = if label.size().x <= width {
+            label
+        } else {
+            let mut job = egui::text::LayoutJob::simple_singleline(
+                name.clone(),
+                FontId::proportional(13.5),
+                ui.visuals().text_color(),
+            );
+            job.wrap.max_width = width;
+            job.wrap.max_rows = 1;
+            p.layout_job(job)
+        };
+        p.galley(
+            pos - vec2(0., label.size().y * 0.5 + if stop { 6. } else { 0. }),
+            label,
+            ui.visuals().text_color(),
+        );
+        if stop {
+            p.text(
+                pos + vec2(0., 9.),
+                Align2::LEFT_CENTER,
+                "STOP",
+                FontId::proportional(10.5),
+                accent(ui),
+            );
+        }
+        let caption = format!(
+            "Surface {} · {name}{}",
+            row + 1,
+            if stop { " · Stop" } else { "" }
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &caption)
+        });
+        if response.clicked() && !self.editing() && !editor.has_draft() {
+            self.select(row, self.col);
+            ui.memory_mut(|m| m.request_focus(cell_id(row, self.col)));
+            ui.ctx().request_repaint();
+        }
+        response.on_hover_text(&caption);
+        for (col, column) in Column::ALL.iter().copied().enumerate() {
+            let cell = bounds(rect, col + 1);
+            let id = cell_id(row, col);
+            let response = ui.interact(cell, id, Sense::click());
+            let value = editor.text(row, column).unwrap();
+            let active = selected && col == self.col;
+            let failed = editor.draft().is_some_and(|d| {
+                d.diagnostics
+                    .iter()
+                    .any(|e| e.row == Some(row) && e.column == Some(column))
+            });
+            if active || failed {
+                let color = if failed { alert(ui) } else { blue(ui) };
+                p.rect_filled(cell.shrink(1.), 3., color.linear_multiply(0.09));
+                p.rect_stroke(cell.shrink(1.), 3., (1.5, color), StrokeKind::Inside);
+            } else if response.hovered() && !self.editing() {
+                p.rect_filled(cell.shrink(1.), 3., muted(ui).linear_multiply(0.1));
+            }
+            let font = FontId::monospace(if cell.width() < 73. { 12. } else { 13. });
+            let text = compact(&value, column, cell.width(), &font, ui);
+            p.text(
+                cell.right_center() - vec2(7., 0.),
+                Align2::RIGHT_CENTER,
+                text,
+                font,
+                if active {
+                    blue(ui)
+                } else {
+                    ui.visuals().text_color()
+                },
+            );
+            let unit = if column == Column::Medium {
+                ""
+            } else {
+                units(editor)
+            };
+            let title = format!("{caption} · {} {unit}", column.label());
+            ui.ctx().accesskit_node_builder(id, |node| {
+                node.set_role(accesskit::Role::Cell);
+                node.set_row_index(row);
+                node.set_column_index(col);
+                node.set_label(title.as_str());
+                node.set_value(value.as_str());
+                node.set_selected(active);
+                node.set_description(format!("{value}. Press Enter to edit"));
+            });
+            let focus =
+                ui.input(|input| input.has_accesskit_action_request(id, accesskit::Action::Focus));
+            if !self.editing()
+                && !editor.has_draft()
+                && (response.clicked() || focus || response.gained_focus())
+            {
+                self.select(row, col);
+                response.request_focus();
+                if response.double_clicked() {
+                    self.start(ui.ctx(), editor, row);
+                }
+                ui.ctx().request_repaint();
+            }
+            response.on_hover_text(format!("{title}\n{value}"));
+        }
+    }
+
+    fn status(&self, ui: &mut Ui, editor: &Editor) {
+        if let Some(row) = self.selected_surface {
+            let col = self.column();
+            let value = editor.text(row, col).unwrap();
+            let unit = if col == Column::Medium || value == "Plane" {
+                ""
+            } else {
+                units(editor)
+            };
+            let label =
+                if col == Column::Gap && row + 1 == editor.design().prescription().surfaces.len() {
+                    "Detector gap"
+                } else {
+                    col.label()
+                };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(label).color(muted(ui)));
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(format!("{value} {unit}"))
+                            .monospace()
+                            .color(blue(ui)),
+                    )
+                    .truncate(),
+                );
+            });
+        }
+        ui.label(
+            RichText::new("Enter to edit   ·   Tab to advance   ·   Final gap to detector")
+                .size(12.)
+                .color(muted(ui)),
+        );
+    }
+
+    fn edit_bar(&mut self, ui: &mut Ui, editor: &mut Editor, finish: &mut Option<Finish>) {
+        let row = self.selected_surface.unwrap();
+        let col = self.column();
+        let has_grid = |s: &str| s.contains(['\n', '\r', '\t']);
+        let multiline = has_grid(self.draft.as_ref().unwrap())
+            || ui.input(|i| {
+                i.events
+                    .iter()
+                    .any(|e| matches!(e, Event::Paste(s) if has_grid(s)))
+            });
+        let label = format!("Row {}   ·   {}", row + 1, col.label());
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(&label).strong());
+            let hint = if multiline {
+                "Tab-separated paste"
+            } else if col == Column::Medium {
+                if editor.design().imaging().is_some() {
+                    "Air, index or glass"
+                } else {
+                    "Air or numeric index"
+                }
+            } else {
+                units(editor)
+            };
+            ui.label(RichText::new(hint).color(muted(ui)));
+        });
+        let text = self.draft.as_mut().unwrap();
+        let response = if multiline {
+            ScrollArea::vertical()
+                .id_salt("paste")
+                .max_height(87.)
+                .min_scrolled_height(40.)
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(text)
+                            .id(draft_id())
+                            .desired_rows(2)
+                            .desired_width(f32::INFINITY)
+                            .font(FontId::monospace(14.))
+                            .return_key(None),
+                    )
+                })
+                .inner
+        } else {
+            ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(draft_id())
+                    .desired_width(f32::INFINITY)
+                    .margin(6)
+                    .font(FontId::monospace(14.))
+                    .return_key(None),
+            )
+        };
+        ui.ctx().accesskit_node_builder(draft_id(), |node| {
+            node.set_label(label);
+            if let Some(err) = &self.error {
+                node.set_invalid(accesskit::Invalid::True);
+                node.set_description(err.clone());
+            }
+        });
+        let mut changed = response.changed();
+        ui.horizontal(|ui| {
+            if !multiline {
+                let options: &[&str] = match col {
+                    Column::Radius => &["Plane"],
+                    Column::Medium if editor.design().imaging().is_some() => {
+                        &["Air", "N-BK7", "N-F2"]
+                    }
+                    Column::Medium => &["Air"],
+                    _ => &[],
+                };
+                for option in options {
+                    if ui.button(*option).clicked() {
+                        *text = (*option).into();
+                        response.request_focus();
+                        changed = true;
+                    }
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("Apply").color(Color32::WHITE))
+                            .fill(Color32::from_rgb(8, 119, 109)),
+                    )
+                    .on_hover_text("Apply the whole edit (Enter)")
+                    .clicked()
+                {
+                    *finish = Some(Finish::Apply);
+                }
+                if ui
+                    .button("Cancel")
+                    .on_hover_text("Discard the edit (Escape)")
+                    .clicked()
+                {
+                    *finish = Some(Finish::Cancel);
+                }
+            });
+        });
+        if changed {
+            self.error = self.stage(editor).err().map(|e| e.to_string());
+        }
+    }
+}
+
+fn bounds(row: Rect, column: usize) -> Rect {
+    const SPLIT: [f32; 6] = [0., 0.26, 0.44, 0.64, 0.82, 1.];
+    Rect::from_min_max(
+        pos2(row.left() + row.width() * SPLIT[column], row.top()),
+        pos2(row.left() + row.width() * SPLIT[column + 1], row.bottom()),
+    )
+}
+
+fn muted(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(173, 193, 211)
+    } else {
+        Color32::from_rgb(77, 99, 120)
+    }
+}
+
+fn alert(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(255, 158, 143)
+    } else {
+        Color32::from_rgb(172, 43, 27)
+    }
+}
+
+// Keep the sign and exponent visible. Hover, copy and editing always use the
+// complete stored value, including for cells too narrow for the display form.
+fn compact(value: &str, col: Column, width: f32, font: &FontId, ui: &Ui) -> String {
+    if col == Column::Medium && value == "1" {
+        return "Air".into();
+    }
+    let fits = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+            <= width - 12.
+    };
+    if fits(value) {
+        return value.into();
+    }
+    if let Ok(x) = value.parse::<f64>() {
+        for n in (1..=7).rev() {
+            let s = if (0.001..10000.).contains(&x.abs()) {
+                format!("{x:.n$}")
+            } else {
+                format!("{x:.n$e}")
+            };
+            if fits(&s) && s.parse::<f64>().is_ok_and(|v| v != 0.) {
+                return s;
+            }
+        }
+    }
+    "…".into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Modifiers, Pos2, RawInput};
+    use meridian_project::Design;
+
+    fn key(key: Key) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    struct Probe {
+        ctx: Context,
+        editor: Editor,
+        table: Table,
+        size: egui::Vec2,
+    }
+
+    impl Probe {
+        fn new() -> Self {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let mut probe = Self {
+                ctx,
+                editor: Editor::load(include_str!("../../../examples/singlet.json"), 1).unwrap(),
+                table: Table::default(),
+                size: vec2(445., 395.),
+            };
+            probe.frame(vec![]);
+            let c = probe
+                .ctx
+                .read_response(cell_id(0, 0))
+                .unwrap()
+                .rect
+                .center();
+            let mouse = |pressed| Event::PointerButton {
+                pos: c,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            probe.frame(vec![Event::PointerMoved(c), mouse(true)]);
+            probe.frame(vec![mouse(false)]);
+            assert_eq!(probe.table.selected_surface, Some(0));
+            probe
+        }
+
+        fn frame(&mut self, mut events: Vec<Event>) -> egui::FullOutput {
+            // Release after each synthetic key press, as winit does.
+            for i in 0..events.len() {
+                let mut event = events[i].clone();
+                if let Event::Key { pressed, .. } = &mut event {
+                    *pressed = false;
+                    events.push(event);
+                }
+            }
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+                events,
+                ..Default::default()
+            };
+            self.ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    self.table.show(ui, &mut self.editor);
+                });
+            })
+        }
+    }
+
+    #[test]
+    fn edit_and_copy_full_precision_then_undo_the_draft_first() {
+        let mut p = Probe::new();
+        p.frame(vec![key(Key::End), key(Key::ArrowRight)]);
+        let output = p.frame(vec![Event::Copy]);
+        assert!(output.platform_output.commands.iter().any(|cmd| matches!(
+            cmd, egui::OutputCommand::CopyText(value) if value == "49.152542372881356"
+        )));
+        p.frame(vec![Event::Text("0.048 m".into())]);
+        assert_eq!(p.editor.draft().unwrap().text, "0.048 m");
+        let mut undo = key(Key::Z);
+        if let Event::Key { modifiers, .. } = &mut undo {
+            *modifiers = Modifiers::COMMAND;
+        }
+        p.frame(vec![undo]);
+        assert_eq!(p.editor.draft().unwrap().text, "49.152542372881356");
+        p.frame(vec![key(Key::Escape)]);
+        assert!(!p.editor.has_draft());
+        p.frame(vec![Event::Paste("48000 µm".into()), key(Key::Tab)]);
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "48");
+        assert_eq!(p.table.column(), Column::Medium);
+        assert!(p.editor.undo().unwrap());
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "49.152542372881356");
+    }
+
+    #[test]
+    fn plane_repair_and_document_replacement_do_not_leak_drafts() {
+        let mut p = Probe::new();
+        p.frame(vec![key(Key::F2)]);
+        p.frame(vec![Event::Text("0".into()), key(Key::Enter)]);
+        assert!(p.table.error.as_ref().unwrap().contains("Plane"));
+        let output = p.frame(vec![]);
+        let tree = output.platform_output.accesskit_update.unwrap();
+        let (_, button) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == accesskit::Role::Button && n.label() == Some("Plane"))
+            .unwrap();
+        let b = button.bounds().unwrap();
+        let pos = pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5);
+        for pressed in [true, false] {
+            p.frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ]);
+        }
+        assert_eq!(p.editor.draft().unwrap().text, "Plane");
+        p.frame(vec![key(Key::Enter)]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "Plane");
+        p.frame(vec![Event::Paste("45".into())]);
+        assert!(p.table.editing());
+        p.editor = Editor::load(include_str!("../../../examples/singlet.json"), 99).unwrap();
+        p.table.selected_surface = None;
+        p.frame(vec![]);
+        assert!(!p.table.editing());
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "50");
+    }
+
+    #[test]
+    fn rectangular_paste_reports_the_specific_bad_cell_and_preserves_the_model() {
+        let mut p = Probe::new();
+        let original = p.editor.design().to_json().to_owned();
+        let bad = "51\t5\t1.51\t10\r\n-49\t0\tAir\t10";
+        p.frame(vec![Event::Paste(bad.into())]);
+        p.frame(vec![key(Key::Enter)]);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!(draft.text, bad);
+        assert_eq!(draft.diagnostics[0].row, Some(1));
+        assert_eq!(draft.diagnostics[0].column, Some(Column::Gap));
+        assert_eq!(p.editor.design().to_json(), original);
+        assert!(p.table.editing());
+        p.frame(vec![key(Key::Escape)]);
+        assert!(!p.table.editing());
+        p.frame(vec![Event::Paste(bad.replace("-49\t0", "-49\t42"))]);
+        p.frame(vec![key(Key::Enter)]);
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "42");
+        assert!(p.editor.undo().unwrap());
+        assert_eq!(p.editor.design().to_json(), original);
+    }
+
+    #[test]
+    fn inserting_moving_and_deleting_respects_the_stop_and_selected_id() {
+        let mut p = Probe::new();
+        p.table.structure(&mut p.editor, 0, Command::Insert);
+        assert_eq!(p.table.selected_surface, Some(1));
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "Plane");
+        let id = p.editor.design().surface_id(1).to_owned();
+        p.frame(vec![]);
+        p.table.structure(&mut p.editor, 1, Command::Up);
+        p.frame(vec![]);
+        assert_eq!(p.editor.design().surface_id(0), id);
+        assert_eq!(p.editor.design().stop(), 1);
+        assert!(p.editor.undo().unwrap());
+        p.frame(vec![]);
+        assert_eq!(p.table.selected_surface, Some(1));
+        p.table.structure(&mut p.editor, 1, Command::Stop);
+        p.table.structure(&mut p.editor, 1, Command::Delete);
+        assert!(p.table.error.as_ref().unwrap().contains("different stop"));
+        p.table.structure(&mut p.editor, 0, Command::Stop);
+        p.table.structure(&mut p.editor, 1, Command::Delete);
+        assert_eq!(p.editor.design().surface_id(1), "rear");
+        assert_eq!(p.editor.design().stop(), 0);
+    }
+
+    #[test]
+    fn keyboard_reveals_the_virtualized_last_row_and_defers_to_other_fields() {
+        let mut p = Probe::new();
+        let mut model = p.editor.design().prescription().clone();
+        for i in 2..200 {
+            let mut plane = model.surfaces[1].clone();
+            plane.id = format!("s{i}");
+            plane.shape = Shape::Plane {};
+            model.surfaces.push(plane);
+        }
+        p.editor = Editor::new(Design::compile(model, 2).unwrap());
+        for dark in [false, true] {
+            p.ctx.set_visuals(if dark {
+                egui::Visuals::dark()
+            } else {
+                egui::Visuals::light()
+            });
+            p.frame(vec![key(Key::Home)]);
+            p.frame(vec![key(Key::End)]);
+            assert_eq!(p.table.selected_surface, Some(199));
+            let tree = p.frame(vec![]).platform_output.accesskit_update.unwrap();
+            let cells: Vec<_> = tree
+                .nodes
+                .iter()
+                .filter(|(_, n)| n.role() == accesskit::Role::Cell)
+                .collect();
+            assert!(cells.len() < 40);
+            let (_, focused) = cells.into_iter().find(|(id, _)| *id == tree.focus).unwrap();
+            assert!(focused.label().unwrap().contains("Surface 200"));
+            assert!(focused.bounds().unwrap().y1 <= p.size.y as f64);
+        }
+        p.ctx
+            .memory_mut(|m| m.request_focus(Id::new("other-input")));
+        p.frame(vec![Event::Paste("7".into())]);
+        assert!(!p.table.editing());
+    }
+}
