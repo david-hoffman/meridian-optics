@@ -5,7 +5,10 @@ use eframe::egui::{
     self, Align, Align2, Button, Color32 as Color, CursorIcon, FontId, Layout, Painter, Pos2, Rect,
     RichText, Sense, Shape, Ui, Vec2, pos2, vec2,
 };
-use meridian_project::{Design, worker::Frame};
+use meridian_project::{
+    Design,
+    worker::{Exits, Frame},
+};
 use std::sync::{Arc, Weak};
 
 /// Gaps are millimetres from the last vertex. One release ends one gesture.
@@ -38,6 +41,9 @@ struct Reference {
 pub struct Plots {
     pub selected_surface: Option<usize>,
     pub selected_ray: Option<u64>,
+    selection_exits: Option<Weak<Exits>>,
+    first_pass: Option<u64>,
+    focus_blocked: bool,
     drag: Option<Drag>,
     // View-only controls. Resetting the view never changes the prescription.
     zoom_steps: i8,
@@ -251,6 +257,29 @@ fn range(extent: f64) -> f64 {
 }
 
 impl Plots {
+    // A new trace can reuse both the launch ID and the failed row for
+    // different optics. Reprojecting a gap keeps the same exit bundle.
+    pub(super) fn bind(&mut self, frame: &Frame, focusable: bool) {
+        self.focus_blocked = !focusable;
+        if self.focus_blocked {
+            self.cancel_drag();
+        }
+        let exits = Arc::downgrade(&frame.exits);
+        if self
+            .selection_exits
+            .as_ref()
+            .is_some_and(|old| !old.ptr_eq(&exits))
+        {
+            self.selected_surface = None;
+            self.selected_ray = None;
+        }
+        self.selection_exits = Some(exits);
+    }
+
+    pub(super) fn dragging_detector(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// A hidden viewport cannot receive the matching pointer-up event.
     pub fn cancel_drag(&mut self) -> bool {
         self.drag.take().is_some()
@@ -281,6 +310,10 @@ impl Plots {
             ui.label("Waiting for a matching optical result");
             return self.drag.take().map(|_| FocusEdit::Cancel);
         }
+        // Documents can share a revision. Give each new Plots instance
+        // its own pointer targets, even when opened between press and lift.
+        self.first_pass
+            .get_or_insert_with(|| ui.ctx().cumulative_pass_nr());
         // A new result can reject the same launch at another surface. Drop
         // the stale ray instead of moving the selected prescription cell.
         if let Some(failed) = self.selected_ray.and_then(|id| views.failed_by_id(id))
@@ -380,8 +413,14 @@ impl Plots {
             });
         });
         let h = (height - (ui.cursor().top() - top) - 24.).max(104.);
-        let (r, response) =
-            ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click_and_drag());
+        // Clicks belong to the displayed layout. A valid drag already
+        // captured below owns its own geometry across preview arrivals.
+        let (id, r) = ui.allocate_space(vec2(ui.available_width(), h));
+        let response = ui.interact(
+            r,
+            id.with((self.first_pass, v.revision)),
+            Sense::click_and_drag(),
+        );
         let p = ui.painter_at(r);
         p.rect_filled(r, 6., c.background);
         let selected = self
@@ -404,7 +443,8 @@ impl Plots {
         let hit = pointer
             .filter(|pos| r.contains(*pos))
             .map(|pos| t.unproject([pos.x as f64, pos.y as f64]));
-        let sensor_hover = pointer.is_some_and(|pos| (pos.x - detector_x).abs() <= 9.);
+        let sensor_hover =
+            !self.focus_blocked && pointer.is_some_and(|pos| (pos.x - detector_x).abs() <= 9.);
         let surface = hit.and_then(|xy| v.nearest_surface(xy, 6. / t.px_per_unit));
         let ray = hit.and_then(|xy| v.nearest_ray(xy, 5. / t.px_per_unit));
         if response.hovered() {
@@ -443,7 +483,9 @@ impl Plots {
         // A half-millimetre focus correction is often smaller than egui's
         // click threshold. Capture the handle on press, independent of pan.
         let press = ui.input(|i| i.pointer.press_origin());
-        if response.enabled()
+        if !self.focus_blocked
+            && self.drag.is_none()
+            && response.enabled()
             && response.contains_pointer()
             && ui.input(|i| i.pointer.primary_pressed())
             && let Some(origin) = press
@@ -577,7 +619,7 @@ impl Plots {
                     v.surfaces[i].id,
                     if v.surfaces[i].stop { " · stop" } else { "" }
                 )
-            } else if ui.available_width() > 225. {
+            } else if !self.focus_blocked && ui.available_width() > 225. {
                 "Drag the detector to refocus".to_owned()
             } else {
                 format!("{} paths", v.rays.len())
@@ -889,7 +931,11 @@ impl Plots {
     }
 
     fn scatter(&mut self, ui: &mut Ui, v: &Views, r: Rect, limit: f64, rms: Option<f64>) -> usize {
-        let response = ui.interact(r, ui.id().with("scatter"), Sense::click());
+        let response = ui.interact(
+            r,
+            ui.id().with(("scatter", self.first_pass, v.revision)),
+            Sense::click(),
+        );
         let p = ui.painter_at(r);
         p.rect_filled(r, 6., SCOPE);
         let viewport = r.shrink2(vec2(13., 24.));
@@ -1667,13 +1713,61 @@ mod tests {
             );
             b.load(Design::compile(p, 2).unwrap());
         }
+        ready(&mut b);
+        (b, ctx)
+    }
+
+    fn ready(b: &mut crate::Bench) {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while !b.current() {
             b.collect();
             assert!(std::time::Instant::now() < deadline);
             std::thread::yield_now();
         }
-        (b, ctx)
+    }
+
+    #[test]
+    fn compact_layout_follows_hidden_prescription_after_undo() {
+        use egui::Key::{ArrowDown, Enter};
+        let (mut b, ctx) = navigation_bench(true);
+        let paint = |b: &mut crate::Bench, events| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(905., 770.))),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| b.paint(ctx));
+        };
+        b.editor.delete(0).unwrap();
+        b.submit();
+        ready(&mut b);
+        b.table.selected_surface = Some(1);
+        paint(&mut b, vec![]);
+        assert_eq!(b.editor.design().surface_id(1), "air003");
+
+        b.show_plots = true;
+        b.editor.undo().unwrap();
+        b.submit();
+        ready(&mut b);
+        b.plots.details = true;
+        b.plots.tab = 2;
+        b.plots.detail_list.enter = true;
+        paint(&mut b, vec![]);
+        assert_eq!(b.editor.design().surface_id(2), "air003");
+        assert_eq!(b.plots.selected_surface, Some(2));
+
+        // Pick the old numeric row, now a different surface.
+        paint(&mut b, detail_keys(&[ArrowDown, Enter]));
+        assert_eq!(b.plots.selected_surface, Some(1));
+        // Redo before the next repaint. The choice already belongs to
+        // air002, which now moves to the front.
+        b.editor.redo().unwrap();
+        b.submit();
+        ready(&mut b);
+        b.show_plots = false;
+        paint(&mut b, vec![]);
+        assert_eq!(b.table.selected_surface, Some(0));
+        assert_eq!(b.editor.design().surface_id(0), "air002");
     }
 
     #[test]
@@ -2235,6 +2329,95 @@ mod tests {
         );
     }
 
+    // Paint the real panels but choose the collection frame independently
+    // of CPU speed. The app normally polls just before this call.
+    fn panels(b: &mut crate::Bench, ctx: &egui::Context, events: Vec<Event>) -> egui::FullOutput {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+            events,
+            ..Default::default()
+        };
+        ctx.run(input, |ctx| b.panels(ctx, false))
+    }
+
+    fn primary(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn a_layout_click_cannot_cross_documents_with_equal_revisions() {
+        let (mut b, ctx) = navigation_bench(false);
+        let frame = panels(&mut b, &ctx, vec![]);
+        let rear = frame
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                Shape::Path(q) if q.stroke.width == 1.8 && q.points[0].x > 500. => {
+                    Some(q.points[q.points.len() / 2])
+                }
+                _ => None,
+            })
+            .unwrap();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(rear), primary(rear, true)],
+        );
+        let design = b.editor.design();
+        let mut p = design.prescription().clone();
+        p.surfaces[1].id = "another".into();
+        b.load(Design::compile(p, design.revision()).unwrap());
+        ready(&mut b);
+        let _ = panels(&mut b, &ctx, vec![primary(rear, false)]);
+        assert_eq!(b.table.selected_surface, Some(0));
+    }
+
+    #[test]
+    fn previous_detector_press_cannot_commit_after_collection() {
+        let (mut b, ctx) = navigation_bench(false);
+        let paint = |b: &mut crate::Bench, events| panels(b, &ctx, events);
+        let _ = paint(&mut b, vec![]);
+        b.focus(FocusEdit::Commit(45.));
+        let revision = b.editor.design().revision();
+        let previous = paint(&mut b, vec![]);
+        let handle = |output: &egui::FullOutput| {
+            output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Circle(c) if c.radius == 5. => Some(c.center),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let start = handle(&previous);
+        let _ = paint(
+            &mut b,
+            vec![Event::PointerMoved(start), primary(start, true)],
+        );
+        ready(&mut b);
+        let end = start - vec2(4., 0.);
+        let _ = paint(&mut b, vec![Event::PointerMoved(end)]);
+        let _ = paint(&mut b, vec![primary(end, false)]);
+        assert_eq!(b.editor.design().revision(), revision);
+        assert!(b.preview.is_none());
+
+        // A pending slider preview cannot start a layout gesture either.
+        b.focus(FocusEdit::Preview(46.));
+        let frame = paint(&mut b, vec![Event::PointerMoved(pos2(100., 100.))]);
+        let start = handle(&frame);
+        let _ = paint(
+            &mut b,
+            vec![Event::PointerMoved(start), primary(start, true)],
+        );
+        assert!(b.plots.drag.is_none());
+    }
+
     #[test]
     fn layout_and_rejected_rows_link_the_selected_ray_to_its_failed_surface() {
         use meridian_project::schema::{Medium::Constant, Shape::Plane};
@@ -2254,14 +2437,6 @@ mod tests {
         last.semi_diameter = 4.;
         p.surfaces.push(last);
         b.load(Design::compile(p, 2).unwrap());
-        let ready = |b: &mut crate::Bench| {
-            let deadline = std::time::Instant::now() + Duration::from_secs(5);
-            while !b.current() {
-                b.collect();
-                assert!(std::time::Instant::now() < deadline);
-                std::thread::yield_now();
-            }
-        };
         ready(&mut b);
         let paint = |b: &mut crate::Bench, events| {
             let input = RawInput {
@@ -2341,6 +2516,39 @@ mod tests {
         assert_eq!(b.plots.selected_ray, None);
         assert_eq!(b.plots.selected_surface, Some(0));
 
+        // Insert before the failed surface, then keep the previous plots
+        // by cancelling before collection. S3 now means a different row.
+        let mut plane = b.editor.design().prescription().surfaces[0].clone();
+        plane.id = "inserted".into();
+        b.editor.insert(1, plane).unwrap();
+        b.submit();
+        b.worker.cancel();
+        b.cancelled = true;
+        assert_eq!(b.editor.design().surface_id(3), "last");
+        click(&mut b, pos);
+        assert_eq!(b.plots.selected_ray, Some(first.id));
+        assert_eq!(b.plots.selected_surface, Some(2));
+        assert_eq!(b.table.selected_surface, Some(0));
+
+        // Nor should selecting the new row reinterpret the previous result.
+        b.table.selected_surface = Some(1);
+        let _ = paint(&mut b, vec![]);
+        assert_eq!(b.plots.selected_surface, Some(2));
+        assert_eq!(b.plots.selected_ray, Some(first.id));
+
+        b.editor.undo().unwrap();
+        b.editor
+            .stage(1, crate::Column::SemiDiameter, "4.51 mm")
+            .unwrap();
+        b.editor.commit().unwrap();
+        b.submit();
+        ready(&mut b);
+        // Even if a new trace rejects the same launch at the same row,
+        // the local selection from the cancelled view must not carry over.
+        b.table.selected_surface = Some(2);
+        let _ = paint(&mut b, vec![]);
+        assert_eq!(b.plots.selected_surface, b.table.selected_surface);
+        assert_eq!(b.plots.selected_ray, None);
         click(&mut b, pos);
         assert_eq!(b.plots.selected_ray, Some(first.id));
         assert_eq!(b.plots.selected_surface, Some(2));

@@ -9,16 +9,26 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* **Check history and stale plots before new editor work.** U71 (#148)
+* **Check history and accessible paste before new editor work.** U71 (#148)
   reproduced on `31a7a90` with keyboard input under X11. Saving directly
   after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
   Undo presses can collapse to one. Wait for the displayed revision
   before saving. Compare disk, Undo, Redo and Copy across event orders.
-  U72 (#149) reproduced an incorrect row link after a cancelled retrace
-  and a detector drag surviving a result change. Check both directions
-  of linked selection, including compact mode. U73 (#150) checks an
-  accessibility focus change immediately before paste. Combine the
-  three fixes only after individual tests and review.
+  U73 (#150) reproduced an accessibility click on the rear name
+  directing the next paste to the front gap. Compare keyboard,
+  pointer and accessibility focus before combining the changes.
+  For U74 (#154) check a second Undo and Save after the first
+  Undo removes the selected surface.
+* U72 (#149) on `development/stale-plot-input` keeps
+  [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
+  available for inspection while disconnecting links to a changed
+  grid. Retry before using the old plot values for a new lens.
+  U75 (#155) should distinguish these values on the detector card
+  and in Details, including the compact layout.
+* W08 (#156) can evaluate local sag and normals against W04 without
+  changing surfaces or file formats. Check the rim on both sides
+  of the domain and derive a separate numerical reference. W01
+  integration and W02 still require I05.
 * **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
   over a 51 mm draft just before Open could leave 51 after Keep editing.
   Escape in File or Trace details could cancel a draft behind it.
@@ -36,7 +46,8 @@ GPU decision. The Lab rows remain parked.
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
   stays intact. U17 remains open.
-* U70 (#146) on `development/apple-release-inputs` checks the
+* U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
+  on `development/apple-release-inputs` checks the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
   for the same private link. Verify all 146 files, seven binding
   archives, eight linker records and the staged digest on hosted
@@ -149,7 +160,8 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152 and `development/apple-release-inputs`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153 and
+`development/stale-plot-input`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1065,6 +1077,17 @@ scientific output.
    faults. The Linux release control confirmed the Cargo package ID
    and default profile shape. These checks cannot replace native
    release records. Keep U70 active until the hosted result is verified.
+
+58. U72 passed independent review and four regressions that failed
+   on the earlier workbench. On Debian, 167 workbench tests passed
+   in both profiles. The separate million-ray refocus and clipping
+   check passed too. In a 1,048,576-ray X11 trial, cancel after
+   inserting a third row and select the first face in the previous
+   layout. The earlier build changed the grid to S1. The corrected
+   build changed the plotted selection, kept the S3 grid pixels
+   identical, blocked Best and completed Retry. All 64 X11 captures,
+   nine Linux control frames, workspace tests in both profiles, 55
+   Python checks and both board widths passed. Check macOS separately.
 
 ## Resume from a fresh checkout
 
