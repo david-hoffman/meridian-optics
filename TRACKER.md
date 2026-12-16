@@ -43,9 +43,11 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U29 | M2 | Done | U27 | Sustained preview | Single-pass drags preserve target, thumb and plot revision. Linux X11 verified 140 sustained moves. See docs/dense-plots.md. #48. |
 | U30 | M2 | Done | U06 | Keyboard startup stall | A queued redraw exposed a recursive read. The corrected adapter passed forced contention and native Orca input. See docs/accessibility-lock.md. #49. |
 | U31 | M2 | Done | U11 | Project version integrity | Both cross-version saves fail without touching originals. Five CLI results agree with the independent pupil calculation. See docs/project-versions.md. #50. |
-| U32 | M2 | Active | U18 | Linux local installation | Stage a local build in a private root. Exercise launch, upgrade, rollback and removal without distributing binaries. #52. |
+| U32 | M2 | Done | U18 | Linux local installation | Debian private install, launch, upgrade, rollback and purge preserved three project files. See docs/debian-pilot.md. #52. |
 | U33 | M2 | Active | U18 | macOS local application | Check a local app bundle, runtime dependencies and startup in a path with spaces. Keep binaries on the test runner. #53. |
 | U34 | M2 | Active | U26,U29 | First frame and resize | Profile million-ray collection and clipped resizing. Keep preparation responsive and preserve full detector results. #56. |
+| U35 | M2 | Active | U18 | Idle and wake-up | Measure process CPU after an idle interval and check the keyboard response with and without an editing caret. #58. |
+| U36 | M2 | Active | U18 | Long prescriptions | Verify 200 surfaces in the integrated workbench with scrolling, cell focus, undo and file checks. #59. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

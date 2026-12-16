@@ -23,6 +23,15 @@ AccessKit revision. Every other third-party package must be from crates.io.
 The macOS inventory uses Cargo target resolution on Linux. A native Mac
 build and inspection of the final bundle still need to be done.
 
+## Local packaging tests
+
+The [Debian package pilot](debian-pilot.md) and the [Apple Silicon
+bundle pilot](macos-local-install.md) stage the full notices in temporary
+installation roots. They leave the release check in place. The [Apple
+binding inventory](apple-bindings.md) records the upstream source checks.
+The [dispatch dependency review](dispatch-updates.md) identifies the
+remaining legacy windowing dependency and the options for its removal.
+
 ## Open redistribution questions
 
 1. **KDE blur on Linux.** The MIT [Wayland bindings](https://docs.rs/crate/wayland-protocols-plasma/0.3.12/source/src/lib.rs)

@@ -1,0 +1,31 @@
+# U17 · macOS binding provenance and packaging evidence
+
+**Keep binary redistribution under review.** This engineering audit covers the workbench lockfile with SHA-256 `ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6`. Cargo 1.90.0 on Linux resolved both Apple architectures with `cargo tree --locked --offline --target aarch64-apple-darwin -e normal,build` and the corresponding x86_64 target. The active arm64 graph has 143 external packages. No Apple SDK was run, agreement accepted or binary inspected.
+
+## Which source was shipped upstream
+
+The checksums of 14 active Objective-C, block and dispatch registry archives matched the lock. Their recorded VCS revisions establish the following groups in [objc2](https://github.com/madsmtm/objc2).
+
+| Source revisions | Crates | Cargo declarations |
+|---|---|---|
+| 4fc083f, 5237cbf, e282618 | objc-sys 0.3.5, block2 0.5.1, objc2 0.5.3, objc2-foundation and objc2-app-kit 0.2.2 | MIT |
+| 8d214f5, b4167b5, d7d2fa2, 7b1abfd | objc2-encode 4.1.0, block2 0.6.2, objc2 0.6.5, objc2-foundation 0.3.2 | MIT |
+| 7b1abfd, 8852b42 | objc2-app-kit, objc2-core-foundation and objc2-core-graphics 0.3.2, dispatch2 0.3.1 | Zlib OR Apache-2.0 OR MIT |
+
+All three historical revisions’ [LICENSE.txt](https://github.com/madsmtm/objc2/blob/e282618be4c3a3b9542957e0c8540e9588472ce8/LICENSE.txt) matched the notice collector’s MIT text. All five newer revisions’ [LICENSE.md](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md) matched its guidance. The maintainers describe Apple SDK derivation, uncertainty around distributing derived works and the need for SDK linker stubs. That uncertainty survives the SPDX choices.
+
+Checked each framework revision’s [generated submodule](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/.gitmodules) against every packaged file under `src/generated/`. Git blob IDs matched for **1,009 of 1,009** files in seven crates. The pinned trees were [447 earlier framework files](https://github.com/madsmtm/objc2-generated/tree/c6f6833048f7b420a71e0673cf2027b06f2b4db9), [561 newer framework files](https://github.com/madsmtm/objc2-generated/tree/4c2d6fb86d17ed4b4b7e68e80994788b60521987) and [one Dispatch module](https://github.com/madsmtm/objc2-generated/blob/872de032903eec3d718cfd3b35056b010c02e4cb/Dispatch/mod.rs). Those trees have no separate license file. Counts describe package contents. Features, compilation and linking determine what reaches the executable.
+
+Separately, **dispatch 0.2.0** is the MIT-declared [rust-dispatch release](https://github.com/SSheldon/rust-dispatch/tree/82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748). Its archive lacks original MIT text and a copyright line. [Issue 18](https://github.com/SSheldon/rust-dispatch/issues/18) contains a request for clarification and no authoritative answer. Retain the documented fallback and pending status in `docs/dispatch.md`. Cargo authorship and another project’s notice cannot establish the missing attribution.
+
+## Public terms to match to the release
+
+Apple’s [terms index](https://developer.apple.com/support/terms/) links the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf), EA2002 dated 06/08/2026, PDF SHA-256 `5e6bd16bcba3dd591bde1c57f7c6f19f08a194c84cdc54485c4660f90e2a26ec`. Sections 1 and 2.2 define SDK contents including headers and APIs and describe testing and development. Section 2.4 expressly addresses distribution of compliant macOS applications and libraries outside the Store and separately requires the developer program agreement for Store distribution. Sections 2.5–2.7 address copies, notices, redistribution and derivative works of Apple Software, including exceptions. Those provisions leave the treatment of these generated bindings for release review.
+
+Compare the actual agreements for the chosen channel. The public [Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) dated October 29, 2026 points to the accepted account version. Review §§2.4–2.6 and 7.5–7.6, signing and notarization §§5.1–5.3, and the interaction with Xcode terms in §14.11 and Xcode §8.7. A notarization ticket addresses security checks.
+
+## Evidence still needed
+
+1. Record the release channel, build host, Xcode/SDK versions, applicable agreements and a qualified assessment of generated source versus compiled distribution. Track any SDK-derived constants, inline implementations and documentation separately.
+2. Retain the exact target and feature graphs, input checksums and linker map. Inspect the Mach-O load commands and bundle, installer, debug and source payloads for copied SDK headers, stubs, frameworks or generated files. Dynamic framework references alone cannot establish what was embedded.
+3. Resolve the dispatch attribution or prove removal, reconcile final contents against reviewed notices and verify the signed release candidate on Apple hardware. Keep the release check pending until each applicable review closes. Linux protocol provenance remains separate.
