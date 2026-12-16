@@ -1128,7 +1128,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='meridian-test-') as temporary:
         env = os.environ.copy()
         for key in ['DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'XAUTHORITY',
-                    'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS', 'XMODIFIERS']:
+                    'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS', 'XMODIFIERS',
+                    'FCITX_CONFIG_HOME', 'FCITX_DATA_HOME', 'FCITX_CACHE_HOME']:
             env.pop(key, None)
         for key in ['HOME', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME',
                     'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'TMPDIR']:

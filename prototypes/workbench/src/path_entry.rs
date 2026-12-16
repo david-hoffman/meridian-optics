@@ -197,8 +197,21 @@ impl PathEntry {
         } else if pass.changed {
             self.error = None;
         }
-        if !self.preedit.is_empty() {
-            ui.add(egui::Label::new(format!("Composing  {}", self.preedit)).truncate());
+        // The native candidate window opens below the caret. Use the unused
+        // label space above it without shifting the modal or later control IDs.
+        let mut slot = label.rect;
+        slot.min.x = slot.max.x + ui.spacing().item_spacing.x;
+        slot.max.x = input.rect.right();
+        if slot.is_positive() {
+            let mut status = ui.new_child(egui::UiBuilder::new().max_rect(slot));
+            if !self.preedit.is_empty() {
+                status.shrink_clip_rect(slot);
+                status.add(
+                    egui::Label::new(format!("Composing  {}", self.preedit))
+                        .truncate()
+                        .show_tooltip_when_elided(false),
+                );
+            }
         }
         if let Some(error) = self.error {
             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -391,5 +404,77 @@ mod tests {
         frame(&mut field, vec![release]).1.request_focus();
         assert!(frame(&mut field, space(Modifiers::NONE)).1.clicked());
         assert_eq!(field.text(), "new ");
+    }
+
+    #[test]
+    fn composing_beside_the_label_keeps_the_field_and_buttons_fixed() {
+        use egui::accesskit::Role;
+        for (caption, width) in [
+            ("Project path", 180.),
+            ("New output folder", 220.),
+            ("Project path", 460.),
+        ] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let mut field = PathEntry::new(&ctx, "lens".into());
+            let mut show = |candidate: Option<&str>| {
+                let events = candidate
+                    .map(|s| Event::Ime(ImeEvent::Preedit(s.into())))
+                    .into_iter()
+                    .collect();
+                let output = ctx.run(
+                    egui::RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::Modal::new("path".into()).show(ctx, |ui| {
+                            ui.set_width(width);
+                            ui.heading("Title");
+                            let input = field.show(ui, caption, "Path");
+                            assert_eq!(input.ready, candidate.is_none());
+                            assert!(!input.enter);
+                            let _ = ui.button("Cancel");
+                        });
+                    },
+                );
+                let tree = output.platform_output.accesskit_update.unwrap();
+                let (_, entry) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+                assert_eq!(entry.role(), Role::TextInput);
+                assert_eq!(entry.value(), Some("lens"));
+                let (label_id, label) = tree
+                    .nodes
+                    .iter()
+                    .find(|(_, n)| n.role() == Role::Label && n.value() == Some(caption))
+                    .unwrap();
+                assert_eq!(entry.labelled_by(), &[*label_id]);
+                let area = entry.bounds().unwrap();
+                let mut hints = tree.nodes.iter().filter(|(_, n)| {
+                    n.role() == Role::Label && n.value().is_some_and(|s| s.starts_with("Composing"))
+                });
+                if let Some(text) = candidate.filter(|s| !s.is_empty()) {
+                    let (_, hint) = hints.next().unwrap();
+                    assert_eq!(hint.value(), Some(format!("Composing  {text}").as_str()));
+                    let rect = hint.bounds().unwrap();
+                    let label = label.bounds().unwrap();
+                    // The galley width rounds to the nearest pixel before clipping.
+                    assert!(rect.x0 > label.x1 && rect.x1 <= area.x1 + 0.5);
+                    assert!(rect.y0 >= label.y0 && rect.y1 < area.y0);
+                }
+                assert!(hints.next().is_none());
+                let (id, button) = tree
+                    .nodes
+                    .iter()
+                    .find(|(_, n)| n.label() == Some("Cancel"))
+                    .unwrap();
+                (tree.focus, area, *id, button.bounds().unwrap())
+            };
+            show(Some("")); // Let the modal measure itself before centering.
+            let original = show(None);
+            for candidate in ["g", "guangxue", &"光学".repeat(680), "guang", ""] {
+                assert_eq!(show(Some(candidate)), original);
+            }
+            assert_eq!(show(None), original);
+        }
     }
 }
