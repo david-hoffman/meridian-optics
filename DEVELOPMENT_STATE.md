@@ -9,18 +9,18 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #95](https://github.com/david-hoffman/meridian-optics/pull/95),
-  `077e777`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96),
+  `e8123ca`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U49 (#91) on `development/linux-protocol-audit` adds a verified
-  [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
-  without the unused KDE blur client. Check [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96) first. The
-  original dependency graph and all three distribution holds remain.
+* U49 (#91) verified a separate [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
+  without the unused KDE blur client. The original dependency graph
+  and all three distribution holds remain.
 * I12 (#88) on `development/comparison-inputs` checks
   [sampling compatibility](docs/imaging.md#matching-two-projects).
-  Check the live PR before integrating the paired view.
+  [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100)
+  follows U49. Check its base and CI before integrating the paired view.
 * U50 (#97) comes first for the workbench. Replaying input events
   reproduced an unconfirmed filename reaching Open or Save As and a
   discarded path crossing dialogs through undo. Use settled text only,
@@ -586,7 +586,10 @@ scientific output.
    notice check passed and the release check failed as intended.
    These checks assume trusted tools and sources. They do not qualify
    shipping a modified dependency or settle redistribution obligations.
-   See [the recipe and build hashes](docs/kde-blur.md).
+   See [the recipe and build hashes](docs/kde-blur.md). PR #96 merged
+   after all six checks passed. Some earlier Mac jobs went unassigned
+   when GitHub reported limited runner capacity. Retry failed jobs
+   after confirming the annotations. Retain both platform checks.
 
 31. I12 adds a GUI-independent comparison of nominal dimensions, signed
    fields, sampling, reference line and relative weights. Use the project
