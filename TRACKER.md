@@ -27,7 +27,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
-| U16 | M2 | Active | U11 | File dialogs | Test asynchronous Linux portal and macOS dialogs, cancellation and manual path entry. #29. |
+| U16 | M2 | Active | U11 | File dialogs | Private GTK portal and typed paths passed on Linux. Test cancellation and accepted selection through native macOS dialogs. #29. |
 | U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
@@ -42,11 +42,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U28 | M2 | Done | U10 | Hosted Mac resize | Hosted Mac captured and verified all five frames including 770 × 600 in PR #42. #46. |
 | U29 | M2 | Active | U27 | Sustained preview | Eliminate the debug overlay and second pass on sustained detector drags. Verify displayed targets and plot revisions. #48. |
 | U30 | M2 | Active | U06 | Keyboard startup stall | Isolate the intermittent 10.4 s Orca query and exercise keyboard startup repeatedly under load. #49. |
-| U31 | M2 | Active | U11 | Project version integrity | Prevent in-place schema changes and check exact backups and same-version round trips. #50. |
+| U31 | M2 | Done | U11 | Project version integrity | Both cross-version saves fail without touching originals. Five CLI results agree with the independent pupil calculation. See docs/project-versions.md. #50. |
+| U32 | M2 | Active | U18 | Linux local installation | Stage a local build in a private root. Exercise launch, upgrade, rollback and removal without distributing binaries. #52. |
+| U33 | M2 | Active | U18 | macOS local application | Check a local app bundle, runtime dependencies and startup in a path with spaces. Keep binaries on the test runner. #53. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
-| U05 | M2 | Open | U03,U04,U17 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
+| U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
