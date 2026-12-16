@@ -55,13 +55,14 @@ before a routing decision under [the compute gates](docs/compute.md).
   and [PR](https://github.com/david-hoffman/meridian-optics/actions/runs/49722660402)
   suites at `635d739`. The offline board passed Chromium checks in memory
   at 390 and 1366 px, covering Ready, search, both presets and arrow keys.
-* U01 and U06 (#5) use branch `development/desktop-grid`. The isolated
+* U01, U06 and U07 (#5) use branch `development/desktop-grid`. The isolated
   [grid](prototypes/grid/README.md) passed four Rust tests, strict Clippy
   and X11 smoke checks at 1× and 2×, including native clipboard, pointer,
   draft recovery, accented text and focused-cell AT-SPI queries. The
   accessibility client logged a cache warning. This synthetic grid has
   no file or solver integration. Check the [current PRs](https://github.com/david-hoffman/meridian-optics/pulls)
-  and its desktop CI. Repeat on Wayland and macOS, verify candidate-list
+  and its desktop CI. A private Sway compositor passed the native Wayland
+  workflow with live 1× to 2× scaling and AT-SPI. Repeat on macOS, verify candidate-list
   input, speech and native dialogs before a toolkit decision. CI builds
   alone cannot resolve those gates.
 * I01 (#8) and I02 (#10) can progress independently. Verify licensed glass
