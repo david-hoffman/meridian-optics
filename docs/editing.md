@@ -1,0 +1,60 @@
+# Prescription transactions
+
+The `meridian_project::editor` module lets an editor validate a cell or a pasted rectangle without changing the design that produced the visible results. This is the headless model behind the [planned desktop workflow](workbench.md). A desktop client still supplies the grid, selection, clipboard, keyboard controls and worker scheduling.
+
+## Editing a singlet
+
+Open the [singlet](../examples/singlet.json) with `Editor::load`. It starts in millimetres. The two optical interfaces occupy rows 0 and 1 in the API. Users see rows 1 and 2. The detector distance is the gap **after** the last interface.
+
+1. Use `text(0, Column::Radius)` to get the exact editable value. Stage `+8 mm` and try to commit. The radius cannot span a 10 mm clear semi-diameter. Keep the original lens and its results visible, label them as the last valid design and display the retained draft with its diagnostic.
+2. Cancel the draft. Enter `4000 µm` for the first clear semi-diameter and commit. The 10 mm beam now overfills the 8 mm aperture diameter. The uniform-area prediction is (4/5)² or 64% transmission. The 128-ring sample passes 82 rings. Undo to restore the original lens.
+3. Stage detector gaps in row 1 during a drag. Request a preview for selected intermediate positions. Commit once on release at `48.625 mm`. The geometric RMS radius is about 13.11 µm. A single undo retrieves the full original gap of 49.152542372881356 mm. Redo restores the committed focus.
+
+The API supports the same actions from any client.
+
+```rust
+use meridian_project::editor::{Column, Editor};
+use std::sync::atomic::AtomicBool;
+
+fn main() -> Result<(), meridian_project::job::JobError> {
+    let mut e = Editor::load(&std::fs::read_to_string("examples/singlet.json")?, 1)?;
+    e.stage(1, Column::Gap, "48.7 mm")?;
+    let preview = e.preview()?;
+    assert_ne!(preview.revision(), e.design().revision());
+    e.stage(1, Column::Gap, "0.048625 m")?;
+    assert!(e.commit()?);
+    let run = e.design().analyze(&[], &AtomicBool::new(false))?;
+    let radius = run.report.spot.current.unwrap().rms_radius_m;
+    assert!((radius - 13.1084e-6).abs() < 2e-9);
+    assert!(e.undo()?);
+    assert!(e.redo()?);
+    Ok(())
+}
+```
+
+## Input rules
+
+`stage(row, column, text)` stores the exact input. Use a single value or a rectangular block separated by tabs and LF or CRLF. A final line ending is optional. The anchor is the first cell. Adjacent columns follow this order.
+
+| Column | Accepted input |
+| --- | --- |
+| Radius | Signed nonzero length or `Plane` |
+| Gap | Positive axial distance to the next vertex or detector |
+| Medium | Positive constant index, `Air` for index 1 or an exact glass name from the [pinned catalog](glass.md) in a v1.1 imaging design |
+| Clear semi-diameter | Positive aperture radius |
+
+Lengths accept `m`, `mm`, `um`, `µm` or `μm`. Bare lengths use the file's length unit. Unit conversion adjusts the decimal exponent before rounding once to binary64. Entering `0.0051 m` in place of `5.1 mm` keeps the same value and redo history. The parser accepts a decimal point, scientific notation and either a keyboard minus sign or the typographic minus sign. It rejects non-finite numbers. For a flat interface type `Plane` or select the equivalent command in the client. A zero radius is invalid. The file keeps its original units. Use `text` for exact editing and round only separate display labels.
+
+Each preview or commit applies the draft to a private prescription copy. Parsing collects errors on individual cells. The complete candidate must then pass [project validation](prescriptions.md), including geometry, stop, glass and sensor checks. This allows simultaneous corrections to related parameters. No part of a failed paste enters the committed model. The first error is returned to the caller and `draft().unwrap().diagnostics` retains the list. File validation reports the first model error. Errors outside the editable columns retain their full description.
+
+Staging new text at the same anchor revises the pending transaction. Changing the anchor, modifying row structure or using document history requires commit or cancel first. Route undo in a text field to its own editing buffer. A malformed rectangle, blank cell, unsupported unit or paste beyond existing rows cannot extend or partially update the model. An invalid anchor or input larger than 8 MiB is rejected before replacing any pending draft.
+
+## Identity and history
+
+- `insert` takes a complete interface with a unique ID supplied by the caller. `reorder` moves an entire interface to its final row with its following gap and medium. The stop follows the ID. Use `set_stop` to select a replacement before deleting a stop. Each structural operation validates and commits atomically.
+- `preview` returns a separate immutable design. It consumes a revision without creating history. `commit` publishes a validated change once. An unchanged transaction returns `false` and leaves the redo history available. `cancel` discards the draft. Failed validation leaves the committed model untouched.
+- Each new snapshot receives a greater revision than any previously issued by the same editor, including previews, undo and redo. Exhaustion returns an error. The committed model retains its own revision while a draft is pending. Identify a worker result by document, active request and revision. After cancellation ignore outstanding previews even when they have a higher revision than the displayed model.
+- Undo and redo each retain up to 128 canonical JSON snapshots, with a 32 MiB serialized budget per direction. The oldest entries expire first. Undo and redo rebuild validated models and preserve full numerical precision. New changes after undo clear the redo branch. History is in memory only.
+- `design()` always exposes the last committed state. Check `has_draft()` before saving or exporting. The client must resolve a pending edit before presenting exported results as current. File dialogs, atomic storage and recovery are separate work.
+
+Run `cargo test --locked -p meridian-project editor::` from the repository root. Tests exercise mixed units, optical results, structural identity, failed transactions, catalog provenance, stale preview revisions and history behavior.

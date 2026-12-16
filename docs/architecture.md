@@ -39,7 +39,7 @@ For focus-only edits reuse the exit bundle. For a curvature edit invalidate the 
 
 Prototype [egui/eframe](https://github.com/emilk/egui) with a native window, virtualized editable table and custom 2D plots in Rust. This allows one language and a common geometry model across editor and solver. Immediate-mode grid editing, text input, accessibility and power at idle are the areas to test first. Evaluate a native widget toolkit such as Qt 6 with a narrow Rust boundary if the [workbench tests](workbench.md) fail. Check licensing and packaging before adopting an alternative.
 
-The UI holds drafts, selections and reversible commands. Workers hold immutable revisions. A renderer can use hardware graphics while simulation remains on CPU. Target x86-64 Linux and Apple silicon macOS for initial installers. Validate Linux Wayland and X11, macOS Retina scaling and real file dialogs. Set minimum OS versions from dependency and installer tests. Intel Mac and ARM Linux coverage will depend on available test hardware.
+The UI holds input focus and selections. The [project editor](editing.md) owns drafts and reversible commands. The [on-axis worker](worker.md) owns immutable revisions, the latest request and reusable exit states. A renderer can use hardware graphics while simulation remains on CPU. Target x86-64 Linux and Apple silicon macOS for initial installers. Validate Linux Wayland and X11, macOS Retina scaling and real file dialogs. Set minimum OS versions from dependency and installer tests. Intel Mac and ARM Linux coverage will depend on available test hardware.
 
 ### G01–G03 · Compute
 

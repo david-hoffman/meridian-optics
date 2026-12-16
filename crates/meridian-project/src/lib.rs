@@ -1,10 +1,12 @@
 //! Parse an editable prescription, then freeze its identity and SI tables together.
 pub mod comparison;
+pub mod editor;
 mod export;
 mod imaging_export;
 pub mod job;
 pub mod schema;
 mod spectrum;
+pub mod worker;
 
 use meridian_core::{Surface, System, spot::MAX_SAMPLES};
 use schema::{Imaging, Prescription, Shape, Wavelength};

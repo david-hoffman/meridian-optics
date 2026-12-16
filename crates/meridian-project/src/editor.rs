@@ -1,0 +1,807 @@
+//! GUI-independent prescription transactions. See docs/editing.md.
+//! Row arguments are zero-based. A row carries its following gap and medium.
+
+use crate::{
+    Design, DesignError, MAX_BYTES, MAX_SURFACES,
+    schema::{Interface, LengthUnit, Medium, Prescription, Shape},
+};
+use meridian_core::glass;
+use std::{collections::VecDeque, fmt};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Column {
+    Radius,
+    Gap,
+    Medium,
+    SemiDiameter,
+}
+
+impl Column {
+    /// TSV order. Surface IDs, the stop and the detector are outside this grid.
+    pub const ALL: [Self; 4] = [Self::Radius, Self::Gap, Self::Medium, Self::SemiDiameter];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Radius => "Radius",
+            Self::Gap => "Gap",
+            Self::Medium => "Medium",
+            Self::SemiDiameter => "Clear semi-diameter",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub row: Option<usize>,
+    pub column: Option<Column>,
+    pub message: String,
+}
+
+impl Diagnostic {
+    fn model(message: &str) -> Self {
+        Self {
+            row: None,
+            column: None,
+            message: message.into(),
+        }
+    }
+
+    fn cell(row: usize, column: Column, message: &str) -> Self {
+        Self {
+            row: Some(row),
+            column: Some(column),
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(row) = self.row {
+            write!(f, "row {}, ", row + 1)?;
+        }
+        if let Some(column) = self.column {
+            write!(f, "{} — ", column.label())?;
+        }
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Diagnostic {}
+
+impl From<DesignError> for Diagnostic {
+    fn from(error: DesignError) -> Self {
+        // The file compiler exposes its row and field in its public message.
+        // Preserve the full diagnostic when it describes a non-grid field.
+        let text = error.to_string();
+        if let Some((address, reason)) = text.split_once(": ")
+            && let Some((index, field)) = address
+                .strip_prefix("row ")
+                .and_then(|s| s.split_once(", "))
+            && let Some(row) = index.parse::<usize>().ok().and_then(|i| i.checked_sub(1))
+        {
+            let column = match field {
+                "shape.radius" => Column::Radius,
+                "gap" => Column::Gap,
+                "medium" | "medium.index" => Column::Medium,
+                "semi_diameter" => Column::SemiDiameter,
+                _ => return Self::model(&text),
+            };
+            return Self::cell(row, column, reason);
+        }
+        Self::model(&text)
+    }
+}
+
+#[derive(Debug)]
+pub struct Draft {
+    pub row: usize,
+    pub column: Column,
+    /// Verbatim input, including a rectangular paste and any invalid cells.
+    pub text: String,
+    /// Populated by preview or commit. Staging a correction clears old errors.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+// Adjust the decimal exponent before the sole binary64 rounding. Parsing
+// 0.0051 m and then multiplying by 1000 makes it differ from 5.1 mm.
+fn number(text: &str, shift: i32) -> Option<f64> {
+    let normalized = text.trim().replace('−', "-");
+    let (mantissa, exponent) = match normalized.split_once(['e', 'E']) {
+        Some((digits, e)) => (digits, e.parse::<i32>().ok()?),
+        None => (normalized.as_str(), 0),
+    };
+    let power = exponent.checked_add(shift)?;
+    let value = format!("{mantissa}e{power}").parse::<f64>().ok()?;
+    let underflow = value == 0.0 && mantissa.bytes().any(|b| matches!(b, b'1'..=b'9'));
+    (value.is_finite() && !underflow).then_some(value)
+}
+
+fn length(text: &str, unit: LengthUnit) -> Result<f64, &'static str> {
+    let lengths = [
+        ("mm", LengthUnit::Mm),
+        ("um", LengthUnit::Um),
+        ("µm", LengthUnit::Um),
+        ("μm", LengthUnit::Um),
+        ("m", LengthUnit::M),
+    ];
+    let (digits, from) = lengths
+        .into_iter()
+        .find_map(|(suffix, u)| text.strip_suffix(suffix).map(|n| (n, u)))
+        .unwrap_or((text, unit));
+    let exponent = |u| match u {
+        LengthUnit::M => 6,
+        LengthUnit::Mm => 3,
+        LengthUnit::Um => 0,
+    };
+    number(digits, exponent(from) - exponent(unit)).ok_or("expected a finite length in m, mm or µm")
+}
+
+fn change(
+    row: &mut Interface,
+    col: Column,
+    raw: &str,
+    unit: LengthUnit,
+) -> Result<(), &'static str> {
+    let text = raw.trim();
+    match col {
+        Column::Radius if text.eq_ignore_ascii_case("plane") => row.shape = Shape::Plane {},
+        Column::Radius => {
+            let radius = length(text, unit)?;
+            if radius == 0.0 {
+                return Err("use Plane for a flat surface");
+            }
+            row.shape = Shape::Sphere { radius };
+        }
+        Column::Gap | Column::SemiDiameter => {
+            let value = length(text, unit)?;
+            if value <= 0.0 {
+                return Err("expected a positive length");
+            }
+            if col == Column::Gap {
+                row.gap = value;
+            } else {
+                row.semi_diameter = value;
+            }
+        }
+        Column::Medium => {
+            row.medium = if text.eq_ignore_ascii_case("air") {
+                Medium::Constant { index: 1.0 }
+            } else if let Some(g) = glass::lookup(text) {
+                Medium::Glass {
+                    name: g.name.into(),
+                    source_sha256: g.source_sha256.into(),
+                }
+            } else {
+                let index = number(text, 0)
+                    .filter(|&n| n > 0.0)
+                    .ok_or("use Air, a positive index or a catalog name")?;
+                Medium::Constant { index }
+            }
+        }
+    }
+    Ok(())
+}
+
+impl Draft {
+    /// Work only on a disposable copy. Parsing every cell gives one list of
+    /// errors while deferring cross-cell geometry checks until all edits land.
+    fn apply(&mut self, p: &mut Prescription) {
+        self.diagnostics.clear();
+        let columns = &Column::ALL[self.column as usize..];
+        if self.text.is_empty() {
+            self.diagnostics
+                .push(Diagnostic::cell(self.row, self.column, "empty cell"));
+            return;
+        }
+        let mut width = None;
+        for (i, line) in self.text.lines().enumerate() {
+            let row = self.row + i;
+            let Some(surface) = p.surfaces.get_mut(row) else {
+                self.diagnostics.push(Diagnostic::cell(
+                    row,
+                    self.column,
+                    "paste extends beyond the last interface",
+                ));
+                break;
+            };
+            let cells = line.split('\t');
+            let n = cells.clone().count();
+            if n > columns.len() || n != *width.get_or_insert(n) {
+                self.diagnostics.push(Diagnostic::cell(
+                    row,
+                    self.column,
+                    if n > columns.len() {
+                        "paste extends beyond the last column"
+                    } else {
+                        "all pasted rows must have the same width"
+                    },
+                ));
+                continue;
+            }
+            for (&column, text) in columns.iter().zip(cells) {
+                if let Err(message) = change(surface, column, text, p.units.length) {
+                    self.diagnostics
+                        .push(Diagnostic::cell(row, column, message));
+                }
+            }
+        }
+    }
+}
+
+// Keep canonical source snapshots, never spectral tables or cached jobs.
+// Each direction is bounded by both count and total serialized size.
+#[derive(Default)]
+struct History(VecDeque<String>);
+
+impl History {
+    fn push(&mut self, design: &Design) {
+        self.0.push_back(design.to_json().to_owned());
+        let mut bytes: usize = self.0.iter().map(String::len).sum();
+        while self.0.len() > 128 || bytes > 4 * MAX_BYTES {
+            bytes -= self.0.pop_front().unwrap().len();
+        }
+    }
+}
+
+pub struct Editor {
+    current: Design,
+    issued: u64,
+    draft: Option<Draft>,
+    undo: History,
+    redo: History,
+}
+
+impl Editor {
+    pub fn new(design: Design) -> Self {
+        Self {
+            issued: design.revision(),
+            current: design,
+            draft: None,
+            undo: History::default(),
+            redo: History::default(),
+        }
+    }
+
+    pub fn load(text: &str, revision: u64) -> Result<Self, DesignError> {
+        Design::load(text, revision).map(Self::new)
+    }
+
+    /// Last validated, committed model. Check has_draft before saving.
+    pub fn design(&self) -> &Design {
+        &self.current
+    }
+    pub fn draft(&self) -> Option<&Draft> {
+        self.draft.as_ref()
+    }
+    pub fn has_draft(&self) -> bool {
+        self.draft.is_some()
+    }
+    pub fn can_undo(&self) -> bool {
+        !self.has_draft() && !self.undo.0.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.has_draft() && !self.redo.0.is_empty()
+    }
+
+    /// Editable cell text in file units, preserving round-trip f64 precision.
+    pub fn text(&self, row: usize, column: Column) -> Option<String> {
+        let s = self.current.prescription().surfaces.get(row)?;
+        Some(match column {
+            Column::Radius => match s.shape {
+                Shape::Plane {} => "Plane".into(),
+                Shape::Sphere { radius } => radius.to_string(),
+            },
+            Column::Gap => s.gap.to_string(),
+            Column::Medium => match &s.medium {
+                Medium::Constant { index } => index.to_string(),
+                Medium::Glass { name, .. } => name.clone(),
+            },
+            Column::SemiDiameter => s.semi_diameter.to_string(),
+        })
+    }
+
+    fn ready(&self) -> Result<(), Diagnostic> {
+        if self.has_draft() {
+            return Err(Diagnostic::model(
+                "commit or cancel the current draft first",
+            ));
+        }
+        Ok(())
+    }
+
+    fn next_revision(&self) -> Result<u64, Diagnostic> {
+        self.issued
+            .checked_add(1)
+            .ok_or_else(|| Diagnostic::model("document revision limit reached"))
+    }
+
+    /// Retain the raw cell or TSV rectangle. Input at the same anchor revises
+    /// the pending transaction. A different anchor requires commit or cancel.
+    pub fn stage(&mut self, row: usize, column: Column, text: &str) -> Result<(), Diagnostic> {
+        if row >= self.current.prescription().surfaces.len() {
+            return Err(Diagnostic::model("address outside the prescription"));
+        }
+        if text.len() > MAX_BYTES {
+            return Err(Diagnostic::model("draft exceeds 8 MiB"));
+        }
+        if self
+            .draft
+            .as_ref()
+            .is_some_and(|d| (d.row, d.column) != (row, column))
+        {
+            return Err(Diagnostic::model(
+                "commit or cancel the current draft first",
+            ));
+        }
+        self.draft = Some(Draft {
+            row,
+            column,
+            text: text.into(),
+            diagnostics: vec![],
+        });
+        Ok(())
+    }
+
+    pub fn cancel(&mut self) {
+        self.draft = None;
+    }
+
+    fn prepare(&mut self) -> Result<Prescription, Diagnostic> {
+        let mut p = self.current.prescription().clone();
+        let draft = self
+            .draft
+            .as_mut()
+            .ok_or_else(|| Diagnostic::model("no draft to validate"))?;
+        draft.apply(&mut p);
+        if let Some(first) = draft.diagnostics.first() {
+            return Err(first.clone());
+        }
+        Ok(p)
+    }
+
+    fn compile(&mut self, p: Prescription) -> Result<Design, Diagnostic> {
+        let result = self
+            .next_revision()
+            .and_then(|revision| Design::compile(p, revision).map_err(Diagnostic::from));
+        match result {
+            Ok(next) => {
+                self.issued = next.revision();
+                Ok(next)
+            }
+            Err(error) => {
+                if let Some(draft) = self.draft.as_mut() {
+                    draft.diagnostics.push(error.clone());
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Each preview can be handed to a worker. It has a unique revision and
+    /// leaves the committed design and its history unchanged.
+    pub fn preview(&mut self) -> Result<Design, Diagnostic> {
+        let p = self.prepare()?;
+        self.compile(p)
+    }
+
+    fn publish(&mut self, p: Prescription) -> Result<bool, Diagnostic> {
+        if p == *self.current.prescription() {
+            return Ok(false);
+        }
+        let next = self.compile(p)?;
+        self.undo.push(&self.current);
+        self.redo.0.clear();
+        self.current = next;
+        Ok(true)
+    }
+
+    /// Validate and publish once. A no-op returns false. Failure retains the draft.
+    pub fn commit(&mut self) -> Result<bool, Diagnostic> {
+        let p = self.prepare()?;
+        let changed = self.publish(p)?;
+        self.cancel();
+        Ok(changed)
+    }
+
+    fn structural(
+        &mut self,
+        edit: impl FnOnce(&mut Prescription) -> Result<(), Diagnostic>,
+    ) -> Result<bool, Diagnostic> {
+        self.ready()?;
+        let mut p = self.current.prescription().clone();
+        edit(&mut p)?;
+        self.publish(p)
+    }
+
+    /// The caller supplies an ID. Existing rows keep their IDs and parameters.
+    pub fn insert(&mut self, row: usize, s: Interface) -> Result<bool, Diagnostic> {
+        self.structural(|p| {
+            if row > p.surfaces.len() || p.surfaces.len() >= MAX_SURFACES {
+                return Err(Diagnostic::model(
+                    "invalid insertion position or surface limit reached",
+                ));
+            }
+            p.surfaces.insert(row, s);
+            Ok(())
+        })
+    }
+
+    pub fn delete(&mut self, row: usize) -> Result<bool, Diagnostic> {
+        self.structural(|p| {
+            let s = p
+                .surfaces
+                .get(row)
+                .ok_or_else(|| Diagnostic::model("no such interface"))?;
+            if s.id == p.stop {
+                return Err(Diagnostic::model(
+                    "select a different stop before deleting this interface",
+                ));
+            }
+            p.surfaces.remove(row);
+            Ok(())
+        })
+    }
+
+    /// Move a complete interface to its final zero-based row.
+    pub fn reorder(&mut self, from: usize, to: usize) -> Result<bool, Diagnostic> {
+        self.structural(|p| {
+            if from.max(to) >= p.surfaces.len() {
+                return Err(Diagnostic::model("invalid move position"));
+            }
+            let s = p.surfaces.remove(from);
+            p.surfaces.insert(to, s);
+            Ok(())
+        })
+    }
+
+    pub fn set_stop(&mut self, row: usize) -> Result<bool, Diagnostic> {
+        self.structural(|p| {
+            p.stop = p
+                .surfaces
+                .get(row)
+                .ok_or_else(|| Diagnostic::model("no such interface"))?
+                .id
+                .clone();
+            Ok(())
+        })
+    }
+
+    fn restore(&mut self, undo: bool) -> Result<bool, Diagnostic> {
+        self.ready()?;
+        let history = if undo { &self.undo } else { &self.redo };
+        let Some(snapshot) = history.0.back() else {
+            return Ok(false);
+        };
+        let revision = self.next_revision()?;
+        let restored = Design::load(snapshot, revision)?;
+        let (from, to) = if undo {
+            (&mut self.undo, &mut self.redo)
+        } else {
+            (&mut self.redo, &mut self.undo)
+        };
+        from.0.pop_back();
+        to.push(&self.current);
+        self.current = restored;
+        self.issued = revision;
+        Ok(true)
+    }
+
+    pub fn undo(&mut self) -> Result<bool, Diagnostic> {
+        self.restore(true)
+    }
+    pub fn redo(&mut self) -> Result<bool, Diagnostic> {
+        self.restore(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    const SINGLET: &str = include_str!("../../../examples/singlet.json");
+
+    fn editor() -> Editor {
+        Editor::load(SINGLET, 40).unwrap()
+    }
+
+    #[test]
+    fn singlet_workflow_keeps_an_invalid_edit_out_of_the_solver() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        let cancel = AtomicBool::new(false);
+        e.stage(0, Column::Radius, "+8 mm").unwrap();
+        let error = e.commit().unwrap_err();
+        assert_eq!((error.row, error.column), (Some(0), Some(Column::Radius)));
+        assert!(error.to_string().contains("row 1"));
+        assert_eq!(e.draft().unwrap().text, "+8 mm");
+        assert_eq!(e.design().to_json(), before);
+        assert_eq!(e.design().revision(), 40);
+        assert!(e.stage(1, Column::Gap, "3").is_err());
+        assert!(e.delete(1).is_err());
+        assert!(e.undo().is_err());
+        assert_eq!(e.draft().unwrap().text, "+8 mm");
+        e.cancel();
+        assert!(!e.has_draft());
+        e.stage(0, Column::SemiDiameter, "4000 µm").unwrap();
+        assert!(e.commit().unwrap());
+        let trace = e.design().analyze(&[], &cancel).unwrap();
+        assert!((trace.report.spot.valid_flux - 0.64).abs() < 0.004);
+        assert!(e.undo().unwrap());
+        assert_eq!(e.design().to_json(), before);
+        assert_eq!(e.design().revision(), 42);
+        assert!(e.redo().unwrap());
+        assert_eq!(e.design().revision(), 43);
+    }
+
+    #[test]
+    fn one_detector_drag_is_one_undoable_command_even_after_cancelled_previews() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        let cancel = AtomicBool::new(false);
+        for (i, text) in ["48.9", "48.7", "0.048625 m"].iter().enumerate() {
+            e.stage(1, Column::Gap, text).unwrap();
+            let preview = e.preview().unwrap();
+            assert_eq!(preview.revision(), 41 + i as u64);
+            assert_eq!(e.design().revision(), 40);
+            assert!(!e.can_undo());
+        }
+        e.cancel();
+        assert_eq!(e.design().to_json(), before);
+        e.stage(1, Column::Gap, "−1").unwrap();
+        assert!(e.preview().is_err());
+        e.stage(1, Column::Gap, "48.65").unwrap();
+        assert_eq!(e.preview().unwrap().revision(), 44);
+        e.stage(1, Column::Gap, "48.625").unwrap();
+        e.commit().unwrap();
+        assert_eq!(e.design().revision(), 45);
+        let spot = e.design().analyze(&[], &cancel).unwrap().report.spot;
+        assert!((spot.current.unwrap().rms_radius_m - 13.1084e-6).abs() < 2e-9);
+        assert!(e.undo().unwrap());
+        assert!(!e.can_undo());
+        assert!(!e.undo().unwrap());
+        assert_eq!(e.design().to_json(), before);
+        assert!(e.can_redo());
+        e.stage(1, Column::Gap, "48.8").unwrap();
+        e.commit().unwrap();
+        assert!(!e.can_redo());
+        assert_eq!(e.design().revision(), 47);
+    }
+
+    #[test]
+    fn a_paste_retains_all_cell_errors_then_corrects_in_one_transaction() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        let tsv = "0\t-2 m\tbad glass\t10\r\n−50\tNaN\t1\t0\r\n";
+        e.stage(0, Column::Radius, tsv).unwrap();
+        assert!(e.commit().is_err());
+        let bad = e.draft().unwrap();
+        assert_eq!(bad.text, tsv);
+        let locations: Vec<_> = bad
+            .diagnostics
+            .iter()
+            .map(|e| (e.row.unwrap(), e.column.unwrap()))
+            .collect();
+        assert_eq!(
+            locations,
+            [
+                (0, Column::Radius),
+                (0, Column::Gap),
+                (0, Column::Medium),
+                (1, Column::Gap),
+                (1, Column::SemiDiameter)
+            ]
+        );
+        assert_eq!(e.design().to_json(), before);
+        e.stage(
+            0,
+            Column::Radius,
+            "plane\t0.005m\t1.5\t10000 um\r\n−50\t48.625\tAir\t10000 μm\r\n",
+        )
+        .unwrap();
+        assert!(e.commit().unwrap());
+        assert_eq!(e.text(0, Column::Radius).unwrap(), "Plane");
+        assert_eq!(e.text(1, Column::Radius).unwrap(), "-50");
+        assert_eq!(e.text(0, Column::Gap).unwrap(), "5");
+        assert_eq!(e.text(1, Column::SemiDiameter).unwrap(), "10");
+        assert!(e.undo().unwrap());
+        assert_eq!(e.design().to_json(), before);
+        assert!(!e.can_undo());
+    }
+
+    #[test]
+    fn malformed_pastes_and_unphysical_geometry_are_atomic() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        for tsv in [
+            "",
+            "5\t1.5\n42",
+            "5\n\n9",
+            "5\t1.5\t10\t?",
+            "5\n10\n15",
+            "1\t1.5\t10",
+            "200 cm",
+            "1e310",
+            "1e-321 μm",
+            "5\t1.5\t",
+        ] {
+            e.stage(0, Column::Gap, tsv).unwrap();
+            assert!(e.commit().is_err(), "{tsv}");
+            assert_eq!(e.draft().unwrap().text, tsv);
+            assert_eq!(e.design().to_json(), before);
+        }
+        e.cancel();
+        assert!(!e.can_undo());
+        assert!(e.stage(usize::MAX, Column::Radius, "1").is_err());
+        assert!(!e.has_draft());
+    }
+
+    #[test]
+    fn lossless_cell_text_and_no_ops_preserve_history() {
+        let mut e = editor();
+        let value = e.text(1, Column::Gap).unwrap();
+        let baseline = e.design().prescription().surfaces[1].gap;
+        assert_eq!(value.parse::<f64>().unwrap().to_bits(), baseline.to_bits());
+        e.stage(1, Column::Gap, &value).unwrap();
+        assert!(!e.commit().unwrap());
+        e.stage(0, Column::Gap, "0.005 m").unwrap();
+        assert!(!e.commit().unwrap());
+        assert!(!e.can_undo());
+        assert_eq!(e.design().revision(), 40);
+        e.stage(0, Column::Gap, "5100μm").unwrap();
+        e.commit().unwrap();
+        assert_eq!(e.design().prescription().surfaces[0].gap, 5.1);
+        assert_eq!(
+            e.design().prescription().surfaces[1].gap.to_bits(),
+            baseline.to_bits()
+        );
+    }
+
+    #[test]
+    fn equivalent_decimals_keep_exact_geometry_and_redo() {
+        let mut e = editor();
+        for value in ["5.1 mm", "5.4 mm"] {
+            e.stage(0, Column::Gap, value).unwrap();
+            e.commit().unwrap();
+        }
+        e.undo().unwrap();
+        for value in ["0.0051 m", "0.51E−2m", "5100µm", "5.1e3 um"] {
+            e.stage(0, Column::Gap, value).unwrap();
+            assert!(!e.commit().unwrap(), "{value}");
+            assert!(e.can_redo());
+        }
+        // The next binary64 value is still a real edit.
+        let adjacent = 5.1_f64.next_up().to_string();
+        e.stage(0, Column::Gap, &adjacent).unwrap();
+        assert!(e.commit().unwrap());
+        assert!(!e.can_redo());
+    }
+
+    #[test]
+    fn mixed_units_agree_at_the_exact_spherical_limit() {
+        let mut e = editor();
+        e.stage(1, Column::Radius, "0.0113 m\t30\tAir\t11.3 mm")
+            .unwrap();
+        assert!(e.commit().unwrap());
+        let row = &e.design().prescription().surfaces[1];
+        assert_eq!(
+            row.shape,
+            Shape::Sphere {
+                radius: row.semi_diameter
+            }
+        );
+        e.stage(1, Column::Radius, "11.299999999999999 mm").unwrap();
+        assert!(e.commit().is_err());
+    }
+
+    #[test]
+    fn row_operations_follow_stable_ids_and_enforce_stop_integrity() {
+        let mut e = editor();
+        let before = e.design().to_json().to_owned();
+        let mut middle = e.design().prescription().surfaces[0].clone();
+        assert!(e.insert(1, middle.clone()).is_err());
+        assert!(e.delete(0).is_err());
+        assert!(e.reorder(0, usize::MAX).is_err());
+        assert!(e.set_stop(2).is_err());
+        assert_eq!(e.design().to_json(), before);
+        assert!(!e.can_undo());
+        middle.id = "aux".into();
+        middle.shape = Shape::Plane {};
+        middle.semi_diameter = 3.0;
+        e.insert(1, middle.clone()).unwrap();
+        e.set_stop(1).unwrap();
+        e.reorder(1, 0).unwrap();
+        assert_eq!(e.design().surface_id(0), "aux");
+        assert_eq!(e.design().stop(), 0);
+        assert_eq!(&e.design().prescription().surfaces[0], &middle);
+        assert!(e.delete(0).is_err());
+        e.set_stop(1).unwrap();
+        e.delete(0).unwrap();
+        assert_eq!(e.design().to_json(), before);
+        assert_eq!(e.design().revision(), 45);
+        e.undo().unwrap();
+        assert_eq!(e.design().surface_id(0), "aux");
+        e.redo().unwrap();
+        assert_eq!(e.design().to_json(), before);
+    }
+
+    #[test]
+    fn glass_edits_pin_provenance_and_enforce_schema() {
+        let mut e = editor();
+        e.stage(0, Column::Medium, "N-F2").unwrap();
+        assert!(e.commit().is_err());
+        let mut e = Editor::load(include_str!("../../../examples/crown.json"), 0).unwrap();
+        e.stage(1, Column::Medium, "N-F2").unwrap();
+        e.commit().unwrap();
+        assert_eq!(e.text(1, Column::Medium).unwrap(), "N-F2");
+        assert!(e.design().to_json().contains(glass::N_F2.source_sha256));
+        e.undo().unwrap();
+        assert_eq!(e.text(1, Column::Medium).unwrap(), "N-BK7");
+    }
+
+    #[test]
+    fn validate_an_entire_rectangle_before_checking_geometry() {
+        let mut e = editor();
+        // A tight radius requires reducing the aperture in the same paste.
+        e.stage(0, Column::Radius, "8 mm\t5 mm\t1.5\t4 mm").unwrap();
+        e.commit().unwrap();
+        let valid = e.design().to_json().to_owned();
+        // Both rows parse independently but the new vertex separation
+        // would put the rear surface through the front cap.
+        e.stage(0, Column::Gap, "0.5\n48.625").unwrap();
+        let err = e.commit().unwrap_err();
+        assert_eq!((err.row, err.column), (Some(0), Some(Column::Gap)));
+        assert_eq!(e.design().to_json(), valid);
+        assert_eq!(e.draft().unwrap().text, "0.5\n48.625");
+        e.cancel();
+        assert!(e.undo().unwrap());
+        assert_eq!(e.text(0, Column::Radius).unwrap(), "50");
+        assert_eq!(e.text(0, Column::SemiDiameter).unwrap(), "10");
+        assert!(!e.can_undo());
+    }
+
+    #[test]
+    fn bounded_history_drops_oldest_and_preserves_redo_after_no_op() {
+        let mut e = editor();
+        for i in 1..=129 {
+            e.stage(1, Column::Gap, &i.to_string()).unwrap();
+            assert!(e.commit().unwrap());
+        }
+        for _ in 0..128 {
+            assert!(e.undo().unwrap());
+        }
+        assert!(!e.can_undo());
+        assert_eq!(e.text(1, Column::Gap).unwrap(), "1");
+        e.stage(1, Column::Gap, "1000 um").unwrap();
+        assert!(!e.commit().unwrap());
+        assert!(e.can_redo());
+        e.stage(1, Column::Gap, "0").unwrap();
+        assert!(e.commit().is_err());
+        assert!(e.redo().is_err());
+        e.cancel();
+        assert!(e.redo().unwrap());
+        assert_eq!(e.text(1, Column::Gap).unwrap(), "2");
+    }
+
+    #[test]
+    fn malformed_documents_and_revision_exhaustion_never_publish_changes() {
+        for invalid in [
+            "{".to_owned(),
+            SINGLET.replace("\"radius\": 50", "\"radius\": 0"),
+            SINGLET.replace("\"stop\": \"front\"", "\"stop\": \"missing\""),
+        ] {
+            assert!(Editor::load(&invalid, 0).is_err());
+        }
+        let mut e = Editor::load(SINGLET, u64::MAX - 1).unwrap();
+        e.stage(1, Column::Gap, "47").unwrap();
+        e.commit().unwrap();
+        assert!(e.undo().is_err());
+        assert_eq!(e.design().revision(), u64::MAX);
+        assert_eq!(e.text(1, Column::Gap).unwrap(), "47");
+        e.stage(1, Column::Gap, "45").unwrap();
+        assert!(e.commit().is_err());
+        assert_eq!(e.draft().unwrap().text, "45");
+        assert_eq!(e.text(1, Column::Gap).unwrap(), "47");
+    }
+}

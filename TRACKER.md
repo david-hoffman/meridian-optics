@@ -20,14 +20,16 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
 | U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
-| U09 | M2 | Active | D02 | Prescription transactions | Edit, paste mixed units, insert and reorder rows. Keep the last valid design and test undo, redo and discarded drafts. #18. |
-| U10 | M2 | Active | U06 | Native macOS frames | Capture the running grid, resize and exercise app-local events on macOS CI. Verify screenshots separately from physical input. #19. |
+| U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
+| U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
+| U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
 | U11 | M2 | Active | D02 | Atomic project files | Test exclusive creation, interrupted writes, conflict detection, backups and recovery without replacing an unknown file. #20. |
-| U12 | M2 | Active | D06 | Latest analysis worker | Bound pending work, cancel obsolete traces and check revision and request identity before displaying a result. #21. |
+| U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Active | D06 | Linked optical views | Check calibrated layout, spot, selected failures, clear aperture clipping and reference scale on the same job. #23. |
+| U15 | M2 | Active | U12 | Responsive cancellation | Check cancellation inside pupil generation and fitting. Review measured 120–227 ms delays for one million rays on a shared host. #28. |
 | U02 | M2 | Open | U01,D02,U09 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -46,6 +48,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
+| G04 | GPU | Active | G01 | GPU branch uncertainty | Bound coordinate error around small apertures, extreme origins and critical angles. Verify retracing and failure parity. #26. |
 | G02 | GPU | Active | G01 | Device experiment | Run optional wgpu batches on real Vulkan and Metal. Check packing, chunking, accuracy and fallback on boundary cases. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
