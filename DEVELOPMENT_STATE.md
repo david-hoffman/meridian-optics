@@ -9,22 +9,21 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96),
-  `e8123ca`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100),
+  `7c813c0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
 * U49 (#91) verified a separate [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
   without the unused KDE blur client. The original dependency graph
   and all three distribution holds remain.
-* I12 (#88) on `development/comparison-inputs` checks
-  [sampling compatibility](docs/imaging.md#matching-two-projects).
-  [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100)
-  follows U49. Check its base and CI before integrating the paired view.
+* I12 (#88) merged after independent numerical review and six
+  successful checks. Use its [sampling compatibility](docs/imaging.md#matching-two-projects)
+  test before linking the two spectral studies.
 * U50 (#97) on `development/path-entry` isolates input and history for
-  [typed paths](docs/path-entry.md). Reuse this field for I14.
+  [typed paths](docs/path-entry.md), also used by I14.
   Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
-  after #100. The hosted Mac queue has experienced capacity delays.
+  against main. The hosted Mac queue has experienced capacity delays.
   Check each head SHA and wait for success before merging into main.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
   comparison](docs/trace-evidence.md). Confirm both platform checks
@@ -32,7 +31,8 @@ GPU decision. The Lab rows remain parked.
   before I05. Preserve the archived inputs and reference values.
   G05 (#108) on `development/metal-sweep` checks the [hosted
   Metal sweep](prototypes/gpu/README.md#hosted-metal-parity).
-  Inspect the GPU workflow and record adapter, status, guard counts,
+  Inspect the GPU workflow in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
+  and record adapter, status, guard counts,
   percentiles and maxima or the explicit CPU-only outcome. Never infer
   a routing decision from a virtual adapter.
 * I11 (#87) on `development/paired-spots` links the two [native
@@ -46,11 +46,11 @@ GPU decision. The Lab rows remain parked.
   record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
 * I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
   with a background job and typed or selected parent directories.
-  Check [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
-  for the hosted Mac export and cancellation tests.
+  [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
+  passed both native jobs, including the hosted Mac export.
 * I15 (#98) on `development/reopen-study` restores [one saved
-  record](docs/imaging-study.md#reopen-a-study). Check [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
-  on both platforms, including the hosted Mac paired-study.png after reopening.
+  record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
+  passed both native jobs, including the Mac reopened pair.
   I04 still depends on the U05 installation checks.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
@@ -59,11 +59,32 @@ GPU decision. The Lab rows remain parked.
   before changing U51 to Done.
   Preserve all three U17 holds pending distribution review. W04 (#105) prepares independent
   asphere references. Keep W01 and W02 gated on I05.
+* U52 (#111) on `development/dialog-contrast` fixes [errors and
+  selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
+  U53 (#113) extends the integrated workbench test to row 200 on macOS.
+  Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
   G02 needs physical Vulkan and Metal devices. The scalar CPU remains the
   authority. Do not publish or sign any release.
+
+## Integrate the open changes
+
+The current development sequence following #100 is #101, #102, #103,
+#106, #107, #109, #110, #112 and U52. These branches build on each
+other to keep the individual reviews small. Read the newest branch
+for the full set of changes. Check live PR bases and status first.
+
+The repository allows squash merges. After each parent lands, check
+its final tree against main, retarget the next PR to main and merge
+the new main commit into that development branch without rewriting
+history. Resolve the checkpoint and tracker using the latest evidence.
+Regenerate the board, inspect both diffs and recheck the application.
+A successful run on a parent or previous revision does not cover a
+different commit. When a hosted job times out, inspect the check
+annotations before retrying. GitHub reported limited macOS arm64
+runner capacity on superseded heads of #96 and #100.
 
 ## Working and verified locally
 
@@ -746,6 +767,28 @@ scientific output.
    The checker rejected that run. Using a private writable cache fixed
    the environment. Prior Apple Paravirtual results have only four
    device rows. Confirm the full hosted run before closing G05.
+
+40. U52 confirmed low contrast in the Linux export collision frame
+   from PR #106. Dialog errors now use the prescription error colors.
+   A separate regression reproduced a system appearance change replacing
+   the selected palette and restoring the blinking caret. Selecting the
+   application theme explicitly keeps both settings. Linux X11 clipboard
+   and AT-SPI checks passed on an occupied Unicode path in both themes.
+   The weakest measured contrast among the four text samples was 5.60:1.
+   Hosted PR #106 passed the Mac workbench check, including export and
+   recovery of the unsaved edit. Ubuntu PR #107 restored the two designs
+   and then the single at +6° F. The [hosted Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49757923657)
+   opened the pair after switching to +3° and all wavelengths. Its eighth
+   frame showed the restored +6° F pair, both RMS radii and the origin
+   note at 1024 × 642. Both hosted jobs used the earlier colors.
+   The [PR #110 checks](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651705)
+   on Ubuntu and Apple Silicon reproduced the I16 archive with the same
+   largest stop, detector or fan difference of 2.602 × 10⁻¹⁷ m.
+   Check every individual PR and commit before merging. With the U52
+   palette pinned, 127 ordinary debug tests, 60 X11 captures and eight
+   Linux app-local frames passed. The two optional checks were skipped.
+   During the U53 trial clicking a surface name moved selection without
+   restoring keyboard focus. Track the fix separately as U54 (#114).
 
 ## Resume from a fresh checkout
 

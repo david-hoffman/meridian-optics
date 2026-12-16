@@ -56,3 +56,35 @@ candidate, commits 光学 and verifies the file `Étalon光学.json` against
 the original example. These runs exercise the X11 input path. Physical
 macOS input methods, VoiceOver and affirmative system sheet selection
 still require separate tests.
+
+## U52 error and selection contrast
+
+If an [export](imaging-study.md#export-a-comparison) points to an
+existing destination, the dialog keeps the path and shows an error.
+Select the text, type a different folder name and press Enter. The
+existing folder stays untouched. An operating system appearance
+change leaves the selected workbench theme in place.
+
+| Rendered view | Error on dialog | Text on selection |
+| --- | ---: | ---: |
+| [Light](screenshots/collision-light.png) | 6.35:1 | 5.60:1 |
+| [Dark](screenshots/collision-dark.png) | 8.64:1 | 5.89:1 |
+
+The earlier light and dark error colors had nominal ratios of 3.77:1
+and 4.31:1. The light selection was 3.97:1. The regression checks
+[WCAG 2.2 relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance)
+for opaque sRGB colors on the actual panel, dialog and selection fills.
+It uses the [4.5:1 body text threshold](https://www.w3.org/TR/WCAG22/#contrast-minimum).
+Run this command from the workbench directory.
+
+```sh
+cargo test --locked dialog_errors_and_selected_text
+```
+
+The table shows the strongest glyph pixels on a 1280 × 820 Linux X11
+display at 1×. The independent check required at least five columns of
+glyph pixels spanning 40 or more pixels above the threshold in each
+text strip. AT-SPI confirmed the focused path and error wording.
+The Unicode path copied back exactly and the existing directory and
+its contents were unchanged. These checks cover these text roles and
+backgrounds only.
