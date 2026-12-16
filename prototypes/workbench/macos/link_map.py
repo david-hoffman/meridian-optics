@@ -8,9 +8,16 @@ import re
 import runpy
 import shlex
 import subprocess
+import sys
+import tarfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+try:
+    import verify_apple_inputs as inputs
+finally:
+    del sys.path[0]
 
 
 class Invalid(ValueError):
@@ -38,8 +45,13 @@ def unique(entries):
 
 def libraries(stream, binary):
     """Use this release's Cargo IDs and filenames, including fresh dependencies."""
+    require(binary.is_file() and not binary.is_symlink()
+            and binary.parent.parts[-2:] == (inputs.TARGET, 'release')
+            and (binary.parent / 'deps').resolve() == binary.parent / 'deps',
+            'Expected the native release executable and Cargo directory')
     pending = inventory()
     found = {}
+    owners = Counter()
     app = done = False
     for line in stream.splitlines():
         event = json.loads(line, object_pairs_hook=unique)
@@ -49,6 +61,9 @@ def libraries(stream, binary):
             require(event['success'] is True, 'Failed release build')
             done = True
         elif kind == 'compiler-artifact':
+            # Unrelated targets must not also claim a reviewed output.
+            require(isinstance(event['filenames'], list), 'Malformed Cargo filenames')
+            owners.update(map(Path, event['filenames']))
             target = event['target']
             name = target['name']
             require(isinstance(name, str) and name, 'Malformed Cargo target')
@@ -63,7 +78,8 @@ def libraries(stream, binary):
                 label = pending.pop(event['package_id'], None)
                 outputs = list(map(Path, event['filenames']))
                 lib, = [p for p in outputs if p.suffix == '.rlib']
-                require(label and name == label.split()[0].replace('-', '_')
+                require(list(map(str, outputs)) == event['filenames']
+                        and label and name == label.split()[0].replace('-', '_')
                         and target['kind'] == ['lib'] and lib.parent == binary.parent / 'deps'
                         and len(outputs) == 2 and lib.with_suffix('.rmeta') in outputs
                         and re.fullmatch(f'lib{name}-[0-9a-f]{{16}}', lib.stem)
@@ -73,15 +89,36 @@ def libraries(stream, binary):
                 found[str(lib)] = label
             else:
                 continue
-            require(event['profile']['test'] is False and event['profile']['opt_level'] == '3',
-                    'Unexpected Cargo release profile')
+            require(inputs.release_profile(event['profile']), 'Unexpected Cargo release profile')
         else:
             require(kind in ('compiler-message', 'build-script-executed'), 'Unknown Cargo event')
     require(done and app and not pending and len(found) == 8, 'Incomplete release artifacts')
+    files = [Path(path).with_suffix(suffix) for path in found for suffix in ('.rlib', '.rmeta')]
+    require(all(owners[p] == 1 for p in [binary, *files]), 'Ambiguous Cargo artifact ownership')
+    for path in files:
+        inputs.regular(path)
+    stats = [path.stat() for path in files]
+    require(len({(s.st_dev, s.st_ino) for s in stats}) == len(files),
+            'Expected distinct Cargo release archives and metadata')
     return found
 
 
-def report(raw, args, log, binary, libs):
+def release_inputs(stream, binary, libs):
+    # Reuse the very same compiler-artifact messages, including cached libraries.
+    records = inputs.predictions(inputs.TARGET)
+    checked = inputs.compare(records, stream, ROOT, binary.parent, release=True)
+    # The original dispatch 0.2.0 crate has no generated bindings.
+    require(len(libs) == 8 and len(checked) == 7 and checked == {
+        path: label for path, label in libs.items() if label != 'dispatch 0.2.0'
+    }, 'Generated inputs and linked package inventory differ')
+    return 'U70 release ' + inputs.summary(inputs.TARGET, records)
+
+
+def digests(binary, libs):
+    return {path: sha256(path.read_bytes()).hexdigest() for path in (binary, *map(Path, libs))}
+
+
+def report(raw, args, log, binary, libs, *, expected=None):
     # rustc prints its driver command for this link only. Never execute it.
     # Apple targets clear mobile deployment variables before invoking clang.
     prefix = args[:args.index('/usr/bin/clang')]
@@ -92,12 +129,13 @@ def report(raw, args, log, binary, libs):
             prefix = prefix[2:]
     require(all(re.fullmatch(r'[A-Z_][A-Z_0-9]*=.*', arg) for arg in prefix),
             'Unexpected linker driver')
-    linked = Path(args[args.index('-o') + 1])
+    output_path = args[args.index('-o') + 1]
+    linked = Path(output_path)
     flag = args.index('-map')
     require(args.count('-o') == args.count('-map') == 1 and args.count('/usr/bin/clang') == 1
             and args[flag - 1:flag + 3] == ['-Xlinker', '-map', '-Xlinker', str(log)],
             'Unexpected private link or map arguments')
-    require(linked.parent == binary.parent / 'deps'
+    require(str(linked) == output_path and linked.parent == binary.parent / 'deps'
             and re.fullmatch(r'meridian_workbench-[0-9a-f]{16}', linked.name),
             'Unexpected workbench linker output path')
     require(not linked.is_symlink() and not binary.is_symlink()
@@ -172,12 +210,15 @@ def report(raw, args, log, binary, libs):
     require(live['application'] and stripped and members,
             'Missing workbench code, audited archives or dead-strip evidence')
     entries = Counter(objects.values())
-    output = [f'U55 binary SHA-256 {sha256(executable).hexdigest()}',
+    hashes = {binary: sha256(executable).hexdigest()}
+    output = [f'U55 binary SHA-256 {hashes[binary]}',
               f'Link map SHA-256 {sha256(raw).hexdigest()}']
     for path, label in sorted(libs.items(), key=lambda item: item[1]):
         status = 'yes' if path in args else 'unknown'
+        hashes[Path(path)] = sha256(Path(path).read_bytes()).hexdigest()
         output.append(f'{label}  input={status}  objects={entries[path]}  live={live[path]}  '
-                      f'dead={stripped[path]}  rlib SHA-256 {sha256(Path(path).read_bytes()).hexdigest()}')
+                      f'dead={stripped[path]}  rlib SHA-256 {hashes[Path(path)]}')
+    require(expected is None or hashes == expected, 'Release artifact changed during input checks')
     output.append('Zero rows leave attribution unknown. Redistribution review remains pending.')
     return '\n'.join(output)
 
@@ -206,6 +247,7 @@ def release(target, host, name, directory):
     log, driver = directory / 'release.map', directory / 'link-args'
     binary = target / host / 'release' / name
     try:
+        require(host == inputs.TARGET and name == inputs.APP, 'Expected the Apple Silicon workbench')
         require(all(not p.exists() and not p.is_symlink() for p in (log, driver)),
                 'Expected a new private map directory')
         stream = command('cargo', 'rustc', '--locked', '--offline', '--release',
@@ -216,10 +258,14 @@ def release(target, host, name, directory):
         require(all(p.is_file() and not p.is_symlink() for p in (log, driver)),
                 'Missing private link records')
         libs = libraries(stream, binary)
-        summary = report(log.read_bytes(), shlex.split(driver.read_text()), log, binary, libs)
-        print(versions(binary), summary, sep='\n', flush=True)
-        return binary
-    except Invalid as error:
+        expected = digests(binary, libs)
+        sources = release_inputs(stream, binary, libs)
+        summary = report(log.read_bytes(), shlex.split(driver.read_text()), log, binary, libs,
+                         expected=expected)
+        print(versions(binary), sources, summary, sep='\n', flush=True)
+        return binary, expected[binary]
+    except (Invalid, inputs.Drift) as error:
         raise SystemExit(str(error)) from None
-    except (OSError, ValueError, KeyError, IndexError, TypeError, subprocess.CalledProcessError):
+    except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError, tarfile.TarError,
+            subprocess.CalledProcessError):
         raise SystemExit('Could not verify the private release link. Review Cargo and Xcode.') from None
