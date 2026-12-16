@@ -127,7 +127,12 @@ clipboard, virtual seat and fresh input method profile. Each run prints
 a private directory for its screenshots and protocol logs. The parser
 expects the libwayland debug format with `#` before object IDs. Inspect
 `nihao.png`, `guangxue.png` and the corresponding `after-` images to
-check the actual glyphs and placement.
+check the actual glyphs and placement. The same run first exercises
+[the front radius](ime.md#u68--compose-a-prescription-value).
+Inspect `radius-nihao.png`, `radius-guangxue.png` and `radius-invalid.png`.
+After moving the path caret to the end, the driver waits for Fcitx
+to receive the cursor update. Under load a new preedit could otherwise
+carry the previous input serial and never reach the application.
 
 On Debian 13, Sway 1.10.1 and Fcitx 5.1.12 the workbench used
 `text-input-v3` and the engine used `input-method-v2`. At 1280 × 820
