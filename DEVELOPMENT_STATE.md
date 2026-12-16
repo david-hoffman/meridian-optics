@@ -72,7 +72,8 @@ GPU decision. The Lab rows remain parked.
   W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
   on `development/planar-phase` checks [signed phase and
   normalized disk modes](docs/wavefront-reference.md). Keep W01 and
-  W02 gated on I05.
+  W02 gated on I05. W06 (#129) is checking a uniform circular
+  pupil against independent integrals ahead of W03.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
   Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
@@ -84,12 +85,13 @@ GPU decision. The Lab rows remain parked.
   [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
   Check [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
   for the new air002 name click on both native jobs.
-  U59 (#125) is a separate clipboard defect. Clicking the Prescription
-  heading before opening Save As can make Copy return the heading.
-  Accessible text and the saved file retained the intended path.
+  U59 (#125) on `development/clipboard-owner` fixes [Copy and
+  Cut](docs/path-entry.md#u59-copy-and-cut) after a click on a heading.
+  A drag alone may leave the unedited grid cell focused.
 * U57 (#121) and U58 (#123) on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
-  in Save As at two scales. Run the optional Sway test serially.
+  in Save As at two scales in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128).
+  Run the optional Sway test serially.
   U60 (#127) is checking a private offline Debian installation. Its
   baseline missed libwayland-egl.so.1 and libdbus-1.so.3. Verify both
   before installing any desktop test helpers.
@@ -103,7 +105,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126 and U57/U58. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128 and U59. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -883,6 +885,16 @@ scientific output.
    138 ordinary tests. Two opt-in checks were skipped. U51 matched the
    compiler input prediction on Apple Silicon. The private linker check
    on U55 is separate and still awaits native evidence.
+
+47. U59 reproduced the queued label write with a Unicode filename.
+   An independent reviewer exercised both input orders, cell drafts,
+   modal input and label drags. On Linux, Copy with an empty selection
+   preserved a sentinel. Cut emptied the beam and path fields. Pasting
+   the path back and saving reproduced the entire original singlet.
+   The workbench passed 139 tests in debug and release, with two
+   opt-in tests skipped, plus both Wayland scales, X11 Pinyin and
+   the nine-frame Linux control. See the focused commands in the
+   [path guide](docs/path-entry.md#u59-copy-and-cut).
 
 ## Resume from a fresh checkout
 
