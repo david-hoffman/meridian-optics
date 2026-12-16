@@ -37,12 +37,13 @@ precision through projection into screen coordinates.
 For an on-axis job, request `layout_ids(&design)` when submitting to the
 [worker](worker.md). This retains up to seven pairs of real pupil samples
 near ±y. Keep the design and frame from the same accepted completion
-together. Revision equality alone cannot distinguish two previews. Call
-`Views::new(&done.design, &frame)` once per accepted frame. It reads the
-worker's detector intercepts and builds ordered lists of surviving and
-failed samples. This conversion takes time and memory linear in sample
-count. The synchronous `&Run` adapter projects through the same detector
-routine.
+together. Revision equality alone cannot distinguish two previews.
+The worker callback runs `Views::prepare(&design, frame.as_ref(), check)`
+before publishing the display. It uses the detector intercepts to build
+ordered lists of surviving and failed samples and the [dense plot
+overview](dense-plots.md). Conversion takes time and memory linear in
+sample count. The synchronous `&Run` adapter projects through the same
+detector routine.
 
 Use `ray_path(&done.design, &frame, id)` for either list. If the job
 omitted that path, the view traces just that sample and checks its terminal

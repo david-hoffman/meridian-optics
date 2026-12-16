@@ -32,6 +32,7 @@ struct Display {
     design: Arc<Design>,
     frame: Arc<Frame>,
     views: Views,
+    curve: focus_curve::Curve,
 }
 
 #[derive(Clone, Copy)]
@@ -46,8 +47,7 @@ struct Bench {
     editor: Editor,
     table: Table,
     plots: Plots,
-    curve: focus_curve::Curve,
-    worker: SpotWorker,
+    worker: SpotWorker<Display>,
     display: Option<Display>,
     requested: u64,
     preview: Option<f64>,
@@ -75,13 +75,25 @@ impl Bench {
     fn new(ctx: &Context) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         system_fonts::install(ctx);
         let repaint = ctx.clone();
-        let worker = SpotWorker::new(move || repaint.request_repaint())?;
+        let mut curve = focus_curve::Curve::default();
+        let worker = SpotWorker::with_output(
+            move || repaint.request_repaint(),
+            move |design, frame, check| {
+                let views = Views::prepare(&design, frame.as_ref(), check)?;
+                curve.prepare(&design, &frame, check)?;
+                Ok(Display {
+                    design,
+                    frame,
+                    views,
+                    curve: curve.clone(),
+                })
+            },
+        )?;
         let design = Design::load(EXAMPLE, 1)?;
         let mut bench = Self {
             editor: Editor::new(design.clone()),
             table: Table::default(),
             plots: Plots::default(),
-            curve: focus_curve::Curve::default(),
             worker,
             display: None,
             requested: 0,
@@ -290,14 +302,7 @@ impl Bench {
             if job.ticket.revision != self.requested {
                 return;
             }
-            match job.result.and_then(|frame| {
-                let views = Views::new(&job.design, frame.as_ref())?;
-                Ok(Display {
-                    design: job.design,
-                    frame,
-                    views,
-                })
-            }) {
+            match job.result {
                 Ok(d) => self.display = Some(d),
                 Err(e) => self.failed = Some(e.to_string()),
             }
@@ -610,6 +615,27 @@ mod tests {
                 status.label().unwrap(),
                 format!("Detector gap {cell} {suffix}")
             );
+        }
+    }
+
+    #[test]
+    fn focused_text_settles_in_both_themes() {
+        let (mut bench, _) = start();
+        for dark in [false, true] {
+            // Isolate the insertion point from the worker's completion repaint.
+            let ctx = Context::default();
+            bench.dark = dark;
+            bench.theme(&ctx);
+            let mut text = String::from("55");
+            for _ in 0..8 {
+                let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.text_edit_singleline(&mut text).request_focus();
+                    });
+                });
+            }
+            assert!(ctx.wants_keyboard_input());
+            assert!(!ctx.has_requested_repaint());
         }
     }
 

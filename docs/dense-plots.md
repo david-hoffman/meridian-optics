@@ -24,11 +24,11 @@ keeps a weak reference to avoid retaining obsolete tables. Selecting a
 worker ID uses binary search on each ordered table. For arbitrary IDs in
 the synchronous adapter, lookup falls back to a scan.
 
-Several operations still take time proportional to the full ray count.
-They include installing the completed view, fitting the through-focus
-curve for new exit rays, building the initial grid, and counting every
-offscreen hit when a clipped transform changes. The screen mesh and
-pointer search use at most 65,536 representative marks per layer.
+The [worker](worker.md) prepares the full table, physical grid and
+through-focus fit before publishing a matching display. Pinning shares
+the grid along with the table. The UI still counts every offscreen hit
+when a clipped transform changes. The screen mesh and pointer search use
+at most 65,536 representative marks per layer.
 
 ## Reproduce the timing
 
@@ -51,6 +51,8 @@ uses four warmup frames and 30 timed frames. The median averages positions
 the detector centre. Selected keeps the final launch ID selected. Pinned
 retains the starting image and moves the detector to a gap of 48.625 mm.
 Resize varies the viewport width between 1280 and 1298 points.
+The additional clipped resize series locks the plot at ±20 µm with
+the same two layers and repeats those widths.
 
 These Linux measurements include egui event handling, layout, painting,
 tessellation and disposal of the output primitives. They exclude native
@@ -123,3 +125,47 @@ sampling. Use the same sampling when comparing optical results.
 [U34](https://github.com/david-hoffman/meridian-optics/issues/56)
 tracks first-frame and resize costs. Repeated hover on a cached view
 does not predict latency for either operation.
+
+## U34 · Preparing the completed display
+
+The original UI built the full table in `Bench::collect`. A diagnostic
+million-ray run spent 114.640 ms of a 115.019 ms collection in that loop.
+It validates each result against its launch, converts intercepts to µm,
+updates bounds and preserves rejected rows. First paint separately spent
+21.128 ms fitting the through-focus curve and 5.517 ms building the dense
+overview. U34 moves these passes to the existing worker. It reuses the
+fit only for identical exits, and each new detector table owns its grid.
+Cancellation during preparation leaves the previous display intact. The
+first paint still includes egui setup, text layout, mesh projection and
+tessellation. Replacing a previous display can also free large buffers.
+
+The figures below are medians in ms across five processes per build and
+size, using the harness above. Each process ran on logical CPU 2 on the
+same shared Linux VM. The baseline used U26/U29 with the additional
+clipped resize case. Pairs alternated which version ran first. Resize
+columns are medians of the five within-process medians.
+
+| Rays | Version | Initial UI collection | First paint | Refocus UI collection | Refocus first paint | Pinned resize | Pinned clipped resize |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 65,536 | U26/U29 | 2.733 | 20.712 | 1.922 | 2.414 | 2.616 | 2.896 |
+| 65,536 | U34 | 0.001 | 21.409 | 0.007 | 3.061 | 2.592 | 2.850 |
+| 1,048,576 | U26/U29 | 57.018 | 64.245 | 80.391 | 11.717 | 6.800 | 23.759 |
+| 1,048,576 | U34 | 0.002 | 43.901 | 1.394 | 3.013 | 7.145 | 23.125 |
+
+Collection times cover the poll that installed the ready result. The
+worker still performs the same calculations. The million-ray median from
+submission through collection was 1,061.330 ms before and 906.605 ms
+after, and the refocus medians were 269.786 and 290.565 ms. Host load
+varied substantially. Three U34 million-ray processes overlapped cgroup
+throttling. First paint ranged from 50.473 to 348.340 ms before and
+20.300 to 128.304 ms after. These measurements support moving work off
+the UI thread. They do not establish an end-to-end speedup. Peak RSS
+across those processes was 317,904 KiB before and 317,392 KiB after.
+The full printed optical reports matched for each sample size.
+
+Clipped resize remains a separate cost. With both layers clipped, every
+new transform projects up to 2,097,152 detector points to count offscreen
+hits exactly and keep the first visible ray in each screen cell. The
+physical overview alone cannot give those counts or identify a visible
+ray when its representative falls just outside the viewport. The present
+implementation keeps the exact scan for this case.

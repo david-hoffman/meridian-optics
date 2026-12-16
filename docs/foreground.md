@@ -84,3 +84,17 @@ Best stayed disabled and Retry delivered a current result. No sampled
 action showed an unlabelled old CPU status with an updated grid.
 The 617 ms outlier in theme switching and the [in-process resize
 results](dense-plots.md) warrant further measurements.
+
+## U34 background preparation
+
+The [follow-up summary](measurements/foreground/background.json) covers
+the background worker and the U36 grid changes, before the U38 caret
+change. The full 1,048,576-ray run on this loaded VM took 1,195.03 ms
+to display the first result. Median Best took 523.72 ms and Undo took
+459.91 ms. Cancel acknowledged in 50.58 ms and Retry took 1,347.43 ms.
+Both workloads completed with zero sampled stale actions. Some of these
+times were longer than in the earlier run. Shared load was uncontrolled.
+The targeted improvement is the time required to collect a finished view
+on the UI thread. In the [in-process test](dense-plots.md), that operation
+took 0.002 ms at the million-ray size. First paint took 28.979 ms. Pinned
+clipped resizing still took a median 25.071 ms and p95 33.735 ms.

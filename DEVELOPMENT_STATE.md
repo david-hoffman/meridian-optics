@@ -250,7 +250,7 @@ scientific output.
    U34 moves view preparation off the foreground in an isolated experiment.
    Review cancellation, fit reuse and late completions before adopting it.
 
-17. U16, U23 and U36 on `development/native-focus` cover input, focus
+17. U16, U23 and U36 [PR #64](https://github.com/david-hoffman/meridian-optics/pull/64) merged as `306718a` after six checks at `e644e0d`. It covers input, focus
    and file selection. The [200-interface test](docs/long-prescription.md)
    exercises a 4 mm beam and 25,600 interactions at each of two gaps.
    Both scales preserved cell focus through a compact resize. An extra
@@ -259,14 +259,28 @@ scientific output.
    Twenty-one gap announcements matched their source decimals and units.
    The final Linux desktop passed 49 regular tests and five probe
    frames. The independent 110-digit vector check agreed with both
-   70-digit meridional cases. The Mac probe now checks its own native
-   cell and text-field accessibility tree. The [manual Mac mode](prototypes/workbench/macos/README.md) needs
+   70-digit meridional cases. The [native and bundled Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/49734103941/job/153206909910)
+   verified eight cells, gap metadata, native focus, F2 editing and
+   Escape returning focus. Audible delivery and VoiceOver remain open. The [manual Mac mode](prototypes/workbench/macos/README.md) needs
    human approval of two panels. Apple does not allow the program to
    generate that approval. A synthetic test caught an unintended write
    in an early test helper. The guard now rejects all twelve wrong choices
    before dispatch. No unexpected paths were accessed in the final trace.
    U37 (#61) covers exact counts on clipped resizes. U38 (#62) checks
    caret CPU usage. U39 (#63) adds a separate launch diameter control.
+
+18. U34, U35 and U38 on `development/background-display` move [view
+   preparation](docs/worker.md) off the UI and use a [steady caret](docs/idle.md).
+   The same single worker prepares the full table, density overview and
+   through-focus fit before publishing an immutable result. The worker
+   API remains independent of graphics. Independent checks caught delays
+   in cancellation on long prescriptions and disposal under the mutex.
+   Both have regressions. Linux passed 128 Rust tests in each core profile,
+   four benchmark checks, 16 Python tests, the board and 51 regular desktop
+   tests in both modes. The optional million-ray timing test ran separately.
+   U37 must preserve the visible sample and exact counts on clipped views.
+   A rejected experimental index produced a spurious grid at ±2 µm.
+   U39 needs a distinct raw beam draft in recovery and overfill checks.
 
 ## Resume from a fresh checkout
 

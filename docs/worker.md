@@ -43,6 +43,19 @@ It can be false while a cancelled computation finishes its current step.
 Polling consumes a result once. Neither cancellation nor a superseded job
 sends an error to the UI.
 
+`SpotWorker::new` delivers an `Arc<Frame>`. For a custom presentation,
+`SpotWorker::with_output` accepts a second callback. It receives the
+matching design, completed frame and a cancellation check. The worker
+calls it outside the queue lock before attempting publication. Its
+output replaces the frame payload in the completion. The callback must
+check for cancellation during long passes and avoid waiting for the UI.
+Only the current request can publish either its output or an error.
+
+The [workbench](dense-plots.md) prepares detector rows, the dense overview
+and the through-focus fit on that same thread. These passes check at
+most 4,096 samples apart. The UI installs the design, frame, views and
+curve together and keeps the previous display while a job is pending.
+
 ## What a frame contains
 
 `frame.exits.pupil` supplies launch coordinates and incident area weights.

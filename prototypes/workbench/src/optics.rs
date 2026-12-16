@@ -101,6 +101,51 @@ pub struct Rejected {
     pub status: &'static str,
 }
 
+pub const GRID_SIDE: usize = 256;
+
+/// Full launch-ordered detector table with an immutable, scale-independent
+/// index of actual hits. Pinning a table also shares its overview.
+#[derive(Debug, PartialEq)]
+pub struct Spots {
+    rows: Vec<Spot>,
+    pub overview: Vec<usize>,
+}
+
+impl std::ops::Deref for Spots {
+    type Target = [Spot];
+
+    fn deref(&self) -> &Self::Target {
+        &self.rows
+    }
+}
+
+impl Spots {
+    pub fn new(
+        rows: Vec<Spot>,
+        extent: f64,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<Self, JobError> {
+        let mut overview = Vec::new();
+        if rows.len() > GRID_SIDE * GRID_SIDE {
+            let mut seen = vec![false; GRID_SIDE * GRID_SIDE];
+            let cell =
+                |v: f64| (((v / extent + 1.) * (GRID_SIDE / 2) as f64) as usize).min(GRID_SIDE - 1);
+            for (slot, spot) in rows.iter().enumerate() {
+                if slot % 4096 == 0 {
+                    check()?;
+                }
+                let [x, y] = spot.xy_um.map(cell);
+                let key = y * GRID_SIDE + x;
+                if !seen[key] {
+                    overview.push(slot);
+                    seen[key] = true;
+                }
+            }
+        }
+        Ok(Self { rows, overview })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Views {
     pub revision: u64,
@@ -108,7 +153,7 @@ pub struct Views {
     pub sensor_z_mm: f64,
     pub rays: Vec<RayPath>,
     /// Pinning shares this immutable table without retaining the worker or exits.
-    pub spots: Arc<Vec<Spot>>,
+    pub spots: Arc<Spots>,
     ordinal_ids: bool,
     pub centroid_um: Option<[f64; 2]>,
     pub failed: Vec<Rejected>,
@@ -325,7 +370,17 @@ pub fn ray_path<'a>(
 }
 
 impl Views {
+    #[cfg(test)]
     pub fn new<'a>(design: &Design, run: impl Into<Snapshot<'a>>) -> Result<Self, JobError> {
+        Self::prepare(design, run, &|| Ok(()))
+    }
+
+    pub fn prepare<'a>(
+        design: &Design,
+        run: impl Into<Snapshot<'a>>,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<Self, JobError> {
+        check()?;
         let run = run.into();
         validate(design, &run)?;
         let sensor_z_mm = scaled(design.rear_z_m() + design.gap_m(), 1e3)?;
@@ -336,6 +391,7 @@ impl Views {
         };
         let mut surfaces = Vec::new();
         for (i, &s) in design.system().surfaces().iter().enumerate() {
+            check()?;
             let points_mm = profile(s)?;
             for &point in &points_mm {
                 layout.extend(point);
@@ -349,6 +405,7 @@ impl Views {
         }
         let mut rays = Vec::new();
         for slot in layout_slots(design) {
+            check()?;
             let path = path_at(design, &run, slot)?;
             for &point in &path.points_mm {
                 layout.extend(point);
@@ -361,6 +418,9 @@ impl Views {
         let mut extent = 0.0_f64;
         let mut ordinal_ids = true;
         for (slot, (launch, result)) in run.pupil.rays.iter().zip(run.results).enumerate() {
+            if slot % 4096 == 0 {
+                check()?;
+            }
             if launch.id != result.id {
                 return Err("mismatched launch ID".into());
             }
@@ -410,7 +470,7 @@ impl Views {
             surfaces,
             sensor_z_mm,
             rays,
-            spots: Arc::new(spots),
+            spots: Arc::new(Spots::new(spots, extent, check)?),
             ordinal_ids,
             centroid_um,
             failed,
@@ -510,6 +570,33 @@ mod tests {
 
     fn near(got: f64, want: f64) {
         assert!((got - want).abs() < 1.0e-10, "{got} != {want}");
+    }
+
+    #[test]
+    fn preparation_can_stop_during_geometry_rows_and_overview() {
+        let (d, _) = setup(10.);
+        let mut source = d.prescription().clone();
+        source.analysis.rings = 257;
+        source.analysis.azimuths = 257;
+        let d = Design::compile(source, 3).unwrap();
+        let run = d.analyze(&layout_ids(&d), &AtomicBool::new(false)).unwrap();
+        let blocks = run.results.len().div_ceil(4096);
+        let geometry = 1 + d.system().surfaces().len() + layout_ids(&d).len();
+        for limit in [1, 2, geometry, geometry + 2, geometry + blocks + 2] {
+            let polls = std::cell::Cell::new(0);
+            let interrupted = Views::prepare(&d, &run, &|| {
+                polls.set(polls.get() + 1);
+                if polls.get() == limit {
+                    return Err(meridian_core::Cancelled.into());
+                }
+                Ok(())
+            });
+            assert!(interrupted.unwrap_err().is::<meridian_core::Cancelled>());
+            assert_eq!(polls.get(), limit);
+        }
+        let full = Views::new(&d, &run).unwrap();
+        assert_eq!(full.spots.len(), run.results.len());
+        assert!(!full.spots.overview.is_empty());
     }
 
     #[test]
