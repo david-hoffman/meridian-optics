@@ -99,9 +99,25 @@ impl Bench {
         } else {
             Color::from_rgb(194, 225, 244)
         };
-        v.selection.stroke.color = if self.dark { MINT } else { TEAL };
+        v.selection.stroke.color = if self.dark {
+            MINT
+        } else {
+            Color::from_rgb(6, 94, 86)
+        };
+        v.error_fg_color = if self.dark {
+            Color::from_rgb(255, 158, 143)
+        } else {
+            Color::from_rgb(172, 43, 27)
+        };
         // Keep the insertion point visible without scheduling idle redraws.
         v.text_cursor.blink = false;
+        // The toolbar owns the appearance. Keep the chosen palette,
+        // spacing and caret across desktop theme changes.
+        ctx.set_theme(if self.dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
         ctx.set_visuals(v);
         ctx.style_mut(|s| {
             s.spacing.item_spacing = vec2(7., 7.);

@@ -1492,6 +1492,64 @@ mod tests {
     }
 
     #[test]
+    fn dialog_errors_and_selected_text_meet_body_contrast_in_both_themes() {
+        // WCAG 2.2 relative luminance of opaque sRGB colors.
+        fn luminance(color: egui::Color32) -> f64 {
+            assert_eq!(color.a(), 255);
+            let [r, g, b, _] = color.to_array().map(|byte| {
+                let c = f64::from(byte) / 255.0;
+                if c <= 0.04045 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        let (mut bench, _) = start();
+        for dark in [false, true] {
+            let ctx = Context::default();
+            let desktop_change = |dark| {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        system_theme: Some(if dark {
+                            egui::Theme::Dark
+                        } else {
+                            egui::Theme::Light
+                        }),
+                        ..Default::default()
+                    },
+                    |_| {},
+                );
+            };
+            desktop_change(dark);
+            bench.dark = dark;
+            bench.theme(&ctx);
+            // A desktop appearance change must not replace the selected
+            // palette with the toolkit defaults on the next frame.
+            desktop_change(!dark);
+            assert_eq!(ctx.style().visuals.dark_mode, dark);
+            assert!(!ctx.style().visuals.text_cursor.blink);
+            let style = ctx.style();
+            let v = &style.visuals;
+            let selection = v.selection;
+            for (role, text, fill) in [
+                (
+                    "dialog error",
+                    v.error_fg_color,
+                    egui::Frame::popup(&style).fill,
+                ),
+                ("panel error", v.error_fg_color, v.panel_fill),
+                ("selected text", selection.stroke.color, selection.bg_fill),
+            ] {
+                let (a, b) = (luminance(text), luminance(fill));
+                let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+                assert!(ratio >= 4.5, "{role} dark={dark}, contrast {ratio:.3}");
+            }
+        }
+    }
+
+    #[test]
     fn focused_text_settles_in_both_themes() {
         let (mut bench, _) = start();
         for dark in [false, true] {
