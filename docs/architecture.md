@@ -1,14 +1,11 @@
 # Architecture decisions
 
-## Implemented in M0
+## Current implementation
 
-Rust 2024 with a committed workspace lockfile. Rust provides native performance, checked ownership of immutable inputs and an eventual path to parallel CPU execution and native graphics without requiring a language runtime for the user.
-
-- **meridian-core** owns the geometry and physics. The function `trace(surfaces, input_xy)` validates one surface slice then traces the full batch in order. Distances are metres. A malformed prescription rejects the whole request. A missed or clipped ray keeps its own slot and the index of the first failing surface.
-- **meridian-cli** owns the worked example, quadrature, closed-form focus fit and CSV output. It consumes the public core API. This keeps the reference kernel usable without an application or renderer.
-- **tools/board.py** checks the task graph and embeds a rounded CSV snapshot into a standalone HTML document. The design study uses rotational symmetry to display the spot. Moving its detector only requires linear propagation from the saved exit state. The HTML is a disposable presentation layer, never an input to the solver.
-
-The CPU path assumes incident air with index 1, launch at z = −1 mm, direction +z and strictly separated spherical or planar interfaces. It follows the first forward transmitted path only. A trace does not yet record optical path length, phase, intensity, polarization or a full interaction history.
+* **meridian-core** owns validated immutable SI geometry, [CPU batches](batch.md), [first-order analysis](first-order.md) and [spot fitting](spot.md). It has no file, UI or graphics dependencies. The original `trace` wrapper retains its fixed launch plane. New requests supply launch coordinates, positive-z directions, IDs and optional path selection.
+* **meridian-project** owns the [versioned prescription](prescriptions.md), typed drafts, compilation, revision identity, CPU jobs, validation errors and diagnostic bundles. A compiled design retains its source, a validated canonical serialization and immutable SI tables. The exporter streams paths in batches of at most 65,536 interactions and keeps the terminal bundle in launch order for deterministic reduction. Each analysis uses one CPU backend. The command line and future desktop jobs share these interfaces.
+* **meridian-cli** runs file validation, analysis and export. The original demo still uses its compact radial quadrature to drive the offline viewer. Its first-order calculation uses the same library as the file workflow.
+* **tools/board.py** validates the tracker and embeds the rounded radial snapshot. Interactive projection is independent of file-based job execution.
 
 ## Planned dependency direction
 
@@ -28,13 +25,13 @@ These are responsibilities. Create a separate crate where it actually isolates a
 
 ### D01–D02 · Data and ownership
 
-The first new artifact is a human-readable JSON prescription with a schema major and minor, explicit length and wavelength units, a named coordinate convention, source, ordered surfaces with stable IDs, gap and material after each interface, stop reference, detector and analysis settings. Use a tagged plane or sphere instead of sentinel radii. A positive final gap measures rear vertex to detector. Reject non-finite numbers, duplicate IDs, dangling stops and unknown physics. Preserve the original file on migration failure. Round-trip examples must retain statistical weights and full numerical precision.
+The source is a human-readable JSON prescription with a schema major and minor, explicit length and wavelength units, a named coordinate convention, source, ordered surfaces with stable IDs, gap and material after each interface, stop reference, detector and analysis settings. Use a tagged plane or sphere instead of sentinel radii. A positive final gap measures rear vertex to detector. Reject non-finite numbers, duplicate IDs, dangling stops and unknown physics. Preserve the original file on migration failure. Round-trip examples must retain statistical weights and full numerical precision.
 
-Use Serde and serde_json with float round-trip support as candidates. Quantities in the file are distinct from display preferences. Resolve unit conversions and geometry once into validated immutable tables. Cache by model revision plus field, wavelength and sample specification. For later catalogs, retain hashes and provenance and report unavailable records explicitly. Store derived caches outside the portable source document.
+Serde and serde_json with float round-trip support retain binary64 values. Quantities in the file are distinct from display preferences. Resolve unit conversions and geometry once into validated immutable tables. Cache by model revision plus field, wavelength and sample specification. For later catalogs, retain hashes and provenance and report unavailable records explicitly. Store derived caches outside the portable source document.
 
 ### D03–D06 · Analysis and jobs
 
-Extract the shared analysis code from the CLI as the second use case arrives. Compile each prescription once per relevant change. A request contains immutable tables, inputs with stable sample IDs, a requested output mode and a cancellation token. Return ordered status, position and direction arrays, optional selected paths and per-job metadata. Choose an implementation once per batch. Keep file parsing, logging and dynamic dispatch out of the surface loop. See [compute](compute.md) for memory layout and GPU gates.
+Compile each prescription once per relevant change. A request contains immutable tables, inputs with stable sample IDs, a requested output mode and a cancellation token. Return ordered status, position and direction arrays, optional selected paths and per-job metadata. Choose an implementation once per batch. Keep file parsing, logging and dynamic dispatch out of the surface loop. See [compute](compute.md) for memory layout and GPU gates.
 
 For focus-only edits reuse the exit bundle. For a curvature edit invalidate the affected geometry and analyses. Model changes can race with computation. Apply a result only when its model revision, analysis settings and request ID match the latest valid request. Bound job queues and memory. Never substitute zeros for invalid rays. Every reported spot metric must include the sampling rule, weighting, centering convention and rejection counts.
 

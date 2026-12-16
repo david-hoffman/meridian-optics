@@ -1,10 +1,15 @@
 //! One on-axis, rotationally symmetric demonstration. All distances here are metres.
-use meridian_core::{Outcome, singlet, trace};
+mod project;
+use meridian_core::{Outcome, System, first_order, singlet, trace};
 use std::{env, process::ExitCode};
 
 const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
-const HELP: &str = "meridian [--gap-mm NUMBER | --samples]\n\
+const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
+    Trace a validated design and save a reproducible CPU bundle.
+meridian validate DESIGN.json
+    Write the validated prescription to standard output as JSON.
+meridian [--gap-mm NUMBER | --samples]\n\
     Project a 10 mm collimated beam through the reference singlet.\n\
     Gap is measured from the rear vertex in mm (0 to 100, default paraxial focus).\n\
     --samples emits CSV for the offline design study, with a final marginal ray.";
@@ -48,14 +53,13 @@ fn sample() -> Result<Vec<Sample>, String> {
         .collect()
 }
 
-// Thick lens in air. The rear focal distance follows from the ABCD matrix.
 fn paraxial() -> (f64, f64) {
-    let [front, back] = singlet();
-    let p1 = (front.n_after - 1.0) / front.radius.unwrap();
-    let p2 = (back.n_after - front.n_after) / back.radius.unwrap();
-    let a = 1.0 - (back.vertex_z - front.vertex_z) * p1 / front.n_after;
-    let efl = 1.0 / (p1 + a * p2);
-    (efl, a * efl)
+    let lens = System::new(singlet().to_vec()).expect("valid reference singlet");
+    let f = first_order::analyze(&lens, 2.0 * PUPIL_RADIUS)
+        .expect("finite singlet matrix")
+        .focal
+        .expect("powered singlet");
+    (f.efl_m, f.bfl_m)
 }
 
 fn rms(rays: &[Sample], gap: f64) -> f64 {
@@ -69,7 +73,17 @@ fn best_gap(rays: &[Sample]) -> f64 {
 }
 
 fn run() -> Result<(), String> {
-    let args: Vec<_> = env::args().skip(1).collect();
+    let args = env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().map_err(|_| "Expected UTF-8 arguments"))
+        .collect::<Result<Vec<_>, _>>()?;
+    match args.as_slice() {
+        [command, file, flag, dir] if command == "analyze" && flag == "--out" => {
+            return project::analyze(file, dir);
+        }
+        [command, file] if command == "validate" => return project::validate(file),
+        _ => {}
+    }
     let (efl, bfl) = paraxial();
     let gap = match args.as_slice() {
         [] => bfl,

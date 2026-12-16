@@ -1,0 +1,22 @@
+{
+  "schema": { "major": 1, "minor": 0 },
+  "name": "Focus a singlet",
+  "source": "Meridian synthetic constant-index example",
+  "coordinates": "right_handed_positive_z",
+  "units": { "length": "mm", "wavelength": "nm" },
+  "object": { "kind": "collimated_on_axis", "beam_diameter": 10, "launch_z": -1 },
+  "wavelengths": [{ "value": 587.5618, "weight": 1 }],
+  "stop": "front",
+  "surfaces": [
+    {
+      "id": "front", "shape": { "kind": "sphere", "radius": 50 },
+      "semi_diameter": 10, "gap": 5, "medium": { "kind": "constant", "index": 1.5 }
+    },
+    {
+      "id": "rear", "shape": { "kind": "sphere", "radius": -50 },
+      "semi_diameter": 10, "gap": 49.152542372881356, "medium": { "kind": "constant", "index": 1 }
+    }
+  ],
+  "sensor": { "kind": "plane", "id": "detector" },
+  "analysis": { "sampling": "equal_area", "rings": 128, "azimuths": 16 }
+}

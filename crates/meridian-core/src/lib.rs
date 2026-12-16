@@ -1,7 +1,12 @@
 //! Double-precision, sequential, centered optics. Lengths are metres.
 //! All positions and unit directions use right-handed [x, y, z] coordinates.
 
-/// The input bundle travels parallel to +z in air (n = 1).
+mod batch;
+pub mod first_order;
+pub mod spot;
+pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};
+
+/// Initial z for the collimated bundle in [`trace`].
 pub const LAUNCH_Z: f64 = -0.001;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,14 +77,44 @@ pub enum Outcome {
     Failed { surface: usize, reason: Failure },
 }
 
+/// A validated, immutable table of interfaces. Launch coordinates belong to
+/// each batch and do not restrict the geometry of this system.
+#[derive(Clone, Debug, PartialEq)]
+pub struct System {
+    surfaces: Box<[Surface]>,
+}
+
+impl System {
+    /// Reject crossed, touching or invalid surfaces before tracing any rays.
+    pub fn new(surfaces: Vec<Surface>) -> Result<Self, InvalidSurface> {
+        validate(&surfaces)?;
+        Ok(Self {
+            surfaces: surfaces.into_boxed_slice(),
+        })
+    }
+
+    pub fn surfaces(&self) -> &[Surface] {
+        &self.surfaces
+    }
+}
+
 impl Surface {
-    fn z_at(self, height: f64) -> f64 {
+    /// Axial position on the vertex cap, in metres. For a validated surface
+    /// use heights within its clear aperture. Outside the sphere returns NaN.
+    pub fn z_at(self, height: f64) -> f64 {
         let Some(r) = self.radius else {
             return self.vertex_z;
         };
-        let u = height / r;
-        self.vertex_z + height * u / (1.0 + (1.0 - u * u).sqrt())
+        self.vertex_z + cap_profile(r, height.abs()).0
     }
+}
+
+/// Signed sag and unsigned axial normal component. Factor 1 - (h/r)² to
+/// preserve the distance to the rim, rationalize sag for nearly flat caps.
+fn cap_profile(r: f64, h: f64) -> (f64, f64) {
+    let u = h / r;
+    let cosine = (((r.abs() - h) / r.abs()) * (1.0 + u.abs())).sqrt();
+    (h * u / (1.0 + cosine), cosine)
 }
 
 fn validate(surfaces: &[Surface]) -> Result<(), InvalidSurface> {
@@ -99,9 +134,6 @@ fn validate(surfaces: &[Surface]) -> Result<(), InvalidSurface> {
         if !s.vertex_z.is_finite() || !edge_z.is_finite() {
             return Err(error("non-finite surface position"));
         }
-        if s.vertex_z.min(edge_z) <= LAUNCH_Z {
-            return Err(error("surface must lie after launch"));
-        }
         // The gap between centered spherical caps is monotone in height.
         // A narrow intermediate stop can hide crossing edges, so check
         // every overlapping pair once before tracing the batch.
@@ -113,6 +145,33 @@ fn validate(surfaces: &[Surface]) -> Result<(), InvalidSurface> {
         }
     }
     Ok(())
+}
+
+// Shared by the sampler, aperture test and axial cap intersection.
+// The accuracy of system hypot varies by target. Compensate the rounded
+// squares and their sum before a Newton correction to the square root.
+pub(crate) fn radial_distance(x: f64, y: f64) -> f64 {
+    if x == 0.0 || y == 0.0 || !x.is_finite() || !y.is_finite() {
+        return x.abs() + y.abs();
+    }
+    let (a, b) = (x.abs().max(y.abs()), x.abs().min(y.abs()));
+    // Exact power-of-two scaling keeps the dominant square and its
+    // rounding residual in range, even for subnormal original inputs.
+    let scale = if a > 1e120 {
+        2.0_f64.powi(-600)
+    } else if a < 1e-120 {
+        2.0_f64.powi(600)
+    } else {
+        1.0
+    };
+    let (a, b) = (a * scale, b * scale);
+    let (aa, bb) = (a * a, b * b);
+    let sum = aa + bb;
+    let lost = (aa - sum) + bb; // FastTwoSum, aa >= bb
+    let tail = lost + (a.mul_add(a, -aa) + b.mul_add(b, -bb));
+    let h = sum.sqrt();
+    let residual = (-h).mul_add(h, sum) + tail;
+    (h + residual / (2.0 * h)) / scale
 }
 
 type Vector = [f64; 3];
@@ -133,8 +192,39 @@ fn unit(v: Vector) -> Result<Vector, Failure> {
     Ok(v.map(|x| x / len))
 }
 
-fn intersect(s: Surface, p: Vector, d: Vector) -> Result<(Vector, Vector), Failure> {
-    let (hit, normal) = if let Some(r) = s.radius {
+struct Hit {
+    position: Vector,
+    normal: Vector,
+    grazing: bool,
+}
+
+// For axis-parallel rays compare radii directly. Rounding the quadratic
+// discriminant can turn an exact tangent into a miss or a transmitted ray.
+fn axial_hit(vertex_z: f64, r: f64, [x, y, z]: Vector) -> Result<Hit, Failure> {
+    let h = radial_distance(x, y);
+    if h > r.abs() {
+        return Err(Failure::Miss);
+    }
+    let (sag, cosine) = cap_profile(r, h);
+    let hit_z = vertex_z + sag;
+    if !hit_z.is_finite() {
+        return Err(Failure::Numerical);
+    }
+    if hit_z <= z {
+        return Err(Failure::Miss);
+    }
+    Ok(Hit {
+        position: [x, y, hit_z],
+        normal: unit([x / r, y / r, -cosine])?,
+        grazing: h == r.abs(),
+    })
+}
+
+fn intersect(s: Surface, p: Vector, d: Vector) -> Result<Hit, Failure> {
+    let (position, normal, grazing) = if let Some(r) = s.radius {
+        if d[0] == 0.0 && d[1] == 0.0 {
+            return axial_hit(s.vertex_z, r, p);
+        }
         // Work relative to the vertex and shift the origin along the ray to
         // closest approach to the vertex. This keeps long gaps out of the
         // discriminant. Solve |q + t*d|² / r - 2(q.z + t*d.z) = 0.
@@ -144,20 +234,26 @@ fn intersect(s: Surface, p: Vector, d: Vector) -> Result<(Vector, Vector), Failu
         let q = advance(local, d, shift);
         let a = d2 / r;
         let b = dot(q, d) / r - d[2];
-        let c = dot(q, q) / r - 2.0 * q[2];
+        let radial = dot(q, q) / r;
+        let c = radial - 2.0 * q[2];
         let disc = b.mul_add(b, -a * c);
-        if !disc.is_finite() {
+        // D07: the sign of an oblique tangent's discriminant can flip due
+        // to rounding. Guard relative to the magnitudes before cancellation,
+        // so even small discriminants remain resolvable for nearly flat caps.
+        let axial_scale = local[2].abs() + (shift * d[2]).abs();
+        let scale = b * b + a.abs() * (radial.abs() + 2.0 * axial_scale);
+        if !disc.is_finite() || !scale.is_finite() {
             return Err(Failure::Numerical);
         }
-        if disc < 0.0 {
+        let grazing = disc.abs() <= 32.0 * f64::EPSILON * scale;
+        if disc < 0.0 && !grazing {
             return Err(Failure::Miss);
-        }
-        if disc == 0.0 {
-            return Err(Failure::Grazing);
         }
         // Only the root with negative derivative enters from the incident
         // side. Use its conjugate form when subtraction would lose precision.
-        let t = if b < 0.0 {
+        let t = if grazing {
+            -b / a
+        } else if b < 0.0 {
             c / (disc.sqrt() - b)
         } else {
             (-b - disc.sqrt()) / a
@@ -166,22 +262,27 @@ fn intersect(s: Surface, p: Vector, d: Vector) -> Result<(Vector, Vector), Failu
         if shift + t <= 0.0 || z / r > 1.0 {
             return Err(Failure::Miss);
         }
-        ([x, y, s.vertex_z + z], unit([x / r, y / r, z / r - 1.0])?)
+        (
+            [x, y, s.vertex_z + z],
+            unit([x / r, y / r, z / r - 1.0])?,
+            grazing,
+        )
     } else {
         let t = (s.vertex_z - p[2]) / d[2];
         if t <= 0.0 {
             return Err(Failure::Miss);
         }
         let [x, y, _] = advance(p, d, t);
-        ([x, y, s.vertex_z], [0.0, 0.0, -1.0])
+        ([x, y, s.vertex_z], [0.0, 0.0, -1.0], false)
     };
-    if !hit.iter().all(|x| x.is_finite()) {
+    if !position.iter().all(|x| x.is_finite()) {
         return Err(Failure::Numerical);
     }
-    if hit[0].hypot(hit[1]) > s.semi_diameter {
-        return Err(Failure::Clipped);
-    }
-    Ok((hit, normal))
+    Ok(Hit {
+        position,
+        normal,
+        grazing,
+    })
 }
 
 fn refract(d: Vector, normal: Vector, ratio: f64) -> Result<Vector, Failure> {
@@ -210,34 +311,23 @@ fn refract(d: Vector, normal: Vector, ratio: f64) -> Result<Vector, Failure> {
 /// gaps across their common clear apertures, and all must follow launch.
 pub fn trace(surfaces: &[Surface], input_xy: &[[f64; 2]]) -> Result<Vec<Outcome>, InvalidSurface> {
     validate(surfaces)?;
+    for (surface, s) in surfaces.iter().enumerate() {
+        if s.vertex_z.min(s.z_at(s.semi_diameter)) <= LAUNCH_Z {
+            return Err(InvalidSurface {
+                surface,
+                reason: "surface must lie after launch",
+            });
+        }
+    }
     Ok(input_xy
         .iter()
         .map(|&[x, y]| {
-            if !x.is_finite() || !y.is_finite() {
-                return Outcome::Failed {
-                    surface: 0,
-                    reason: Failure::InvalidInput,
-                };
-            }
-            let mut position = [x, y, LAUNCH_Z];
-            let mut direction = [0.0, 0.0, 1.0];
-            let mut index = 1.0;
-            for (surface, &s) in surfaces.iter().enumerate() {
-                let (hit, normal) = match intersect(s, position, direction) {
-                    Ok(pair) => pair,
-                    Err(reason) => return Outcome::Failed { surface, reason },
-                };
-                direction = match refract(direction, normal, index / s.n_after) {
-                    Ok(d) => d,
-                    Err(reason) => return Outcome::Failed { surface, reason },
-                };
-                position = hit;
-                index = s.n_after;
-            }
-            Outcome::Transmitted {
-                position,
-                direction,
-            }
+            let ray = Ray {
+                id: 0,
+                position: [x, y, LAUNCH_Z],
+                direction: [0.0, 0.0, 1.0],
+            };
+            batch::trace_one(surfaces, ray, None)
         })
         .collect())
 }

@@ -1,12 +1,23 @@
 # Meridian Optics
 
-An open-source optical design workbench in its first development milestone. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
+An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
 **[Explore the roadmap and focus lab](Meridian.html)** · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
 Download or open `Meridian.html` in a modern browser with JavaScript enabled. It is a standalone file with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
-## Try the first experiment
+## Focus a saved lens
+
+Edit [the singlet prescription](examples/singlet.json), run a trace and reopen its best-focus copy.
+
+```sh
+cargo run --locked -- analyze examples/singlet.json --out focus-run
+cargo run --locked -- analyze focus-run/refocused.json --out check-focus
+```
+
+The first run exports the original design, a refocused copy, first-order properties, spot statistics and ordered ray paths. The second verifies the new detector position. Choose fresh output directories. See the [file format and tutorial](docs/prescriptions.md) and [independent checks](docs/validation.md).
+
+## Try the offline experiment
 
 Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. A spherical lens brings rays near its rim to a focus slightly sooner than rays near the axis. Moving the detector about 0.53 mm toward the lens reduces the geometric RMS spot radius by about two thirds.
 
@@ -15,13 +26,13 @@ Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. 
 | Paraxial focus | 49.153 mm | 39.26 µm |
 | Minimum RMS | 48.625 mm | 13.11 µm |
 
-The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports sequences of centered spheres and planes with circular clear apertures, constant indices and collimated input. It returns one transmitted or failed outcome per ray. The CLI uses one example and 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
+The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports arbitrary forward rays through centered spheres and planes with circular clear apertures and constant indices. The file workflow uses a collimated on-axis disk. The original CLI experiment uses 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
 
-This is a feasibility prototype. There is no native editor, general file loader, dispersion, diffraction, optimization or GPU execution yet. Do not rely on this prototype for fabrication decisions.
+This is experimental software. An integrated desktop editor, dispersive imaging, diffraction, optimization and GPU execution remain in development or planned. Do not rely on this prototype for fabrication decisions.
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and has no third-party Rust dependencies. Python 3.9+ and Make are used for developer checks and regenerating the offline page.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating the offline page.
 
 ```sh
 cargo run --locked
@@ -34,9 +45,9 @@ make check
 
 ## Development
 
-- [Roadmap and exit tests](ROADMAP.md) · [35 initial tasks and prerequisites](TRACKER.md)
+- [Roadmap and exit tests](ROADMAP.md) · [Tasks and prerequisites](TRACKER.md) · [Current handoff](DEVELOPMENT_STATE.md)
 - [Architecture decisions](docs/architecture.md) · [GPU feasibility and benchmarks](docs/compute.md)
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)
 - [Contribution and agent handoff](AGENTS.md) · [MIT license](LICENSE)
 
-M0 has been tested locally on x86-64 Linux. A GitHub Actions matrix is configured for Linux and macOS. A macOS run and native app packaging are still outstanding.
+The headless workflow has been tested locally on x86-64 Linux. A GitHub Actions matrix is configured for Linux and macOS. A macOS run and native app packaging are still outstanding.
