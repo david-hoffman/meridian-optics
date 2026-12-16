@@ -9,15 +9,23 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #80](https://github.com/david-hoffman/meridian-optics/pull/80),
-  `47674ae`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #81](https://github.com/david-hoffman/meridian-optics/pull/81),
+  `48d9082`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U42 (#69) on `development/wayland-credits` verifies source attribution.
-  The next desktop change is U43 (#71) compact windows. I10 (#78)
-  is preparing a separate read-only native view for spectral projects.
-  Preserve the editable document and file binding during each study.
+* U43 (#71) and U46 (#84) on `development/compact-editor` cover short
+  windows, keyboard focus and rapid mouse clicks. Check the live PRs
+  before integration. For U44 (#82) and U45 (#83) use two plane
+  surfaces in air with clear semi-diameters 10 and 4 mm, launch
+  z = −20 mm and 20 mm gaps. Of 2,048 rays, 736 clip at S2. Selecting
+  a red segment must link S2 to the table. Keyboard navigation must
+  reach all rejected rays through ID 2047, beyond the visible rows.
+* I10 (#78) is preparing a separate read-only view for spectral projects.
+  Exercise selection, cancellation, input races, file identity, Undo
+  and recovery with a dirty lens. Compare on-axis 20.856 and 1.026 µm
+  RMS in the two examples, then verify off-axis coordinates.
+  U47 (#85) tests synthesized Orca output in a private Linux audio session.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -436,7 +444,7 @@ scientific output.
    The workbench passed 76 ordinary tests, the native X11 walkthrough
    including recovery, and six Linux control frames for the Mac harness.
 
-25. U42 (#69) on `development/wayland-credits` records both distinct
+25. U42 (#69) merged in [PR #81](https://github.com/david-hoffman/meridian-optics/pull/81) after ten Linux and macOS checks. It records both distinct
    [server-decoration sources](docs/kde-blur.md#server-decoration), the
    blur protocol and the full LGPL text. Both client packages now refer
    to the complete license, even though the two credits are identical.
@@ -452,6 +460,26 @@ scientific output.
    experiment that removed it leaves the misc decoration client.
    Continue U17 under #33 for generated bindings, Apple SDK terms and
    historical dispatch attribution before any binary distribution.
+
+26. U43 (#71) and U46 (#84) on `development/compact-editor` fit the
+   [two lens rows](docs/long-prescription.md#compact-windows) at
+   770 × 600. Returning from Plots restores the precise cell selection.
+   In independent negative controls the second radius region had zero
+   contrast in the old layout and removing only the focus handoff broke
+   keyboard copy. On Debian 13 the 200-surface fixture passed 12 checks
+   at each of 1× and 2× for AT-SPI focus, bounds, values, RMS and exact
+   Save As bytes through resizes to 510 × 570.
+   A native run also exposed an unrelated rapid-click error when
+   inserting a row and selecting its radius. egui counts clicks across
+   widgets. The previous build entered a draft and Copy left the
+   clipboard sentinel intact. The workbench now checks the same cell
+   and revision against the configured double-click interval. The
+   same-cell, adjacent-cell and Insert regressions pass. The earlier
+   standalone grid remains a separate toolkit experiment.
+   Debian passed 80 ordinary workbench tests, a full X11 walkthrough
+   including Insert, Copy and recovery, and six Linux control frames.
+   Both workspace profiles passed 161 tests each. Four benchmark tests,
+   16 Python tests and both offline board sizes passed.
 
 ## Resume from a fresh checkout
 

@@ -227,11 +227,26 @@ def walkthrough(w):
     w.key('ctrl+alt+d')
     dark = w.capture('dark')
     check(light - dark > 0.1, 'Dark mode did not reduce frame brightness')
-    command('xdotool', 'windowsize', '--sync', w.id, '770', '680')
-    w.capture('narrow', (770, 680))
+    command('xdotool', 'windowsize', '--sync', w.id, '770', '600')
+    w.capture('narrow', (770, 600))
+    # Both radius labels must be painted in the same frame. Sample the
+    # interior only, away from borders and the selected rear Gap cell.
+    for y in (220, 260):
+        crop = f'{w.shots / "narrow.png"}[32x18+303+{y}]'
+        contrast = command('identify', '-format', '%[fx:standard_deviation]', crop)
+        check(float(contrast) > 0.08, f'Missing compact radius text at y={y}')
     w.click(355, 69)  # Plots
-    w.capture('narrow-plots', (770, 680))
+    w.capture('narrow-plots', (770, 600))
     verify_labels('Optical layout', 'Detector spot')
+    w.click(300, 69)  # Lens must restore the rear Gap without a cell click.
+    w.key('Left')
+    w.expect('-50')
+    w.key('Up')
+    w.expect('50')
+    w.key('Down', 'Right', 'Return', 'ctrl+a', '7', 'ctrl+a')
+    w.expect('7')
+    w.key('Escape')
+    w.expect(best)
 
 
 def build_singlet(w):

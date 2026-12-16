@@ -624,6 +624,42 @@ mod tests {
     }
 
     #[test]
+    fn a_quick_click_after_insert_selects_without_opening_a_draft() {
+        let (mut b, ctx) = start();
+        new_command(&mut b, &ctx);
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        let insert = frame
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(t) if t.galley.text() == "+ Insert" => {
+                    Some(t.pos + 0.5 * t.galley.size())
+                }
+                _ => None,
+            })
+            .unwrap();
+        let click = |b: &mut Bench, pos: Pos2| {
+            let mouse = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            paint(b, &ctx, true, vec![Event::PointerMoved(pos), mouse(true)]);
+            paint(b, &ctx, true, vec![mouse(false)]);
+        };
+        click(&mut b, insert);
+        assert_eq!(b.editor.design().prescription().surfaces.len(), 2);
+        click(&mut b, pos2(180., 230.));
+        assert_eq!(b.table.selected_surface, Some(0));
+        assert!(!b.table.editing() && !b.editor.has_draft());
+        let copied = paint(&mut b, &ctx, true, vec![Event::Copy]);
+        assert!(copied.platform_output.commands.iter().any(
+            |command| matches!(command,egui::OutputCommand::CopyText(value) if value == "Plane")
+        ));
+    }
+
+    #[test]
     fn new_does_not_redirect_an_earlier_edit_to_the_starter() {
         let (mut b, ctx) = with_radius_selected();
         let key = |key, modifiers, pressed| Event::Key {

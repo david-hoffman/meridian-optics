@@ -36,7 +36,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. Verify audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 checks synthesized speech. Verify audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -56,10 +56,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U40 | M2 | Done | U09,U11,U18 | New optical project | Built a singlet from a plane in air. Saved file reproduced 2,048 rays and 4,096 interactions. See docs/build-singlet.md. #66. |
 | U41 | M2 | Done | U18,U40,D04 | Paraxial detector placement | Independent conjugates verify signed BFL, immersion and rim contact. Keyboard, pointer and exact undo covered. See docs/first-order.md. #68. |
 | U42 | M2 | Done | U18 | Wayland source notices | Check both server decoration sources, blur, LGPL text and locked target features. Distribution review remains open under U17. See docs/kde-blur.md. #69. |
-| U43 | M2 | Active | U36,U40 | Compact prescription | Fit two rows in a 770 × 600 window without losing edit controls or selected rows in longer systems. #71. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U43 | M2 | Done | U36,U40 | Compact prescription | Both rows visible at 770 × 600. Plots to Lens restores keyboard editing and the full-precision gap. See docs/long-prescription.md. #71. |
+| U44 | M2 | Active | U13 | Link a failed ray to its surface | Clicking a clipped layout segment must select the failing surface in the prescription as well as the layout. #82. |
+| U45 | M2 | Active | U13 | Rejected rays by keyboard | Reach the first, last and intermediate rejected rays, keeping the focused row visible as the list scrolls and results change. #83. |
+| U46 | M2 | Done | U09,U43 | Rapid prescription clicks | Double-click editing requires the same cell and revision. Insert then a quick radius click copies the value without entering an edit. #84. |
+| U47 | M2 | Active | U30 | Synthesized feedback | Verify error, Escape, focus and interruption with Orca and a private virtual audio sink. Physical listening stays under U23. #85. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
