@@ -1,0 +1,577 @@
+//! Equal-area pupil quadrature and centroid-referenced geometric spot fitting.
+//! See docs/spot.md for conventions, equations and numerical checks.
+
+use crate::{Outcome, Ray, RayResult};
+use std::{f64::consts::TAU, fmt};
+
+/// Limit memory for a single generated pupil.
+pub const MAX_SAMPLES: usize = 1 << 20;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pupil {
+    pub rays: Vec<Ray>,
+    /// Incident flux per sample, in launch order.
+    pub weights: Vec<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    /// From rear vertex toward +z.
+    pub gap_m: f64,
+    pub centroid_m: [f64; 2],
+    /// About the weighted centroid at this gap.
+    pub rms_radius_m: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Analysis {
+    /// Number of transmitted rays, including zero-weight diagnostics.
+    pub transmitted: usize,
+    /// Sum of all launch weights.
+    pub total_flux: f64,
+    /// Sum of transmitted weights. No Fresnel or absorption losses.
+    pub valid_flux: f64,
+    /// Undefined without positive transmitted flux.
+    pub current: Option<Spot>,
+    /// Unique minimum strictly beyond the rear vertex and sampled exits, if any.
+    pub best: Option<Spot>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpotError {
+    InvalidPupil,
+    InvalidSampling,
+    InvalidWeights,
+    InvalidDetector,
+    Numerical,
+}
+
+impl fmt::Display for SpotError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::InvalidPupil => {
+                "expected a positive finite pupil radius and a finite launch z in metres"
+            }
+            Self::InvalidSampling => {
+                "expected at least one ring and three azimuths, at most 1048576 samples"
+            }
+            Self::InvalidWeights => "expected one finite nonnegative weight per outcome",
+            Self::InvalidDetector => "detector must lie beyond the rear vertex and every exit",
+            Self::Numerical => {
+                "invalid transmitted ray or spot calculation outside numerical range"
+            }
+        })
+    }
+}
+
+impl std::error::Error for SpotError {}
+
+// Rounding each Cartesian component independently can put only some
+// azimuths outside a coincident entrance aperture. Preserve the ring's
+// f64 radius under the kernel's exact hypot test, without an aperture epsilon.
+fn ring_point(rho: f64, angle: f64) -> Result<[f64; 2], SpotError> {
+    let (sin, cos) = angle.sin_cos();
+    let (x, y) = (rho * cos, rho * sin);
+    for u in [x, x.next_down(), x.next_up()] {
+        for v in [y, y.next_down(), y.next_up()] {
+            if u.hypot(v) == rho {
+                return Ok([u, v]);
+            }
+        }
+    }
+    Err(SpotError::Numerical)
+}
+
+/// Uniform collimated disk, ring-major IDs, first azimuth at +x.
+/// Equal intervals of squared radius give identical area weights.
+pub fn disk(
+    radius_m: f64,
+    launch_z_m: f64,
+    rings: usize,
+    azimuths: usize,
+) -> Result<Pupil, SpotError> {
+    if !(radius_m.is_finite() && radius_m > 0.0 && launch_z_m.is_finite()) {
+        return Err(SpotError::InvalidPupil);
+    }
+    let count = rings
+        .checked_mul(azimuths)
+        .ok_or(SpotError::InvalidSampling)?;
+    if rings == 0 || azimuths < 3 || count > MAX_SAMPLES {
+        return Err(SpotError::InvalidSampling);
+    }
+    let mut rays = Vec::with_capacity(count);
+    for i in 0..rings {
+        let rho = radius_m * ((i as f64 + 0.5) / rings as f64).sqrt();
+        if rho == 0.0 {
+            return Err(SpotError::Numerical);
+        }
+        for j in 0..azimuths {
+            let [x, y] = ring_point(rho, TAU * j as f64 / azimuths as f64)?;
+            rays.push(Ray {
+                id: rays.len() as u64,
+                position: [x, y, launch_z_m],
+                direction: [0.0, 0.0, 1.0],
+            });
+        }
+    }
+    Ok(Pupil {
+        rays,
+        weights: vec![1.0 / count as f64; count],
+    })
+}
+
+struct Exit {
+    xy: [f64; 2],
+    slope: [f64; 2],
+    z_from_rear: f64,
+}
+
+impl Exit {
+    fn at(&self, gap: f64) -> [f64; 2] {
+        std::array::from_fn(|k| self.slope[k].mul_add(gap - self.z_from_rear, self.xy[k]))
+    }
+}
+
+fn exit(outcome: Outcome, rear: f64) -> Result<Option<Exit>, SpotError> {
+    let Outcome::Transmitted {
+        position: [x, y, z],
+        direction: [dx, dy, dz],
+    } = outcome
+    else {
+        return Ok(None);
+    };
+    if ![x, y, z, dx, dy, dz].into_iter().all(f64::is_finite) || dz <= 0.0 {
+        return Err(SpotError::Numerical);
+    }
+    Ok(Some(Exit {
+        xy: [x, y],
+        slope: [dx / dz, dy / dz],
+        z_from_rear: z - rear,
+    }))
+}
+
+fn check_detector(rear: f64, gap: f64) -> Result<(), SpotError> {
+    if !rear.is_finite() || !gap.is_finite() || gap <= 0.0 || !(rear + gap).is_finite() {
+        return Err(SpotError::InvalidDetector);
+    }
+    Ok(())
+}
+
+/// Project a transmitted outcome onto the given detector. A failed ray has
+/// no intercept. Every coordinate and gap is in metres.
+pub fn intercept(
+    outcome: Outcome,
+    rear_z_m: f64,
+    gap_m: f64,
+) -> Result<Option<[f64; 2]>, SpotError> {
+    check_detector(rear_z_m, gap_m)?;
+    let Some(ray) = exit(outcome, rear_z_m)? else {
+        return Ok(None);
+    };
+    if gap_m <= ray.z_from_rear {
+        return Err(SpotError::InvalidDetector);
+    }
+    let xy = ray.at(gap_m);
+    if !xy.into_iter().all(f64::is_finite) {
+        return Err(SpotError::Numerical);
+    }
+    Ok(Some(xy))
+}
+
+// Kahan summation keeps small contributions in large f64 batches.
+#[derive(Default)]
+struct Sum {
+    value: f64,
+    carry: f64,
+}
+
+impl Sum {
+    fn add_square(&mut self, weight: f64, delta: f64) -> Result<(), SpotError> {
+        let term = weight * delta * delta;
+        if weight > 0.0 && delta != 0.0 && !term.is_normal() {
+            return Err(SpotError::Numerical);
+        }
+        self.add(term);
+        Ok(())
+    }
+
+    fn add(&mut self, term: f64) {
+        let y = term - self.carry;
+        let new = self.value + y;
+        self.carry = (new - self.value) - y;
+        self.value = new;
+    }
+}
+
+// For a new point with weight w and an existing cloud of weight W,
+// update means by a = w/(W+w) and centered sums by b = Ww/(W+w).
+fn factors(flux: &mut Sum, w: f64) -> (f64, f64) {
+    let old = flux.value;
+    flux.add(w);
+    (w / flux.value, w * (old / flux.value))
+}
+
+/// Fit a detector position in the homogeneous image medium. Supply weights
+/// in the same order as results. The current detector must be ahead of all
+/// transmitted rays. No additional ray tracing or clipping occurs.
+pub fn analyze(
+    results: &[RayResult],
+    weights: &[f64],
+    rear_z_m: f64,
+    gap_m: f64,
+) -> Result<Analysis, SpotError> {
+    if results.len() != weights.len() {
+        return Err(SpotError::InvalidWeights);
+    }
+    check_detector(rear_z_m, gap_m)?;
+    let samples = results.iter().zip(weights);
+    // Change weight units before forming products to avoid tiny squared
+    // distances losing all significance under an arbitrary flux scale.
+    let mut max_weight = 0.0_f64;
+    for (r, &w) in samples.clone() {
+        if !w.is_finite() || w < 0.0 {
+            return Err(SpotError::InvalidWeights);
+        }
+        if matches!(r.outcome, Outcome::Transmitted { .. }) {
+            max_weight = max_weight.max(w);
+        }
+    }
+    let (mut transmitted, mut min_gap) = (0, 0.0_f64);
+    let (mut total, mut valid) = (Sum::default(), Sum::default());
+    let (mut mean_p, mut mean_q) = ([0.0; 2], [0.0; 2]);
+    let (mut pq, mut qq) = (Sum::default(), Sum::default());
+    let mut flux = Sum::default();
+    for (r, &w) in samples.clone() {
+        total.add(w);
+        let Some(ray) = exit(r.outcome, rear_z_m)? else {
+            continue;
+        };
+        transmitted += 1;
+        min_gap = min_gap.max(ray.z_from_rear);
+        if w == 0.0 {
+            continue;
+        }
+        // Fit relative to the rear vertex so the result is independent
+        // of how far the initial detector lies from focus.
+        let p = ray.at(0.0);
+        valid.add(w);
+        let relative = w / max_weight;
+        if !relative.is_normal() {
+            return Err(SpotError::Numerical);
+        }
+        let (a, b) = factors(&mut flux, relative);
+        for k in 0..2 {
+            let dp = p[k] - mean_p[k];
+            let dq = ray.slope[k] - mean_q[k];
+            pq.add(b * dq * dp);
+            qq.add_square(b, dq)?;
+            mean_p[k] = a.mul_add(dp, mean_p[k]);
+            mean_q[k] = a.mul_add(dq, mean_q[k]);
+        }
+    }
+    if gap_m <= min_gap {
+        return Err(SpotError::InvalidDetector);
+    }
+    if ![total.value, valid.value, pq.value, qq.value]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        return Err(SpotError::Numerical);
+    }
+    let mut analysis = Analysis {
+        transmitted,
+        valid_flux: valid.value,
+        total_flux: total.value,
+        current: None,
+        best: None,
+    };
+    if valid.value == 0.0 {
+        return Ok(analysis);
+    }
+    // Project from the actual exits and evaluate centered residuals.
+    // Subtracting raw second moments can destroy a nearly perfect focus.
+    let measure = |gap: f64| {
+        let mut centroid_m = [0.0; 2];
+        let (mut flux, mut variance) = (Sum::default(), Sum::default());
+        for (r, &w) in samples.clone() {
+            if w == 0.0 {
+                continue;
+            }
+            if let Some(xy) = intercept(r.outcome, rear_z_m, gap)? {
+                let (a, b) = factors(&mut flux, w / max_weight);
+                for k in 0..2 {
+                    let delta = xy[k] - centroid_m[k];
+                    variance.add_square(b, delta)?;
+                    centroid_m[k] = a.mul_add(delta, centroid_m[k]);
+                }
+            }
+        }
+        let rms_radius_m = (variance.value / flux.value).sqrt();
+        if !rms_radius_m.is_finite() {
+            return Err(SpotError::Numerical);
+        }
+        Ok(Spot {
+            gap_m: gap,
+            centroid_m,
+            rms_radius_m,
+        })
+    };
+    analysis.current = Some(measure(gap_m)?);
+    if qq.value > 0.0 {
+        let best = -pq.value / qq.value;
+        if !best.is_finite() {
+            return Err(SpotError::Numerical);
+        }
+        if best > min_gap {
+            analysis.best = Some(measure(best)?);
+        }
+    }
+    Ok(analysis)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Failure, LAUNCH_Z, Surface, System, singlet};
+
+    fn near(actual: f64, expected: f64, tol: f64) {
+        assert!(
+            (actual - expected).abs() < tol,
+            "{actual} vs {expected} (±{tol})"
+        );
+    }
+
+    fn result(id: u64, position: [f64; 3], direction: [f64; 3]) -> RayResult {
+        RayResult {
+            id,
+            outcome: Outcome::Transmitted {
+                position,
+                direction,
+            },
+            path: vec![],
+        }
+    }
+
+    fn clipped() -> RayResult {
+        RayResult {
+            id: 2,
+            outcome: Outcome::Failed {
+                surface: 0,
+                reason: Failure::Clipped,
+            },
+            path: vec![],
+        }
+    }
+
+    #[test]
+    fn equal_area_sampling_and_aperture_loss() {
+        let pupil = disk(0.005, LAUNCH_Z, 100, 8).unwrap();
+        assert_eq!(pupil.rays.len(), 800);
+        assert_eq!(pupil.weights, vec![1.0 / 800.0; 800]);
+        for (i, r) in pupil.rays.iter().enumerate() {
+            assert_eq!(r.id, i as u64);
+            let [x, y, z] = r.position;
+            assert_eq!(z, LAUNCH_Z);
+            assert_eq!(r.direction, [0.0, 0.0, 1.0]);
+            near(
+                (x * x + y * y) / 0.005_f64.powi(2),
+                ((i / 8) as f64 + 0.5) / 100.0,
+                1e-14,
+            );
+        }
+        assert!(pupil.rays[0].position[0] > 0.0);
+        assert_eq!(pupil.rays[0].position[1], 0.0);
+        assert!(pupil.rays[2].position[1] > 0.0);
+        let plate = System::new(vec![Surface {
+            vertex_z: 0.0,
+            radius: None,
+            semi_diameter: 0.004,
+            n_after: 1.0,
+        }])
+        .unwrap();
+        let results = plate.trace(&pupil.rays);
+        let a = analyze(&results, &pupil.weights, 0.0, 0.01).unwrap();
+        assert_eq!(a.transmitted, 64 * 8);
+        near(a.total_flux, 1.0, 1e-14);
+        near(a.valid_flux, 0.64, 1e-14);
+        let s = a.current.unwrap();
+        near(s.rms_radius_m, 0.004 / 2.0_f64.sqrt(), 1e-12);
+        near(s.centroid_m[0], 0.0, 1e-12);
+        near(s.centroid_m[1], 0.0, 1e-12);
+        assert_eq!(a.best, None);
+    }
+
+    #[test]
+    fn a_ring_on_the_entrance_rim_stays_rotationally_symmetric() {
+        // Ring 4 of 128 has radius 5 mm times sqrt(4.5/128) = 0.9375 mm.
+        let pupil = disk(0.005, LAUNCH_Z, 128, 16).unwrap();
+        let rim = 0.0009375_f64;
+        for (semi_diameter, rings) in [(rim, 5), (rim.next_down(), 4)] {
+            let aperture = System::new(vec![Surface {
+                vertex_z: 0.0,
+                radius: None,
+                semi_diameter,
+                n_after: 1.0,
+            }])
+            .unwrap();
+            let rays = aperture.trace(&pupil.rays);
+            let analysis = analyze(&rays, &pupil.weights, 0.0, 0.02).unwrap();
+            assert_eq!(analysis.transmitted, rings * 16);
+            let [cx, cy] = analysis.current.unwrap().centroid_m;
+            near(cx.hypot(cy), 0.0, 1e-12);
+        }
+    }
+
+    #[test]
+    fn ring_radius_survives_cartesian_rounding_for_large_and_odd_pupils() {
+        for (rings, azimuths) in [(1024, 1024), (4096, 3), (512, 11), (256, 131), (1, 80659)] {
+            let pupil = disk(0.005, LAUNCH_Z, rings, azimuths).unwrap();
+            assert_eq!(pupil.rays.len(), rings * azimuths);
+            for (i, ring) in pupil.rays.chunks_exact(azimuths).enumerate() {
+                let rho = 0.005 * ((i as f64 + 0.5) / rings as f64).sqrt();
+                let (mut sx, mut sy) = (0.0, 0.0);
+                for r in ring {
+                    let [x, y, _] = r.position;
+                    assert_eq!(x.hypot(y), rho);
+                    sx += x;
+                    sy += y;
+                }
+                near(sx.hypot(sy) / azimuths as f64, 0.0, 1e-12);
+            }
+        }
+    }
+
+    #[test]
+    fn asymmetric_bundle_minimizes_about_the_moving_centroid() {
+        // Relative to z = 4, the positive-weight rays have coordinates
+        // (2+g, 3) and (8-g, 1-g). Their squared separation is
+        // 5(g-2)² + 20. The weighted variance is 3/16 times this.
+        let rays = [
+            result(0, [2.5, 3.0, 4.5], [1.0, 0.0, 1.0]),
+            result(1, [8.5, 1.5, 3.5], [-1.0, -1.0, 1.0]),
+            clipped(),
+            result(3, [f64::MAX, 100.0, 4.0], [1.0, 0.0, 1.0]),
+        ];
+        let a = analyze(&rays, &[1.0, 3.0, 4.0, 0.0], 4.0, 1.0).unwrap();
+        assert_eq!(a.transmitted, 3);
+        assert_eq!(a.valid_flux, 4.0);
+        assert_eq!(a.total_flux, 8.0);
+        let current = a.current.unwrap();
+        assert_eq!(current.centroid_m, [6.0, 0.75]);
+        near(current.rms_radius_m.powi(2), 75.0 / 16.0, 1e-12);
+        let best = a.best.unwrap();
+        assert_eq!(best.centroid_m, [5.5, 0.0]);
+        near(best.gap_m, 2.0, 1e-12);
+        near(best.rms_radius_m.powi(2), 60.0 / 16.0, 1e-12);
+        assert_eq!(
+            intercept(rays[0].outcome, 4.0, 2.0).unwrap(),
+            Some([4.0, 3.0])
+        );
+        assert_eq!(intercept(rays[2].outcome, 4.0, 2.0).unwrap(), None);
+    }
+
+    #[test]
+    fn weight_units_do_not_change_focus() {
+        let rays = [
+            result(0, [0.001, 0.0, 0.0], [-0.1, 0.0, 1.0]),
+            result(1, [-0.001, 0.0, 0.0], [0.1, 0.0, 1.0]),
+        ];
+        for w in [1e-320, 1.0, 1e300] {
+            let a = analyze(&rays, &[w, w], 0.0, 0.005).unwrap();
+            assert_eq!(a.valid_flux, 2.0 * w);
+            near(a.current.unwrap().rms_radius_m, 0.0005, 1e-12);
+            near(a.best.unwrap().gap_m, 0.01, 1e-12);
+            near(a.best.unwrap().rms_radius_m, 0.0, 1e-12);
+        }
+        assert!(analyze(&rays, &[1e-300, 1e300], 0.0, 0.005).is_err());
+    }
+
+    #[test]
+    fn projection_uses_distance_from_actual_exit() {
+        // Project directly from the exit. Backpropagating to the vertex
+        // first would lose the 1 nm transverse displacement in this example.
+        let ray = result(0, [1e-9, 0.0, 1.0], [1.0, 0.0, 1e-10]);
+        let gap = 1.0 + f64::EPSILON;
+        let expected = [1e-9 + f64::EPSILON * 1e10, 0.0];
+        assert_eq!(intercept(ray.outcome, 0.0, gap).unwrap(), Some(expected));
+        let spot = analyze(&[ray], &[1.0], 0.0, gap).unwrap().current.unwrap();
+        assert_eq!(spot.centroid_m, expected);
+        assert_eq!(spot.rms_radius_m, 0.0);
+    }
+
+    #[test]
+    fn dense_reference_and_ring_convergence() {
+        let lens = System::new(singlet().to_vec()).unwrap();
+        let mut last = [f64::INFINITY; 3];
+        for rings in [8, 16, 32, 64, 128] {
+            let pupil = disk(0.005, LAUNCH_Z, rings, 12).unwrap();
+            let rays = lens.trace(&pupil.rays);
+            let a = analyze(&rays, &pupil.weights, 0.005, 2.9 / 59.0).unwrap();
+            assert_eq!(a.transmitted, rings * 12);
+            let current = a.current.unwrap();
+            let best = a.best.unwrap();
+            near(
+                current.centroid_m[0].hypot(current.centroid_m[1]),
+                0.0,
+                1e-12,
+            );
+            // Independent meridional signed-angle trace in docs/optics.md.
+            let errors = [
+                (current.rms_radius_m - 39.263431e-6).abs(),
+                (best.rms_radius_m - 13.108394e-6).abs(),
+                (best.gap_m - 0.04862539962).abs(),
+            ];
+            for (now, before) in errors.into_iter().zip(last) {
+                assert!(now < 0.3 * before);
+            }
+            last = errors;
+        }
+        assert!(last[0] < 2e-9 && last[1] < 2e-9 && last[2] < 2e-8);
+    }
+
+    #[test]
+    fn no_flux_and_no_unique_forward_focus() {
+        let parallel = result(0, [0.0; 3], [0.0, 0.0, 1.0]);
+        let dark = analyze(&[clipped()], &[1.0], 0.0, 1.0).unwrap();
+        assert_eq!(dark.transmitted, 0);
+        assert_eq!(dark.valid_flux, 0.0);
+        assert_eq!((dark.current, dark.best), (None, None));
+        let one = analyze(std::slice::from_ref(&parallel), &[1.0], 0.0, 1.0).unwrap();
+        assert_eq!(one.current.unwrap().rms_radius_m, 0.0);
+        assert_eq!(one.best, None);
+        // Linear extrapolation would put the minimum behind an exit.
+        for (x, z) in [(0.5, 0.0), (0.25, 0.5)] {
+            let rays = [
+                result(0, [0.0; 3], [0.0, 0.0, 1.0]),
+                result(1, [x, 0.0, z], [1.0, 0.0, 1.0]),
+            ];
+            assert_eq!(analyze(&rays, &[1.0, 1.0], 0.0, 1.0).unwrap().best, None);
+        }
+    }
+
+    #[test]
+    fn bad_sampling_weights_geometry_and_numeric_failure() {
+        for (r, z, n, m) in [
+            (0.0, 0.0, 1, 4),
+            (1.0, f64::NAN, 1, 4),
+            (1.0, 0.0, 0, 4),
+            (1.0, 0.0, 1, 2),
+            (1.0, 0.0, usize::MAX, 8),
+            (1.0, 0.0, 1, MAX_SAMPLES + 1),
+        ] {
+            assert!(disk(r, z, n, m).is_err());
+        }
+        let r = [result(0, [0.0, 0.0, 0.5], [0.0, 0.0, 1.0])];
+        assert!(analyze(&r, &[], 0.0, 1.0).is_err());
+        for w in [-1.0, f64::NAN, f64::INFINITY] {
+            assert!(analyze(&r, &[w], 0.0, 1.0).is_err());
+        }
+        for g in [0.5, 0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(analyze(&r, &[1.0], 0.0, g).is_err());
+        }
+        let bad = [result(0, [0.0; 3], [1.0, 0.0, 0.0])];
+        assert!(analyze(&bad, &[1.0], 0.0, 1.0).is_err());
+        let overflow = [result(0, [f64::MAX; 3], [1.0, 0.0, 1.0])];
+        assert!(analyze(&overflow, &[1.0], f64::MAX, f64::MAX).is_err());
+    }
+}

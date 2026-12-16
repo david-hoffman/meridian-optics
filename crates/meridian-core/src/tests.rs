@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicBool;
 
 fn near(got: f64, expected: f64) {
     assert!((got - expected).abs() < 1e-12, "{got} != {expected}");
@@ -179,4 +180,420 @@ fn snell_at_thirty_degrees_and_either_side_of_critical_angle() {
         refract(incident(42.0), normal, 1.5),
         Err(Failure::TotalInternalReflection)
     );
+}
+
+fn plane(vertex_z: f64, n_after: f64) -> Surface {
+    Surface {
+        vertex_z,
+        radius: None,
+        semi_diameter: 0.010,
+        n_after,
+    }
+}
+
+fn launch(id: u64, x: f64) -> Ray {
+    Ray {
+        id,
+        position: [x, 0.0, LAUNCH_Z],
+        direction: [0.0, 0.0, 1.0],
+    }
+}
+
+fn near_vector(actual: Vector, expected: Vector) {
+    for (a, b) in actual.into_iter().zip(expected) {
+        near(a, b);
+    }
+}
+
+#[test]
+fn plate_before_legacy_launch_uses_arbitrary_origin_and_3d_direction() {
+    // sin(theta) = 1/2 in air and 1/3 in glass. The transverse unit
+    // direction (3/5, 4/5) is preserved through both planes.
+    let plate = vec![plane(-0.003, 1.5), plane(0.002, 1.0)];
+    assert!(trace(&plate, &[]).is_err());
+    let system = System::new(plate).unwrap();
+    let cos_air = 3.0_f64.sqrt() / 2.0;
+    let cos_glass = 8.0_f64.sqrt() / 3.0;
+    let ray = Ray {
+        id: 918,
+        position: [-0.001, 0.002, -0.004],
+        direction: [3.0, 4.0, 10.0 * cos_air],
+    };
+    let result = Cpu
+        .trace_batch(&system, &[ray], Paths::All, &AtomicBool::new(false))
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(result.id, ray.id);
+    assert_eq!(result.path.len(), 2);
+    let front = result.path[0];
+    let travel_air = 0.001 / 3.0_f64.sqrt();
+    near_vector(
+        front.position,
+        [-0.001 + 0.6 * travel_air, 0.002 + 0.8 * travel_air, -0.003],
+    );
+    near_vector(front.direction.unwrap(), [0.2, 4.0 / 15.0, cos_glass]);
+    let travel = travel_air + 0.005 / 8.0_f64.sqrt();
+    let Outcome::Transmitted {
+        position,
+        direction,
+    } = result.outcome
+    else {
+        panic!("plate failed")
+    };
+    near_vector(
+        position,
+        [-0.001 + 0.6 * travel, 0.002 + 0.8 * travel, 0.002],
+    );
+    near_vector(direction, [0.3, 0.4, cos_air]);
+    assert_eq!(
+        result.path[1],
+        Interaction {
+            surface: 1,
+            position,
+            direction: Some(direction)
+        }
+    );
+}
+
+#[test]
+fn backend_preserves_order_failures_and_selected_path_endpoints() {
+    let mut lens = singlet();
+    lens[1].semi_diameter = 0.002;
+    let system = System::new(lens.to_vec()).unwrap();
+    let rays = [
+        launch(45, 0.005),
+        launch(2, 0.0),
+        launch(12, 0.100),
+        launch(77, 0.020),
+        launch(9, f64::NAN),
+    ];
+    let legacy = trace(&lens, &rays.map(|r| [r.position[0], r.position[1]])).unwrap();
+    let backend: &dyn Backend = &Cpu;
+    let results = backend
+        .trace_batch(
+            &system,
+            &rays,
+            Paths::Selected(&[12, 45, 77, 9]),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+    let direct = system.trace(&rays);
+    assert_eq!(results.len(), rays.len());
+    for (i, result) in results.iter().enumerate() {
+        assert_eq!(result.id, rays[i].id);
+        assert_eq!(result.outcome, legacy[i]);
+        assert_eq!(direct[i].id, result.id);
+        assert_eq!(direct[i].outcome, result.outcome);
+        assert!(direct[i].path.is_empty());
+    }
+    let partial = &results[0].path;
+    assert_eq!(partial.len(), 2);
+    assert_eq!(partial[0].surface, 0);
+    assert!(partial[0].direction.is_some());
+    assert_eq!(partial[1].surface, 1);
+    assert_eq!(partial[1].direction, None);
+    near_vector(
+        partial[1].position,
+        [0.004848954888495503, 0.0, 0.004764320918599257],
+    );
+    assert!(results[1].path.is_empty()); // transmitted but unrequested
+    assert!(results[2].path.is_empty()); // missed
+    assert_eq!(results[3].path.len(), 1);
+    assert_eq!(results[3].path[0].direction, None);
+    assert!(results[4].path.is_empty()); // invalid
+}
+
+#[test]
+fn forward_direction_is_required_and_magnitude_does_not_matter() {
+    let system = System::new(vec![plane(0.0, 1.0)]).unwrap();
+    let mut ray = launch(20, 0.0);
+    for direction in [
+        [0.0; 3],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [1.0, 0.0, f64::INFINITY],
+        [0.0, f64::NAN, 1.0],
+    ] {
+        ray.direction = direction;
+        assert_eq!(
+            system.trace(&[ray])[0].outcome,
+            Outcome::Failed {
+                surface: 0,
+                reason: Failure::InvalidInput
+            }
+        );
+    }
+    for scale in [f64::MAX, 1.0, f64::from_bits(1)] {
+        ray.direction = [scale, 0.0, scale];
+        let Outcome::Transmitted {
+            position,
+            direction,
+        } = system.trace(&[ray])[0].outcome
+        else {
+            panic!("bad scale")
+        };
+        near_vector(position, [0.001, 0.0, 0.0]);
+        let c = std::f64::consts::FRAC_1_SQRT_2;
+        near_vector(direction, [c, 0.0, c]);
+    }
+    ray.position[2] = 0.0;
+    assert_eq!(
+        system.trace(&[ray])[0].outcome,
+        Outcome::Failed {
+            surface: 0,
+            reason: Failure::Miss
+        }
+    );
+}
+
+#[test]
+fn cancellation_never_returns_partial_work() {
+    let system = System::new(vec![]).unwrap();
+    let rays = [launch(40, 0.3)];
+    let cancel = AtomicBool::new(true);
+    assert_eq!(
+        Cpu.trace_batch(&system, &[], Paths::None, &cancel),
+        Err(Cancelled)
+    );
+    assert_eq!(
+        Cpu.trace_batch(&system, &rays, Paths::All, &cancel),
+        Err(Cancelled)
+    );
+    cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        Cpu.trace_batch(&system, &rays, Paths::All, &cancel)
+            .unwrap(),
+        system.trace(&rays)
+    );
+    assert_eq!(
+        system.trace(&rays)[0].outcome,
+        Outcome::Transmitted {
+            position: rays[0].position,
+            direction: rays[0].direction
+        }
+    );
+}
+
+#[test]
+fn paths_end_at_tir_or_grazing_but_do_not_extend_backwards() {
+    let intersected = Surface {
+        radius: Some(-0.010),
+        ..plane(0.020, 1.0)
+    };
+    let system = System::new(vec![plane(0.0, 1.5), intersected]).unwrap();
+    let rays = [launch(4, 0.009), launch(3, 0.010)];
+    let results = Cpu
+        .trace_batch(&system, &rays, Paths::All, &AtomicBool::new(false))
+        .unwrap();
+    for (i, reason) in [Failure::TotalInternalReflection, Failure::Grazing]
+        .into_iter()
+        .enumerate()
+    {
+        let result = &results[i];
+        assert_eq!(result.outcome, Outcome::Failed { surface: 1, reason });
+        assert_eq!(result.path.len(), 2);
+        let x = rays[i].position[0];
+        near_vector(
+            result.path[1].position,
+            [x, 0.0, 0.010 + (0.010_f64.powi(2) - x * x).sqrt()],
+        );
+        assert_eq!(result.path[1].direction, None);
+    }
+    let reversed = Ray {
+        position: [0.010, 0.0, 0.021],
+        ..rays[1]
+    };
+    let result = System::new(vec![intersected]).unwrap().trace(&[reversed]);
+    assert_eq!(
+        result[0].outcome,
+        Outcome::Failed {
+            surface: 0,
+            reason: Failure::Miss
+        }
+    );
+}
+
+#[test]
+fn symmetric_lens_retraces_a_skew_ray_in_reversed_coordinates() {
+    // Reflect z about the midplane after reversing propagation. This leaves
+    // the symmetric lens and medium ordering unchanged.
+    let lens = singlet();
+    let system = System::new(lens.to_vec()).unwrap();
+    let ray = Ray {
+        id: 0,
+        position: [0.002, 0.003, -0.008],
+        direction: [-0.016, 0.025, 1.0],
+    };
+    let Outcome::Transmitted {
+        position,
+        direction,
+    } = system.trace(&[ray])[0].outcome
+    else {
+        panic!("forward trace failed")
+    };
+    let [x, y, z] = advance(position, direction, 0.004);
+    let reverse = Ray {
+        id: 1,
+        position: [x, y, lens[1].vertex_z - z],
+        direction: [-direction[0], -direction[1], direction[2]],
+    };
+    let Outcome::Transmitted {
+        position,
+        direction,
+    } = system.trace(&[reverse])[0].outcome
+    else {
+        panic!("reverse trace failed")
+    };
+    let launch = lens[1].vertex_z - ray.position[2];
+    near_vector(
+        advance(position, direction, (launch - position[2]) / direction[2]),
+        [ray.position[0], ray.position[1], launch],
+    );
+    near(direction[0] / direction[2], -ray.direction[0]);
+    near(direction[1] / direction[2], -ray.direction[1]);
+}
+
+#[test]
+fn axial_tangency_and_adjacent_representable_heights() {
+    // Computing the discriminant as 1 - (r*r/r)*(1/r) can give either sign
+    // even at exact tangency. Sweep decimal prescriptions with both signs.
+    for mm in 1..=100 {
+        let r = f64::from(mm) * 0.001;
+        for radius in [r, -r] {
+            let system = System::new(vec![Surface {
+                radius: Some(radius),
+                semi_diameter: r,
+                ..plane(0.0, 1.5)
+            }])
+            .unwrap();
+            let rays = [r.next_down(), r, r.next_up()].map(|x| Ray {
+                position: [x, 0.0, -1.0],
+                ..launch(0, x)
+            });
+            let results = system.trace(&rays);
+            assert!(
+                matches!(results[0].outcome, Outcome::Transmitted { .. }),
+                "just inside {radius}"
+            );
+            assert_eq!(
+                results[1].outcome,
+                Outcome::Failed {
+                    surface: 0,
+                    reason: Failure::Grazing
+                },
+                "at {radius}"
+            );
+            assert_eq!(
+                results[2].outcome,
+                Outcome::Failed {
+                    surface: 0,
+                    reason: Failure::Miss
+                },
+                "just outside {radius}"
+            );
+        }
+    }
+}
+
+#[test]
+fn oblique_skew_ray_matches_known_spherical_incidence() {
+    // A 5-12-13 triangle gives a known hit, normal, and azimuthal tangent.
+    // In the incidence plane Snell's law sends sin(theta)=1/2 to 1/3.
+    for sign in [1.0, -1.0] {
+        let system = System::new(vec![Surface {
+            radius: Some(sign * 0.013),
+            ..plane(0.0, 1.5)
+        }])
+        .unwrap();
+        let hit = [0.003, 0.004, sign * 0.001];
+        let normal = [sign * 3.0 / 13.0, sign * 4.0 / 13.0, -12.0 / 13.0];
+        let tangent = [-0.8, 0.6, 0.0];
+        let incident: Vector =
+            std::array::from_fn(|i| -3.0_f64.sqrt() * normal[i] / 2.0 + tangent[i] / 2.0);
+        let expected =
+            std::array::from_fn(|i| -8.0_f64.sqrt() * normal[i] / 3.0 + tangent[i] / 3.0);
+        let ray = Ray {
+            id: 1,
+            position: std::array::from_fn(|i| hit[i] - 0.004 * incident[i]),
+            direction: incident,
+        };
+        let Outcome::Transmitted {
+            position,
+            direction,
+        } = system.trace(&[ray])[0].outcome
+        else {
+            panic!("skew ray failed")
+        };
+        near_vector(position, hit);
+        near_vector(direction, expected);
+    }
+}
+
+#[test]
+fn oblique_tangencies_and_well_resolved_offsets() {
+    // The normal (±x,0,-z)/r and direction (±z,0,x) are orthogonal.
+    // The second triple also exercises cancellation in the axial shift.
+    for (x, z, r, s) in [(3., 4., 5., 1. / 1024.), (91., 4140., 4141., 1. / 65536.)] {
+        for sign in [1.0, -1.0] {
+            let system = System::new(vec![Surface {
+                radius: Some(sign * r * s),
+                semi_diameter: r * s,
+                ..plane(0.0, 1.5)
+            }])
+            .unwrap();
+            let rays = [-1e-9, 0.0, 1e-9].map(|dx| Ray {
+                id: 1,
+                position: [(x - sign * z + dx) * s, 0.0, (sign * (r - z) - x) * s],
+                direction: [sign * z, 0.0, x],
+            });
+            let results = Cpu
+                .trace_batch(&system, &rays, Paths::All, &AtomicBool::new(false))
+                .unwrap();
+            assert!(matches!(results[0].outcome, Outcome::Transmitted { .. }));
+            assert_eq!(
+                results[1].outcome,
+                Outcome::Failed {
+                    surface: 0,
+                    reason: Failure::Grazing
+                }
+            );
+            near_vector(
+                results[1].path[0].position,
+                [x * s, 0.0, sign * (r - z) * s],
+            );
+            assert_eq!(results[1].path[0].direction, None);
+            assert_eq!(
+                results[2].outcome,
+                Outcome::Failed {
+                    surface: 0,
+                    reason: Failure::Miss
+                }
+            );
+        }
+    }
+}
+
+#[test]
+fn a_shallow_ray_hitting_a_nearly_flat_vertex_is_resolved() {
+    // Discriminant ~1e-16, well above relative roundoff in this geometry.
+    let system = System::new(vec![Surface {
+        radius: Some(1e9),
+        ..plane(0.0, 1.5)
+    }])
+    .unwrap();
+    let ray = Ray {
+        id: 1,
+        position: [-0.001, 0.0, -1e-11],
+        direction: [1.0, 0.0, 1e-8],
+    };
+    let Outcome::Transmitted {
+        position,
+        direction,
+    } = system.trace(&[ray])[0].outcome
+    else {
+        panic!("shallow ray lost")
+    };
+    near_vector(position, [0.0; 3]);
+    near_vector(direction, [2.0 / 3.0, 0.0, 5.0_f64.sqrt() / 3.0]);
 }
