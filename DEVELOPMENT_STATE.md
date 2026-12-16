@@ -23,6 +23,11 @@ GPU decision. The Lab rows remain parked.
   reach all rejected rays through ID 2047, beyond the visible rows.
   Keep invalid drafts intact when another surface is selected. Block
   input to Trace details when a file dialog is active.
+* U48 (#90) fixes a setup failure in [PR #89](https://github.com/david-hoffman/meridian-optics/pull/89).
+  An unused Microsoft feed returned HTTP 403 in the hosted Ubuntu job
+  before the X11 test started. Use only the runner's signed Ubuntu
+  sources for refresh and installation. Verify grid, GPU and workbench
+  jobs on the new head before integration.
 * U47 (#85) tests synthesized Orca output in a private Linux audio session.
   I11 (#87) will pin a study and link both plots at a common scale.
   For I12 (#88) check compatibility with exact weight ratios and

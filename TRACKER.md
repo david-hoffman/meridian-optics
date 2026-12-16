@@ -61,6 +61,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U45 | M2 | Active | U13 | Rejected rays by keyboard | Reach the first, last and intermediate rejected rays, keeping the focused row visible as the list scrolls and results change. #83. |
 | U46 | M2 | Done | U09,U43 | Rapid prescription clicks | Double-click editing requires the same cell and revision. Insert then a quick radius click copies the value without entering an edit. #84. |
 | U47 | M2 | Active | U30 | Synthesized feedback | Verify error, Escape, focus and interruption with Orca and a private virtual audio sink. Physical listening stays under U23. #85. |
+| U48 | M2 | Active | U08 | Linux CI package sources | Limit grid, workbench and GPU jobs to signed Ubuntu packages and verify all three workflows after a runner feed failure. #90. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

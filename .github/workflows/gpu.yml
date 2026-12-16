@@ -6,6 +6,7 @@ on:
       - 'prototypes/gpu/**'
       - 'crates/meridian-core/**'
       - 'data/glass/records.csv'
+      - 'tools/ci-apt.sh'
       - 'rust-toolchain.toml'
       - '.github/workflows/gpu.yml'
   pull_request:
@@ -13,6 +14,7 @@ on:
       - 'prototypes/gpu/**'
       - 'crates/meridian-core/**'
       - 'data/glass/records.csv'
+      - 'tools/ci-apt.sh'
       - 'rust-toolchain.toml'
       - '.github/workflows/gpu.yml'
 
@@ -70,8 +72,8 @@ jobs:
       - name: Install Mesa software Vulkan
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+          bash ../../tools/ci-apt.sh update
+          bash ../../tools/ci-apt.sh install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
 
       - name: Test all Linux cases and require the small software Vulkan probe
         if: runner.os == 'Linux'
