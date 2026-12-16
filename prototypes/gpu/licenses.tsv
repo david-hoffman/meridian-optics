@@ -1,0 +1,74 @@
+crate	version	declared	root notices	targets
+arrayvec	0.7.9	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+ash	0.38.0+1.3.281	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+autocfg	1.5.2	Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+bit-set	0.8.0	Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+bit-vec	0.8.0	Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+bitflags	2.13.2	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+block	0.1.6	MIT	-	aarch64-apple-darwin
+bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT,LICENSE-ZLIB	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+bytemuck_derive	1.12.1	Zlib OR Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT,LICENSE-ZLIB	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+cfg-if	1.0.5	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+cfg_aliases	0.2.2	MIT	LICENSE,NOTICES.md	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+codespan-reporting	0.12.0	Apache-2.0	LICENSE	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+core-foundation	0.10.1	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+core-foundation-sys	0.8.7	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+core-graphics-types	0.2.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+document-features	0.2.12	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+equivalent	1.0.3	Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+foldhash	0.1.5	Zlib	LICENSE	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+foldhash	0.2.0	Zlib	LICENSE	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+foreign-types	0.5.0	MIT/Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+foreign-types-macros	0.2.4	MIT/Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+foreign-types-shared	0.3.1	MIT/Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+gpu-alloc	0.6.2	MIT OR Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+gpu-alloc-types	0.3.1	MIT OR Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+gpu-descriptor	0.3.2	MIT OR Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+gpu-descriptor-types	0.2.0	MIT OR Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+half	2.7.1	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+hashbrown	0.15.5	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+hashbrown	0.16.1	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+hashbrown	0.17.2	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+hexf-parse	0.2.1	CC0-1.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+indexmap	2.15.0	Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+libc	0.2.191	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+libloading	0.8.9	ISC	LICENSE	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+libm	0.2.16	MIT	LICENSE.txt	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+litrs	1.1.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+lock_api	0.4.14	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+log	0.4.35	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+malloc_buf	0.0.6	MIT	-	aarch64-apple-darwin
+metal	0.32.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+naga	27.0.3	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+num-traits	0.2.19	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+objc	0.2.7	MIT	LICENSE.txt	aarch64-apple-darwin
+once_cell	1.21.4	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+ordered-float	5.5.1	MIT	LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+parking_lot	0.12.5	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+parking_lot_core	0.9.12	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+paste	1.0.15	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	aarch64-apple-darwin
+pollster	0.4.0	Apache-2.0/MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+proc-macro2	1.0.107	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+profiling	1.0.18	MIT OR Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+quote	1.0.47	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+raw-window-handle	0.6.2	MIT OR Apache-2.0 OR Zlib	LICENSE-APACHE.md,LICENSE-MIT.md,LICENSE-ZLIB.md	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+renderdoc-sys	1.1.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+rustc-hash	1.1.0	Apache-2.0/MIT	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+scopeguard	1.2.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+smallvec	1.16.6	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+spirv	0.3.0+sdk-1.3.268.0	Apache-2.0	-	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+static_assertions	1.1.0	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+syn	2.0.119	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+syn	3.0.10	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+thiserror	2.0.21	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+thiserror-impl	2.0.21	MIT OR Apache-2.0	LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+unicode-ident	1.0.27	(MIT OR Apache-2.0) AND Unicode-3.0	LICENSE-APACHE,LICENSE-MIT,LICENSE-UNICODE	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+unicode-width	0.2.3	MIT OR Apache-2.0	COPYRIGHT,LICENSE-APACHE,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+wgpu	27.0.1	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+wgpu-core	27.0.3	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+wgpu-core-deps-apple	27.0.0	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	aarch64-apple-darwin
+wgpu-core-deps-windows-linux-android	27.0.0	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu
+wgpu-hal	27.0.4	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+wgpu-types	27.0.1	MIT OR Apache-2.0	LICENSE.APACHE,LICENSE.MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+zerocopy	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-BSD,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin
+zerocopy-derive	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	LICENSE-APACHE,LICENSE-BSD,LICENSE-MIT	x86_64-unknown-linux-gnu,aarch64-apple-darwin

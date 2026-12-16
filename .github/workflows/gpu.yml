@@ -1,0 +1,89 @@
+name: GPU probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'prototypes/gpu/**'
+      - 'crates/meridian-core/**'
+      - 'data/glass/records.csv'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/gpu.yml'
+  pull_request:
+    paths:
+      - 'prototypes/gpu/**'
+      - 'crates/meridian-core/**'
+      - 'data/glass/records.csv'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/gpu.yml'
+
+permissions:
+  contents: read
+concurrency:
+  group: gpu-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: prototypes/gpu
+        shell: bash
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Rust and fetch locked dependencies
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # Both target graphs are needed for the offline license inventory.
+            cargo fetch --locked
+          else
+            cargo fetch --locked --target "$(rustc --print host-tuple)"
+          fi
+
+      - name: Check Linux and macOS dependency inventory
+        if: runner.os == 'Linux'
+        run: python3 inventory.py | diff -u licenses.tsv -
+
+      - name: Check formatting and lint the backend
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --offline --all-targets -- -D warnings
+
+      - name: Test macOS host and run the small probe with CPU fallback allowed
+        if: runner.os == 'macOS'
+        run: |
+          cargo test --locked --offline
+          cargo run --locked --offline -- --software
+
+      - name: Install Mesa software Vulkan
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+
+      - name: Test all Linux cases and require the small software Vulkan probe
+        if: runner.os == 'Linux'
+        run: |
+          icd=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          if [[ ! -f "$icd" ]]; then
+            icd=/usr/share/vulkan/icd.d/lvp_icd.json
+          fi
+          test -r "$icd"
+          export VK_DRIVER_FILES="$icd"
+          export XDG_RUNTIME_DIR
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          cargo test --locked --offline -- --include-ignored
+          cargo run --locked --offline -- --software --require-device | tee "$RUNNER_TEMP/probe.log"
+          grep -Fq 'native_candidate=false' "$RUNNER_TEMP/probe.log"

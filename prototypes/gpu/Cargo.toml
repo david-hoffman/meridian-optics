@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "meridian-gpu-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+publish = false
+
+[dependencies]
+bytemuck = { version = "=1.25.2", features = ["derive"] }
+meridian-core = { path = "../../crates/meridian-core" }
+pollster = "=0.4.0"
+wgpu = { version = "=27.0.1", default-features = false, features = ["std", "vulkan", "metal", "wgsl"] }

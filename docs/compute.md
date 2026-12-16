@@ -9,6 +9,23 @@ diagram for sequential plane and spherical surfaces. A preview must be
 visibly identified and easy to recompute on CPU. No hardware or workload
 is currently qualified for automatic GPU routing.
 
+## Current device evidence
+
+The [G02 prototype and reproduction guide](../prototypes/gpu/README.md)
+use the G01 corpus with a separate wgpu workspace. Both Chromium
+SwiftShader and Mesa lavapipe 25.0.7 on Linux produced the same reported
+error statistics on the eight corpus rows. Each run compared 2,236,928
+ordered rays against the CPU. Twelve rays were deferred for aperture
+uncertainty. IDs, outcomes and terminal surfaces agreed after retries.
+These software Vulkan implementations exercise the upload layout,
+shader and fallback path. They cannot establish hardware accuracy,
+hardware throughput or a routing threshold.
+
+Keep automatic routing disabled. Repeat the full numerical sweep and
+matched CPU measurements on independently confirmed physical Metal and
+Vulkan hosts. The [probe workflow](../.github/workflows/gpu.yml) checks
+Linux software Vulkan and allows an explicit fallback on hosted macOS.
+
 ## What crosses the backend boundary
 
 One request traces a batch. The following contract can grow with the CPU
