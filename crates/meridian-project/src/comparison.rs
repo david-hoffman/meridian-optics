@@ -19,6 +19,7 @@ use std::{
 
 pub const MAX_COMBINATIONS: usize = 4096;
 pub const FAN_POINTS: usize = 21;
+const CHECK_INTERVAL: usize = 4096;
 
 #[derive(Debug)]
 pub struct Comparison {
@@ -167,7 +168,7 @@ struct Job<'a> {
     disk: Pupil,
     colors: Vec<f64>,
     spectral_samples: Vec<f64>,
-    cancel: &'a AtomicBool,
+    check: &'a dyn Fn() -> Result<(), JobError>,
 }
 
 impl Job<'_> {
@@ -177,21 +178,22 @@ impl Job<'_> {
         weights: &[f64],
         ideal_y_m: Option<f64>,
     ) -> Result<Analysis, JobError> {
-        check(self.cancel)?;
+        (self.check)()?;
         let d = self.design;
-        let mut m = imaging::analyze(
+        let mut m = imaging::analyze_checked(
             rays,
             weights,
             d.rear_z_m(),
             d.gap_m(),
             [0.0, ideal_y_m.unwrap_or(0.0)],
+            self.check,
         )?;
         // The fit sees sampled exit points. The physical sensor must clear
         // the entire optical train, even where no samples hit the edge.
         m.spot.best = m.spot.best.filter(|s| d.clears_optics(s.gap_m));
         m.tangential_gap_m = m.tangential_gap_m.filter(|&g| d.clears_optics(g));
         m.sagittal_gap_m = m.sagittal_gap_m.filter(|&g| d.clears_optics(g));
-        check(self.cancel)?;
+        (self.check)()?;
         Ok(m)
     }
 
@@ -203,9 +205,10 @@ impl Job<'_> {
         rays: &mut Vec<RayResult>,
     ) -> Result<LineReport, JobError> {
         let d = self.design;
+        (self.check)()?;
         let aimer = Aimer::new(d.system_at(index), d.stop(), field);
         let sample = |id, target_m, weight| -> Result<Sample, JobError> {
-            check(self.cancel)?;
+            (self.check)()?;
             let aimed = match &aimer {
                 Ok(a) => a.aim(target_m, id),
                 Err(e) => Err(*e),
@@ -300,6 +303,7 @@ impl Job<'_> {
         let weighted = |f: fn(&LineReport) -> f64| {
             sum(lines.iter().zip(&self.colors).map(|(line, w)| w * f(line)))
         };
+        (self.check)()?;
         let valid_flux = weighted(|line| line.valid_flux);
         let unresolved_flux = weighted(|line| line.unresolved_flux);
         let combined = if unresolved_flux == 0.0 {
@@ -332,7 +336,14 @@ impl Design {
     /// Compare all configured field angles and wavelengths at one physical
     /// detector. A cancelled request never publishes partial results.
     pub fn compare(&self, cancel: &AtomicBool) -> Result<Comparison, JobError> {
-        check(cancel)?;
+        self.compare_checked(&|| check(cancel))
+    }
+
+    fn compare_checked(
+        &self,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<Comparison, JobError> {
+        check()?;
         let config = self
             .imaging()
             .ok_or("imaging settings required for a comparison")?;
@@ -360,7 +371,7 @@ impl Design {
         }
         let mut first_order = Vec::with_capacity(lines.len());
         for i in 0..lines.len() {
-            check(cancel)?;
+            check()?;
             let system = self.system_at(i);
             let diameter = self.beam_diameter_m();
             let entrance = field::pupils(system, self.stop())?.entrance;
@@ -402,33 +413,40 @@ impl Design {
             .map(|l| l.weight)
             .fold(f64::MIN_POSITIVE, f64::max);
         let unit = f64::from_bits(largest.to_bits() & 0x7ff0_0000_0000_0000);
-        let spectral_samples = lines
-            .iter()
-            .flat_map(|l| std::iter::repeat_n(l.weight / unit, n))
-            .collect();
+        let mut spectral_samples = Vec::with_capacity(lines.len() * n);
+        for line in lines {
+            let weight = line.weight / unit;
+            for start in (0..n).step_by(CHECK_INTERVAL) {
+                check()?;
+                let count = (n - start).min(CHECK_INTERVAL);
+                spectral_samples.resize(spectral_samples.len() + count, weight);
+            }
+        }
         let job = Job {
             design: self,
             spectral_samples,
-            disk: spot::disk(
+            disk: spot::disk_checked(
                 self.beam_diameter_m() / 2.0,
                 self.launch_z_m(),
                 sampling.rings,
                 sampling.azimuths,
+                check,
             )?,
             colors,
-            cancel,
+            check,
         };
         let mut fields = Vec::with_capacity(config.fields.len());
         for f in &config.fields {
-            check(cancel)?;
+            check()?;
             fields.push(job.field(f.angle_deg, reference, power_per_m)?);
         }
-        check(cancel)?;
+        check()?;
         let valid_flux = sum(fields.iter().zip(&weights).map(|(f, w)| f.valid_flux * w));
         let unresolved_flux = sum(fields
             .iter()
             .zip(&weights)
             .map(|(f, w)| f.unresolved_flux * w));
+        check()?;
         let rms_radius_m = if valid_flux > 0.0 && unresolved_flux == 0.0 {
             // The field centroids are different image locations. Avoid
             // including their separation in the blur radius.
@@ -442,7 +460,7 @@ impl Design {
         } else {
             None
         };
-        check(cancel)?;
+        check()?;
         Ok(Comparison {
             revision: self.revision(),
             first_order,
@@ -687,6 +705,53 @@ mod tests {
         near(report.rms_radius_m.unwrap(), 35.1025530551294e-6);
         assert!(
             report.first_order[0].focal.unwrap().bfl_m > report.first_order[2].focal.unwrap().bfl_m
+        );
+    }
+
+    #[test]
+    fn cancel_preparation_lines_combined_fit_and_publication() {
+        use std::cell::Cell;
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.imaging.as_mut().unwrap().fields.truncate(1);
+        p.analysis.rings = 1;
+        let run = |d: &Design, stop| {
+            let polls = Cell::new(0);
+            let report = d.compare_checked(&|| {
+                polls.set(polls.get() + 1);
+                if polls.get() == stop {
+                    Err(Cancelled.into())
+                } else {
+                    Ok(())
+                }
+            });
+            (report, polls.get())
+        };
+        p.analysis.azimuths = 8205;
+        let large = Design::compile(p.clone(), 63).unwrap();
+        // Enter, 3 transfers, 3 weight chunks per line, then 3 disk
+        // chunks and its handoff. Interrupt inside the oversized ring.
+        for stop in 5..=17 {
+            let (result, polls) = run(&large, stop);
+            assert!(result.unwrap_err().is::<Cancelled>());
+            assert_eq!(polls, stop);
+        }
+        p.analysis.azimuths = 8;
+        let small = Design::compile(p, 64).unwrap();
+        let (expected, count) = run(&small, 0);
+        // 10 preparation polls, 44 per line (including 13 per fit),
+        // field reduction, combined fit and 3 final publication checks.
+        assert_eq!(count, 10 + 3 * 44 + 1 + 13 + 3);
+        // Hit every aim, fit, fan, field reduction and final publication.
+        for stop in 1..=count {
+            let (result, polls) = run(&small, stop);
+            assert!(result.unwrap_err().is::<Cancelled>());
+            assert_eq!(polls, stop);
+        }
+        let retry = small.compare(&AtomicBool::new(false)).unwrap();
+        assert_eq!(retry.revision, 64);
+        assert_eq!(
+            retry.fields[0].combined,
+            expected.unwrap().fields[0].combined
         );
     }
 

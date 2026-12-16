@@ -22,6 +22,80 @@ Rounding a cumulative fraction to binary64 can move a discrete threshold by an e
 
 The boundary is evaluated for the **supplied binary weights**. For the common equal-area disk, preserve each line's relative weight for every point. The common sample count cancels from quantile comparisons. Dividing first by the spectral sum can corrupt an exact balance, as when 7 and 1 must reach 80% of a 2, 7, 1 spectrum. Two nominally proportional decimal weight vectors can differ at the last bit after conversion. At an exact boundary those differences can select different radii. For example, with 70 equal weights, even 1/70 rounded to binary64, sample 56 must reach 80%. With two weights 4 and 1 the inner point encloses exactly 80%. Increasing only the outer weight by one representable step moves EE80 to the outer point.
 
+## Cancelling a comparison
+
+`Design::compare` checks its cancellation flag during spectral weight
+assembly, disk generation, each line and field fit, and before returning
+the complete report. Each aimed sample, including a chief or fan ray,
+has its own check. An interrupted job returns `Cancelled` and discards
+the partial fields. A caller can retry with the same design and a fresh
+flag. A single aiming solve and memory cleanup can still take time.
+
+For a pretraced bundle, `imaging::analyze_checked` accepts the arguments
+of `analyze` followed by a fallible check. The spot and directional fits
+keep their running sums in launch order across checks. Each pass checks
+groups of at most 4,096 samples. For EE50 and EE80, sort runs of at most
+4,096 radii and merge their next entries in radius order until EE80.
+The exact balance includes the total weight of **every** run, including
+those beyond EE80. Ties retain their physical radius. No check runs
+inside the sort comparator.
+
+At the comparison limit of 1,048,576 samples, the merge heap holds at
+most 256 entries, or 4 KiB of entries on a 64-bit target. The merge
+adds work on an uninterrupted job and avoids allocating another array
+of a million radius and weight pairs. These checks bound sample counts
+between polls during large passes. They guarantee no wall-clock deadline.
+
+### Timing and parity
+
+Both [saved projects](achromat.md) produced byte-identical JSON and CSV
+exports before and after adding checks. The independent calculation still
+covers 12,816 area, chief and fan records. A separate parity sweep compared
+4,183 pretraced bundles with the earlier scalar implementation. All matched
+bit for bit, including 3,938 illuminated cases where an independent sum of
+integer multiples of 2⁻¹⁰⁷⁴ verified the energy thresholds. Parity preserves
+previous numerical limitations, including extreme weight ratios (D10)
+and very small position–slope products (D11).
+
+These [eight alternating pairs per case](spectral-timing.csv) measured
+one `Design::compare` after a warm-up in each process. The table gives
+median elapsed milliseconds on a shared Debian 13 x86-64 host, logical
+CPU 2, Rust 1.90 release code. The earlier build used `b7d310d`, the
+same tree merged as `5575284`. The second included I08. Both used four fields, three lines and 16 azimuths.
+The only change to the denser prescriptions was the number of rings.
+
+| Design | Rings | Area rays | Earlier (ms) | With checks (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Crown singlet | 32 | 6,144 | 7.57 | 9.09 |
+| Achromat | 32 | 6,144 | 8.76 | 9.46 |
+| Crown singlet | 1,024 | 196,608 | 291.56 | 307.76 |
+| Achromat | 1,024 | 196,608 | 344.59 | 346.81 |
+
+To time a new build, run from the repository root. Copy the same
+[small harness](../crates/meridian-project/examples/comparison_time.rs)
+into the old checkout for a paired comparison. Keep CPU affinity fixed
+and alternate the order of the two executables on successive passes.
+
+```sh
+cargo build --release --locked -p meridian-project --example comparison_time
+for rings in 32 1024
+do
+    for lens in crown achromat
+    do
+        target/release/examples/comparison_time "examples/$lens.json" "$rings"
+    done
+done
+```
+
+The timing excludes file parsing, queueing, painting and export. The
+measurements overlap substantially. For example, the dense achromat took
+240–880 ms in the earlier build and 262–515 ms with checks. These trials
+cannot resolve a small overhead or establish a cancellation deadline.
+A separate stress measurement isolated the fit and sort on 1,048,576
+pretraced samples. The median over five pairs rose from 236 to 296 ms on
+pseudorandom coordinates and from 177 to 222 ms on ordered ties. The
+cost of interruptible sorting matters most for large individual fields.
+
 ## Distortion and field curvature
 
 Supply the ideal transverse image vector h in metres. For a rectilinear reference and an infinite object, the [comparison](achromat.md) uses h = (0, −tan θ / C_d) for field angle θ in the y meridian, with incident index 1 and reference matrix entry C_d. Since EFL_d = −n′/C_d, the image height equals (EFL_d/n′) tan θ. Both examples end in air. Using the image-space EFL alone in immersion would overestimate the ideal height by the image index. Use that same reference for each wavelength. For nonzero h define tangential unit vector T = h/‖h‖ and sagittal vector S = (T_y, −T_x). A zero reference selects T = +y and S = +x and leaves percentage distortion undefined.
@@ -41,8 +115,9 @@ A stationary plane must be forward of the rear vertex and every sampled exit. Th
 
 ## Reproduce the checks
 
-Run `cargo test --locked -p meridian-core imaging::` and repeat with `--release`. The synthetic tests use a tolerance of 10⁻¹² for lengths in metres and percentages in percentage points. The [independent achromat calculation](achromat.md) checks a real multi-element example by fitting three separate detector projections.
+Run `cargo test --locked -p meridian-core imaging::` and `cargo test --locked -p meridian-project comparison::`. Repeat both with `--release`. The synthetic tests use a tolerance of 10⁻¹² for lengths in metres and percentages in percentage points. The [independent achromat calculation](achromat.md) checks a real multi-element example by fitting three separate detector projections.
 
 * **Weighted colors.** Six units of flux split equally at (±1, 3) and four at (±4, 8) have centroid (0, 5), squared RMS radius 13, EE50 √5 and EE80 5. Two lost units reduce transmitted flux to 10/12. Mirroring the field leaves outward distortion at +25% for ideal height ±4.
 * **Rotated field.** Set T = (0.6, 0.8). Four equal rays have all sign combinations of transverse deviations ±(2 − g) along T and ±(4 − g)/2 along S around a moving centroid. Each variance vanishes at its own gap, 2 and 4 respectively. Minimizing their sum gives 2.4.
 * **Sampling.** A 5 mm radius collimated disk transmitted by a plane has continuum radius R√u at energy fraction u. With N equal-area midpoint annuli and integral Nu, the discrete radius is R√(u − 1/(2N)). For 10 to 160 rings with eight azimuths, each doubling must reduce the absolute error to less than 51% of its previous value at both thresholds.
+* **Cancellation.** Interrupt all 35 checks in a 13,033-ray fit and verify the pre-change scalar bits on retry. Exercise a cross-run one-ULP threshold, an 8,205-sample single ring, every check of a three-line comparison and its final handoff.

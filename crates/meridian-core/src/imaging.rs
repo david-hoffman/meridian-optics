@@ -1,6 +1,11 @@
 //! Geometric imaging metrics at one field and a common detector.
 //! See docs/imaging.md for weighting, axes, reference heights and limits.
 
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, binary_heap::PeekMut},
+};
+
 use crate::{
     Outcome, RayResult, radial_distance,
     spot::{self, SpotError, Sum, factors},
@@ -19,6 +24,8 @@ pub struct Analysis {
     /// Radial centroid departure relative to the ideal height. Positive outward.
     pub distortion_percent: Option<f64>,
 }
+
+const CHECK_INTERVAL: usize = 4096;
 
 fn project(v: [f64; 2], axis: [f64; 2]) -> f64 {
     v[0] * axis[0] + v[1] * axis[1]
@@ -89,8 +96,20 @@ impl Balance {
 
 // The discrete cumulative distribution is right-continuous. The first
 // radius reaching a threshold contains every sample tied at that radius.
-fn encircled_energy(points: &mut [(f64, f64)], valid_flux: f64) -> Result<(f64, f64), SpotError> {
-    points.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+fn encircled_energy<E: From<SpotError>>(
+    points: &mut [(f64, f64)],
+    valid_flux: f64,
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<(f64, f64), E> {
+    // Sort bounded runs. Merge only as far as EE80. A heap entry is
+    // (radius bits, slot) for the next point of a run. All distances are
+    // nonnegative and finite, so the bit order is the numerical order.
+    let mut heads = BinaryHeap::with_capacity(points.len().div_ceil(CHECK_INTERVAL));
+    for (run, chunk) in points.chunks_mut(CHECK_INTERVAL).enumerate() {
+        check()?;
+        chunk.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        heads.push(Reverse((chunk[0].0.to_bits(), run * CHECK_INTERVAL)));
+    }
     // Preserve exact input weights at quantile boundaries. Scale by a
     // power of two only when necessary to keep 5× the sum finite.
     let scale = if valid_flux > f64::MAX / 8.0 {
@@ -101,15 +120,32 @@ fn encircled_energy(points: &mut [(f64, f64)], valid_flux: f64) -> Result<(f64, 
     // Signs of 2 × prefix − total and 5 × prefix − 4 × total. Split
     // the factor 5 into 4 + 1 to avoid rounding the product itself.
     let mut ee50 = Balance::default();
-    for &(_, w) in points.iter() {
-        ee50.add(-w * scale);
+    // Balance is exact, so summing whole runs gives the same total.
+    for chunk in points.chunks(CHECK_INTERVAL) {
+        check()?;
+        for &(_, w) in chunk {
+            ee50.add(-w * scale);
+        }
     }
     let mut ee80 = ee50.clone();
     for part in &mut ee80.0 {
         *part *= 4.0;
     }
     let mut half = None;
-    for &(radius, w) in points.iter() {
+    let mut consumed = 0_usize;
+    while let Some(mut head) = heads.peek_mut() {
+        if consumed.is_multiple_of(CHECK_INTERVAL) {
+            check()?;
+        }
+        consumed += 1;
+        let Reverse((_, i)) = *head;
+        let (radius, w) = points[i];
+        let next = i + 1;
+        if next == points.len() || next.is_multiple_of(CHECK_INTERVAL) {
+            PeekMut::pop(head);
+        } else {
+            *head = Reverse((points[next].0.to_bits(), next));
+        }
         let weight = w * scale;
         if half.is_none() {
             ee50.add(2.0 * weight);
@@ -123,7 +159,7 @@ fn encircled_energy(points: &mut [(f64, f64)], valid_flux: f64) -> Result<(f64, 
             return Ok((half.ok_or(SpotError::Numerical)?, radius));
         }
     }
-    Err(SpotError::Numerical)
+    Err(SpotError::Numerical.into())
 }
 
 /// Combine wavelength × pupil weights in ray order, without recentering
@@ -136,11 +172,25 @@ pub fn analyze(
     gap_m: f64,
     ideal_height_m: [f64; 2],
 ) -> Result<Analysis, SpotError> {
+    analyze_checked(results, weights, rear_z_m, gap_m, ideal_height_m, || Ok(()))
+}
+
+/// As [analyze], with cooperative cancellation before each group of at most
+/// 4,096 samples in every pass, including sorting, and before publication.
+/// The callback's first error discards all partial results.
+pub fn analyze_checked<E: From<SpotError>>(
+    results: &[RayResult],
+    weights: &[f64],
+    rear_z_m: f64,
+    gap_m: f64,
+    ideal_height_m: [f64; 2],
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<Analysis, E> {
     let radius = radial_distance(ideal_height_m[0], ideal_height_m[1]);
     if radius != 0.0 && !radius.is_normal() {
-        return Err(SpotError::Numerical);
+        return Err(SpotError::Numerical.into());
     }
-    let spot = spot::analyze(results, weights, rear_z_m, gap_m)?;
+    let spot = spot::analyze_checked(results, weights, rear_z_m, gap_m, &mut check)?;
     let mut report = Analysis {
         spot,
         ee50_m: None,
@@ -159,24 +209,31 @@ pub fn analyze(
         let delta = difference(current.centroid_m, ideal_height_m);
         let percent = (project(delta, axis) / radius) * 100.0;
         if !percent.is_finite() {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::Numerical.into());
         }
         report.distortion_percent = Some(percent);
         axis
     };
     let sagittal = [tangential[1], -tangential[0]];
     let samples = results.iter().zip(weights);
-    let max_weight = samples
-        .clone()
-        .filter(|(r, _)| matches!(r.outcome, Outcome::Transmitted { .. }))
-        .map(|(_, &w)| w)
-        .fold(0.0, f64::max);
+    let mut max_weight = 0.0_f64;
+    for (i, (r, &w)) in samples.clone().enumerate() {
+        if i.is_multiple_of(CHECK_INTERVAL) {
+            check()?;
+        }
+        if matches!(r.outcome, Outcome::Transmitted { .. }) {
+            max_weight = max_weight.max(w);
+        }
+    }
     let mut points = Vec::with_capacity(spot.transmitted);
     let mut min_gap = 0.0_f64;
     let mut flux = Sum::default();
     let (mut mean_p, mut mean_q) = ([0.0; 2], [0.0; 2]);
     let (mut t, mut s) = (Focus::default(), Focus::default());
-    for (result, &weight) in samples {
+    for (i, (result, &weight)) in samples.enumerate() {
+        if i.is_multiple_of(CHECK_INTERVAL) {
+            check()?;
+        }
         let Outcome::Transmitted {
             position,
             direction,
@@ -193,7 +250,7 @@ pub fn analyze(
         let [x, y] = difference(xy, current.centroid_m);
         let distance = radial_distance(x, y);
         if !distance.is_finite() {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::Numerical.into());
         }
         points.push((distance, weight));
 
@@ -216,11 +273,12 @@ pub fn analyze(
             mean_q[k] = a.mul_add(dq[k], mean_q[k]);
         }
     }
-    let (ee50, ee80) = encircled_energy(&mut points, spot.valid_flux)?;
+    let (ee50, ee80) = encircled_energy(&mut points, spot.valid_flux, &mut check)?;
     report.ee50_m = Some(ee50);
     report.ee80_m = Some(ee80);
     report.tangential_gap_m = t.gap(flux.value, min_gap, rear_z_m)?;
     report.sagittal_gap_m = s.gap(flux.value, min_gap, rear_z_m)?;
+    check()?;
     Ok(report)
 }
 
@@ -252,6 +310,87 @@ mod tests {
                 reason: Failure::Clipped,
             },
             path: vec![],
+        }
+    }
+
+    #[test]
+    fn interrupt_each_pass_and_retry_without_rounding_changes() {
+        let mut rays = Vec::new();
+        let mut weights = Vec::new();
+        for i in 0..13033 {
+            let x = ((37 * i % 97) as f64 - 48.) / 1024.;
+            let y = ((11 * i % 67) as f64 - 33.) / 1024.;
+            rays.push(if i % 11 == 0 {
+                clipped()
+            } else {
+                ray(i, [x, y, 0.], [-2. * x, -3. * y])
+            });
+            weights.push((13 * i % 31) as f64 / 32.);
+        }
+        let run = |stop| {
+            let mut polls = 0;
+            analyze_checked(
+                &rays,
+                &weights,
+                0.,
+                0.25,
+                [3., 4.],
+                || -> Result<(), Box<dyn std::error::Error>> {
+                    polls += 1;
+                    if polls == stop {
+                        Err(crate::Cancelled.into())
+                    } else {
+                        Ok(())
+                    }
+                },
+            )
+        };
+        // 17 spot polls (4 passes plus handoff), 4 each for max and
+        // projected fits, 3 each for run sorts, total and prefix, then handoff.
+        for stop in 1..=35 {
+            assert!(
+                run(stop).unwrap_err().is::<crate::Cancelled>(),
+                "poll {stop}"
+            );
+        }
+        let a = run(36).unwrap();
+        assert_eq!(a, analyze(&rays, &weights, 0., 0.25, [3., 4.]).unwrap());
+        // Pre-I08 scalar bits on the dyadic inputs above.
+        assert_eq!(
+            [
+                a.ee50_m,
+                a.ee80_m,
+                a.tangential_gap_m,
+                a.sagittal_gap_m,
+                a.distortion_percent
+            ]
+            .map(|v| v.unwrap().to_bits()),
+            [
+                0x3f8a26938bb15a16,
+                0x3f94064cf8482cb6,
+                0x3fd9029509f352ff,
+                0x3fdbfe17a30290c3,
+                0xc05900009bfcb738
+            ]
+        );
+    }
+
+    #[test]
+    fn equal_radius_runs_preserve_exact_boundaries() {
+        // Three runs and a short tail. Every five rays put half the
+        // energy on axis and 80% inside radius 1. One ULP can move both.
+
+        for (outer, expected) in [(2., (0., 1.)), (2.0_f64.next_up(), (1., 2.))] {
+            let mut points: Vec<_> = [(0., 10.), (1., 3.), (1., 3.), (2., 2.), (2., 2.)]
+                .into_iter()
+                .cycle()
+                .take(5 * 2501)
+                .collect();
+            points.last_mut().unwrap().1 = outer;
+            assert_eq!(
+                encircled_energy(&mut points, 50020., || Ok::<_, SpotError>(())).unwrap(),
+                expected
+            );
         }
     }
 
@@ -338,11 +477,17 @@ mod tests {
         // Equal binary weights sum to exactly 80% at sample 56. The
         // separately rounded prefix and total may suggest a shortfall.
         let mut points: Vec<_> = (1..=70).map(|i| (i as f64, 1.0 / 70.0)).collect();
-        assert_eq!(encircled_energy(&mut points, 1.0).unwrap(), (35.0, 56.0));
+        assert_eq!(
+            encircled_energy(&mut points, 1.0, || Ok::<_, SpotError>(())).unwrap(),
+            (35.0, 56.0)
+        );
         // Conversely, one representable step greater in the outer sample
         // is enough to change the answer at an exact boundary.
         let mut points = [(1.0, 4.0), (2.0, 1.0_f64.next_up())];
-        assert_eq!(encircled_energy(&mut points, 5.0).unwrap(), (1.0, 2.0));
+        assert_eq!(
+            encircled_energy(&mut points, 5.0, || Ok::<_, SpotError>(())).unwrap(),
+            (1.0, 2.0)
+        );
     }
 
     #[test]
