@@ -30,8 +30,11 @@ GPU decision. The Lab rows remain parked.
   comparison](docs/trace-evidence.md). Confirm both platform checks
   in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
   before I05. Preserve the archived inputs and reference values.
-  G05 (#108) is preparing a complete hosted Metal parity check.
-  Never infer a routing decision from a virtual adapter.
+  G05 (#108) on `development/metal-sweep` checks the [hosted
+  Metal sweep](prototypes/gpu/README.md#hosted-metal-parity).
+  Inspect the GPU workflow and record adapter, status, guard counts,
+  percentiles and maxima or the explicit CPU-only outcome. Never infer
+  a routing decision from a virtual adapter.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
@@ -52,7 +55,8 @@ GPU decision. The Lab rows remain parked.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
   inputs](docs/apple-bindings.md#verify-the-native-compiler-inputs).
-  Check the hosted Apple Silicon job before changing U51 to Done.
+  Check the hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
+  before changing U51 to Done.
   Preserve all three U17 holds pending distribution review. W04 (#105) prepares independent
   asphere references. Keep W01 and W02 gated on I05.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
@@ -730,6 +734,18 @@ scientific output.
    licensing. The Intel graph has no native run. All ten inventory and
    dependency-record tests, 18 other workbench audit and local package
    tests, make check and the locked release tests passed on Linux.
+
+39. G05 adds a strict check on the eight-row numerical sweep. Only
+   absence of an adapter permits CPU-only fallback, with parity on all
+   four small cases. The Linux required-device job and unrounded engine
+   checks remain. Debian 13 passed eight release GPU tests and five
+   transcript tests. Both Mesa lavapipe and Chromium SwiftShader checked
+   2,236,928 rays each with 12 CPU retries and zero status mismatches.
+   A missing Vulkan ICD reproduced all four fallback rows. A read-only
+   Mesa shader cache produced an unexpected warning in one transcript.
+   The checker rejected that run. Using a private writable cache fixed
+   the environment. Prior Apple Paravirtual results have only four
+   device rows. Confirm the full hosted run before closing G05.
 
 ## Resume from a fresh checkout
 
