@@ -602,11 +602,36 @@ mod tests {
     }
 
     #[test]
-    fn named_session_detects_stale_source_and_never_writes_it() {
+    fn journal_preserves_raw_path_bytes_even_when_the_source_is_unavailable() {
+        // The journal records a Unix path as bytes. A mounted filesystem
+        // may reject that name (EILSEQ on the macOS runner).
         let f = Fixture::new();
         let source =
             f.0.root
                 .join(OsString::from_vec(b"lens-\xff.json".to_vec()));
+        let design = Design::load(MODEL, 1).unwrap();
+        f.0.journal()
+            .checkpoint(&design, Some(&source), None)
+            .unwrap();
+        let entry = f.entry();
+        assert_eq!(entry.source.as_deref(), Some(source.as_path()));
+        assert!(matches!(
+            entry.status,
+            SourceStatus::Missing | SourceStatus::Unavailable
+        ));
+        assert_eq!(entry.restore(2).unwrap().design.to_json(), design.to_json());
+    }
+
+    #[test]
+    fn named_session_detects_stale_source_and_never_writes_it() {
+        check_named_source(OsString::from("lens-光学.json"));
+        #[cfg(target_os = "linux")]
+        check_named_source(OsString::from_vec(b"lens-\xff.json".to_vec()));
+    }
+
+    fn check_named_source(filename: OsString) {
+        let f = Fixture::new();
+        let source = f.0.root.join(filename);
         fs::write(&source, MODEL).unwrap();
         let design = Design::load(MULTI, 0).unwrap();
         f.0.journal()

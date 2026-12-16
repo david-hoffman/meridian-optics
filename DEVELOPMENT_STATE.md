@@ -166,7 +166,7 @@ scientific output.
    on hold for KDE protocol obligations, Apple SDK terms and dispatch
    [attribution](docs/dispatch.md). The notice verifier and stricter release check are separate.
 
-9. U25 (#43) on `development/session-recovery` adds a private local
+9. U25 [PR #51](https://github.com/david-hoffman/meridian-optics/pull/51) on `development/session-recovery` adds a private local
    [journal](docs/recovery.md) for unsaved designs and pending edits.
    The source and draft remain separate. A Linux interrupted-process test
    confirmed the exact Unicode paste, restored keyboard focus, Save As,
@@ -178,8 +178,11 @@ scientific output.
    requests, overlapping dialogs, live previews and publication. The
    accessible Linux run caught a crash when a restored field took focus
    before its node existed. Focus now waits for that control to be drawn.
-   The Linux release
-   suite passed 123 tests. Input received while loading must stay with
+   The Linux release suite passed 123 tests before the path split.
+   At `1874363` the hosted Mac rejected the test's raw 0xff filename
+   before the journal ran. Test Unicode files on both platforms and raw
+   Unix filenames on Linux. The additional raw path round trip runs on
+   both platforms without requiring such a file to exist. Input received while loading must stay with
    the disabled window. Enter, Escape and paste have regression coverage.
    Hardware power-loss behavior remains unverified. U31 (#50) covers
    unsupported in-place changes between 1.0 and 1.1.
