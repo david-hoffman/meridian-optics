@@ -233,7 +233,12 @@ impl Table {
             Command::Delete => (row.min(count.saturating_sub(2)), editor.delete(row)),
         };
         match result {
-            Ok(_) => self.select(next, self.col),
+            Ok(_) => {
+                self.select(next, self.col);
+                // Focus after the grid is drawn. Enter now edits the selected
+                // cell instead of activating the same toolbar button twice.
+                self.focus_restored = true;
+            }
             Err(e) => self.error = Some(e.to_string()),
         }
     }
@@ -1708,6 +1713,88 @@ mod tests {
             p.frame(vec![Event::Text("51.125".into())]);
             p.frame(vec![key(Key::Enter)]);
             assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "51.125");
+        }
+    }
+
+    #[test]
+    fn structure_buttons_return_keyboard_focus_to_the_resulting_cell() {
+        for accessible in [false, true] {
+            let mut p = Probe::new();
+            p.frame(vec![Event::Paste("55".into()), key(Key::Enter)]);
+            for (label, row, name, value) in [
+                ("+ Insert", 1, "s3", "Plane"),
+                ("Move up", 0, "s3", "Plane"),
+                ("Move down", 1, "s3", "Plane"),
+                ("Delete", 1, "rear", "-50"),
+                ("Set stop", 1, "rear", "-50"),
+            ] {
+                let (target, position) = p.button(label);
+                let result = if accessible {
+                    p.frame(vec![Event::AccessKitActionRequest(
+                        accesskit::ActionRequest {
+                            action: accesskit::Action::Click,
+                            target,
+                            data: None,
+                        },
+                    )])
+                } else {
+                    p.click(position)
+                };
+                let tree = result.platform_output.accesskit_update.unwrap();
+                assert_eq!(p.editor.design().surface_id(row), name);
+                assert_eq!(p.table.selected_surface, Some(row));
+                assert_eq!(
+                    tree.focus,
+                    accesskit::NodeId(cell_id(row, 0).value()),
+                    "{label}"
+                );
+                assert_eq!(copied(&p.frame(vec![Event::Copy])), [value], "{label}");
+            }
+            assert_eq!(p.editor.design().stop(), 1);
+            p.frame(vec![key(Key::Enter)]);
+            let d = p.editor.draft().unwrap();
+            assert_eq!((d.row, d.column), (1, Column::Radius));
+        }
+    }
+
+    #[test]
+    fn tab_to_insert_and_activate_does_not_repeat_the_command_on_enter() {
+        for activate in [Key::Space, Key::Enter] {
+            let mut p = Probe::new();
+            let mut back = key(Key::Tab);
+            if let Event::Key { modifiers, .. } = &mut back {
+                modifiers.shift = true;
+            }
+            let target = p.button("+ Insert").0;
+            for _ in 0..10 {
+                p.frame(vec![back.clone()]);
+                if p.frame(vec![])
+                    .platform_output
+                    .accesskit_update
+                    .unwrap()
+                    .focus
+                    == target
+                {
+                    break;
+                }
+            }
+            assert_eq!(
+                p.frame(vec![])
+                    .platform_output
+                    .accesskit_update
+                    .unwrap()
+                    .focus,
+                target
+            );
+            let out = p.frame(vec![key(activate)]);
+            assert_eq!(p.editor.design().surface_id(1), "s3");
+            assert_eq!(
+                out.platform_output.accesskit_update.unwrap().focus,
+                accesskit::NodeId(cell_id(1, 0).value())
+            );
+            p.frame(vec![key(Key::Enter)]);
+            assert_eq!(p.editor.design().prescription().surfaces.len(), 3);
+            assert_eq!(p.editor.draft().unwrap().row, 1);
         }
     }
 

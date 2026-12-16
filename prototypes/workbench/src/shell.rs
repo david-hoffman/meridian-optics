@@ -711,6 +711,15 @@ impl Bench {
         }
     }
 
+    // A completed preview belongs to the drag, not the committed grid.
+    fn grid_traced(&self) -> bool {
+        self.current()
+            && self.editor.design().revision() == self.requested
+            && !self.editor.has_draft()
+            && !self.table.editing()
+            && self.beam.is_none()
+    }
+
     fn status(&mut self, ui: &mut Ui, narrow: bool) {
         let warning = self.warning_color();
         ui.horizontal(|ui| {
@@ -719,8 +728,17 @@ impl Bench {
                 ("Restoring a copy…", true)
             } else if self.files.busy() {
                 ("File operation…", true)
+            } else if self.display.is_none() {
+                let state = if self.cancelled {
+                    "Cancelled  ·  no plots"
+                } else if self.failed.is_some() {
+                    "Failed  ·  no plots"
+                } else {
+                    "Tracing…"
+                };
+                (state, true)
             } else if self.table.editing() || self.beam.is_some() {
-                ("Draft  ·  last valid plots", true)
+                ("Draft  ·  previous plots", true)
             } else if self.cancelled {
                 ("Cancelled  ·  previous plots", true)
             } else if self.failed.is_some() {
@@ -751,6 +769,41 @@ impl Bench {
                 }
             }
             if let Some(d) = &self.display {
+                if !self.grid_traced() {
+                    let pair = format!(
+                        "Lens revision {}  ·  Plot revision {}",
+                        self.editor.design().revision(),
+                        d.design.revision()
+                    );
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(&pair)
+                                .size(if narrow { 12. } else { 14. })
+                                .color(warning),
+                        )
+                        .truncate(),
+                    )
+                    .on_hover_text(pair);
+                    // In compact windows keep the displayed RMS if it fits
+                    // beside the revision pair. Never wrap or hide the pair.
+                    if narrow {
+                        if let Some(spot) = d.frame.report.spot.current {
+                            let text = format!("RMS {:.3} µm", spot.rms_radius_m * 1e6);
+                            let font = egui::TextStyle::Monospace.resolve(ui.style());
+                            let width = ui
+                                .painter()
+                                .layout_no_wrap(text.clone(), font, warning)
+                                .size()
+                                .x;
+                            if width + 4. <= ui.available_width() {
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.monospace(text).on_hover_text("RMS of the shown trace");
+                                });
+                            }
+                        }
+                        return;
+                    }
+                }
                 let s = &d.frame.report.spot;
                 let count = d.frame.exits.results.len();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -833,6 +886,10 @@ impl Bench {
                 ui.separator();
             }
             ui.horizontal(|ui| {
+                if !self.grid_traced() {
+                    ui.colored_label(self.warning_color(), super::plots::shown_gap(&d.design));
+                    return;
+                }
                 let full = s.total_flux;
                 let accepted = 100. * s.valid_flux / full;
                 let color = if s.transmitted < d.frame.exits.results.len() {
@@ -962,10 +1019,7 @@ impl Bench {
         })
         .inner;
         if ui.available_height() >= 181. && self.display.is_some() {
-            let enabled = self.current()
-                && !self.editor.has_draft()
-                && !self.table.editing()
-                && self.editor.design().revision() == self.requested;
+            let enabled = self.grid_traced();
             let d = self.display.as_ref().unwrap();
             let choice = card(ui)
                 .show(ui, |ui| {
@@ -993,6 +1047,7 @@ impl Bench {
                 && !self.table.editing()
                 && !self.ignore_pointer
                 && !self.blocked();
+            self.plots.show_revision = !self.grid_traced();
             self.plots.bind(&d.frame, focusable);
             if linked && (!self.table.editing() || self.plots.selected_ray.is_none()) {
                 self.plots.selected_surface = self.table.selected_surface;

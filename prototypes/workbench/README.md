@@ -62,7 +62,9 @@ Keep the diagnostic source and binaries local.
 
 Select **File → New** or press Command/Control + N. The
 [one-plane starter](../../examples/blank.json) opens without a filename.
-Insert a surface before changing the first index. Follow the
+Insert a surface before changing the first index. **Enter** now
+[edits the selected row](../../docs/long-prescription.md#u76--edit-after-a-row-command)
+after a row command. Follow the
 [construction tutorial](../../docs/build-singlet.md) to make the lens
 with three cell edits and **Paraxial**, or one paste. **File → Reset to singlet example** returns
 to the built-in example. Save your work before discarding any edits.
@@ -101,7 +103,9 @@ to the built-in example. Save your work before discarding any edits.
    Choose **Details**, then **Rejected**. Use **Home** and **Enter**
    for sample 1,312 or **End** and **Enter** for 2,047. When the footer
    says [previous plots](../../docs/linked-views.md#u72--inspect-a-previous-trace-safely),
-   wait for the new trace or choose **Retry** after cancellation.
+   [compare the revision numbers](../../docs/linked-views.md#u75--compare-the-shown-and-edited-revisions).
+   **Pin baseline** keeps the displayed result. Wait for the new trace
+   or choose **Retry** after cancellation.
    With a current result, the prescription
    highlights the surface where the ray failed. Follow its
    [path to the front aperture](../../docs/linked-views.md). A skew ray is
