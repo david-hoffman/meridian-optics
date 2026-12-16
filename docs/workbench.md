@@ -1,6 +1,6 @@
 # Desktop workbench
 
-The [provisional workbench](../prototypes/workbench/README.md) implements the on-axis singlet workflow. This document describes the target desktop experience for Linux and macOS, including work still to do. The first milestone should let a new user answer a question in one sitting. **Where should I put the detector to get the smallest spot, and how do I know the answer is credible?**
+The [provisional workbench](../prototypes/workbench/README.md) can open the example or [build the singlet](build-singlet.md) from a new project. This document describes the target desktop experience for Linux and macOS, including work still to do. The first milestone should let a new user answer a question in one sitting. **Where should I put the detector to get the smallest spot, and how do I know the answer is credible?**
 
 ## First session
 

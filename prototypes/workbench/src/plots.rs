@@ -517,13 +517,19 @@ impl Plots {
             stroke,
         );
         p.line_segment([grip - vec2(3., 0.), grip + vec2(3., 0.)], (1.5, c.card));
-        text(
-            &p,
-            grip - vec2(11., 7.),
-            Align2::RIGHT_CENTER,
-            if valid { "Detector" } else { "Inside optics" },
-            stroke,
-        );
+        // Prefer the empty side of the sensor. At short gaps a label to
+        // its left can sit directly above the last optical interface.
+        if r.contains(grip) {
+            let caption = if valid { "Detector" } else { "Inside optics" };
+            let galley = p.layout_no_wrap(caption.into(), FontId::monospace(11.), stroke);
+            let size = galley.size();
+            let x = if grip.x + 11. + size.x + 4. <= r.right() {
+                grip.x + 11.
+            } else {
+                grip.x - 11. - size.x
+            };
+            p.galley(pos2(x, grip.y - 7. - size.y / 2.), galley, stroke);
+        }
         scale_bar(&p, r, &t, "mm", c.muted);
         text(
             &p,

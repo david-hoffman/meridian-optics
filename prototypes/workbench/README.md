@@ -29,6 +29,15 @@ pilot](../../docs/debian-pilot.md) and the [Apple Silicon app
 pilot](../../docs/macos-local-install.md). Both need the development
 toolchain and remove the test installations on completion.
 
+## Start a new project
+
+Select **File → New** or press Command/Control + N. The
+[one-plane starter](../../examples/blank.json) opens without a filename.
+Insert a surface before changing the first index. Follow the
+[construction tutorial](../../docs/build-singlet.md) to make the lens
+with four edits or one paste. **File → Reset to singlet example** returns
+to the built-in example. Save your work before discarding any edits.
+
 ## Walk through the singlet
 
 1. Check the initial detector gap of **49.152542 mm** behind the rear vertex.
@@ -107,7 +116,7 @@ clipboard, tests the workflow and prints the screenshot directory.
 The interruption test terminates only a test child after a checkpoint,
 restarts it and checks the restored draft, source and separate Save As.
 Use `python3 smoke-x11.py --recovery-only` for the interrupted grid edit.
-Use `--beam-only` for the diameter workflow. The optional Pinyin check
+Use `--blank-only` to build the singlet from a plane and `--beam-only` for the diameter workflow. The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well. See

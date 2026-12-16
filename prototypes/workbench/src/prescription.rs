@@ -204,6 +204,10 @@ impl Table {
         ctx.memory_mut(|m| m.request_focus(self.draft_id()));
     }
 
+    pub(super) fn resume_edit(&mut self) {
+        self.focus_restored = self.editing();
+    }
+
     pub fn restore_draft(
         &mut self,
         ctx: &Context,

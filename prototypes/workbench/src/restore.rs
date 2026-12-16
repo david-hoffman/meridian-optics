@@ -749,7 +749,7 @@ mod tests {
                 ));
             }
             check_focus(ctx.run(RawInput::default(), |ctx| bench.paint(ctx)));
-            assert!(bench.recovered && bench.table.editing());
+            assert!(bench.untitled == crate::Untitled::Recovered && bench.table.editing());
             assert_eq!(DraftText::from(bench.editor.draft().unwrap()), draft);
             assert_eq!(bench.editor.text(1, Column::Radius).unwrap(), "-50");
             bench.recovery.as_mut().unwrap().finish();
@@ -955,7 +955,9 @@ mod tests {
             for _ in 0..3 {
                 paint(&mut b, vec![]);
             }
-            assert!(b.recovered && b.dirty() && b.files.path().is_none());
+            assert!(
+                b.untitled == crate::Untitled::Recovered && b.dirty() && b.files.path().is_none()
+            );
             assert_eq!(b.beam.as_ref().unwrap().text, original);
             assert!(!b.editor.has_draft() && !b.editor.can_undo() && !b.table.editing());
             assert_eq!(b.editor.beam_diameter_text(), "10");

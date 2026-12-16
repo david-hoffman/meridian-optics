@@ -106,7 +106,7 @@ OpenType name table.
 
 The collector also records eframe’s native fallback icon under the
 [egui repository notice](https://github.com/emilk/egui/blob/44cdd653e2317d300fb8a6c9c36b03f23991e803/LICENSE-MIT).
-The embedded singlet example is Meridian’s own fixture.
+Meridian supplies both embedded fixtures, the singlet and the single plane in air.
 
 Additional notices include the [Chromium BSD terms in AccessKit](https://github.com/AccessKit/accesskit/blob/5801c4a49ff9b2c9ec3f77b3c31272d0da4c5cd3/LICENSE.chromium),
 W3C keyboard and cursor grants, the [MIT/X cursor terms](https://sources.debian.org/src/xcb-util-cursor/0.1.5-1/debian/copyright/),

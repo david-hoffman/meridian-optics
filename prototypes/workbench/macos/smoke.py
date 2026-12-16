@@ -1,6 +1,7 @@
 """Run the workbench in a native window. No desktop input or desktop capture."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import platform
@@ -54,6 +55,18 @@ def build(tmp):
     subprocess.run(args, cwd=project, check=True)
 
 
+def check_constructed(work):
+    examples = ROOT.parents[1] / 'examples'
+    starter = json.loads((examples / 'blank.json').read_bytes())
+    expected = json.loads((examples / 'singlet.json').read_bytes())
+    # Only identity and provenance differ from the built-in example.
+    expected.update(name=starter['name'], source=starter['source'], stop='s1')
+    for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
+        row['id'] = identifier
+    if json.loads((work / 'Constructed singlet.json').read_bytes()) != expected:
+        raise RuntimeError('Constructed prescription differs from the reference singlet')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -81,6 +94,8 @@ def main():
             command.append('--manual-native')
             print('Wait for each Manual prompt before choosing a file.',
                   flush=True)
+        else:
+            command.append('--construct')
         log = tmp / 'probe.txt'
         try:
             with log.open('w', encoding='utf-8') as stream:
@@ -96,6 +111,9 @@ def main():
                 report.splitlines()):
             raise RuntimeError('Missing manual native file results')
         frames = {name: capture(work, name) for name in FRAMES}
+        if not args.manual_native:
+            check_constructed(work)
+            frames['constructed'] = capture(work, 'constructed')
         if frames['initial'] == frames['best-rms']:
             raise RuntimeError('Best RMS did not change the rendered workbench')
         output = TARGET / ('linux-control' if args.linux_control else 'macos-smoke')

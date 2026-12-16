@@ -69,6 +69,9 @@ jobs:
           test -f "$capture/recovery-empty.png"
           test -f "$capture/beam-overfill.png"
           test -f "$capture/beam-restored.png"
+          test -f "$capture/blank-plane.png"
+          test -f "$capture/built-singlet.png"
+          test -f "$capture/built-reopened.png"
           mkdir -p target/linux-smoke
           cp "$capture/"*.png target/linux-smoke/
       - name: Inspect native app frames and compare through-focus results on macOS

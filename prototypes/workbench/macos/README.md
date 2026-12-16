@@ -21,7 +21,19 @@ The script compiles the workbench entry module as a temporary library with a pro
 | `dark.png` | Command + Option + D changes the panel colors. The same optical result remains current. |
 | `narrow.png` | A native resize to 770 × 600 points shows the compact lens view. |
 
-The probe waits for matching editor, worker and plot revisions. It checks the [128-ring reference](../../../docs/validation.md#error-budgets) within 10⁻⁸ mm in gap and 10⁻⁶ µm in RMS radius, allowing for rounding of the tabulated values. It checks for the masthead, panel colors and visible spot samples in the wide view. `probe.txt` records revisions, ray counts, optical results, window geometry and physical pixel sizes. Review all five images for readability.
+The probe waits for matching editor, worker and plot revisions. It checks the [128-ring reference](../../../docs/validation.md#error-budgets) within 10⁻⁸ mm in gap and 10⁻⁶ µm in RMS radius, allowing for rounding of the tabulated values. It checks for the masthead, panel colors and visible spot samples in the wide view. `probe.txt` records revisions, ray counts, optical results, window geometry and physical pixel sizes. Review all images for readability.
+
+## U40 construction from a new project
+
+After the original five frames and file checks, the automated harness
+restores the wide window and sends Command + N. It checks the afocal
+plane, clicks **+ Insert**, focuses the new gap through an in-process
+accessibility event and navigates to the first radius. It pastes
+[two rows](../../../docs/build-singlet.md) and captures `constructed.png`
+after committing them. The worker must report 2,048 rays and 39.262813488 µm
+RMS. The harness saves the new prescription, starts another project and
+reopens the saved one. It checks each optical input and the recomputed
+result. The package pilot and manual acceptance keep the original five frames.
 
 ## U23 native accessibility
 
@@ -56,7 +68,8 @@ The test uses a separate instance of the production `Dialogs` picker. It compare
 The probe has four minutes after building. Check `target/macos-manual/probe.txt` for `Native Save As verified` and `Native Open verified`. The temporary projects are deleted on exit. This procedure needs no Accessibility, Automation or Screen Recording permission. It leaves actual app shortcut translation, desktop focus, clipboard, IME and VoiceOver for separate checks.
 
 The automatic probe checks every picker handoff before forwarding it
-to a file worker. Only the expected typed Enter may submit `Bench 01.json`.
+to a file worker. Only the expected typed Enter may submit the fixture for that step,
+either `Bench 01.json` or `Constructed singlet.json`.
 A temporary test library inserts the guard at the production dispatch
 point and rejects a missing or ambiguous insertion site. The installed
 application contains no probe code. Private Linux tests with a synthetic

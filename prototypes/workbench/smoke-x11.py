@@ -8,7 +8,8 @@ The interruption check kills one disposable child only after its checkpoint
 has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
-Pass --beam-only to isolate the beam workflow. Optional --ime also uses
+Pass --blank-only to build a singlet or --beam-only for beam editing.
+Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
 import argparse
@@ -227,6 +228,64 @@ def walkthrough(w):
     w.click(355, 69)  # Plots
     w.capture('narrow-plots', (770, 680))
     verify_labels('Optical layout', 'Detector spot')
+
+
+def build_singlet(w):
+    # Insert in air first. The new plane inherits medium and aperture.
+    w.key('ctrl+n')
+    w.capture('blank-plane')
+    verify_labels('Afocal', 'No valid minimum', '2048 / 2048 rays', 'RMS 3535.534 µm')
+    w.click(*RADIUS_CELL)
+    w.expect('Plane')
+    w.click(54, 161)  # + Insert
+    w.click(*RADIUS_CELL)
+
+    def replace(before, after):
+        w.expect(before)
+        w.paste(after)
+        w.key('Return')
+        w.expect(after)
+
+    replace('Plane', '50')
+    w.key('Right', 'Right')
+    replace('1', '1.5')
+    w.key('Down')
+    w.expect('1')
+    w.key('Left', 'Left')
+    replace('Plane', '-50')
+    w.key('Right')
+    replace('5', INITIAL)
+    w.capture('built-singlet')
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm')
+
+    path = Path.cwd() / 'constructed singlet.json'
+    w.path('ctrl+alt+s', path)
+    wait_for(path.is_file, 'No saved singlet')
+    original = path.read_bytes()
+    examples = HERE.parents[1] / 'examples'
+    starter = json.loads((examples / 'blank.json').read_bytes())
+    expected = json.loads((examples / 'singlet.json').read_bytes())
+    # Only provenance, title and stable IDs differ from the built-in example.
+    expected.update(name=starter['name'], source=starter['source'], stop='s1')
+    for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
+        row['id'] = identifier
+    check(json.loads(original) == expected, 'Constructed prescription differs from singlet')
+
+    w.key('ctrl+shift+f')
+    w.gap(BEST)
+    w.capture('built-best')
+    verify_labels('2048 / 2048 rays', 'RMS 13.108 µm')
+    w.key('ctrl+z')
+    w.gap(INITIAL)
+    # Prove Open replaces a different model, rather than seeing a cached result.
+    w.key('ctrl+n')
+    w.gap('5')
+    w.path('ctrl+alt+o', path)
+    w.gap(INITIAL)
+    w.capture('built-reopened')
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1')
+    check(path.read_bytes() == original, 'Unexpected write after Save As')
+    print('Built singlet from one plane, verified exact prescription, focus and reopen', flush=True)
 
 
 def wait_for(probe, reason):
@@ -567,9 +626,12 @@ def exercise(binary, shots, mode, ime):
     if mode == 'all':
         with session(binary, shots) as window:
             walkthrough(window)
-    if mode != 'beam':
+    if mode in ('all', 'blank'):
+        with session(binary, shots) as window:
+            build_singlet(window)
+    if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
-    if mode != 'recovery':
+    if mode in ('all', 'beam'):
         with pinyin_session(ime == 'yes'):
             beam_session(binary, shots, ime == 'yes')
 
@@ -581,6 +643,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
                       help='Only exercise the interrupted grid session')
+    mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
+                      help='Only build the singlet from a new one-plane project')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')
@@ -591,7 +655,7 @@ def main():
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.ime:
-        if args.mode == 'recovery':
+        if args.mode in ('recovery', 'blank'):
             parser.error('--ime requires the beam workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

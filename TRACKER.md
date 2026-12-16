@@ -51,10 +51,12 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U37 | M2 | Active | U34 | Dense clipped plots | Keep exact counts and launch IDs when resizing clipped plots. Check edge rounding and memory. #61. |
 | U38 | M2 | Done | U35 | Idle text editing | Steady caret matched 14 original visible states. Focused editing used below 0.04% in paired Linux tests. See docs/idle.md. #62. |
 | U39 | M2 | Done | U09,U18,U31 | Incident beam diameter | Changing 10 to 25 mm passed 1,312 of 2,048 rays. X11 verified units, history, Pinyin and restored pending input. See docs/beam.md. #63. |
-| U40 | M2 | Active | U09,U11,U18 | New optical project | Build the example from one plane in air using desktop controls, then save, refocus and reopen. #66. |
+| U40 | M2 | Done | U09,U11,U18 | New optical project | Built a singlet from a plane in air. Saved file reproduced 2,048 rays and 4,096 interactions. See docs/build-singlet.md. #66. |
+| U41 | M2 | Active | U18,U40,D04 | Paraxial detector placement | Set the positive, unobstructed back focal distance using the current design. Verify units, unavailable positions and undo. #68. |
+| U42 | M2 | Active | U18 | Wayland source notices | Verify locked blur and server decoration sources, feature selection and full license references in the package notices. #69. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

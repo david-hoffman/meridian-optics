@@ -13,6 +13,8 @@ use std::{
 };
 
 const COPY: &str = "Bench 01.json";
+const BUILT: &str = "Constructed singlet.json";
+const TSV: &str = "50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10";
 
 #[derive(Clone, Copy, Debug)]
 #[repr(i32)]
@@ -29,12 +31,19 @@ enum Step {
     Capture(&'static str),
     Command(Key, Modifiers),
     Resize,
+    RestoreSize,
     Dismiss(Key),
     Cancelled(&'static str),
-    Paste,
+    Paste(&'static str),
+    Submit(&'static str),
     Press(Key),
-    Saved,
-    Reopened,
+    Saved(&'static str),
+    Reopened(&'static str),
+    Starter,
+    FindInsert,
+    FocusGap,
+    Pointer(bool),
+    PasteLens,
     Choose(Key),
     Verified(Key),
 }
@@ -66,26 +75,55 @@ const TYPED: &[Step] = &[
     Press(Key::Escape),
     Cancelled("typed Open"),
     Command(Key::S, Modifiers::ALT),
-    Paste,
-    Press(Key::Enter),
-    Saved,
+    Paste(COPY),
+    Submit(COPY),
+    Saved(COPY),
     Command(Key::O, Modifiers::ALT),
-    Paste,
+    Paste(COPY),
+    Submit(COPY),
+    Reopened(COPY),
+];
+
+// Only smoke.py requests this extension. The packaged and interactive
+// probes retain their original five frames and private fixture paths.
+const CONSTRUCT: &[Step] = &[
+    RestoreSize,
+    Command(Key::N, Modifiers::NONE),
+    Starter,
+    FindInsert,
+    Pointer(true),
+    Pointer(false),
+    FocusGap,
+    Press(Key::Home),
+    Press(Key::ArrowLeft),
+    PasteLens,
     Press(Key::Enter),
-    Reopened,
+    Capture("constructed"),
+    Command(Key::S, Modifiers::ALT),
+    Paste(BUILT),
+    Submit(BUILT),
+    Saved(BUILT),
+    Command(Key::N, Modifiers::NONE),
+    Starter,
+    Command(Key::O, Modifiers::ALT),
+    Paste(BUILT),
+    Submit(BUILT),
+    Reopened(BUILT),
 ];
 
 // The temporary library calls this before the application dispatches any
 // dialog choice. Only typed Enter may submit the exact relative fixture.
 // A native selection can arrive in the very frame that opens the sheet.
 thread_local! {
-    static TYPED_SUBMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static TYPED_SUBMIT: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
 }
 
 pub(super) fn guard_shell_choice(choice: &DialogResult) {
     if let DialogResult::Open(path) | DialogResult::SaveAs(path) = choice {
         assert!(
-            TYPED_SUBMIT.get() && path.as_os_str() == COPY,
+            TYPED_SUBMIT
+                .get()
+                .is_some_and(|name| path.as_os_str() == name),
             "Unexpected file selection in automatic probe"
         );
     }
@@ -98,6 +136,8 @@ struct Probe {
     picker: Dialogs,
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
+    pointer: Option<egui::Pos2>,
+    wide_size: Option<egui::Vec2>,
     received_focus: bool,
     wait_since: Option<Instant>,
     step: usize,
@@ -135,9 +175,42 @@ impl eframe::App for Probe {
         let (key, modifiers) = match self.steps.get(self.step) {
             Some(Command(key, extra)) => (*key, Modifiers::COMMAND | *extra),
             Some(Press(key)) => (*key, Modifiers::NONE),
-            Some(Paste) => {
+            Some(Submit(_)) => {
                 assert!(self.bench.dialogs.pending());
-                raw.events.push(Event::Paste(COPY.into()));
+                (Key::Enter, Modifiers::NONE)
+            }
+            Some(Paste(name)) => {
+                assert!(self.bench.dialogs.pending());
+                raw.events.push(Event::Paste((*name).into()));
+                return;
+            }
+            Some(Pointer(pressed)) => {
+                let pos = self.pointer.expect("Missing pointer target");
+                raw.events.push(Event::PointerMoved(pos));
+                raw.events.push(Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: *pressed,
+                    modifiers: Modifiers::NONE,
+                });
+                return;
+            }
+            Some(FocusGap) => {
+                // Begin keyboard navigation from the inserted row, even when
+                // only that row is visible. This is an app-local focus event.
+                raw.events.push(Event::AccessKitActionRequest(
+                    egui::accesskit::ActionRequest {
+                        target: egui::accesskit::NodeId(gap.value()),
+                        action: egui::accesskit::Action::Focus,
+                        data: None,
+                    },
+                ));
+                return;
+            }
+            Some(PasteLens) => {
+                assert_eq!(self.bench.table.selected_surface, Some(0));
+                assert_eq!(self.bench.editor.design().prescription().surfaces.len(), 2);
+                raw.events.push(Event::Paste(TSV.into()));
                 return;
             }
             _ => return,
@@ -154,9 +227,12 @@ impl eframe::App for Probe {
     }
 
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
-        TYPED_SUBMIT.set(matches!(self.steps.get(self.step), Some(Press(Key::Enter))));
+        TYPED_SUBMIT.set(match self.steps.get(self.step) {
+            Some(Submit(name)) => Some(*name),
+            _ => None,
+        });
         self.bench.update(ctx, frame);
-        TYPED_SUBMIT.set(false);
+        TYPED_SUBMIT.set(None);
         // Keep clipboard and external commands local even on unexpected input.
         ctx.output_mut(|out| out.commands.clear());
         if std::mem::replace(&mut self.handled, true) {
@@ -221,9 +297,61 @@ impl eframe::App for Probe {
                 };
                 println!("AppKit gap {phase:?} · {status}");
             }
-            Resize => {
+            Starter => {
+                if !self.bench.current() {
+                    return;
+                }
+                let bench = &self.bench;
+                assert!(!bench.dirty() && bench.files.path().is_none());
+                assert!(!bench.editor.can_undo() && !bench.editor.can_redo());
+                assert_eq!(bench.table.selected_surface, Some(0));
+                let design = bench.editor.design();
+                let blank = super::Design::load(super::STARTER, 1).unwrap();
+                assert_eq!(design.to_json(), blank.to_json());
+                let display = bench.display.as_ref().unwrap();
+                assert_eq!(display.design.to_json(), blank.to_json());
+                let spot = &display.frame.report.spot;
+                assert_eq!(spot.transmitted, 2048);
+                assert!(spot.best.is_none());
+                let rms_um = spot.current.unwrap().rms_radius_m * 1e6;
+                assert!((rms_um - 5000. / 2_f64.sqrt()).abs() < 1e-6);
+                println!("New project · afocal · 2048 rays · rms_um={rms_um:.9}");
+            }
+            FocusGap => {
+                let gap = super::prescription::detector_gap_id(&self.bench.editor);
+                assert!(ctx.memory(|m| m.has_focus(gap)));
+            }
+            FindInsert => {
+                // Target the button without assuming a font, scale or screen origin.
+                self.pointer = Some(ctx.graphics(|g| {
+                    g.get(egui::LayerId::background())
+                        .unwrap()
+                        .all_entries()
+                        .find_map(|item| match &item.shape {
+                            egui::Shape::Text(t) if t.galley.text() == "+ Insert" => {
+                                let pos = t.pos + t.galley.size() * 0.5;
+                                item.clip_rect.contains(pos).then_some(pos)
+                            }
+                            _ => None,
+                        })
+                        .expect("Missing visible + Insert")
+                }));
+            }
+            PasteLens => {
+                let draft = self.bench.editor.draft().expect("No paste preview");
+                assert_eq!(draft.row, 0);
+                assert_eq!(draft.column, super::Column::Radius);
+                assert_eq!(draft.text, TSV);
+            }
+            Resize | RestoreSize => {
                 // The hosted Mac provides 642 points below its menu and title bars.
-                let size = egui::vec2(770., 600.);
+                // Restore the original available size, which can be smaller than requested.
+                let size = if matches!(step, Resize) {
+                    self.wide_size.get_or_insert(ctx.content_rect().size());
+                    egui::vec2(770., 600.)
+                } else {
+                    self.wide_size.unwrap()
+                };
                 if (ctx.content_rect().size() - size).length() > 2. {
                     ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
                     ctx.request_repaint();
@@ -261,7 +389,7 @@ impl eframe::App for Probe {
                 assert!(!Path::new(COPY).exists() && !Path::new("Meridian.json").exists());
                 println!("Cancelled {kind} with document unchanged");
             }
-            Saved | Reopened => {
+            Saved(name) | Reopened(name) => {
                 assert!(
                     !self.bench.dialogs.pending(),
                     "Enter did not submit typed path"
@@ -275,14 +403,21 @@ impl eframe::App for Probe {
                     self.bench.notice
                 );
                 let path = self.bench.files.path().expect("missing project path");
-                assert_eq!(path, fs::canonicalize(COPY).unwrap());
+                assert_eq!(path, fs::canonicalize(name).unwrap());
                 assert_eq!(
                     fs::read_to_string(path).unwrap(),
                     self.bench.editor.design().to_json()
                 );
                 // Save preserves history. Opening the same saved project clears it.
-                let saved = matches!(step, Saved);
-                assert_eq!(self.bench.editor.can_redo(), saved);
+                let saved = matches!(step, Saved(_));
+                assert_eq!(self.bench.editor.can_redo(), saved && *name == COPY);
+                if *name == BUILT {
+                    assert_eq!(self.bench.editor.can_undo(), saved);
+                    if !saved {
+                        assert_eq!(self.bench.editor.design().revision(), 1);
+                        check_result(&self.bench, "restored");
+                    }
+                }
                 println!("Typed {} verified", if saved { "Save As" } else { "Open" });
             }
             Choose(key) => {
@@ -343,7 +478,7 @@ impl eframe::App for Probe {
                 assert!((design.gap_m() * 1e3 - gap).abs() < 1e-8);
                 println!("Native {} verified", if saved { "Save As" } else { "Open" });
             }
-            Command(..) | Press(..) | Paste => {}
+            Command(..) | Press(..) | Paste(_) | Submit(_) | Pointer(_) => {}
         }
         self.step += 1;
         if self.step == self.steps.len() {
@@ -366,16 +501,22 @@ fn check_result(bench: &Bench, name: &str) {
     assert_eq!(spot.transmitted, 128 * 16);
     assert_eq!(display.views.spots.len(), spot.transmitted);
     assert!(!display.views.rays.is_empty());
-    assert_eq!(frame.reprojected, name != "initial");
-    assert_eq!(bench.dark, matches!(name, "dark" | "narrow"));
+    assert_eq!(display.design.to_json(), design.to_json());
+    let constructed = matches!(name, "constructed" | "restored");
+    assert_eq!(frame.reprojected, !constructed && name != "initial");
+    assert_eq!(bench.dark, constructed || matches!(name, "dark" | "narrow"));
 
     // Independent discrete singlet reference in docs/validation.md.
     let focused = name == "best-rms";
     let gap_mm = if focused { 48.625407767 } else { 2_900. / 59. };
     let radius_um = if focused { 13.108175889 } else { 39.262813488 };
-    assert_eq!(bench.dirty(), focused);
-    assert_eq!(bench.editor.can_undo(), focused);
-    assert_eq!(bench.editor.can_redo(), !focused && name != "initial");
+    let changed = focused || name == "constructed";
+    assert_eq!(bench.dirty(), changed);
+    assert_eq!(bench.editor.can_undo(), changed);
+    assert_eq!(
+        bench.editor.can_redo(),
+        matches!(name, "undo" | "dark" | "narrow")
+    );
     assert!((current.gap_m * 1e3 - gap_mm).abs() < 1e-8);
     assert!((current.rms_radius_m * 1e6 - radius_um).abs() < 1e-6);
     println!(
@@ -408,7 +549,7 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     assert!(count(header, [20, 41, 63]) > w * 5, "missing masthead");
     assert_eq!(
         count(lower, [23, 41, 58]) > w * 5,
-        matches!(name, "dark" | "narrow"),
+        matches!(name, "dark" | "narrow" | "constructed"),
         "incorrect panel theme in {name}"
     );
     if name != "narrow" {
@@ -426,10 +567,9 @@ pub fn run(
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
 ) -> eframe::Result {
-    let manual = cfg!(target_os = "macos")
-        && std::env::args_os()
-            .nth(1)
-            .is_some_and(|arg| arg == "--manual-native");
+    let option = std::env::args_os().nth(1);
+    let manual =
+        cfg!(target_os = "macos") && option.as_ref().is_some_and(|arg| arg == "--manual-native");
     let mut steps = FRAMES.to_vec();
     if cfg!(target_os = "macos") {
         steps.extend([
@@ -454,6 +594,9 @@ pub fn run(
             Verified(Key::O),
         ]);
     }
+    if option.is_some_and(|arg| arg == "--construct") {
+        steps.extend_from_slice(CONSTRUCT);
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280., 820.])
@@ -470,6 +613,8 @@ pub fn run(
                 picker: Dialogs::default(),
                 cancel_sheet,
                 check_gap,
+                pointer: None,
+                wide_size: None,
                 received_focus: false,
                 wait_since: None,
                 step: 0,
