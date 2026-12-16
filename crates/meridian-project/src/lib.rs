@@ -6,6 +6,8 @@ mod imaging_export;
 pub mod job;
 pub mod schema;
 mod spectrum;
+#[cfg(unix)]
+pub mod storage;
 pub mod worker;
 
 use meridian_core::{Surface, System, spot::MAX_SAMPLES};

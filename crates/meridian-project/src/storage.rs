@@ -1,0 +1,461 @@
+//! Local project transactions. Only an opened, unmodified source can be replaced.
+//! Use a fresh path for Save As or recovery. See docs/storage.md.
+use crate::{Design, MAX_BYTES};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Error, ErrorKind, Read, Write},
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+/// Keep the actual original bytes. Pretty-printing a valid hand-edited file may change it.
+#[derive(Debug)]
+pub struct ProjectFile {
+    path: PathBuf,
+    original: String,
+    handle: File,
+}
+
+fn invalid(message: impl Into<String>) -> Error {
+    Error::new(ErrorKind::InvalidData, message.into())
+}
+
+fn resolve(path: &Path) -> io::Result<PathBuf> {
+    if path.as_os_str().as_encoded_bytes().ends_with(b"/")
+        || path.as_os_str().as_encoded_bytes().ends_with(b"/.")
+        || path == Path::new(".")
+    {
+        return Err(invalid("expected a file name, not a directory"));
+    }
+    let absolute = std::path::absolute(path)?;
+    let name = absolute
+        .file_name()
+        .ok_or_else(|| invalid("expected a file name"))?;
+    Ok(absolute.parent().unwrap().canonicalize()?.join(name))
+}
+
+fn same_file(a: &File, b: &File) -> io::Result<bool> {
+    let a = a.metadata()?;
+    let b = b.metadata()?;
+    Ok((a.dev(), a.ino()) == (b.dev(), b.ino()))
+}
+
+fn source(path: &Path) -> io::Result<File> {
+    access(path, false)
+}
+
+fn access(path: &Path, write: bool) -> io::Result<File> {
+    if !path.symlink_metadata()?.is_file() {
+        return Err(invalid(
+            "select a regular file directly, without a symbolic link",
+        ));
+    }
+    let file = OpenOptions::new().read(true).write(write).open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(invalid("the selected file changed type"));
+    }
+    Ok(file)
+}
+
+fn read(file: &File) -> io::Result<String> {
+    let mut text = String::new();
+    file.take(MAX_BYTES as u64 + 1).read_to_string(&mut text)?;
+    if text.len() > MAX_BYTES {
+        return Err(invalid("project exceeds 8 MiB"));
+    }
+    Ok(text)
+}
+
+fn parse(text: &str, revision: u64) -> io::Result<Design> {
+    Design::load(text, revision).map_err(|e| invalid(e.to_string()))
+}
+
+fn unique() -> String {
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    format!(
+        "{}-{}-{}",
+        stamp.as_nanos(),
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// An unpublished sibling is never a recovery point.
+struct Stage(PathBuf, File);
+
+impl Drop for Stage {
+    fn drop(&mut self) {
+        // This private temporary name is owned only after successful create_new.
+        if source(&self.0)
+            .and_then(|f| same_file(&f, &self.1))
+            .unwrap_or(false)
+        {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+}
+
+impl Stage {
+    fn write(dest: &Path, text: &str) -> io::Result<Self> {
+        let path = dest.with_file_name(format!(".meridian-{}.tmp", unique()));
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)?;
+        let mut stage = Self(path, file);
+        stage.1.write_all(text.as_bytes())?;
+        stage.1.sync_all()?;
+        let copy = read(&source(&stage.0)?)?;
+        if copy != text {
+            return Err(invalid("project write did not read back exactly"));
+        }
+        parse(&copy, 0)?;
+        Ok(stage)
+    }
+
+    fn verify(&self, text: &str) -> io::Result<()> {
+        let current = source(&self.0)?;
+        if !same_file(&current, &self.1)? || read(&current)? != text {
+            return Err(invalid("temporary file changed before publication"));
+        }
+        Ok(())
+    }
+
+    fn publish_new(self, dest: &Path, text: &str) -> io::Result<File> {
+        let handle = self.1.try_clone()?;
+        // This one operation refuses any existing destination, including dangling links.
+        self.verify(text)?;
+        fs::hard_link(&self.0, dest)?;
+        drop(self);
+        sync_directory(dest)?;
+        Ok(handle)
+    }
+}
+
+fn sync_directory(path: &Path) -> io::Result<()> {
+    File::open(path.parent().unwrap())
+        .and_then(|d| d.sync_all())
+        .map_err(|e| {
+            Error::other(format!(
+                "File published but directory sync failed ({e}). Reopen to verify before retrying."
+            ))
+        })
+}
+
+fn snapshot(path: &Path, text: &str, kind: &str) -> io::Result<PathBuf> {
+    let base = path.file_name().unwrap();
+    let mut name = if base.len() <= 128 {
+        base.to_owned()
+    } else {
+        "project".into()
+    };
+    name.push(format!(".meridian-{kind}-{}.json", unique()));
+    let target = path.with_file_name(name);
+    Stage::write(&target, text)?.publish_new(&target, text)?;
+    Ok(target)
+}
+
+impl ProjectFile {
+    pub fn open(path: impl AsRef<Path>, revision: u64) -> io::Result<(Self, Design)> {
+        let path = resolve(path.as_ref())?;
+        let handle = source(&path)?;
+        let original = read(&handle)?;
+        let model = parse(&original, revision)?;
+        Ok((
+            Self {
+                path,
+                original,
+                handle,
+            },
+            model,
+        ))
+    }
+
+    /// Save As. Any existing destination fails, even if its content matches.
+    pub fn create(path: impl AsRef<Path>, design: &Design) -> io::Result<Self> {
+        let path = resolve(path.as_ref())?;
+        let original = design.to_json().to_owned();
+        let handle = Stage::write(&path, &original)?.publish_new(&path, &original)?;
+        Ok(Self {
+            path,
+            original,
+            handle,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Publish a timestamped, standalone recovery document without touching the source.
+    pub fn recoverable_copy(&self, design: &Design) -> io::Result<PathBuf> {
+        snapshot(&self.path, design.to_json(), "recovery")
+    }
+
+    /// Return the previous file's backup path on replacement, or None on an exact no-op.
+    pub fn save(&mut self, design: &Design) -> io::Result<Option<PathBuf>> {
+        self.replace(design, || Ok(()))
+    }
+
+    fn replace(
+        &mut self,
+        design: &Design,
+        before_publish: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Option<PathBuf>> {
+        // Serialize cooperating writers on the current inode. Re-open the name after
+        // locking in case it has already been replaced since this handle was acquired.
+        let lock = access(&self.path, true)?;
+        lock.try_lock().map_err(Error::from)?;
+        let unchanged = || -> io::Result<()> {
+            let current = access(&self.path, true)?;
+            let metadata = current.metadata()?;
+            if metadata.permissions().readonly() {
+                return Err(Error::new(
+                    ErrorKind::PermissionDenied,
+                    "read-only project, save a copy",
+                ));
+            }
+            if !same_file(&current, &lock)? || !same_file(&current, &self.handle)? {
+                return Err(Error::other("project was replaced on disk, reopen it"));
+            }
+            if read(&current)? != self.original {
+                return Err(Error::other(
+                    "project changed on disk, reopen it or save a copy",
+                ));
+            }
+            Ok(())
+        };
+        unchanged()?;
+        if self.original == design.to_json() {
+            return Ok(None);
+        }
+        let stage = Stage::write(&self.path, design.to_json())?;
+        let backup = snapshot(&self.path, &self.original, "backup")?;
+        let next = stage.1.try_clone()?;
+        before_publish()?;
+        if read(&source(&backup)?)? != self.original {
+            return Err(invalid("backup changed before replacement"));
+        }
+        stage.verify(design.to_json())?;
+        unchanged()?;
+        fs::rename(&stage.0, &self.path)?;
+        self.handle = next;
+        self.original = design.to_json().to_owned();
+        sync_directory(&self.path)?;
+        Ok(Some(backup))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    const ORIGINAL: &str = include_str!("../../../examples/singlet.json");
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!("meridian-storage-{}", unique()));
+            fs::create_dir(&dir).unwrap();
+            Self(dir)
+        }
+        fn file(&self) -> PathBuf {
+            self.0.join("étalon.json")
+        }
+        fn matching(&self, suffix: &str) -> PathBuf {
+            fs::read_dir(&self.0)
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .find(|p| p.file_name().unwrap().to_string_lossy().contains(suffix))
+                .unwrap()
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+    fn edited() -> Design {
+        Design::load(&ORIGINAL.replace("49.152542372881356", "48.625"), 2).unwrap()
+    }
+
+    #[test]
+    fn successive_saves_preserve_handwritten_bytes_and_optical_values() {
+        let dir = Fixture::new();
+        let raw = ORIGINAL.replace('\n', "\r\n");
+        fs::write(dir.file(), &raw).unwrap();
+        let (mut file, original) = ProjectFile::open(dir.file(), 1).unwrap();
+        let backup = file.save(&edited()).unwrap().unwrap();
+        assert_eq!(fs::read_to_string(&backup).unwrap(), raw);
+        assert_eq!(
+            ProjectFile::open(backup, 3).unwrap().1.to_json(),
+            original.to_json()
+        );
+        assert_eq!(
+            ProjectFile::open(dir.file(), 4).unwrap().1.to_json(),
+            edited().to_json()
+        );
+        assert!(file.save(&edited()).unwrap().is_none());
+        let previous = file.save(&original).unwrap().unwrap();
+        assert_eq!(fs::read_to_string(previous).unwrap(), edited().to_json());
+        assert_eq!(fs::metadata(dir.file()).unwrap().mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn standalone_recovery_and_interruption_never_overwrite_the_last_good_design() {
+        let dir = Fixture::new();
+        fs::write(dir.file(), ORIGINAL).unwrap();
+        let (mut file, _) = ProjectFile::open(dir.file(), 1).unwrap();
+        let recovery = file.recoverable_copy(&edited()).unwrap();
+        let result = file.replace(&edited(), || Err(Error::other("simulated interruption")));
+        assert!(result.is_err());
+        assert_eq!(fs::read_to_string(dir.file()).unwrap(), ORIGINAL);
+        assert_eq!(
+            fs::read_to_string(dir.matching("-backup-")).unwrap(),
+            ORIGINAL
+        );
+        assert_eq!(
+            ProjectFile::open(recovery, 2).unwrap().1.to_json(),
+            edited().to_json()
+        );
+        assert!(
+            fs::read_dir(&dir.0).unwrap().all(|e| !e
+                .unwrap()
+                .path()
+                .to_string_lossy()
+                .ends_with(".tmp"))
+        );
+    }
+
+    #[test]
+    fn stale_documents_cannot_replace_an_external_save_or_an_identical_new_inode() {
+        let dir = Fixture::new();
+        let before = Design::load(ORIGINAL, 1).unwrap();
+        for identical in [false, true] {
+            let file = dir.0.join(format!("{identical}.json"));
+            let mut opened = ProjectFile::create(&file, &before).unwrap();
+            let other = if identical {
+                before.to_json()
+            } else {
+                "external document"
+            };
+            if identical {
+                fs::write(dir.file(), other).unwrap();
+                fs::rename(dir.file(), &file).unwrap();
+            } else {
+                fs::write(&file, other).unwrap();
+            }
+            assert!(opened.save(&edited()).is_err());
+            assert_eq!(fs::read_to_string(file).unwrap(), other);
+        }
+    }
+
+    #[test]
+    fn recheck_stage_backup_and_source_permissions_before_replacing() {
+        for fault in ["short stage", "other stage", "backup", "permissions"] {
+            let dir = Fixture::new();
+            fs::write(dir.file(), ORIGINAL).unwrap();
+            let (mut opened, _) = ProjectFile::open(dir.file(), 1).unwrap();
+            let result = opened.replace(&edited(), || {
+                let stage = dir.matching(".tmp");
+                match fault {
+                    "short stage" => fs::write(stage, "invalid"),
+                    "other stage" => {
+                        fs::remove_file(&stage)?;
+                        symlink(dir.file(), stage)
+                    }
+                    "backup" => fs::write(dir.matching("-backup-"), "invalid"),
+                    _ => fs::set_permissions(dir.file(), fs::Permissions::from_mode(0o400)),
+                }
+            });
+            assert!(result.is_err(), "{fault}");
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), ORIGINAL);
+            if fault == "other stage" {
+                assert!(dir.matching(".tmp").is_symlink());
+            }
+        }
+    }
+
+    #[test]
+    fn save_as_rechecks_the_stage_before_linking() {
+        let dir = Fixture::new();
+        let stage = Stage::write(&dir.file(), ORIGINAL).unwrap();
+        let alternative = dir.0.join("other.json");
+        fs::write(&alternative, ORIGINAL).unwrap();
+        fs::remove_file(&stage.0).unwrap();
+        symlink(alternative, &stage.0).unwrap();
+        assert!(stage.publish_new(&dir.file(), ORIGINAL).is_err());
+        assert!(!dir.file().exists());
+    }
+
+    #[test]
+    fn refuse_overwrite_links_nonfiles_missing_or_invalid_documents() {
+        let dir = Fixture::new();
+        let file = dir.file();
+        assert!(ProjectFile::create(file.join(""), &edited()).is_err());
+        assert!(ProjectFile::open(&dir.0, 1).is_err());
+        assert!(ProjectFile::open(&file, 1).is_err());
+        fs::write(&file, b"broken").unwrap();
+        assert!(ProjectFile::open(&file, 1).is_err());
+        assert!(ProjectFile::create(&file, &edited()).is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"broken");
+        fs::write(&file, ORIGINAL).unwrap();
+        let link = dir.0.join("shortcut");
+        symlink(&file, &link).unwrap();
+        assert!(ProjectFile::open(&link, 1).is_err());
+        assert!(ProjectFile::create(&link, &edited()).is_err());
+        fs::remove_file(&file).unwrap();
+        assert!(ProjectFile::create(link, &edited()).is_err());
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn save_as_race_has_one_winner_and_long_names_support_recovery() {
+        let dir = Fixture::new();
+        let file = dir.0.join("x".repeat(240));
+        let mut winners: Vec<_> = std::thread::scope(|s| {
+            let tasks: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| ProjectFile::create(&file, &edited())))
+                .collect();
+            tasks
+                .into_iter()
+                .filter_map(|t| t.join().unwrap().ok())
+                .collect()
+        });
+        assert_eq!(winners.len(), 1);
+        let recovery = winners[0].recoverable_copy(&edited()).unwrap();
+        assert!(recovery.is_file());
+        assert!(
+            winners[0]
+                .save(&Design::load(ORIGINAL, 7).unwrap())
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn both_supported_versions_reopen_and_unknown_versions_remain_untouched() {
+        let dir = Fixture::new();
+        for data in [ORIGINAL, include_str!("../../../examples/achromat.json")] {
+            let design = Design::load(data, 1).unwrap();
+            let target = dir.0.join(unique());
+            ProjectFile::create(&target, &design).unwrap();
+            assert_eq!(
+                ProjectFile::open(target, 10).unwrap().1.to_json(),
+                design.to_json()
+            );
+        }
+        let future = ORIGINAL.replace("\"major\": 1", "\"major\": 99");
+        fs::write(dir.file(), &future).unwrap();
+        assert!(ProjectFile::open(dir.file(), 11).is_err());
+        assert_eq!(fs::read_to_string(dir.file()).unwrap(), future);
+    }
+}

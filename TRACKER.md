@@ -23,12 +23,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
-| U11 | M2 | Active | D02 | Atomic project files | Test exclusive creation, interrupted writes, conflict detection, backups and recovery without replacing an unknown file. #20. |
+| U11 | M2 | Done | D02 | Atomic project files | Exclusive Save As, guarded replacement, standalone recovery and interrupted writes passed Linux checks. See docs/storage.md. #20. |
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Active | D06 | Linked optical views | Check calibrated layout, spot, selected failures, clear aperture clipping and reference scale on the same job. #23. |
 | U15 | M2 | Active | U12 | Responsive cancellation | Check cancellation inside pupil generation and fitting. Review measured 120–227 ms delays for one million rays on a shared host. #28. |
+| U16 | M2 | Active | U11 | File dialogs | Test asynchronous Linux portal and macOS dialogs, cancellation and manual path entry. #29. |
 | U02 | M2 | Open | U01,D02,U09 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02,U11 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U03 | M2 | Open | U02,U11,U16 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
