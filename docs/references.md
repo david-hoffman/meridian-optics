@@ -30,9 +30,10 @@ documentation. Pin the release or commit when turning a source into a fixture.
   versions, precision, sampling, residuals and unresolved differences. Another
   project's results cannot establish Meridian's accuracy.
 - [POPPY's sign tests](https://poppy-optics.readthedocs.io/en/latest/sign_conventions_for_coordinates_and_phase.html)
-  suggest a later diffraction check. Map axis and phase conventions explicitly,
-  tilt the pupil wavefront and verify the direction and magnitude of the focal
-  shift. A centered, rotationally symmetric spot can hide a reversed axis.
+  motivate the [W07 tilted pupil](tilt-reference.md). The test uses Meridian's
+  own physical axes and Fourier signs and checks displacement and complex
+  transfer against independent integrals. No external solver was run for
+  this test. A centered, rotationally symmetric spot can hide a reversed axis.
 
 ## Material provenance and a test case
 
