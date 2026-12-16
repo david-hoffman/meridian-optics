@@ -63,11 +63,17 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --offline --all-targets -- -D warnings
 
-      - name: Test macOS host and run the small probe with CPU fallback allowed
+      - name: Check sweep and fallback transcript validation
+        run: python3 -m unittest -v test_check_sweep
+
+      - name: Test macOS and check every Metal case when available
         if: runner.os == 'macOS'
         run: |
+          # The executable checks unrounded results. Keep its exit status.
+          set -eo pipefail
           cargo test --locked --offline
-          cargo run --locked --offline -- --software
+          cargo run --quiet --locked --offline -- --software --sweep 2>&1 | tee "$RUNNER_TEMP/metal.log"
+          python3 check_sweep.py Metal "$RUNNER_TEMP/metal.log"
 
       - name: Install Mesa software Vulkan
         if: runner.os == 'Linux'
