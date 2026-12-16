@@ -78,8 +78,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I10 | M3 | Done | I08,I09,U18 | Native spectral study | Inspect 1.1 fields, weighted spots, lines and diagnostics. Return to an unchanged editable lens. See docs/imaging-study.md. #78. |
 | I11 | M3 | Done | I10,I12 | Paired spectral spots | Shared axes, linked selectors, signed color shifts, sampling mismatch and cancellation verified. See docs/imaging-study.md. #87. |
 | I12 | M3 | Done | I03,D10,D11 | Comparison inputs | Exact ratio and mixed-unit checks verified independently on 66,620 vector pairs and 418,454 dimension pairs. See docs/imaging.md. #88. |
-| I13 | M3 | Active | I03,I12 | Reproducible study export | Write full coordinates, metrics and source files from immutable results. Check diagnostics, cancellation and collisions. #93. |
-| I14 | M3 | Open | I11,I12,I13,U50 | Export from the workbench | Export a matching snapshot or pair in the background. Test cancellation, retry and preservation of the editable lens. #94. |
+| I13 | M3 | Done | I03,I12 | Reproducible study export | Full role bundles, area metrics and a portable record reproduced 672 files across 96 moved studies. See docs/study-export.md. #93. |
+| I14 | M3 | Active | I11,I12,I13,U50 | Export from the workbench | Export a matching snapshot or pair in the background. Test cancellation, retry and preservation of the editable lens. #94. |
 | I15 | M3 | Open | I11,I12,I13,I14 | Reopen an exported study | Recompute both plots and restore field and line from one portable study.json. Ignore saved results and external paths. #98. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Active | I03 | Independent ray records | Freeze expected rays separately from CLI results. Record signed differences, missing values, failures, paths and provenance. #99. |

@@ -91,6 +91,14 @@ Use `worker.poll()` on repaint. Install the returned design and radii
 or error together if the ticket still matches `active`. Cancel outstanding
 work when switching workers. IDs are local to each worker and can coincide.
 
+For [study export](study-export.md), use `with_snapshot`. This
+preparation callback receives an `ImagingSnapshot` and the same
+cancellation check. The two accessors return references to the shared
+design and its report. The constructor computes the report from that
+design. A file path or matching revision cannot substitute a different
+report. Keep the snapshot for the view lifetime and write it from
+a separate worker.
+
 ### Native imaging study
 
 The [desktop study](imaging-study.md) constructs one loader and a separate
