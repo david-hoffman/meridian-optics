@@ -37,6 +37,10 @@ BEST = 48.625408
 BEST_CLIPPED = 48.816399
 RADIUS_CELL = (180, 230)
 BEST_BUTTON = (426, 390)
+PARAXIAL_BUTTON = (345, 390)
+# Matrix A = 29/30 and C = -59/3 per metre. Evaluating A × (-1/C)
+# in f64, then converting to mm, differs by one ulp from the fixture.
+PARAXIAL = '49.15254237288135'
 
 
 def check(condition, reason):
@@ -234,7 +238,12 @@ def build_singlet(w):
     # Insert in air first. The new plane inherits medium and aperture.
     w.key('ctrl+n')
     w.capture('blank-plane')
-    verify_labels('Afocal', 'No valid minimum', '2048 / 2048 rays', 'RMS 3535.534 µm')
+    verify_labels('Afocal', 'No valid minimum', '2048 / 2048 rays', 'RMS 3535.534 µm', 'Paraxial')
+    w.click(345, 350)  # Disabled Paraxial, one row higher on the starter
+    w.gap('5')
+    w.key('ctrl+shift+p')
+    w.gap('5')
+    verify_labels('afocal system has no finite paraxial focus', 'Revision 1')
     w.click(*RADIUS_CELL)
     w.expect('Plane')
     w.click(54, 161)  # + Insert
@@ -254,7 +263,12 @@ def build_singlet(w):
     w.key('Left', 'Left')
     replace('Plane', '-50')
     w.key('Right')
-    replace('5', INITIAL)
+    w.expect('5')
+    w.key('ctrl+shift+p')
+    w.expect(PARAXIAL)
+    w.capture('built-paraxial')
+    # Also match the original example down to the last file-unit bit.
+    replace(PARAXIAL, INITIAL)
     w.capture('built-singlet')
     verify_labels('2048 / 2048 rays', 'RMS 39.263 µm')
 
@@ -272,9 +286,25 @@ def build_singlet(w):
     check(json.loads(original) == expected, 'Constructed prescription differs from singlet')
 
     w.key('ctrl+shift+f')
-    w.gap(BEST)
+    best = w.gap(BEST)
     w.capture('built-best')
     verify_labels('2048 / 2048 rays', 'RMS 13.108 µm')
+    w.key('ctrl+shift+p')
+    w.gap(PARAXIAL)
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm')
+    w.key('ctrl+z')
+    w.gap(best)
+    w.key('ctrl+shift+z')
+    w.gap(PARAXIAL)
+    w.key('ctrl+z')
+    w.gap(best)
+    w.click(*PARAXIAL_BUTTON)
+    w.gap(PARAXIAL)
+    w.key('ctrl+shift+p')
+    verify_labels('The detector is already at paraxial focus')
+    # A repeated command adds no history. Undo each distinct setting.
+    w.key('ctrl+z')
+    w.gap(best)
     w.key('ctrl+z')
     w.gap(INITIAL)
     # Prove Open replaces a different model, rather than seeing a cached result.
@@ -675,8 +705,10 @@ def main():
             env[key] = str(folder)
         env.update(GSETTINGS_BACKEND='memory', LIBGL_ALWAYS_SOFTWARE='1',
                    WINIT_X11_SCALE_FACTOR='1', XDG_SESSION_TYPE='x11', LC_ALL='C.UTF-8')
+        # Every synthetic keystroke is explicit. Under load X11 auto-repeat
+        # can otherwise inject text as xdotool releases shortcut modifiers.
         child = subprocess.run([
-            'xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp',
+            'xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp -r',
             'dbus-run-session', '--', sys.executable, '-c', WORKER,
             SCRIPT, 'exercise', binary, shots, args.mode or 'all', 'yes' if args.ime else 'no',
         ], cwd=temporary, env=env)

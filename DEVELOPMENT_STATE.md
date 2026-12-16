@@ -9,14 +9,23 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #70](https://github.com/david-hoffman/meridian-optics/pull/70),
-  `968389e`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #72](https://github.com/david-hoffman/meridian-optics/pull/72),
+  `23a32d6`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U37 (#61) on `development/clipped-resize` is the current integration.
-  Next verify the U41 (#68) placement boundary and the U42 (#69) Wayland
-  notice update. U43 (#71) covers clipping of the second row on small screens.
+* U41 (#68) on `development/paraxial-focus` is the current integration.
+  U42 (#69) covers source attribution and U43 (#71) compact windows.
+  I08 (#73) is testing spectral cancellation. I09 (#76) is adapting
+  the worker queue for imaging results in the background.
+* Prioritize two numerical defects from the independent I08 checks.
+  For D10 (#74) test parallel exits at x = 1 and 0 m, weights 2⁻⁶⁰ and 1,
+  in both orders. The faint contribution can disappear in the weighted
+  centroid and change distortion from 0 to −100% at ideal x = 2⁻⁶⁰ m.
+  For D11 (#75) take equal weights, x = ±2⁻⁵⁷⁰ m at z = 0 and slopes
+  ∓2⁻⁵⁰⁷. Their intersection at 2⁻⁶³ m is lost when the covariance
+  underflows. Require a resolved answer or a numerical diagnostic.
+  Preserve the existing singlet, crown and achromat reference tolerances.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -342,7 +351,8 @@ scientific output.
    (#68) detector placement from signed BFL and U42 (#69) XML provenance
    in the desktop notices. U17 remains open pending release review.
 
-21. U37 (#61) on `development/clipped-resize` uses conservative
+21. U37 [PR #72](https://github.com/david-hoffman/meridian-optics/pull/72)
+   merged as `23a32d6` after six checks at `7530ef4`. It uses conservative
    bounds for each group of 16 hits and stores the first real hits of
    the fitted view together. A fixed physical grid lost visible rays at
    large magnification and was discarded. The cache now distinguishes
@@ -354,9 +364,32 @@ scientific output.
    Debian 13 passed 71 ordinary desktop tests per profile, the million-ray
    release timing probe, full X11 walkthrough and six control frames. Both
    workspace profiles passed 137 tests plus four benchmark tests, and all
-   16 Python tests passed. Check both CI platforms before merging. Next
-   test placement from signed paraxial focus (U41) and verify the platform
+   16 Python tests passed. Next test placement from signed paraxial focus (U41) and verify the platform
    source credits (U42).
+
+22. U41 (#68) on `development/paraxial-focus` adds **Paraxial** and
+   Command/Control + Shift + P. The [new project](docs/build-singlet.md)
+   now needs three cell edits and one placement. The [guard](docs/first-order.md)
+   bounds the transfer and every rim before converting through the source
+   units. The workbench also checks the plot's millimetre range. The
+   singlet's computed 49.15254237288135 mm gap is one binary64 step below
+   the fixture. Repeating the command leaves history unchanged.
+   Independent checks included 13 retained conjugate fixtures and a
+   rational sweep over 11,034 designs. No invalid placements passed.
+   The guard declined 152 mathematically positive targets near contact
+   or cancellation. The derived BFL report remains unchanged.
+   Review found a same-frame radius paste racing both focus shortcuts.
+   The grid now gets the edit first. A separate regression activates
+   **File → New** using Enter after an accessibility focus request.
+   One loaded X11 Redo sent a stray z into the grid. It did not recur
+   on the repeat run. The private synthetic X server now disables key
+   auto-repeat for explicit keystrokes. No app input was filtered for
+   this test. Physical keyboards still need qualification.
+   Debian 13 passed 144 workspace tests per profile, four benchmark
+   tests, 16 Python tests and both board widths. The workbench passed
+   76 ordinary tests per profile, the full native X11 walkthrough, six
+   app-local control frames and a separate release construction run.
+   Verify the hosted app and CI before merging.
 
 ## Resume from a fresh checkout
 

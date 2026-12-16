@@ -35,6 +35,7 @@ struct Display {
     frame: Arc<Frame>,
     views: Views,
     curve: focus_curve::Curve,
+    paraxial_gap_m: Result<f64, meridian_project::editor::Diagnostic>,
 }
 
 #[derive(Clone, Copy)]
@@ -93,7 +94,10 @@ impl Bench {
             move |design, frame, check| {
                 let views = Views::prepare(&design, frame.as_ref(), check)?;
                 curve.prepare(&design, &frame, check)?;
+                let paraxial_gap_m = design.paraxial_gap_m();
+                check()?;
                 Ok(Display {
+                    paraxial_gap_m,
                     design,
                     frame,
                     views,
@@ -279,25 +283,33 @@ impl Bench {
         }
     }
 
+    // Shortcuts run before the grid receives this frame's events. A paste
+    // or new draft must reach the original prescription at its original focus.
+    fn queued_text(ctx: &Context) -> bool {
+        ctx.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::Paste(_)
+                        | egui::Event::Text(_)
+                        | egui::Event::Cut
+                        | egui::Event::Ime(_)
+                )
+            })
+        })
+    }
+
+    fn queued_edit(ctx: &Context) -> bool {
+        Self::queued_text(ctx)
+            || ctx.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::F2))
+    }
+
     fn ask(&mut self, ctx: &Context, action: Action) {
         if self.blocked() {
             return;
         }
-        // The toolbar handles shortcuts before the grid sees this batch.
-        // A paste or cell edit belongs to the document that received it.
-        if matches!(action, Action::New | Action::Reset)
-            && ctx.input(|i| {
-                i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        egui::Event::Paste(_)
-                            | egui::Event::Text(_)
-                            | egui::Event::Cut
-                            | egui::Event::Ime(_)
-                    )
-                })
-            })
-        {
+        // Enter can activate the focused File menu item.
+        if matches!(action, Action::New | Action::Reset) && Self::queued_text(ctx) {
             self.message("Finish the current edit before replacing the project", true);
             return;
         }
@@ -592,8 +604,7 @@ mod tests {
             .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == text))
     }
 
-    #[test]
-    fn new_does_not_redirect_an_earlier_edit_to_the_starter() {
+    fn with_radius_selected() -> (Bench, Context) {
         let (mut b, ctx) = start();
         let cell = pos2(180., 230.);
         let mouse = |pressed| Event::PointerButton {
@@ -609,6 +620,12 @@ mod tests {
             vec![Event::PointerMoved(cell), mouse(true)],
         );
         paint(&mut b, &ctx, true, vec![mouse(false)]);
+        (b, ctx)
+    }
+
+    #[test]
+    fn new_does_not_redirect_an_earlier_edit_to_the_starter() {
+        let (mut b, ctx) = with_radius_selected();
         let key = |key, modifiers, pressed| Event::Key {
             key,
             physical_key: None,
@@ -751,12 +768,7 @@ mod tests {
         assert_eq!(b.table.selected_surface, Some(0));
         assert_eq!(b.editor.text(0, Column::Radius).as_deref(), Some("Plane"));
         assert_eq!(b.focus_origin, 5.);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !b.current() {
-            b.collect();
-            assert!(std::time::Instant::now() < deadline, "{:?}", b.failed);
-            std::thread::yield_now();
-        }
+        await_display(&mut b);
         let d = b.display.as_ref().unwrap();
         assert_eq!(d.design.to_json(), b.editor.design().to_json());
         assert_eq!(d.views.surfaces.len(), 1);
@@ -880,6 +892,48 @@ mod tests {
     }
 
     #[test]
+    fn enter_activates_the_focused_new_menu_item() {
+        use egui::accesskit::{Action, ActionRequest, Role};
+        let (mut b, ctx) = start();
+        ctx.enable_accesskit();
+        for name in ["File", "New"] {
+            let tree = paint(&mut b, &ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            let target = tree
+                .nodes
+                .into_iter()
+                .find(|(_, n)| {
+                    n.role() == Role::Button
+                        && n.label()
+                            .is_some_and(|s| s.split_whitespace().next() == Some(name))
+                })
+                .unwrap()
+                .0;
+            let focus = Event::AccessKitActionRequest(ActionRequest {
+                action: Action::Focus,
+                target,
+                data: None,
+            });
+            let focused = paint(&mut b, &ctx, true, vec![focus]);
+            assert_eq!(
+                focused.platform_output.accesskit_update.unwrap().focus,
+                target
+            );
+            let enter = |pressed| Event::Key {
+                key: Key::Enter,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            paint(&mut b, &ctx, true, vec![enter(true), enter(false)]);
+        }
+        assert!(b.untitled == Untitled::Starter && !b.dirty());
+    }
+
+    #[test]
     fn new_menu_item_opens_the_starter() {
         let (mut b, ctx) = start();
         let click = |b: &mut Bench, text| {
@@ -911,6 +965,165 @@ mod tests {
             b.editor.design().to_json(),
             Design::load(STARTER, 1).unwrap().to_json()
         );
+    }
+
+    fn await_display(b: &mut Bench) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !b.current() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline, "{:?}", b.failed);
+            std::thread::yield_now();
+        }
+    }
+
+    fn paraxial_keys(modifiers: Modifiers) -> Vec<Event> {
+        [true, false]
+            .map(|pressed| Event::Key {
+                key: Key::P,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            })
+            .into()
+    }
+
+    #[test]
+    fn paraxial_shortcut_reuses_exits_and_undoes_the_exact_edit() {
+        let (mut b, ctx) = start();
+        b.focus(FocusEdit::Commit(48.625));
+        await_display(&mut b);
+        let before = b.editor.design().to_json().to_owned();
+        let initial = b.display.as_ref().unwrap().frame.clone();
+        let shortcut = Modifiers::COMMAND | Modifiers::SHIFT;
+        for m in [Modifiers::COMMAND, shortcut | Modifiers::ALT] {
+            paint(&mut b, &ctx, true, paraxial_keys(m));
+            assert_eq!(b.editor.design().to_json(), before);
+        }
+        let expected = b.editor.design().paraxial_gap_m().unwrap();
+        let updated = paint(&mut b, &ctx, true, paraxial_keys(shortcut));
+        let revision = b.editor.design().revision();
+        assert_eq!(revision, 3);
+        assert_eq!(b.requested, revision);
+        assert_eq!(b.editor.design().gap_m(), expected);
+        assert!(label(&updated, "Paraxial"));
+        assert!(label(&updated, "Tracing  ·  previous plots") || label(&updated, "Revision 3"));
+        await_display(&mut b);
+        let adjusted = b.display.as_ref().unwrap().frame.clone();
+        assert!(adjusted.reprojected && Arc::ptr_eq(&initial.exits, &adjusted.exits));
+        assert!(
+            (adjusted.report.spot.current.unwrap().rms_radius_m * 1e6 - 39.262813488).abs() < 1e-8
+        );
+        paint(&mut b, &ctx, true, paraxial_keys(shortcut));
+        assert_eq!(b.requested, revision);
+        assert!(Arc::ptr_eq(&adjusted, &b.display.as_ref().unwrap().frame));
+        assert!(!b.error && b.notice.contains("already"));
+        b.editor.undo().unwrap();
+        assert_eq!(b.editor.design().to_json(), before);
+        b.editor.redo().unwrap();
+        assert_eq!(b.editor.design().gap_m(), expected);
+    }
+
+    #[test]
+    fn focus_shortcuts_do_not_jump_ahead_of_a_pasted_radius() {
+        for key in [Key::P, Key::F] {
+            for text in ["72", "bad"] {
+                let (mut b, ctx) = with_radius_selected();
+                b.focus(FocusEdit::Commit(48.));
+                await_display(&mut b);
+                let stroke = |key, modifiers| {
+                    [true, false].map(|pressed| Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers,
+                    })
+                };
+                let mut events = vec![Event::Paste(text.into())];
+                events.extend(stroke(Key::Enter, Modifiers::NONE));
+                events.extend(stroke(key, Modifiers::COMMAND | Modifiers::SHIFT));
+                paint(&mut b, &ctx, true, events);
+                assert_eq!(b.editor.text(1, Column::Gap).as_deref(), Some("48"));
+                if text == "bad" {
+                    assert_eq!(b.editor.draft().unwrap().text, "bad");
+                    assert_eq!(b.editor.design().revision(), 2);
+                } else {
+                    assert_eq!(b.editor.text(0, Column::Radius).as_deref(), Some("72"));
+                    assert_eq!(b.editor.design().revision(), 3);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn paraxial_shortcut_rejects_a_detector_beyond_the_layout_range() {
+        use meridian_project::schema::{LengthUnit, Medium, Shape};
+        let (mut b, ctx) = start();
+        let mut p = Design::load(STARTER, 1).unwrap().prescription().clone();
+        p.units.length = LengthUnit::M;
+        p.object.beam_diameter = 0.01;
+        p.surfaces[0].shape = Shape::Sphere { radius: 1e304 };
+        p.surfaces[0].semi_diameter = 1e-5;
+        p.surfaces[0].medium = Medium::Constant { index: 1.01 };
+        b.load(Design::compile(p, 1).unwrap());
+        await_display(&mut b);
+        assert!(b.editor.design().paraxial_gap_m().unwrap().is_finite());
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            paraxial_keys(Modifiers::COMMAND | Modifiers::SHIFT),
+        );
+        assert!(b.error && b.notice.contains("millimetre range"));
+        assert!(!b.dirty() && !b.editor.can_undo());
+    }
+
+    #[test]
+    fn paraxial_shortcut_rejects_stale_display_and_preserves_pending_input() {
+        let (mut b, ctx) = start();
+        let keys = || paraxial_keys(Modifiers::COMMAND | Modifiers::SHIFT);
+        await_display(&mut b);
+        b.cancelled = true;
+        paint(&mut b, &ctx, true, keys());
+        assert!(b.error && b.notice.contains("current CPU result"));
+        b.cancelled = false;
+        b.failed = Some("unavailable".into());
+        paint(&mut b, &ctx, true, keys());
+        assert!(b.error && !b.dirty());
+        b.failed = None;
+        b.confirm = Some(Action::Quit);
+        paint(&mut b, &ctx, true, keys());
+        assert!(b.confirm.is_some() && !b.dirty());
+        b.confirm = None;
+        b.editor.stage(0, Column::Radius, "invalid").unwrap();
+        assert!(b.editor.commit().is_err());
+        paint(&mut b, &ctx, true, keys());
+        assert_eq!(b.editor.draft().unwrap().text, "invalid");
+        b.editor.cancel();
+        b.focus(FocusEdit::Preview(48.625));
+        await_display(&mut b);
+        let _ = ctx.run(
+            RawInput {
+                events: keys(),
+                ..Default::default()
+            },
+            |ctx| b.shortcuts(ctx),
+        );
+        assert_eq!(b.preview, Some(48.625));
+        b.focus(FocusEdit::Cancel);
+        assert!(!b.dirty() && !b.editor.can_undo());
+        // A fresh document can have the same revision as its predecessor.
+        b.load(Design::load(STARTER, 1).unwrap());
+        await_display(&mut b);
+        paint(&mut b, &ctx, true, keys());
+        assert!(b.error && b.notice.contains("afocal"));
+        assert!(!b.dirty() && !b.editor.can_undo());
+        b.load(Design::load(EXAMPLE, u64::MAX).unwrap());
+        await_display(&mut b);
+        paint(&mut b, &ctx, true, keys());
+        assert!(b.error && b.notice.contains("revision limit"));
+        assert!(!b.dirty() && !b.editor.can_undo());
     }
 
     #[test]

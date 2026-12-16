@@ -35,7 +35,7 @@ Select **File → New** or press Command/Control + N. The
 [one-plane starter](../../examples/blank.json) opens without a filename.
 Insert a surface before changing the first index. Follow the
 [construction tutorial](../../docs/build-singlet.md) to make the lens
-with four edits or one paste. **File → Reset to singlet example** returns
+with three cell edits and **Paraxial**, or one paste. **File → Reset to singlet example** returns
 to the built-in example. Save your work before discarding any edits.
 
 ## Walk through the singlet
@@ -48,7 +48,11 @@ to the built-in example. Save your work before discarding any edits.
    detector. Drag the detector or the slider to inspect intermediate gaps.
    Escape cancels a drag. The − and + controls step by 1 µm. When the window
    is tall enough, click the [through-focus curve](../../docs/focus-curve.md)
-   to inspect a position. Undo restores the full-precision starting value.
+   to inspect a position. Select **Paraxial** or press Command/Control +
+   Shift + P for the current lens's signed back focal length. This can
+   differ from the saved gap by one binary64 step. Undo restores each
+   previous full-precision setting. The [placement check](../../docs/first-order.md)
+   requires a current CPU result and clear space beyond every surface.
 3. Select the first radius. Press Enter, replace it with `8` and commit.
    The surface cannot cover a 10 mm clear semi-diameter. The draft stays
    available for repair while the previous design remains visible. Escape
