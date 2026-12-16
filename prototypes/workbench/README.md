@@ -78,7 +78,10 @@ Use **File → Open by path** or **Save as by path** when no native file
 chooser is available. The keyboard shortcuts are Command/Control + Alt +
 O or S. On macOS use Option for Alt. Command/Control + Z undoes, Shift + Z
 with the same modifier redoes. While editing a cell, undo first works on its
-draft. At narrow widths switch between **Lens** and **Plots**. Results are
+draft. At narrow widths switch between **Lens** and **Plots**. Returning
+to **Lens** brings the selected cell into view and restores keyboard
+navigation. The [compact window check](../../docs/long-prescription.md#compact-windows)
+uses the two lens surfaces and the last gap in a longer system. Results are
 tagged with revision and sample counts. During a pending calculation the
 previous plot can remain visible. Use **Cancel** and **Retry** to test it.
 

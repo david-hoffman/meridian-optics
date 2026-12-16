@@ -74,3 +74,39 @@ entire edited gap directly beneath the selected cell. The UI preserves
 an intentional scroll away from the selected row when a footer appears
 or the pane changes. A partially visible row at the edge of a scroll area
 can show a fragment of its label.
+
+## Compact windows
+
+At 770 × 600, both singlet rows now fit with the detector controls in
+view. In a short window the detector legend moves beside its heading,
+and the table gives the active row priority when an editor needs space.
+The prescription still scrolls for longer systems. Returning to **Lens**
+from **Plots** reveals the selected cell and restores keyboard navigation.
+
+![Both singlet rows and detector controls in dark mode at 770 × 600](screenshots/compact-lens.png)
+
+To reproduce the keyboard check, apply **Best RMS** and select the rear
+gap. Copy its full precision. Resize to 770 × 600, switch to **Plots**
+and back to **Lens**. Without clicking a cell, press Left and copy the
+rear radius (−50 mm). Press Up and copy the front radius (+50 mm).
+Press Down, Right and Enter. Replace the gap with 7, then cancel with
+Escape. Copy the gap again. It must exactly match the first copy.
+
+The [Linux walkthrough](../prototypes/workbench/smoke-x11.py) samples
+two 32 × 18 pixel regions inside the radius cells of the same dark
+frame. The contrast check detects missing text without requiring an
+exact screenshot hash. At scale 1 on a private X11 display, the rear
+region's normalized standard deviation was zero before this change
+and 0.210 afterwards. Both regions must exceed 0.08. The copy check
+also failed in a separate control with only focus restoration disabled.
+This pixel test assumes the specified size, theme and display scale.
+
+### Rapid selection
+
+Click **Insert** and then a radius. Copy should return the radius without
+starting a draft, even if the clicks came less than 300 ms apart. Two
+quick clicks on the same value still edit it. The workbench checks the
+cell and prescription revision in addition to the configured double-click
+interval. Test this with `cargo test --locked click` from
+`prototypes/workbench`. The tests include adjacent cells, an intervening
+toolbar action, an intentionally shortened interval and keyboard entry.

@@ -13,7 +13,7 @@ use meridian_project::{
 use std::collections::HashSet;
 
 const ROW: f32 = 40.;
-const MIN_WIDTH: f32 = 386.;
+const MIN_WIDTH: f32 = 378.;
 const HEADINGS: [&str; 5] = ["Surface", "Radius", "Gap", "Medium", "Semi-dia."];
 const HELP: [&str; 5] = [
     "Interface ID in propagation order. STOP marks the aperture stop.",
@@ -27,6 +27,7 @@ const HELP: [&str; 5] = [
 pub struct Table {
     pub selected_surface: Option<usize>,
     previous: Option<(usize, String)>,
+    last_cell_click: Option<(Id, f64)>,
     col: usize,
     reveal: bool,
     offset: f32,
@@ -204,6 +205,11 @@ impl Table {
         ctx.memory_mut(|m| m.request_focus(self.draft_id()));
     }
 
+    pub(super) fn return_to_lens(&mut self) {
+        self.focus_restored = true;
+        self.reveal = true;
+    }
+
     pub(super) fn resume_edit(&mut self) {
         self.focus_restored = self.editing();
     }
@@ -375,6 +381,21 @@ impl Table {
         finish
     }
 
+    pub(super) fn height_for_pair(&self) -> f32 {
+        2. * ROW + self.overhead(false)
+    }
+
+    // Space around the virtual rows for the title, toolbar, column headings
+    // and either the cell readout or the draft field with its buttons.
+    fn overhead(&self, tight: bool) -> f32 {
+        match (tight, self.editing()) {
+            (false, false) => 170.,
+            (false, true) => 222.,
+            (true, false) => 132.,
+            (true, true) => 174.,
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, editor: &mut Editor) {
         self.sync_selection(editor);
         let enabled = ui.is_enabled() && (!editor.has_draft() || self.editing());
@@ -384,14 +405,15 @@ impl Table {
             None
         };
         let size = ui.available_size();
+        let tight = size.y < self.height_for_pair();
         ScrollArea::both()
             .id_salt("prescription-pane")
             .min_scrolled_width(0.)
             .min_scrolled_height(0.)
             .show(ui, |ui| {
                 ui.set_width(size.x.max(MIN_WIDTH));
-                ui.spacing_mut().item_spacing = vec2(5., 6.);
-                ui.spacing_mut().button_padding = vec2(7., 4.);
+                ui.spacing_mut().item_spacing = vec2(5., if tight { 2. } else { 6. });
+                ui.spacing_mut().button_padding = vec2(if size.x < 410. { 4. } else { 7. }, 4.);
                 ui.spacing_mut().interact_size.y = 26.;
                 ui.horizontal(|ui| {
                     ui.heading("Prescription");
@@ -406,16 +428,22 @@ impl Table {
                 });
                 ui.add_enabled_ui(enabled && !self.editing(), |ui| self.toolbar(ui, editor));
 
-                let reserve = if self.editing() { 120. } else { 68. };
-                let height = (size.y - 102. - reserve).max(ROW);
+                let height = if tight {
+                    (size.y - self.overhead(true)).clamp(ROW, 2. * ROW)
+                } else {
+                    (size.y - self.overhead(false)).max(ROW)
+                };
                 self.grid(ui, editor, height);
+                let inline_error = tight && self.editing() && self.error.is_some();
                 if self.editing() {
-                    self.edit_bar(ui, editor, &mut finish);
+                    self.edit_bar(ui, editor, &mut finish, inline_error);
                 } else if self.error.is_none() {
                     self.status(ui, editor);
                 }
                 if let Some(error) = &self.error {
-                    ui.colored_label(alert(ui), error);
+                    if !inline_error {
+                        ui.colored_label(alert(ui), error);
+                    }
                     if let Some(d) = editor.draft()
                         && d.diagnostics.len() > 1
                     {
@@ -427,8 +455,26 @@ impl Table {
                     }
                 }
             });
+        // Restore the visible cell after its interaction, so activating Lens
+        // cannot also start an edit or count as a click outside the cell.
+        if enabled
+            && !self.editing()
+            && std::mem::take(&mut self.focus_restored)
+            && let Some(row) = self.selected_surface
+        {
+            ui.memory_mut(|m| m.request_focus(cell_id(row, self.col)));
+        }
         if let Some(action) = finish {
             self.finish(ui.ctx(), editor, action);
+        }
+        // A click outside an editable cell interrupts a pair.
+        if self.editing()
+            || !enabled
+            || self
+                .last_cell_click
+                .is_some_and(|(_, at)| ui.input(|i| i.pointer.any_click() && i.time != at))
+        {
+            self.last_cell_click = None;
         }
         self.previous = self
             .selected_surface
@@ -661,8 +707,19 @@ impl Table {
             {
                 self.select(row, col);
                 response.request_focus();
-                if response.double_clicked() {
-                    self.start(ui.ctx(), editor, row);
+                // egui's double/triple-click count spans unrelated widgets.
+                if response.clicked_by(egui::PointerButton::Primary) {
+                    let target = id.with(editor.design().revision());
+                    let now = ui.input(|i| i.time);
+                    let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+                    if let Some((prior, at)) = self.last_cell_click.replace((target, now))
+                        && active
+                        && prior == target
+                        && at < now
+                        && now - at < delay
+                    {
+                        self.start(ui.ctx(), editor, row);
+                    }
                 }
                 ui.ctx().request_repaint();
             }
@@ -704,7 +761,13 @@ impl Table {
         );
     }
 
-    fn edit_bar(&mut self, ui: &mut Ui, editor: &mut Editor, finish: &mut Option<Finish>) {
+    fn edit_bar(
+        &mut self,
+        ui: &mut Ui,
+        editor: &mut Editor,
+        finish: &mut Option<Finish>,
+        inline_error: bool,
+    ) {
         let row = self.selected_surface.unwrap();
         let col = self.column();
         let has_grid = |s: &str| s.contains(['\n', '\r', '\t']);
@@ -716,6 +779,10 @@ impl Table {
             });
         let label = format!("Row {}   ·   {}", row + 1, col.label());
         ui.horizontal(|ui| {
+            if inline_error && let Some(error) = &self.error {
+                ui.add(egui::Label::new(RichText::new(error).color(alert(ui))).wrap());
+                return;
+            }
             ui.label(RichText::new(&label).strong());
             let hint = if multiline {
                 "Tab-separated paste"
@@ -733,10 +800,13 @@ impl Table {
         let id = self.draft_id();
         let text = self.draft.as_mut().unwrap();
         let response = if multiline {
+            // Scroll long pastes inside the text field and keep Apply and Cancel below it.
+            let room =
+                ui.available_height() - ui.spacing().interact_size.y - ui.spacing().item_spacing.y;
             ScrollArea::vertical()
                 .id_salt("paste")
-                .max_height(87.)
-                .min_scrolled_height(40.)
+                .max_height(room.clamp(27., 87.))
+                .min_scrolled_height(27.)
                 .show(ui, |ui| {
                     ui.add(
                         egui::TextEdit::multiline(text)
@@ -909,22 +979,26 @@ mod tests {
                 size: vec2(445., 395.),
             };
             probe.frame(vec![]);
-            let c = probe
+            probe.click_cell(0, 0);
+            assert_eq!(probe.table.selected_surface, Some(0));
+            probe
+        }
+
+        fn click_cell(&mut self, row: usize, col: usize) {
+            let pos = self
                 .ctx
-                .read_response(cell_id(0, 0))
+                .read_response(cell_id(row, col))
                 .unwrap()
                 .rect
                 .center();
             let mouse = |pressed| Event::PointerButton {
-                pos: c,
+                pos,
                 button: egui::PointerButton::Primary,
                 pressed,
                 modifiers: Modifiers::NONE,
             };
-            probe.frame(vec![Event::PointerMoved(c), mouse(true)]);
-            probe.frame(vec![mouse(false)]);
-            assert_eq!(probe.table.selected_surface, Some(0));
-            probe
+            self.frame(vec![Event::PointerMoved(pos), mouse(true)]);
+            self.frame(vec![mouse(false)]);
         }
 
         fn frame(&mut self, mut events: Vec<Event>) -> egui::FullOutput {
@@ -947,6 +1021,38 @@ mod tests {
                 });
             })
         }
+    }
+
+    #[test]
+    fn rapid_clicks_only_start_an_edit_for_the_same_cell_twice() {
+        // Probe starts with a real pointer click on the front radius.
+        let mut p = Probe::new();
+        for (row, col) in [(0, 1), (1, 1), (0, 1)] {
+            p.click_cell(row, col);
+            assert_eq!((p.table.selected_surface, p.table.col), (Some(row), col));
+            assert!(!p.table.editing() && !p.editor.has_draft());
+        }
+        // egui counts this as a triple-click because of the previous cells.
+        p.click_cell(0, 1);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!((draft.row, draft.column), (0, Column::Gap));
+        p.frame(vec![key(Key::Escape)]);
+        assert!(!p.table.editing() && !p.editor.has_draft());
+    }
+
+    #[test]
+    fn a_double_click_uses_the_configured_interval() {
+        let mut p = Probe::new();
+        p.click_cell(0, 0);
+        assert!(p.table.editing());
+        p.frame(vec![key(Key::Escape)]);
+        p.ctx
+            .options_mut(|o| o.input_options.max_double_click_delay = 0.001);
+        p.click_cell(0, 0);
+        p.click_cell(0, 0);
+        assert!(!p.table.editing());
+        p.frame(vec![key(Key::Enter)]);
+        assert!(p.table.editing());
     }
 
     #[test]
@@ -1108,6 +1214,127 @@ mod tests {
     }
 
     #[test]
+    fn short_windows_show_both_surfaces_and_keep_the_detector_reachable() {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let mut bench = crate::Bench::new(&ctx).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !bench.current() {
+            bench.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        let frame = |bench: &mut crate::Bench, size, scale, events| {
+            let mut input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            };
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .unwrap()
+                .native_pixels_per_point = Some(scale);
+            ctx.run(input, |ctx| bench.paint(ctx))
+        };
+        let small = vec2(510., 570.);
+        for (size, scale, dark) in [
+            (vec2(1280., 820.), 1., false),
+            (vec2(1024., 642.), 1.25, true),
+            (vec2(770., 600.), 2., true),
+            (vec2(955., 570.), 1.25, true),
+            (small, 1.5, false),
+        ] {
+            bench.dark = dark;
+            bench.theme(&ctx);
+            if size.x == 955. {
+                // A saved minimum-width split leaves less space than the Lens tab.
+                let rect = Rect::from_min_size(Pos2::ZERO, vec2(426., 419.));
+                ctx.data_mut(|d| {
+                    d.insert_persisted(
+                        Id::new("editor"),
+                        egui::containers::panel::PanelState { rect },
+                    )
+                });
+            }
+            if size == small {
+                bench.message("Project saved", false);
+                bench.recovery_start_error = Some("Disk full".into());
+            }
+            frame(&mut bench, size, scale, vec![]);
+            let out = frame(&mut bench, size, scale, vec![]);
+            for row in 0..2 {
+                for col in 0..4 {
+                    let cell = ctx.read_response(cell_id(row, col)).unwrap();
+                    assert!(
+                        cell.interact_rect.expand(0.5).contains_rect(cell.rect),
+                        "{size} {row} {col}"
+                    );
+                }
+            }
+            let text = |label: &str| {
+                let (bounds, clip) = out
+                    .shapes
+                    .iter()
+                    .find_map(|s| {
+                        let egui::Shape::Text(t) = &s.shape else {
+                            return None;
+                        };
+                        (t.galley.text() == label && t.galley.rows.len() == 1 && !t.galley.elided)
+                            .then(|| (Rect::from_min_size(t.pos, t.galley.size()), s.clip_rect))
+                    })
+                    .unwrap_or_else(|| panic!("Missing or wrapped {label} at {size}"));
+                assert!(clip.contains_rect(bounds), "{label} clipped at {size}");
+                bounds
+            };
+            assert!(text("Set stop").right() + 8. < text("Edit").left());
+            let paraxial = text("Paraxial");
+            assert!(paraxial.right() < text("Best RMS").left());
+            assert!(paraxial.bottom() < text("Transmission").top());
+            if size.y == 570. {
+                assert!(text("Gap from last vertex").right() + 11. < paraxial.left());
+            }
+        }
+        let show = |b: &mut crate::Bench, events| {
+            frame(b, small, 1.5, events)
+                .platform_output
+                .accesskit_update
+                .unwrap()
+        };
+        bench.table.select(1, Column::Gap as usize);
+        bench.show_plots = true;
+        let tree = show(&mut bench, vec![]);
+        let lens = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Lens"))
+            .unwrap()
+            .0;
+        show(
+            &mut bench,
+            vec![Event::AccessKitActionRequest(accesskit::ActionRequest {
+                action: accesskit::Action::Click,
+                target: lens,
+                data: None,
+            })],
+        );
+        assert!(!bench.show_plots);
+        let tree = show(&mut bench, vec![]);
+        let (_, cell) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+        assert_eq!(cell.role(), accesskit::Role::Cell);
+        assert_eq!(cell.value(), Some("49.152542372881356"));
+        show(&mut bench, vec![key(Key::Enter)]);
+        assert!(bench.table.editing());
+        show(&mut bench, vec![key(Key::Escape)]);
+        show(&mut bench, vec![]);
+        assert!(
+            ctx.read_response(detector_gap_id(&bench.editor))
+                .unwrap()
+                .has_focus()
+        );
+    }
+
+    #[test]
     fn keyboard_reveals_the_virtualized_last_row_and_defers_to_other_fields() {
         let mut p = Probe::new();
         let mut model = p.editor.design().prescription().clone();
@@ -1151,7 +1378,12 @@ mod tests {
                 });
             });
         };
-        for (pane, height) in [("wide", 395.), ("compact", 395.), ("compact", 245.)] {
+        for (pane, height) in [
+            ("wide", 395.),
+            ("compact", 395.),
+            ("compact", 245.),
+            ("compact", 230.),
+        ] {
             resized(&mut p, pane, height);
             let cell = p.ctx.read_response(cell_id(199, 0)).unwrap();
             assert!(cell.has_focus());

@@ -400,7 +400,12 @@ impl Bench {
                         }
                         if narrow {
                             ui.separator();
-                            ui.selectable_value(&mut self.show_plots, false, "Lens");
+                            if ui
+                                .selectable_value(&mut self.show_plots, false, "Lens")
+                                .changed()
+                            {
+                                self.table.return_to_lens();
+                            }
                             ui.selectable_value(&mut self.show_plots, true, "Plots");
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -555,10 +560,24 @@ impl Bench {
     }
 
     fn focus_panel(&mut self, ui: &mut Ui) -> DetectorRows {
+        const GAP: &str = "Gap from the last surface vertex";
+        // At short heights, put the legend beside the heading and skip
+        // the divider. Preserve every control and its hit target.
+        let compact = ui.available_height() < 148.;
+        let lines = 4. * ui.spacing().interact_size.y;
+        let (content, gaps) = if compact {
+            (lines, 3.)
+        } else {
+            (lines + 22., 5.)
+        };
+        ui.spacing_mut().item_spacing.y = ((ui.available_height() - content) / gaps).clamp(2., 7.);
         let best = self.best();
         let accent = if self.dark { MINT } else { TEAL };
         ui.horizontal(|ui| {
             ui.heading("Detector");
+            if compact {
+                ui.label("Gap from last vertex").on_hover_text(GAP);
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let apply = Button::new(RichText::new("Best RMS").color(Color::WHITE)).fill(TEAL);
                 if ui
@@ -581,14 +600,18 @@ impl Bench {
                 }
             });
         });
-        ui.label("Gap from the last surface vertex");
+        if !compact {
+            ui.label(GAP);
+        }
         let rows = DetectorRows {
             readout: reserve_row(ui),
             controls: reserve_row(ui),
         };
         if let Some(d) = &self.display {
             let s = &d.frame.report.spot;
-            ui.separator();
+            if !compact {
+                ui.separator();
+            }
             ui.horizontal(|ui| {
                 let full = s.total_flux;
                 let accepted = 100. * s.valid_flux / full;
@@ -684,11 +707,19 @@ impl Bench {
 
     fn left(&mut self, ui: &mut Ui) -> DetectorRows {
         let prev = self.table.selected_surface;
-        let height =
-            (ui.available_height() - 216.).max(if self.table.editing() { 329. } else { 245. });
-        card(ui).show(ui, |ui| {
+        // Keep the usual 216 pt detector allowance in tall windows. In
+        // short ones, reserve four lines, three gaps, padding and the gutter.
+        let available = ui.available_height();
+        let limit = available - 134.;
+        let frame = card(ui);
+        let tight = frame.inner_margin(egui::Margin::symmetric(13, 5));
+        let pair = self.table.height_for_pair() + frame.total_margin().sum().y;
+        let frame = if limit < pair { tight } else { frame };
+        let height = (available - 216.).max(pair).min(limit);
+        frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.allocate_ui(vec2(ui.available_width(), height - 28.), |ui| {
+            let inner = (height - frame.total_margin().sum().y).max(180.);
+            ui.allocate_ui(vec2(ui.available_width(), inner), |ui| {
                 self.table.show(ui, &mut self.editor);
             });
         });
@@ -696,12 +727,16 @@ impl Bench {
             self.plots.selected_ray = None;
         }
         self.plots.selected_surface = self.table.selected_surface;
-        let detector = card(ui)
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                self.focus_panel(ui)
-            })
-            .inner;
+        let detector = if ui.available_height() < 158. {
+            tight
+        } else {
+            card(ui)
+        }
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            self.focus_panel(ui)
+        })
+        .inner;
         if ui.available_height() >= 181. && self.display.is_some() {
             let enabled = self.current()
                 && !self.editor.has_draft()
