@@ -187,13 +187,13 @@ pub fn intercept(
 
 // Kahan summation keeps small contributions in large f64 batches.
 #[derive(Default)]
-struct Sum {
-    value: f64,
+pub(crate) struct Sum {
+    pub(crate) value: f64,
     carry: f64,
 }
 
 impl Sum {
-    fn add_square(&mut self, weight: f64, delta: f64) -> Result<(), SpotError> {
+    pub(crate) fn add_square(&mut self, weight: f64, delta: f64) -> Result<(), SpotError> {
         let term = weight * delta * delta;
         if weight > 0.0 && delta != 0.0 && !term.is_normal() {
             return Err(SpotError::Numerical);
@@ -202,7 +202,7 @@ impl Sum {
         Ok(())
     }
 
-    fn add(&mut self, term: f64) {
+    pub(crate) fn add(&mut self, term: f64) {
         let y = term - self.carry;
         let new = self.value + y;
         self.carry = (new - self.value) - y;
@@ -212,7 +212,7 @@ impl Sum {
 
 // For a new point with weight w and an existing cloud of weight W,
 // update means by a = w/(W+w) and centered sums by b = Ww/(W+w).
-fn factors(flux: &mut Sum, w: f64) -> (f64, f64) {
+pub(crate) fn factors(flux: &mut Sum, w: f64) -> (f64, f64) {
     let old = flux.value;
     flux.add(w);
     (w / flux.value, w * (old / flux.value))

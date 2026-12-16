@@ -5,6 +5,7 @@ mod batch;
 pub mod field;
 pub mod first_order;
 pub mod glass;
+pub mod imaging;
 pub mod spot;
 pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};
 
@@ -93,6 +94,28 @@ impl System {
         Ok(Self {
             surfaces: surfaces.into_boxed_slice(),
         })
+    }
+
+    /// Reuse validated geometry for a different spectral line. Only medium
+    /// indices change, so the O(N²) cap overlap check need not be repeated.
+    pub fn with_indices(&self, indices: &[f64]) -> Result<Self, InvalidSurface> {
+        if indices.len() != self.surfaces.len() {
+            return Err(InvalidSurface {
+                surface: indices.len().min(self.surfaces.len()),
+                reason: "expected one index per surface",
+            });
+        }
+        let mut next = self.clone();
+        for (i, (surface, &n)) in next.surfaces.iter_mut().zip(indices).enumerate() {
+            if !n.is_finite() || n <= 0.0 {
+                return Err(InvalidSurface {
+                    surface: i,
+                    reason: "expected positive finite refractive index",
+                });
+            }
+            surface.n_after = n;
+        }
+        Ok(next)
     }
 
     pub fn surfaces(&self) -> &[Surface] {
