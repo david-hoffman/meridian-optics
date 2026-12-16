@@ -64,19 +64,20 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U48 | M2 | Done | U08 | Linux CI package sources | Ubuntu 24.04 grid, workbench and GPU jobs passed with distribution sources only on PR #89. #90. |
 | U49 | M2 | Done | U42 | Linux build without the blur client | Isolated offline build passed X11, native Sway, protocol, source and notice checks. The distribution hold remains. See docs/kde-blur.md. #91. |
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
-| U51 | M2 | Active | U06 | Audit Apple bindings | Predicted 146 of 1,009 files for each Mac target. Verify compiler inputs on hosted Apple Silicon. See docs/apple-bindings.md. #104. |
+| U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
 | U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Linux passed five size and scale combinations. Verify the ninth integrated frame on the hosted Mac. See docs/long-prescription.md. #113. |
 | U54 | M2 | Done | U36,U46 | Surface name keyboard focus | Verified exact copies, draft focus and navigation through row 200 on X11 at three sizes. See docs/long-prescription.md. #114. |
 | U55 | M2 | Active | U33 | Linked Apple inputs | Portable tests passed. Verify the eight release archives and symbol counts on Apple Silicon. See docs/apple-bindings.md. #117. |
 | U56 | M2 | Done | U36,U46 | Rapid edits on a new surface | Checked ordered input, ambiguous clicks, signed radius, exact models and undo on X11. See docs/long-prescription.md. #118. |
-| U57 | M2 | Active | U07,U22,U24,U50 | Wayland composition | Check cancellation, Unicode input and saving without XWayland on a private Sway display. #121. |
-| U58 | M2 | Active | U50 | Composition visibility | Prevent the candidate popup from covering the composition hint. Keep the text field and action controls fixed. #123. |
+| U57 | M2 | Done | U07,U22,U24,U50 | Wayland composition | Fcitx cancellation, committed Unicode, clipboard and saved model verified on Sway at 1× and 2×. See docs/path-entry.md. #121. |
+| U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
 | U59 | M2 | Active | U46,U50 | Clipboard ownership | A prior heading selection can replace copied text from a focused path or draft. Verify both fields and ordinary label copy. #125. |
+| U60 | M2 | Active | U32 | Clean Debian runtime | The private package omitted Wayland EGL and D-Bus. Check dependencies before adding test tools, then upgrade, roll back and purge offline. #127. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
-| U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
+| U05 | M2 | Open | U03,U04,U17,U32,U33,U60 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |

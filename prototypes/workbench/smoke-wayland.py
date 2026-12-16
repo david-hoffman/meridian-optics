@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Exercise a real Pinyin candidate window on an isolated Wayland desktop."""
+
+import argparse
+from contextlib import ExitStack
+import importlib.util
+import json
+import os
+import re
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+
+
+def helpers(name, script):
+    spec = importlib.util.spec_from_file_location(name, script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def confirm_popup(log, preedit):
+    # Fcitx may also create a brief status surface when switching engines.
+    # Require a live popup with a buffer during this specific preedit.
+    events = log.read_text(errors='replace').rsplit('.get_input_popup_surface(', 1)
+    popup = re.match(r'new id (zwp_input_popup_surface_v2#\d+), (wl_surface#\d+)\)', events[-1])
+    if len(events) != 2 or popup is None:
+        raise RuntimeError('No native input-method popup')
+    role, surface = popup.groups()
+    tail = events[-1]
+    if (f'.set_preedit_string("{preedit}",' not in tail
+            or f'{role}.text_input_rectangle(' not in tail or f'{role}.destroy()' in tail
+            or f'{surface}.attach(wl_buffer#' not in tail or f'{surface}.commit()' not in tail
+            or f'{surface}.attach(nil,' in tail):
+        raise RuntimeError(f'Expected a live candidate surface for {preedit!r}')
+
+
+def private(binary, shots, scale):
+    # Only the child of a new dbus-run-session enters this function.
+    home = Path.cwd()
+    if (str(home) != os.environ['HOME'] or str(home) != os.environ['XDG_RUNTIME_DIR']
+            or any(k in os.environ for k in ('DISPLAY', 'SWAYSOCK', 'WAYLAND_DISPLAY',
+                                              'WAYLAND_SOCKET', 'AT_SPI_BUS_ADDRESS'))):
+        raise RuntimeError('Expected an isolated test desktop')
+    os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
+    grid = helpers('grid', HERE.parent / 'grid/smoke-wayland.py')
+    grid.SHOTS = Path(shots)
+    bench = helpers('bench', HERE / 'smoke-x11.py')
+    run, wait, keys = grid.run, grid.wait_for, grid.keys
+    check = bench.check
+    width, height = 1280 * int(scale), 820 * int(scale)
+
+    def sway(item):
+        return json.loads(run('swaymsg', '-rt', item))
+
+    def focused():
+        nodes = [sway('get_tree')]
+        while nodes:
+            node = nodes.pop()
+            if node.get('pid') == client.pid and node.get('focused') and node.get('visible'):
+                return (node.get('shell') == 'xdg_shell' and
+                        (node['rect']['width'], node['rect']['height']) == (1280, 820))
+            nodes.extend(node['nodes'] + node['floating_nodes'])
+        return False
+
+    def capture(name, *labels, absent=(), editing=True):
+        check(focused(), 'Lost native workbench focus')
+
+        def settled():
+            try:
+                bench.verify_labels(*labels, entry=('Project path', '') if editing else None,
+                                    absent=absent)
+            except RuntimeError:
+                return False
+            return True
+
+
+        # Software rendering at 2× can leave the previous preedit visible
+        # after the last wtype key. Observe the actual update before capture.
+        wait(settled, f'{name} focus and labels {labels}')
+        grid.capture(name, width, height)
+        check(focused() and settled(), f'Focus or content changed during {name}')
+
+    def readback(value):
+        keys('-M', 'ctrl', '-k', 'a', '-m', 'ctrl')
+        grid.expect_copy(value)
+        keys('-k', 'End')
+
+    with ExitStack() as stack:
+        def launch(log, *args, trace=False):
+            stream = stack.enter_context((grid.SHOTS / (log + '.log')).open('w'))
+            env = dict(os.environ, WAYLAND_DEBUG='client') if trace else os.environ
+            proc = subprocess.Popen(args, stdout=stream, stderr=stream, env=env)
+            stack.callback(grid.stop, proc)
+            return proc
+
+        run('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path',
+            '/org/a11y/bus', '--method', 'org.freedesktop.DBus.Properties.Set',
+            'org.a11y.Status', 'IsEnabled', '<true>')
+        config = home / 'sway.conf'
+        config.write_text('xwayland disable\nswaybg_command -\ndefault_border none\n'
+                          f'output * mode {width}x{height} scale {scale}\n')
+        launch('sway', 'sway', '-c', config)
+
+        def display(pattern):
+            return wait(lambda: next((p for p in home.glob(pattern) if p.is_socket()), None),
+                        pattern)
+
+        os.environ['SWAYSOCK'] = str(display('sway-ipc.*.sock'))
+        path = display('wayland-*')
+        os.environ['WAYLAND_DISPLAY'] = path.name
+        check('xwayland disable' in sway('get_config')['config'], 'Unexpected compositor config')
+        print(f"Sway {sway('get_version')['human_readable']} · scale {scale}")
+        launch('keyboard', 'wtype', '-s', '120000', '-k', 'F5')
+        pointer = stack.enter_context(socket.socket(socket.AF_UNIX))
+        pointer.settimeout(3)
+        pointer.connect(str(path))
+        grid.pointer(pointer)
+        wait(lambda: {'pointer', 'keyboard'} <= {n['type'] for n in sway('get_inputs')}, 'seat')
+
+        profile = home / 'config/fcitx5/profile'
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        profile.write_text(
+            '[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyin\n\n'
+            '[Groups/0/Items/0]\nName=keyboard-us\nLayout=\n\n'
+            '[Groups/0/Items/1]\nName=pinyin\nLayout=\n\n[GroupOrder]\n0=Default\n')
+        ime = launch('ime', 'fcitx5', '-D', '--ui', 'classicui', '--disable', 'all', '--enable',
+                     'keyboard,pinyin,wayland,waylandim,classicui,punctuation,dbus,dbusfrontend',
+                     trace=True)
+        run('gdbus', 'wait', '--session', 'org.fcitx.Fcitx5', '--timeout', '4')
+        time.sleep(0.8)
+        client = launch('client', binary, trace=True)
+        wait(focused, 'native xdg_shell client')
+        time.sleep(0.7)
+        capture('initial', 'Revision 1', 'RMS 39.263 µm', '2048 / 2048 rays', editing=False)
+        keys('-M', 'ctrl', '-M', 'alt', '-s', '80', '-k', 's', '-m', 'alt', '-m', 'ctrl')
+        capture('path', 'Save project as', 'Project path')
+        keys('-d', '100', 'lens')
+        for raw, preedit, key, expected in [('nihao', 'ni hao', 'Escape', 'lens'),
+                                            ('guangxue', 'guang xue', '1', 'lens光学')]:
+            bench.choose_ime('pinyin')
+            # Let the compositor acknowledge the first preedit and the
+            # position of the text input rectangle before typing the rest.
+            keys('-k', raw[0])
+            capture(raw + '-first', 'Project path', 'Composing  ' + raw[0])
+            keys(*(arg for ch in raw[1:] for arg in ('-k', ch, '-s', '130')))
+            label = 'Composing  ' + preedit
+            capture(raw, 'Project path', label)
+            confirm_popup(grid.SHOTS / 'ime.log', preedit)
+            keys('-k', key)
+            capture('after-' + raw, 'Project path', absent=(label,))
+            bench.choose_ime('keyboard-us')
+            readback(expected)
+        keys('-d', '100', '.json')
+        saved = home / 'lens光学.json'
+        readback(saved.name)
+        check(not any(home.glob('lens*')), 'A candidate or edit wrote a project')
+        keys('-k', 'Return')
+        wait(saved.is_file, 'explicit Save As')
+        example = HERE.parents[1] / 'examples/singlet.json'
+        check(json.loads(saved.read_bytes()) == json.loads(example.read_bytes()),
+              'Saved project differs from the initial lens')
+        capture('saved', saved.name, 'Revision 1', 'RMS 39.263 µm', editing=False)
+        run('fcitx5-remote', '-e')
+        check(ime.wait(timeout=5) == 0, 'Input method failed to exit')
+        run('swaymsg', f'[pid={client.pid}]', 'kill')
+        check(client.wait(timeout=5) == 0, 'Workbench failed to exit')
+
+    events = (grid.SHOTS / 'client.log').read_text(errors='replace')
+    check('zwp_text_input_v3#' in events and '.preedit_string("ni hao",' in events
+          and '.preedit_string("guang xue",' in events and '.commit_string("光学")' in events,
+          'Expected native text-input-v3 preedit and selection')
+    positions = set(re.findall(r'zwp_text_input_v3#\d+\.set_cursor_rectangle\(([^)]+)\)', events))
+    check(len(positions) == 1, f'Expected one stable input rectangle, saw {positions}')
+    print('Input rectangle in logical pixels', positions.pop())
+    check('zwp_input_method_v2#' in (grid.SHOTS / 'ime.log').read_text(errors='replace'),
+          'Expected native input-method-v2')
+    print('Native Wayland cancellation, selection, exact copy and saved singlet passed')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, default=HERE / 'target/debug/meridian-workbench')
+    parser.add_argument('--scale', default='1', choices=('1', '2'))
+    args = parser.parse_args()
+    binary = args.binary.resolve(strict=True)
+    shots = tempfile.mkdtemp(prefix='meridian-wayland-')
+    print(f'Private test logs and PNG files in {shots}', flush=True)
+    with tempfile.TemporaryDirectory(prefix='meridian-profile-') as tmp:
+        env = os.environ.copy()
+        for name in ('DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'SWAYSOCK',
+                     'DBUS_SYSTEM_BUS_ADDRESS', 'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS',
+                     'XMODIFIERS', 'WAYLAND_DEBUG', 'FCITX_CONFIG_HOME', 'FCITX_DATA_HOME',
+                     'FCITX_CACHE_HOME'):
+            env.pop(name, None)
+        env.update(HOME=tmp, XDG_RUNTIME_DIR=tmp, XDG_CONFIG_HOME=tmp+'/config',
+                   XDG_CACHE_HOME=tmp+'/cache', XDG_DATA_HOME=tmp+'/data', XDG_STATE_HOME=tmp+'/state',
+                   TMPDIR=tmp, GSETTINGS_BACKEND='memory', LIBGL_ALWAYS_SOFTWARE='1',
+                   WLR_BACKENDS='headless', WLR_RENDERER='pixman', XDG_SESSION_TYPE='wayland',
+                   GDK_BACKEND='wayland', LC_ALL='C.UTF-8')
+        env['AT_SPI_PYTHON'] = env.get('AT_SPI_PYTHON') or sys.executable
+        child = "import runpy,sys; runpy.run_path(sys.argv[1])['private'](*sys.argv[2:])"
+        subprocess.run(['dbus-run-session', '--', sys.executable, '-u', '-c', child,
+                        Path(__file__).resolve(), binary, shots, args.scale],
+                       env=env, cwd=tmp, check=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -11,7 +11,7 @@ The test used a 1200 × 800 private Xvfb display, a new D-Bus session, disposabl
 | Reopen the cell and enter `guangxue` with Pinyin | A 344 × 64 popup presented seven candidates. The first was 光学. |
 | Press 1, switch back to keyboard-us and press Enter | The popup closed, then copying the committed cell returned 光学. Both Han characters were missing on screen. |
 
-The X11 test checks these two inputs in the grid Note editor. Wayland and macOS candidate handling, physical keyboards, other input engines and text shaping remain separate tests.
+The X11 test checks these two inputs in the grid Note editor. See [U57 and U58](path-entry.md#u57-and-u58--pinyin-on-wayland) for the integrated Wayland path field. macOS candidate handling, physical keyboards, other input engines and text shaping remain separate tests.
 
 ## Reproduction
 

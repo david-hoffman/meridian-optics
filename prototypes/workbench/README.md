@@ -165,13 +165,16 @@ clipboard, tests the workflow and prints the screenshot directory.
 The interruption test terminates only a test child after a checkpoint,
 restarts it and checks the restored draft, source and separate Save As.
 Use `python3 smoke-x11.py --recovery-only` for the interrupted grid edit.
-Use `--blank-only` to build the singlet from a plane, `--paths-only` for
+Use `--blank-only` to build the singlet and visit row 200, `--paths-only` for
 typed Open and Save As, or `--beam-only` for the diameter workflow.
 The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well. See
 the [macOS frame harness](macos/README.md) for its separate procedure.
+The [Wayland Pinyin check](../../docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
+exercises a real candidate popup, clipboard and saved project on a
+private Sway desktop at 1× and 2×.
 
 On Debian 13 x86-64, the X11 workflow passed with keyboard, pointer, clipboard,
 invalid drafts, clipped and clear beams, pinned sample precision, file conflicts,
