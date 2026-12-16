@@ -10,7 +10,8 @@ GPU decision. The Lab rows remain parked.
 ## Start here
 
 * **Recheck designs that depend on a ray exactly at a rim.**
-  D12 (#160) on `development/radius-midpoint` corrected the [CPU
+  D12 (#160) in [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162)
+  on `development/radius-midpoint` corrected the [CPU
   radius](docs/radius.md). At (0.01875, 0.025000000000000005) m the
   old calculation returned 0.03125 m. The correct value is one
   binary64 step higher. An axial ray formerly admitted through a
@@ -24,15 +25,25 @@ GPU decision. The Lab rows remain parked.
   action](docs/long-prescription.md#select-a-cell-through-accessibility)
   that could set the front gap instead of the rear. U74 (#154)
   covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
-  U76 (#158) should check the focused control and the blue outline
-  after Insert. Click the highlighted cell to give it keyboard focus.
+  U76 (#158) on `development/trace-labels` returns focus to the
+  [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
+  U78 (#163) should restore focus on keyboard Save and cancellation
+  without taking it from a new control. Click the cell again if the
+  frame retains focus.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
   available for inspection while disconnecting links to a changed
   grid. Retry before using the old plot values for a new lens.
-  U75 (#155) should distinguish these values on the detector card
-  and in Details, including the compact layout.
+  U75 (#155) on `development/trace-labels` identifies the
+  [displayed and pinned results](docs/linked-views.md#u75--compare-the-shown-and-edited-revisions)
+  in compact and wide windows. In the [retry frame](docs/screenshots/previous-retried.png)
+  the new spot covers all the gold points. U79 (#164) should draw
+  the pinned RMS above the dense spot without changing hit tests.
+* I17 (#165) is checking a one-glass substitution in a disposable
+  imaging design. Preserve other inputs and verify the exported
+  record and independent F, d and C reference values. I18 (#166)
+  should expose it in the study without changing the editable lens.
 * W08 (#156) can evaluate local sag and normals against W04 without
   changing surfaces or file formats. Check the rim on both sides
   of the domain and derive a separate numerical reference. W01
@@ -173,8 +184,8 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161 and
-`development/radius-midpoint`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162 and
+`development/trace-labels`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1139,6 +1150,20 @@ scientific output.
    status mismatches and a maximum coordinate difference of
    0.009523108 µm. Do not infer hardware performance from these
    results. W08 still needs its own independent checks.
+
+62. U75 and U76 passed independent review. All 191 ordinary workbench
+   tests passed in debug and release. The X11 run retained 66 native
+   captures and passed 71 AT-SPI checks. The nine Linux control frames
+   included the long lens and an invalid gap draft. The measured
+   compact footer keeps the shown RMS where it fits. A native
+   1,048,576-ray trial pinned revision 5 during cancellation and
+   retained it through Retry at revision 6. Reviewed frames at
+   1280 × 820, 770 × 600 and 510 × 570. An X11 keyboard trial
+   reached the new radius entry after Space on Insert and Enter.
+   All five successful row commands put the AT-SPI focus on the
+   selected cell. Separate tests with no refocus click after Insert
+   saved the expected 55 and 50 mm versions after Undo. U78 remains
+   open for keyboard Save and cancellation.
 
 ## Resume from a fresh checkout
 

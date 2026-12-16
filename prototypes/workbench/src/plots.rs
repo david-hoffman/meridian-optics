@@ -41,6 +41,7 @@ struct Reference {
 pub struct Plots {
     pub selected_surface: Option<usize>,
     pub selected_ray: Option<u64>,
+    pub(super) show_revision: bool,
     selection_exits: Option<Weak<Exits>>,
     first_pass: Option<u64>,
     focus_blocked: bool,
@@ -148,6 +149,14 @@ fn concise(x: f64, decimals: usize) -> String {
     } else {
         format!("{x:.2e}")
     }
+}
+
+pub(super) fn shown_gap(d: &Design) -> String {
+    format!(
+        "Shown revision {}  ·  Gap {} mm",
+        d.revision(),
+        concise(d.gap_m() * 1e3, 6)
+    )
 }
 
 fn layout_bounds(mut base: Bounds, selected: Option<&optics::RayPath>) -> Bounds {
@@ -368,6 +377,17 @@ impl Plots {
         edit
     }
 
+    fn heading(&self, title: &str, short: &str, revision: u64, c: Theme) -> RichText {
+        if self.show_revision {
+            RichText::new(format!("{short} · revision {revision}"))
+                .size(15.)
+                .strong()
+                .color(c.amber)
+        } else {
+            RichText::new(title).size(17.).strong().color(c.text)
+        }
+    }
+
     fn layout(
         &mut self,
         ui: &mut Ui,
@@ -379,12 +399,7 @@ impl Plots {
     ) -> Option<FocusEdit> {
         let top = ui.cursor().top();
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Optical layout")
-                    .size(17.)
-                    .strong()
-                    .color(c.text),
-            );
+            ui.label(self.heading("Optical layout", "Layout", v.revision, c));
             if ui.available_width() > 387. {
                 ui.label(
                     RichText::new(format!("{} paths", v.rays.len()))
@@ -729,12 +744,8 @@ impl Plots {
         let narrow = ui.available_width() < 485.;
         let rms = run.report.spot.current.map(|s| s.rms_radius_m * 1e6);
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(if narrow { "Spot" } else { "Detector spot" })
-                    .size(17.)
-                    .strong()
-                    .color(c.text),
-            );
+            let title = if narrow { "Spot" } else { "Detector spot" };
+            ui.label(self.heading(title, "Spot", v.revision, c));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if control(
                     ui,
@@ -756,7 +767,11 @@ impl Plots {
                         "Pin baseline"
                     },
                     pin,
-                    "Overlay the current detector result in gold",
+                    if pin {
+                        "Remove the pinned trace"
+                    } else {
+                        "Pin the displayed trace in gold"
+                    },
                 ) {
                     self.reference = if pin {
                         None
@@ -836,8 +851,8 @@ impl Plots {
                 .radius_um
                 .map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
             data.label(
-                RichText::new(format!("Pinned  {value}"))
-                    .size(13.)
+                RichText::new(format!("Pinned {} · {value}", b.revision))
+                    .size(if side.width() < 180. { 12. } else { 13. })
                     .color(c.amber),
             )
             .on_hover_text(format!("Revision {} · Gap {:.5} mm", b.revision, b.gap_mm));
@@ -846,7 +861,8 @@ impl Plots {
                     RichText::new(format!("Δ RMS  {:+.3} µm", now - before))
                         .size(13.)
                         .color(c.muted),
-                );
+                )
+                .on_hover_text("Shown RMS minus pinned RMS");
             }
         } else if let Some(best) = run.report.spot.best {
             data.label(
@@ -1070,11 +1086,12 @@ impl Plots {
             .vscroll(true)
             .show(ui.ctx(), |ui| {
                 let a = d.prescription().analysis;
+                ui.label(shown_gap(d));
                 let current = self.live.frame.as_ref();
                 let pinned = self.reference.as_ref().and_then(|b| b.layer.frame.as_ref());
                 if current.is_some_and(|f| f.sampled) || pinned.is_some_and(|f| f.sampled) {
                     ui.label("Dense plots show a sample of actual rays. Metrics and coordinate tables use every ray.");
-                    for (label, layer) in [("Current", current), ("Pinned", pinned)] {
+                    for (label, layer) in [("Shown", current), ("Pinned", pinned)] {
                         if let Some(f) = layer {
                             ui.label(format!(
                                 "{label}   {} marks   ·   {} hits outside",
@@ -1083,10 +1100,7 @@ impl Plots {
                         }
                     }
                 }
-                ui.label(format!(
-                    "Revision {}   ·   CPU f64   ·   On axis",
-                    v.revision
-                ));
+                ui.label("CPU f64   ·   On axis");
                 ui.label(format!(
                     "Equal pupil area   ·   {} rings × {} azimuths",
                     a.rings, a.azimuths
@@ -2347,6 +2361,148 @@ mod tests {
             pressed,
             modifiers: Modifiers::NONE,
         }
+    }
+
+    fn visible_text(frame: &egui::FullOutput, value: &str) -> Rect {
+        frame
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text() == value => {
+                    let rect = t.visual_bounding_rect();
+                    assert!(!t.galley.elided && t.galley.rows.len() == 1, "{value}");
+                    assert!(
+                        s.clip_rect.expand(1.).contains_rect(rect),
+                        "{value}: {rect:?} outside {:?}",
+                        s.clip_rect
+                    );
+                    Some(rect)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing {value}"))
+    }
+
+    #[test]
+    fn cancelled_trace_names_both_revisions_and_pins_the_displayed_gap() {
+        let (mut b, ctx) = navigation_bench(false);
+        b.load(Design::load(crate::EXAMPLE, 98765).unwrap());
+        ready(&mut b);
+        let initial = panels(&mut b, &ctx, vec![]);
+        visible_text(&initial, "Transmission");
+        let mut last = b.editor.design().prescription().surfaces[1].clone();
+        last.id = "inserted".into();
+        last.shape = meridian_project::schema::Shape::Plane {};
+        last.gap = 5.;
+        b.editor.insert(2, last).unwrap();
+        b.submit();
+        b.worker.cancel();
+        b.cancelled = true;
+
+        let shown = "Shown revision 98765  ·  Gap 49.152542 mm";
+        let pair = "Lens revision 98766  ·  Plot revision 98765";
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(&frame, "5.000000 mm");
+        visible_text(&frame, shown);
+        visible_text(&frame, pair);
+        let ax = frame.platform_output.accesskit_update.as_ref().unwrap();
+        for label in [pair, shown] {
+            assert!(
+                ax.nodes
+                    .iter()
+                    .any(|(_, n)| n.value() == Some(label) || n.label() == Some(label))
+            );
+        }
+        assert!(
+            !frame
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == "Transmission"))
+        );
+        visible_text(&frame, "Layout · revision 98765");
+        visible_text(&frame, "Spot · revision 98765");
+        let pin = visible_text(&frame, "Pin baseline").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(pin), primary(pin, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(pin, false)]);
+        let pinned = b.plots.reference.as_ref().unwrap();
+        assert_eq!(pinned.revision, 98765);
+        assert_eq!(
+            pinned.gap_mm,
+            b.display.as_ref().unwrap().design.gap_m() * 1e3
+        );
+
+        for (width, plots) in [(510., false), (510., true), (770., false), (955., true)] {
+            b.show_plots = plots;
+            let frame = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 570.))),
+                    ..Default::default()
+                },
+                |ctx| b.panels(ctx, false),
+            );
+            let retry = visible_text(&frame, "Retry");
+            let versions = visible_text(&frame, pair);
+            assert!(retry.right() < versions.left());
+            if width == 770. {
+                assert!(versions.right() < visible_text(&frame, "RMS 39.263 µm").left());
+            }
+            if plots {
+                visible_text(&frame, "Layout · revision 98765");
+                visible_text(&frame, "Pinned 98765 · 39.263 µm");
+                assert!(
+                    visible_text(&frame, "Spot · revision 98765").right()
+                        < visible_text(&frame, "Lock scale").left()
+                );
+            } else {
+                visible_text(&frame, shown);
+            }
+        }
+        b.submit();
+        ready(&mut b);
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(&frame, "Transmission");
+        visible_text(&frame, "Revision 98766");
+        visible_text(&frame, "Pinned 98765 · 39.263 µm");
+        b.plots.details = true;
+        let _ = panels(&mut b, &ctx, vec![]);
+        let detail = panels(&mut b, &ctx, vec![]);
+        visible_text(&detail, "Shown revision 98766  ·  Gap 5.000000 mm");
+    }
+
+    #[test]
+    fn preview_draft_and_no_result_do_not_claim_a_computed_grid() {
+        let (mut b, ctx) = navigation_bench(false);
+        b.focus(FocusEdit::Preview(46.));
+        ready(&mut b);
+        let preview = panels(&mut b, &ctx, vec![]);
+        visible_text(&preview, "Preview");
+        visible_text(&preview, "Lens revision 1  ·  Plot revision 2");
+        visible_text(&preview, "Shown revision 2  ·  Gap 46.000000 mm");
+        b.focus(FocusEdit::Commit(47.));
+        b.worker.cancel();
+        b.cancelled = true;
+        b.table.restore_draft(
+            &ctx,
+            &mut b.editor,
+            meridian_project::recovery::DraftText {
+                row: 0,
+                column: crate::Column::Radius,
+                text: "bad".into(),
+            },
+        );
+        let draft = panels(&mut b, &ctx, vec![]);
+        visible_text(&draft, "Draft  ·  previous plots");
+        visible_text(&draft, "Lens revision 3  ·  Plot revision 2");
+        b.load(Design::load(crate::EXAMPLE, 1).unwrap());
+        let pending = panels(&mut b, &ctx, vec![]);
+        visible_text(&pending, "Tracing…");
+        b.worker.cancel();
+        b.cancelled = true;
+        visible_text(&panels(&mut b, &ctx, vec![]), "Cancelled  ·  no plots");
     }
 
     #[test]

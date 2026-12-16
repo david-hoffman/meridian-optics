@@ -89,12 +89,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
 | U73 | M2 | Done | U67 | Accessible focus before paste | Verify the target before paste. Tested all four frame splits, real AT-SPI actions, cell focus, saved values and Undo. #150. |
 | U74 | M2 | Done | U71,U73 | History after row removal | Undo can remove a focused row and continue. Verified named Save at 55 and 50 mm. An ambiguous target requires a repeat. #154. |
-| U75 | M2 | Active | U72 | Identify the plotted trace | Distinguish the displayed result and the edited prescription in the detector, layout and Details after cancellation. #155. |
-| U76 | M2 | Active | U54,U74 | Keyboard focus after Insert | The new plane can be outlined with no focused cell. Verify editing and keyboard navigation after row commands. #158. |
+| U75 | M2 | Done | U72 | Identify the plotted trace | Pin kept revision 5 at 39.263 µm while Retry traced revision 6. Checked 510 and 770 px layouts. See docs/linked-views.md. #155. |
+| U76 | M2 | Done | U54,U74 | Keyboard focus after Insert | Copy and Enter reach the selected cell after row commands. Checked keyboard activation and AT-SPI on Linux. #158. |
 | U77 | M2 | Active | U51,U55 | Private Foundation experiment | Test a pinned private build without dispatch 0.2.0. Verify unchanged bindings, native behavior, target graphs and link evidence. #159. |
+| U78 | M2 | Active | U76 | Cell focus after Save | After a keyboard Save or Cancel the frame can retain focus. Restore the originating cell without overriding a newer input target. #163. |
+| U79 | M2 | Active | U75 | Show the pinned RMS circle | A dense new spot can cover every mark in the baseline. Keep the pinned size visible on shared axes. #164. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -109,6 +111,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I13 | M3 | Done | I03,I12 | Reproducible study export | Full role bundles, area metrics and a portable record reproduced 672 files across 96 moved studies. See docs/study-export.md. #93. |
 | I14 | M3 | Done | I11,I12,I13,U50 | Export from the workbench | Background export, desktop cancellation, retry and preservation of the editable lens passed. See docs/imaging-study.md. #94. |
 | I15 | M3 | Done | I11,I12,I13,I14 | Reopen an exported study | Restored moved pairs and singles from embedded prescriptions, with cancellation, corrupted file and re-export checks. See docs/imaging-study.md. #98. |
+| I17 | M3 | Active | I01,I03,I13 | Single glass substitution | Recompile a copy with one new glass record. Check digest, wavelength limits, original design and independent results. #165. |
+| I18 | M3 | Open | I11,I14,I15,I17 | Native glass comparison | Select an interface and glass, compare the trial, export and reopen without changing the editable project. #166. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
