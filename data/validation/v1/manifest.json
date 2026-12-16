@@ -1,0 +1,1100 @@
+{
+  "cases": {
+    "achromat": {
+      "errors": {
+        "fan_y_m": {
+          "count": 252,
+          "max_abs_m": 1.6554411921138046e-17,
+          "rms_m": 4.6838532550474474e-18,
+          "signed_worst_m": -1.6554411921138046e-17,
+          "worst": [
+            3,
+            0,
+            "fan",
+            514
+          ]
+        },
+        "sensor_x_m": {
+          "count": 6408,
+          "max_abs_m": 1.4982318771034064e-17,
+          "rms_m": 2.2230316244095767e-18,
+          "signed_worst_m": 1.4982318771034064e-17,
+          "worst": [
+            0,
+            1,
+            "area",
+            489
+          ]
+        },
+        "sensor_y_m": {
+          "count": 6408,
+          "max_abs_m": 2.6020852139652106e-17,
+          "rms_m": 4.3681980118723295e-18,
+          "signed_worst_m": 2.6020852139652106e-17,
+          "worst": [
+            3,
+            1,
+            "area",
+            284
+          ]
+        },
+        "target_x_m": {
+          "count": 6408,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 2.1770161938053213e-19,
+          "signed_worst_m": 8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "area",
+            369
+          ]
+        },
+        "target_y_m": {
+          "count": 6408,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 2.3026901778841884e-19,
+          "signed_worst_m": 8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "area",
+            261
+          ]
+        }
+      },
+      "status_counts": {
+        "transmitted": 6408
+      }
+    },
+    "blocked": {
+      "errors": {
+        "target_x_m": {
+          "count": 38,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "target_y_m": {
+          "count": 38,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.0259679958103233e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            18
+          ]
+        }
+      },
+      "status_counts": {
+        "clipped": 38
+      }
+    },
+    "crown": {
+      "errors": {
+        "fan_y_m": {
+          "count": 252,
+          "max_abs_m": 9.934002405398434e-18,
+          "rms_m": 2.4041299494889587e-18,
+          "signed_worst_m": 9.934002405398434e-18,
+          "worst": [
+            3,
+            1,
+            "fan",
+            518
+          ]
+        },
+        "sensor_x_m": {
+          "count": 6408,
+          "max_abs_m": 5.9410890920416626e-18,
+          "rms_m": 1.1178886983955969e-18,
+          "signed_worst_m": -5.9410890920416626e-18,
+          "worst": [
+            3,
+            2,
+            "area",
+            336
+          ]
+        },
+        "sensor_y_m": {
+          "count": 6408,
+          "max_abs_m": 1.9081958235744878e-17,
+          "rms_m": 3.0868133352450595e-18,
+          "signed_worst_m": 1.9081958235744878e-17,
+          "worst": [
+            3,
+            1,
+            "area",
+            205
+          ]
+        },
+        "target_x_m": {
+          "count": 6408,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 2.1770161938053213e-19,
+          "signed_worst_m": 8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "area",
+            369
+          ]
+        },
+        "target_y_m": {
+          "count": 6408,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 2.3026901778841884e-19,
+          "signed_worst_m": 8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "area",
+            261
+          ]
+        }
+      },
+      "status_counts": {
+        "transmitted": 6408
+      }
+    },
+    "mixed": {
+      "errors": {
+        "fan_y_m": {
+          "count": 11,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 4.2370986099854217e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            31
+          ]
+        },
+        "sensor_x_m": {
+          "count": 16,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "sensor_y_m": {
+          "count": 16,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.5132165722645138e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            31
+          ]
+        },
+        "target_x_m": {
+          "count": 38,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "target_y_m": {
+          "count": 38,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.0259679958103233e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            18
+          ]
+        }
+      },
+      "status_counts": {
+        "aim_trace_miss": 16,
+        "clipped": 6,
+        "transmitted": 16
+      }
+    },
+    "singular": {
+      "errors": {
+        "target_x_m": {
+          "count": 38,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "target_y_m": {
+          "count": 38,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.0259679958103233e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            18
+          ]
+        }
+      },
+      "status_counts": {
+        "aim_singular": 38
+      }
+    },
+    "tir": {
+      "errors": {
+        "fan_y_m": {
+          "count": 17,
+          "max_abs_m": 1.496198998029996e-17,
+          "rms_m": 5.2628495742563405e-18,
+          "signed_worst_m": -1.496198998029996e-17,
+          "worst": [
+            0,
+            0,
+            "fan",
+            19
+          ]
+        },
+        "sensor_x_m": {
+          "count": 30,
+          "max_abs_m": 2.8189256484623115e-18,
+          "rms_m": 8.190332367305079e-19,
+          "signed_worst_m": -2.8189256484623115e-18,
+          "worst": [
+            0,
+            0,
+            "area",
+            4
+          ]
+        },
+        "sensor_y_m": {
+          "count": 30,
+          "max_abs_m": 1.496198998029996e-17,
+          "rms_m": 4.045505403890965e-18,
+          "signed_worst_m": -1.496198998029996e-17,
+          "worst": [
+            0,
+            0,
+            "fan",
+            19
+          ]
+        },
+        "target_x_m": {
+          "count": 38,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "target_y_m": {
+          "count": 38,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.0259679958103233e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            18
+          ]
+        }
+      },
+      "status_counts": {
+        "total_internal_reflection": 8,
+        "transmitted": 30
+      }
+    },
+    "vignetted": {
+      "errors": {
+        "fan_y_m": {
+          "count": 10,
+          "max_abs_m": 9.75781955236954e-19,
+          "rms_m": 6.839932394602087e-19,
+          "signed_worst_m": 9.75781955236954e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            28
+          ]
+        },
+        "sensor_x_m": {
+          "count": 16,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "sensor_y_m": {
+          "count": 16,
+          "max_abs_m": 1.734723475976807e-18,
+          "rms_m": 1.198766801292164e-18,
+          "signed_worst_m": -1.734723475976807e-18,
+          "worst": [
+            0,
+            0,
+            "area",
+            5
+          ]
+        },
+        "target_x_m": {
+          "count": 38,
+          "max_abs_m": 0.0,
+          "rms_m": 0.0,
+          "signed_worst_m": 0.0,
+          "worst": [
+            0,
+            0,
+            "area",
+            0
+          ]
+        },
+        "target_y_m": {
+          "count": 38,
+          "max_abs_m": 8.673617379884035e-19,
+          "rms_m": 3.0259679958103233e-19,
+          "signed_worst_m": -8.673617379884035e-19,
+          "worst": [
+            0,
+            0,
+            "fan",
+            18
+          ]
+        }
+      },
+      "status_counts": {
+        "clipped": 22,
+        "transmitted": 16
+      }
+    }
+  },
+  "cli_sha256": "8e65d4fb04fb96602e91b93c4b9667babce41c862a296355706ea49a32dcec22",
+  "controls_sha256": {
+    "blocked.json": "cbf73decbe0fd9bae39e74f256632a3541917ac2650423c90b85a76691bf36e9",
+    "mixed.json": "c0182b3a5a831f8ae2e0714f8c4e85865d55a70c4d431ef8e2b89005e7f48345",
+    "singular.json": "6bdc54a0193d5a422c73a268b3e58d79159c6796e562f181607d90ee216b5319",
+    "tir.json": "2e6be85510650d35f5bccbf192595d4a680d39cf8f97a64f404acaf15e9a30cc",
+    "vignetted.json": "b152a9d546cd3297e8872f1d7c7422825eba4908d28ab618c4080b9504fa5d52"
+  },
+  "format": "meridian-ray-evidence-1",
+  "host": {
+    "cargo": "cargo 1.90.0 (840b83a10 2025-07-30)",
+    "cli_profile": "dev",
+    "machine": "x86_64",
+    "path_profile": "test",
+    "python": "3.12.14",
+    "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+    "system": "Linux"
+  },
+  "length_tolerance_m": 1e-12,
+  "observations_sha256": {
+    "achromat": "1578b8850bf1f4efa5d1fea2a13cc257f6c28def322120fc2f95eaaddf78673e",
+    "blocked": "11057e7a6a7988e27c43d0126020fa37e0695167e2b0db5b82c7aeea8403c731",
+    "crown": "f917d9ec2211461bf945b20e4933d5e2ebe0fe0ad55d4325676f9cc684c78513",
+    "mixed": "1ad1b19232bb2544871c58437dd3d714fe4ab6e6604b7712982758d1f32a8fe9",
+    "singular": "e4ebb0290ff21469e84d12d8c6ebecac08bcc8c5014764b6d93c31863b23171e",
+    "tir": "190a1ef8f51ed1dde1790b52b373aeb37691f4e94b2017b5f0f8c7dcbce68a89",
+    "vignetted": "d25d8bb44730f79727087bafa7706014d69e070413c8dbf3915d5219f14bd247"
+  },
+  "paths": {
+    "direction_tolerance": 1e-12,
+    "format": "meridian-independent-paths-1",
+    "nodes": {
+      "achromat": {
+        "aperture": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 4.611450581896734e-17,
+            "signed_worst": -1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.3010426069826053e-18,
+            "rms": 1.9926613886343966e-19,
+            "signed_worst": 1.3010426069826053e-18,
+            "worst": [
+              3,
+              0,
+              "area",
+              261,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        },
+        "cement": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 2.220446049250313e-16,
+            "rms": 5.169098114731591e-17,
+            "signed_worst": 2.220446049250313e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              1,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.5612511283791264e-17,
+            "rms": 2.6372548261222435e-18,
+            "signed_worst": -1.5612511283791264e-17,
+            "worst": [
+              0,
+              2,
+              "area",
+              275,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        },
+        "front": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 2.220446049250313e-16,
+            "rms": 5.166169449915202e-17,
+            "signed_worst": 2.220446049250313e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              1,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.235990476633475e-17,
+            "rms": 2.2814424082481695e-18,
+            "signed_worst": 1.235990476633475e-17,
+            "worst": [
+              0,
+              0,
+              "area",
+              354,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 4.5589465870065775e-17,
+            "signed_worst": -1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 2.1898778301317186e-19,
+            "signed_worst": 1.734723475976807e-18,
+            "worst": [
+              2,
+              0,
+              "area",
+              389,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 6408
+          }
+        },
+        "rear": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 2.220446049250313e-16,
+            "rms": 5.861025739304153e-17,
+            "signed_worst": 2.220446049250313e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              67,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 2.411265631607762e-16,
+            "rms": 4.2455135719391335e-17,
+            "signed_worst": -2.411265631607762e-16,
+            "worst": [
+              3,
+              0,
+              "area",
+              68,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        }
+      },
+      "blocked": {
+        "front": {
+          "position_m": {
+            "components": 114,
+            "max_abs": 4.000272335602517e-15,
+            "rms": 3.7466282557059216e-16,
+            "signed_worst": 4.000272335602517e-15,
+            "worst": [
+              0,
+              0,
+              "fan",
+              17,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "clipped": 38
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 114,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 4.003741782554471e-15,
+            "rms": 3.7498597139140745e-16,
+            "signed_worst": 4.003741782554471e-15,
+            "worst": [
+              0,
+              0,
+              "fan",
+              17,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 38
+          }
+        }
+      },
+      "crown": {
+        "aperture": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 4.611450581896734e-17,
+            "signed_worst": -1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.3010426069826053e-18,
+            "rms": 1.9926613886343966e-19,
+            "signed_worst": 1.3010426069826053e-18,
+            "worst": [
+              3,
+              0,
+              "area",
+              261,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        },
+        "front": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 2.220446049250313e-16,
+            "rms": 5.1603235506109565e-17,
+            "signed_worst": 2.220446049250313e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              32,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.7997756063259374e-17,
+            "rms": 3.522348822700796e-18,
+            "signed_worst": -1.7997756063259374e-17,
+            "worst": [
+              3,
+              0,
+              "area",
+              1,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 4.5589465870065775e-17,
+            "signed_worst": -1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 2.1898778301317186e-19,
+            "signed_worst": 1.734723475976807e-18,
+            "worst": [
+              2,
+              0,
+              "area",
+              389,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 6408
+          }
+        },
+        "rear": {
+          "direction": {
+            "components": 19224,
+            "max_abs": 2.220446049250313e-16,
+            "rms": 5.438850990806149e-17,
+            "signed_worst": 2.220446049250313e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              44,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 19224,
+            "max_abs": 2.949029909160572e-17,
+            "rms": 5.386192219985181e-18,
+            "signed_worst": 2.949029909160572e-17,
+            "worst": [
+              0,
+              2,
+              "area",
+              276,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 6408
+          }
+        }
+      },
+      "mixed": {
+        "aim": {
+          "status_counts": {
+            "aim_trace_miss": 16
+          }
+        },
+        "front": {
+          "direction": {
+            "components": 48,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 66,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 5.701343088239132e-19,
+            "signed_worst": -1.734723475976807e-18,
+            "worst": [
+              0,
+              0,
+              "area",
+              4,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "clipped": 6,
+            "transmitted": 16
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 66,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 66,
+            "max_abs": 8.673617379884035e-19,
+            "rms": 2.0327421745870798e-19,
+            "signed_worst": -8.673617379884035e-19,
+            "worst": [
+              0,
+              0,
+              "fan",
+              31,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 22
+          }
+        },
+        "rear": {
+          "direction": {
+            "components": 48,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 48,
+            "max_abs": 8.673617379884035e-19,
+            "rms": 2.0283565337183715e-19,
+            "signed_worst": -8.673617379884035e-19,
+            "worst": [
+              0,
+              0,
+              "fan",
+              31,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 16
+          }
+        }
+      },
+      "singular": {
+        "aim": {
+          "status_counts": {
+            "aim_singular": 38
+          }
+        }
+      },
+      "tir": {
+        "front": {
+          "direction": {
+            "components": 114,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 8.673617379884035e-19,
+            "rms": 1.7470434369402826e-19,
+            "signed_worst": -8.673617379884035e-19,
+            "worst": [
+              0,
+              0,
+              "fan",
+              18,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 38
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 114,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "signed_worst": 0.0,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "x"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 8.673617379884035e-19,
+            "rms": 1.7470434369402826e-19,
+            "signed_worst": -8.673617379884035e-19,
+            "worst": [
+              0,
+              0,
+              "fan",
+              18,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 38
+          }
+        },
+        "rear": {
+          "direction": {
+            "components": 90,
+            "max_abs": 4.440892098500626e-16,
+            "rms": 1.4060275921401708e-16,
+            "signed_worst": -4.440892098500626e-16,
+            "worst": [
+              0,
+              0,
+              "fan",
+              19,
+              "y"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 7.294284502652771e-19,
+            "signed_worst": 1.734723475976807e-18,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "status_counts": {
+            "total_internal_reflection": 8,
+            "transmitted": 30
+          }
+        }
+      },
+      "vignetted": {
+        "front": {
+          "direction": {
+            "components": 48,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 6.607148558400768e-17,
+            "signed_worst": 1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 3.1577015809098046e-19,
+            "signed_worst": -1.734723475976807e-18,
+            "worst": [
+              0,
+              0,
+              "area",
+              11,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "clipped": 22,
+            "transmitted": 16
+          }
+        },
+        "launch": {
+          "direction": {
+            "components": 114,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 6.409875621278546e-17,
+            "signed_worst": 1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 114,
+            "max_abs": 1.734723475976807e-18,
+            "rms": 2.5241412281392983e-19,
+            "signed_worst": 1.734723475976807e-18,
+            "worst": [
+              0,
+              0,
+              "fan",
+              19,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "launched": 38
+          }
+        },
+        "rear": {
+          "direction": {
+            "components": 48,
+            "max_abs": 1.1102230246251565e-16,
+            "rms": 6.607148558400768e-17,
+            "signed_worst": 1.1102230246251565e-16,
+            "worst": [
+              0,
+              0,
+              "area",
+              0,
+              "z"
+            ]
+          },
+          "position_m": {
+            "components": 48,
+            "max_abs": 1.3010426069826053e-18,
+            "rms": 4.3031983669752667e-19,
+            "signed_worst": -1.3010426069826053e-18,
+            "worst": [
+              0,
+              0,
+              "fan",
+              31,
+              "y"
+            ]
+          },
+          "status_counts": {
+            "transmitted": 16
+          }
+        }
+      }
+    },
+    "omitted": {
+      "aim_singular": 38,
+      "aim_trace_miss": 16
+    },
+    "position_tolerance_m": 1e-12,
+    "solved": 12952,
+    "surface_hits": 45062,
+    "terminal_hits": 74
+  },
+  "paths_sha256": "9d258ce190c276e65b820ae5d908cc5b75b7cab891e3d4e0c868cab47c18063a",
+  "revision": "1fce3dab737bb4526f79005906419c70ac94fdd7",
+  "source_sha256": {
+    "Cargo.lock": "1b3c9b5c0528aeba7fc1987ef6a95bdde02ac843a1252bf279970ca1e63abea3",
+    "crates/meridian-project/tests/trace_paths.rs": "02199b97cbbf3925893e3b635b3db5c2a93fa1c84fcc5bdba43c92134b1a7e63",
+    "data/glass/records.csv": "3dcabe1d588bd368643f1c2fee712a21ef9554cadb15904abb76fe777a11acd2",
+    "examples/achromat.json": "b5e141523b7519f2d05ebc6a0e839bb98a203ae014637f82b2c5bea52e2f5c9f",
+    "examples/crown.json": "73bf2dcf69753017e1e2f769cc0f15b67fb5ef7d989e09834b05d6fcfaae983c",
+    "tools/achromat_reference.py": "9e17adbe4b2aabe0f86fe93b1e39ab933ac31908b9e601bb01e65bd93d391ad9",
+    "tools/trace_differences.py": "d124d2997669c75a1273dc4129e9b20435ab7005a0317caf17d9d8c198f3cff3",
+    "tools/trace_evidence.py": "fd682afcae13f9018ed382d1304b9b03b588fec7fb54475175b64d348fbc5df1",
+    "tools/trace_paths.py": "4b684bcaccd36dd5fd0750077db3bbeea9af69f0b0e87cb3c7f008da84065611",
+    "tools/trace_reference.py": "393df74bac8d92e4bf504eae5956088c1b77008618ce4dc9e395480df79fdf6f"
+  },
+  "uncompressed_sha256": {
+    "differences.csv": "b7bd391a97fb3eac010b19f0695718cf6c3985aafa9339b1a3172cf7092b428b",
+    "paths.csv": "7e9926aec5b499922b34145443c06fa294617731d01d400db8d3bf2d21b45579",
+    "reference.csv": "36cd28a559797fe3c5bc940a98f5638e3316ada5ad8fa41bc398a04d096c8349"
+  }
+}

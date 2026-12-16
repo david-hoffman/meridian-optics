@@ -1,0 +1,132 @@
+# Reproduce the signed ray differences
+
+Use the [v1 archive](../data/validation/v1) to locate the first
+disagreement between the scalar CPU and the independent calculation.
+A small difference at the detector can conceal a much larger error at
+a previous interface. Start with the launch, follow each physical hit
+and compare the detector only if the ray transmitted.
+
+## Run locally
+
+From the repository root, run `cargo fetch --locked` once. The remaining
+steps use the Rust toolchain and Python standard library offline.
+
+```sh
+python3 -B tools/trace_evidence.py
+```
+
+This verifies the archive, recalculates the reference, runs seven fresh
+CLI analyses and collects the full CPU paths with the [test-only
+probe](../crates/meridian-project/tests/trace_paths.rs). The probe uses
+the actual aimed launch and checks equality with the original outcome.
+It is also exercised through `make check`. To inspect the independent
+calculation alone, use a new directory.
+
+```sh
+python3 -B tools/trace_reference.py new-reference
+```
+
+The Python calculation constructs both original designs from the
+[achromat equations](achromat.md). It uses decimal dispersion, closest
+approach to each sphere and angular refraction in the incidence plane.
+The reference generator never reads the CPU output. Both calculations
+share the [glass data](glass.md). Their agreement tests the algorithms
+on these cases. It cannot certify material measurements, production
+tolerances or convergence on a new design.
+
+## Read a record
+
+The key is `case, field, line, kind, ray_id`. Indices start at zero.
+Ray IDs run across all three kinds within a field and line. The tables
+are ASCII CSV with LF endings. Use `gzip -dc` to read a compressed table.
+All differences are **CPU minus independent reference**.
+
+* [reference.csv.gz](../data/validation/v1/reference.csv.gz) lists
+  13,006 targets and weights, outcomes, first failed surfaces and
+  detector coordinates. For a transmitted fan ray the transverse
+  departure is its detector y minus the same bundle's chief y, when
+  both exist. An empty cell is unavailable.
+* [differences.csv.gz](../data/validation/v1/differences.csv.gz) has
+  52,310 signed differences in metres and 12,720 blank cells. Columns
+  cover stop targets, detector coordinates and fan departure.
+* [paths.csv.gz](../data/validation/v1/paths.csv.gz) adds a node,
+  status and failed surface to each key. It records signed differences
+  in position (metres) and unit direction (dimensionless). Of 58,068
+  rows, 12,952 are launches and 45,062 are surface hits. A terminal
+  clip or total internal reflection retains the hit with no outgoing
+  direction. The 54 remaining rows record failed aiming attempts
+  with no physical launch, hit or direction.
+* [manifest.json](../data/validation/v1/manifest.json) identifies the
+  recording checkout, profiles, tools, host and SHA-256 digests. Each
+  summary gives the number of defined values, their RMS difference,
+  maximum absolute difference and the first key and signed difference
+  attaining it. Path summaries group the components of each vector.
+
+For example, find `achromat,3,1,area,284`. This +6° d-line ray
+transmits with reference detector y = 0.010565892078072642 m. Its
+signed y difference is +2.6020852139652106 × 10⁻¹⁷ m, the largest
+absolute stop, detector or fan difference in the recorded run. The
+largest path position difference is +4.004 × 10⁻¹⁵ m at the y launch
+of `blocked,0,0,fan,17`. The largest unit-vector difference is
+−4.441 × 10⁻¹⁶ in the rear y component of `tir,0,0,fan,19`.
+These are observed differences on the [recording revision](https://github.com/david-hoffman/meridian-optics/commit/1fce3dab737bb4526f79005906419c70ac94fdd7).
+
+## Acceptance limits
+
+Require the complete ordered keys, sample weights, node identities,
+outcomes, failed surfaces and missing cells to agree exactly. Every
+defined component must be finite. The absolute limit is **10⁻¹² m** per
+length component and **10⁻¹²** per direction component. These are
+binary64 regression budgets for centimetre-scale lenses including the
+aiming residual. They are independent of fabrication accuracy. RMS is
+the square root of the mean of squared defined differences. Replaying
+the archived summaries allows four units in the last place for RMS
+rounding only. A fresh run is tested per component. A different worst
+key on a different host is possible.
+
+For the two examples, use a 10 mm beam, a stop at z = 0, a launch
+plane at −1 mm and detector at 103.39 mm. Each of four fields and
+three lines uses 32 annuli × 16 azimuths plus one zero-weight chief
+and 21 zero-weight fan probes. The 3,204 mirrored pairs at −3° and
++3° preserve x and reverse y, including fan departures. Match
+azimuth j with −j modulo 16 and reverse the fan. See the
+[centroid and sampling checks](achromat.md) and the separate
+[finite-object aiming tests](field-validation.md).
+
+## Loss controls
+
+Each original control has a 16 mm beam, a single d line, 4 × 4 area
+samples and the same 22 diagnostic probes. Dimensions below are in
+millimetres. The counts in this table cover **area samples only**.
+
+| Case | Geometry | Transmitted | Clipped | TIR | Unresolved |
+| --- | --- | ---: | ---: | ---: | ---: |
+| blocked | Two planes 10 apart in air, rear stop radius 8, front clear radius 4, +60° | 0 | 16 | 0 | 0 |
+| vignetted | Same planes at +14°. Test the front aperture at (x, y − 10 tan θ). | 5 | 11 | 0 | 0 |
+| mixed | Axial, matched front sphere R = +5 with clear radius 4. A target radius above 5 misses the full sphere during aiming. | 4 | 4 | 0 | 8 |
+| tir | Axial, front plane stop into index 1.5, rear R = −10 at z = 10 into air. Total internal reflection when 1.5 r > 10. | 12 | 0 | 4 | 0 |
+| singular | Axial, front R = +50 into index 1.5. At the rear stop z = 150 the launch coefficient 1 − (150 / 1.5)(0.5 / 50) vanishes. | 0 | 0 | 0 | 16 |
+
+Including diagnostic probes and both lenses there are 12,878
+transmissions, 66 clips, eight total internal reflections, 16 misses
+during aiming and 38 singular aims. A singular aim has no failed
+surface. Physical loss and unresolved aiming have different effects
+on [reported metrics](imaging.md).
+
+## Preserve the comparison
+
+The verifier checks the uncompressed tables, control files, example
+prescriptions and glass digests against the archive. It validates the
+form of historical tool, source and raw observation digests. Those
+digests document the recording run. They do not authenticate its host
+or require a new binary to be byte-identical.
+
+To propose a new baseline, first commit the source, keep the checkout
+clean and use `python3 -B tools/trace_evidence.py --record NEW_DIRECTORY`.
+The tool freezes the reference before invoking Rust, checks the observed
+differences and writes the manifest last. An interrupted write can
+leave an incomplete candidate. Review the source revision, optical
+reason for the change, independent expected values and signed deltas
+before adding a version. Keep v1 and its limits available. The archive
+contains original prescriptions and calculations using the pinned
+CC0 glass data.
