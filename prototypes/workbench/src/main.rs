@@ -507,6 +507,27 @@ impl Bench {
                 self.focus(FocusEdit::Cancel);
             }
         }
+        // History may postpone global shortcuts until a focus transfer
+        // is resolved by the grid. Never lose a blocked Save silently.
+        const RETRY_SAVE: &str = "Project not saved. Check the selection and repeat Save.";
+        let queued_save = ctx.input(|i| {
+            i.events.iter().any(|event| {
+                matches!(event, egui::Event::Key { key: egui::Key::S, modifiers, pressed: true, .. } if modifiers.command)
+            })
+        });
+        let history = self.history_commands(ctx, queued_save);
+        if matches!(history, shell::HistoryInput::Redraw) {
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            }
+            if queued_save {
+                self.message(RETRY_SAVE, true);
+            }
+            self.submit();
+            self.observe_editor(ctx);
+            ctx.request_discard("History changed the target of a pending activation");
+            return;
+        }
         // Both the header and global commands run before the grid. Resolve
         // its pending edits before letting a modal block their destination.
         let grid_input = !self.blocked() && self.preview.is_none() && self.table.ordered_input(ctx);
@@ -527,7 +548,7 @@ impl Bench {
         // Rebuild this frame if the later widgets change its data.
         let presented = self.presentation();
         let previewing = self.preview.is_some();
-        if !grid_input {
+        if !grid_input && matches!(history, shell::HistoryInput::Continue) {
             self.shortcuts(ctx);
         }
         if self.study.as_ref().is_some_and(|s| s.open) {
@@ -565,6 +586,22 @@ impl Bench {
             self.message("", false);
             self.submit();
             ctx.request_repaint();
+        }
+        if queued_save && let shell::HistoryInput::Grid { conflict } = history {
+            // Only the resolved cell can acknowledge reaching Save after
+            // the preceding history. A new dialog needs a fresh focus pass.
+            if !conflict
+                && self.table.history_save
+                    == Some((ctx.cumulative_pass_nr(), self.editor.design().revision()))
+                && self.files.path().is_some()
+                && !self.blocked()
+                && self.preview.is_none()
+            {
+                self.save(ctx, false, false);
+            } else {
+                self.message(RETRY_SAVE, true);
+            }
+            ctx.request_discard("Refresh deferred Save status");
         }
         if presented != self.presentation() {
             if held && previewing && self.preview.is_some() {
@@ -1082,6 +1119,431 @@ mod tests {
                     );
                 }
                 check_pending_radius(b, &ctx, if edit == Key::Z { "50" } else { "51" });
+            }
+        }
+    }
+
+    mod history_packets {
+        use super::*;
+
+        fn stroke(key: Key, modifiers: Modifiers) -> [Event; 2] {
+            [true, false].map(|pressed| Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers,
+            })
+        }
+
+        fn undo() -> [Event; 2] {
+            stroke(Key::Z, Modifiers::COMMAND)
+        }
+
+        fn redo() -> [Event; 2] {
+            stroke(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT)
+        }
+
+        fn change_radius(b: &mut Bench, ctx: &Context, radius: &str) {
+            let mut events = vec![Event::Paste(radius.into())];
+            events.extend(stroke(Key::Enter, Modifiers::NONE));
+            paint(b, ctx, true, events);
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), radius);
+        }
+
+        fn two_edits() -> (Bench, Context) {
+            let (mut b, ctx) = with_radius_selected();
+            change_radius(&mut b, &ctx, "55");
+            change_radius(&mut b, &ctx, "57");
+            (b, ctx)
+        }
+
+        fn await_file(b: &mut Bench) {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while b.files.busy() {
+                b.collect();
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+        }
+
+        #[test]
+        fn history_outside_the_grid_matches_separate_frames() {
+            for split in [false, true] {
+                let (mut b, ctx) = start();
+                b.focus(FocusEdit::Commit(48.625));
+                b.focus(FocusEdit::Commit(47.5));
+                paint(&mut b, &ctx, true, vec![]);
+                assert!(ctx.memory(|m| m.focused().is_none()));
+                let lens = b.editor.design().to_json().to_owned();
+                let revision = b.editor.design().revision();
+                for platform in [Modifiers::CTRL, Modifiers::MAC_CMD] {
+                    let cmd = platform | Modifiers::COMMAND;
+                    let keys = [
+                        stroke(Key::Z, cmd),
+                        stroke(Key::Z, cmd),
+                        stroke(Key::Z, cmd | Modifiers::SHIFT),
+                        stroke(Key::Y, cmd),
+                    ];
+                    if split {
+                        for event in keys {
+                            paint(&mut b, &ctx, true, event.into());
+                        }
+                    } else {
+                        paint(&mut b, &ctx, true, keys.concat());
+                    }
+                    assert_eq!(b.editor.design().to_json(), lens);
+                    assert!(b.editor.can_undo() && !b.editor.can_redo());
+                }
+                assert_eq!(b.editor.design().revision(), revision + 8);
+                assert_eq!(b.requested, b.editor.design().revision());
+            }
+        }
+
+        #[test]
+        fn history_respects_window_focus_and_modifiers() {
+            let (mut b, ctx) = two_edits();
+            let lens = b.editor.design().to_json().to_owned();
+            paint(&mut b, &ctx, false, undo().into());
+            let mut events = stroke(Key::Z, Modifiers::COMMAND | Modifiers::ALT).to_vec();
+            events.extend(stroke(Key::Z, Modifiers::CTRL));
+            paint(&mut b, &ctx, true, events);
+            assert_eq!(b.editor.design().to_json(), lens);
+            assert!(!b.editor.can_redo());
+        }
+
+        #[test]
+        fn rejected_rectangular_paste_owns_copy_and_history() {
+            let (mut b, ctx) = two_edits();
+            let bad = "59\t5\t1.51\t10\r\n-48\t0\tAir\t10";
+            let lens = b.editor.design().to_json().to_owned();
+            let mut events = vec![Event::Paste(bad.into())];
+            events.extend(stroke(Key::Enter, Modifiers::NONE));
+            paint(&mut b, &ctx, true, events);
+            assert!(!b.editor.draft().unwrap().diagnostics.is_empty());
+            let mut events = stroke(Key::A, Modifiers::COMMAND).to_vec();
+            events.push(Event::Copy);
+            events.extend(undo());
+            let frame = paint(&mut b, &ctx, true, events);
+            assert!(frame.platform_output.commands.iter().any(|command| {
+                matches!(command, egui::OutputCommand::CopyText(value) if value == bad)
+            }));
+            assert_eq!(b.editor.draft().unwrap().text, "57");
+            paint(&mut b, &ctx, true, redo().into());
+            assert_eq!(b.editor.draft().unwrap().text, bad);
+            assert_eq!(b.editor.design().to_json(), lens);
+        }
+
+        fn inserted_radius() -> (Bench, Context) {
+            let (mut b, ctx) = with_radius_selected();
+            change_radius(&mut b, &ctx, "55");
+            let mut surface = b.editor.design().prescription().surfaces[0].clone();
+            surface.id = "s3".to_owned();
+            b.editor.insert(1, surface).unwrap();
+            paint(&mut b, &ctx, true, vec![]);
+            (b, ctx)
+        }
+
+        #[test]
+        fn structural_history_does_not_retarget_a_queued_activation() {
+            for redo_first in [false, true] {
+                for accessible in [false, true] {
+                    let (mut b, ctx) = inserted_radius();
+                    if redo_first {
+                        paint(&mut b, &ctx, true, undo().into());
+                    }
+                    let mut events = if redo_first { redo() } else { undo() }.to_vec();
+                    if accessible {
+                        events.push(focus_second_radius(&mut b, &ctx));
+                    } else {
+                        let pos = pos2(180., 270.);
+                        events.push(Event::PointerMoved(pos));
+                        events.extend([true, false].map(|pressed| Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        }));
+                    }
+                    events.push(Event::Paste("-57".into()));
+                    events.extend(stroke(Key::Enter, Modifiers::NONE));
+                    paint(&mut b, &ctx, true, events);
+                    paint(&mut b, &ctx, true, vec![]);
+                    let expected = if redo_first { "s3" } else { "rear" };
+                    assert_eq!(b.editor.design().surface_id(1), expected);
+                    assert_eq!(
+                        b.editor.text(1, Column::Radius).unwrap(),
+                        if redo_first { "55" } else { "-50" }
+                    );
+                    assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
+                    assert!(!b.editor.has_draft());
+                    assert_eq!(b.requested, b.editor.design().revision());
+                }
+            }
+        }
+
+        #[test]
+        fn navigation_after_redo_uses_the_new_row_map() {
+            let (mut b, ctx) = inserted_radius();
+            paint(&mut b, &ctx, true, undo().into());
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                stroke(Key::ArrowDown, Modifiers::NONE).into(),
+            );
+            let mut events = redo().to_vec();
+            events.extend(stroke(Key::ArrowUp, Modifiers::NONE));
+            events.push(Event::Paste("31".into()));
+            events.extend(stroke(Key::Enter, Modifiers::NONE));
+            paint(&mut b, &ctx, true, events);
+            assert_eq!(b.editor.design().surface_id(1), "s3");
+            assert_eq!(b.editor.text(1, Column::Radius).unwrap(), "31");
+            assert_eq!(b.editor.text(2, Column::Radius).unwrap(), "-50");
+        }
+
+        #[test]
+        fn deleting_the_selection_by_undo_keeps_later_history_but_never_copies_its_neighbor() {
+            let (mut b, ctx) = inserted_radius();
+            let mut events = stroke(Key::ArrowDown, Modifiers::NONE).to_vec();
+            events.extend(undo());
+            events.push(Event::Copy);
+            events.extend(undo());
+            let frame = paint(&mut b, &ctx, true, events);
+            assert!(
+                !frame
+                    .platform_output
+                    .commands
+                    .iter()
+                    .any(|c| matches!(c, egui::OutputCommand::CopyText(_)))
+            );
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+            assert!(!b.editor.can_undo());
+            paint(&mut b, &ctx, true, [redo(), redo()].concat());
+            assert_eq!(b.editor.design().surface_id(1), "s3");
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
+        }
+
+        #[test]
+        fn transfer_then_undo_deletes_the_cell_but_preserves_history() {
+            for copy in [false, true] {
+                let (mut b, ctx) = inserted_radius();
+                let mut events = vec![focus_second_radius(&mut b, &ctx)];
+                events.extend(undo());
+                if copy {
+                    events.push(Event::Copy);
+                }
+                events.extend(undo());
+                if copy {
+                    events.push(Event::Paste("-57".into()));
+                    events.extend(stroke(Key::Enter, Modifiers::NONE));
+                }
+                let frame = paint(&mut b, &ctx, true, events);
+                assert!(
+                    !frame
+                        .platform_output
+                        .commands
+                        .iter()
+                        .any(|c| matches!(c, egui::OutputCommand::CopyText(_)))
+                );
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert_eq!(b.editor.text(1, Column::Radius).unwrap(), "-50");
+                assert!(!b.editor.has_draft());
+                assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+                assert!(!b.editor.can_undo() && b.editor.can_redo());
+                assert_eq!(b.requested, b.editor.design().revision());
+            }
+        }
+
+        #[test]
+        fn save_after_grid_history_uses_the_exact_intermediate_lens() {
+            for (steps, trailing) in [(1, false), (1, true), (2, false)] {
+                let (mut b, ctx) = inserted_radius();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-transfer-{}-{steps}-{trailing}.json",
+                    std::process::id()
+                ));
+                b.files.save_as(&ctx, path.clone(), b.editor.design());
+                await_file(&mut b);
+                assert!(b.files.path().is_some());
+                let mut events = vec![focus_second_radius(&mut b, &ctx)];
+                for _ in 0..steps {
+                    events.extend(undo());
+                }
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                if trailing {
+                    events.extend(undo());
+                }
+                paint(&mut b, &ctx, true, events);
+                await_file(&mut b);
+                let disk = std::fs::read_to_string(&path).unwrap();
+                std::fs::remove_file(path).unwrap();
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert_eq!(
+                    b.editor.text(0, Column::Radius).unwrap(),
+                    if steps == 1 { "55" } else { "50" }
+                );
+                assert_eq!(disk, b.editor.design().to_json());
+                assert_eq!(b.saved, disk);
+                assert!(!b.dirty() && b.editor.can_redo());
+            }
+        }
+
+        #[test]
+        fn another_shortcut_cannot_let_save_overtake_grid_history() {
+            for prefix_first in [true, false] {
+                let (mut b, ctx) = inserted_radius();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-conflict-{}-{prefix_first}.json",
+                    std::process::id()
+                ));
+                b.files.save_as(&ctx, path.clone(), b.editor.design());
+                await_file(&mut b);
+                assert!(b.files.path().is_some());
+                let saved = b.saved.clone();
+                let focus = focus_second_radius(&mut b, &ctx);
+                let mut events = stroke(Key::A, Modifiers::COMMAND).to_vec();
+                events.insert(if prefix_first { 0 } else { events.len() }, focus);
+                events.extend(undo());
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                paint(&mut b, &ctx, true, events);
+                await_file(&mut b);
+                let disk = std::fs::read_to_string(&path).unwrap();
+                std::fs::remove_file(path).unwrap();
+                assert!(b.error && b.notice.contains("not saved"));
+                assert_eq!(disk, saved);
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert!(b.dirty());
+            }
+        }
+
+        #[test]
+        fn unresolved_grid_history_save_warns_in_the_same_frame() {
+            for inverse in [false, true] {
+                let (mut b, ctx) = inserted_radius();
+                let focus = focus_second_radius(&mut b, &ctx);
+                let mut events = if inverse {
+                    let mut prefix = undo().to_vec();
+                    prefix.push(focus);
+                    prefix
+                } else {
+                    let mut prefix = vec![focus.clone(), focus];
+                    prefix.extend(undo());
+                    prefix
+                };
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                b.failed = Some("Trace unavailable".into());
+                let frame = paint(&mut b, &ctx, true, events);
+                assert!(!b.dialogs.pending() && !b.files.busy() && b.dirty());
+                assert!(b.error && b.notice.contains("not saved"));
+                assert!(frame.shapes.iter().any(|s| matches!(
+                    &s.shape, egui::Shape::Text(t) if t.galley.text().contains("not saved")
+                )));
+            }
+        }
+
+        #[test]
+        fn named_save_takes_the_lens_at_its_position_in_the_packet() {
+            for (save_first, select_all) in [(true, false), (false, false), (false, true)] {
+                let (mut b, ctx) = with_radius_selected();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-history-{}-{save_first}.json",
+                    std::process::id()
+                ));
+                b.files.save_as(&ctx, path.clone(), b.editor.design());
+                await_file(&mut b);
+                assert!(b.files.path().is_some());
+                change_radius(&mut b, &ctx, "55");
+                let prior = b.editor.design().to_json().to_owned();
+                change_radius(&mut b, &ctx, "57");
+                let latest = b.editor.design().to_json().to_owned();
+
+                let save = stroke(Key::S, Modifiers::COMMAND);
+                let pair = if save_first {
+                    [save, undo()]
+                } else {
+                    [undo(), save]
+                };
+                let mut events = Vec::new();
+                if select_all {
+                    events.extend(stroke(Key::A, Modifiers::COMMAND));
+                }
+                events.extend(pair.concat());
+                paint(&mut b, &ctx, true, events);
+                await_file(&mut b);
+                let disk = std::fs::read_to_string(&path).unwrap();
+                std::fs::remove_file(path).unwrap();
+                let expected = if save_first { latest } else { prior };
+                assert_eq!(disk, expected, "save_first={save_first}");
+                assert_eq!(b.saved, disk);
+                if !save_first {
+                    assert_eq!(b.editor.design().to_json(), disk);
+                    assert!(b.editor.can_redo() && !b.dirty());
+                }
+            }
+        }
+
+        #[test]
+        fn two_undo_presses_revert_two_edits() {
+            let (mut b, ctx) = two_edits();
+            paint(&mut b, &ctx, true, [undo(), undo()].concat());
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+            assert!(!b.editor.can_undo() && b.editor.can_redo());
+            assert_eq!(b.requested, b.editor.design().revision());
+        }
+
+        #[test]
+        fn two_redo_presses_reapply_two_edits() {
+            for keys in [redo(), stroke(Key::Y, Modifiers::COMMAND)] {
+                let (mut b, ctx) = two_edits();
+                for _ in 0..2 {
+                    paint(&mut b, &ctx, true, undo().into());
+                }
+                assert!(!b.dirty());
+                paint(&mut b, &ctx, true, [keys.clone(), keys].concat());
+                assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "57");
+                assert!(b.editor.can_undo() && !b.editor.can_redo());
+                assert_eq!(b.requested, b.editor.design().revision());
+            }
+        }
+
+        #[test]
+        fn opposite_history_actions_keep_their_order() {
+            for redo_first in [true, false] {
+                let (mut b, ctx) = two_edits();
+                let actions = if redo_first {
+                    paint(&mut b, &ctx, true, undo().into());
+                    [redo(), undo()]
+                } else {
+                    [undo(), redo()]
+                };
+                let before = b.editor.design().to_json().to_owned();
+                let revision = b.editor.design().revision();
+                paint(&mut b, &ctx, true, actions.concat());
+                assert_eq!(b.editor.design().to_json(), before);
+                assert_eq!(b.editor.design().revision(), revision + 2);
+                assert_eq!(b.editor.can_redo(), redo_first);
+            }
+        }
+
+        #[test]
+        fn copy_reads_the_value_at_its_position_in_the_packet() {
+            for copy_first in [false, true] {
+                let (mut b, ctx) = two_edits();
+                let mut events = undo().to_vec();
+                events.insert(if copy_first { 0 } else { events.len() }, Event::Copy);
+                let frame = paint(&mut b, &ctx, true, events);
+                let copied: Vec<_> = frame
+                    .platform_output
+                    .commands
+                    .iter()
+                    .filter_map(|command| match command {
+                        egui::OutputCommand::CopyText(value) => Some(value.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(copied, [if copy_first { "57" } else { "55" }]);
+                assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
             }
         }
     }
