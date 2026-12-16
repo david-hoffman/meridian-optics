@@ -9,14 +9,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #79](https://github.com/david-hoffman/meridian-optics/pull/79),
-  `1175b74`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #80](https://github.com/david-hoffman/meridian-optics/pull/80),
+  `47674ae`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* D10 (#74) and D11 (#75) on `development/weighted-moments` are the
-  current integration. The next independent desktop changes are U42
-  (#69) source attribution and U43 (#71) compact windows. I10 (#78)
+* U42 (#69) on `development/wayland-credits` verifies source attribution.
+  The next desktop change is U43 (#71) compact windows. I10 (#78)
   is preparing a separate read-only native view for spectral projects.
   Preserve the editable document and file binding during each study.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
@@ -413,7 +412,7 @@ scientific output.
    matched terminal states over 2,236,928 rays each with 12 CPU retries
    per implementation. Neither device qualifies as physical GPU evidence.
 
-24. D10 (#74) and D11 (#75) on `development/weighted-moments` correct
+24. D10 (#74) and D11 (#75) merged in [PR #80](https://github.com/david-hoffman/meridian-optics/pull/80) after eight Linux and macOS checks. They correct
    [weighted imaging](docs/spot.md#computation-and-checks) in both paths.
    A ray of weight 2⁻⁶⁰ at x = 1 m followed by unit weight at x = 0
    used to vanish from the centroid, changing the expected distortion
@@ -436,6 +435,23 @@ scientific output.
    matched statuses across 2,236,928 rays each with 12 retries each.
    The workbench passed 76 ordinary tests, the native X11 walkthrough
    including recovery, and six Linux control frames for the Mac harness.
+
+25. U42 (#69) on `development/wayland-credits` records both distinct
+   [server-decoration sources](docs/kde-blur.md#server-decoration), the
+   blur protocol and the full LGPL text. Both client packages now refer
+   to the complete license, even though the two credits are identical.
+   The offline collector checks the target, features, archive digests
+   and Git object IDs. The Linux job tests the two locked graphs and
+   rejects 22 simulated source, platform, version and feature changes.
+   On Debian 13 the independent collector check confirmed 254 dependencies,
+   258 distinct texts and notice digest `a26b2998`. Both notice tests
+   and five Mac staging tests passed, as did 161 Rust workspace tests
+   in each profile, four benchmark tests, 16 Python tests and both
+   offline board sizes. The release check still fails as
+   intended. The checked-in client includes KDE blur. The separate
+   experiment that removed it leaves the misc decoration client.
+   Continue U17 under #33 for generated bindings, Apple SDK terms and
+   historical dispatch attribution before any binary distribution.
 
 ## Resume from a fresh checkout
 

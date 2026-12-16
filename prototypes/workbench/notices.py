@@ -2,7 +2,7 @@
 
 import argparse
 from collections import defaultdict
-from hashlib import sha256
+from hashlib import sha1, sha256
 import json
 from pathlib import Path
 import re
@@ -29,13 +29,38 @@ ATSPI_DIR = HERE.parent / "shared" / ATSPI[0]
 ATSPI_SHA256 = "bc99e0e16ab3fd8e68f8b584b63091ef5f713f1e9eeda536060b448d3c15f776"
 # Pin the actual normal/build graph, SPDX declarations, attributions, selected
 # licensed assets and complete text. A dependency update requires a new review.
-NOTICES_SHA256 = "7cdd39f66dbdee251f1df7ebac9d6ad8c19f430e8ac993ac992b75e9844c683b"
+NOTICES_SHA256 = "a26b29985be8cbc77b5b2049c48566c2d4238770352128d5fc25f70d5d07d868"
 OUTPUT = HERE / "target/THIRD-PARTY-NOTICES.txt"
 REVIEW = (
     "Review KDE blur protocol bindings derived from LGPL-2.1-or-later XML.",
     "Review objc2 upstream Apple SDK licensing guidance for macOS.",
     "Confirm the original MIT attribution for dispatch 0.2.0.",
 )
+# Both server-decoration files have the same credit but different XML.
+# The Plasma path is a git submodule at the Smithay release revision.
+MISC = ("wayland-protocols-misc", "0.3.12")
+PLASMA = ("wayland-protocols-plasma", "0.3.12")
+SMITHAY = "https://github.com/Smithay/wayland-rs/blob/a3d7927d87799b2955bf491b51c7c2a3a82da661"
+KDE = "https://github.com/KDE/plasma-wayland-protocols/blob/3d8327f5c8727702c5b14730c32d70b30e2ae106"
+LGPL = "plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt"
+PROTOCOL_FILES = {
+    MISC: {
+        "protocols/server-decoration.xml": (
+            "4ed6ab9880d1259b3badf8ebeb960a3b7923f211",
+            f"{SMITHAY}/wayland-protocols-misc/protocols/server-decoration.xml",
+        ),
+    },
+    PLASMA: {
+        "plasma-wayland-protocols/src/protocols/server-decoration.xml": (
+            "b70bec122c8ccd05a5fc9755954944256ff89f3a", f"{KDE}/src/protocols/server-decoration.xml",
+        ),
+        "plasma-wayland-protocols/src/protocols/blur.xml": (
+            "477bd72afb47e3afdbca8f15c4e737d0dabd0796", f"{KDE}/src/protocols/blur.xml",
+        ),
+        LGPL: ("04bb156e77d5714dc2ee29bd0a37f16532ec741c", f"{KDE}/LICENSES/LGPL-2.1-or-later.txt"),
+    },
+}
+PROTOCOL_NAMES = {name for name, _ in PROTOCOL_FILES}
 FONTS = {
     "Hack-Regular.ttf": ("Hack-Regular.txt", "Hack, DejaVu and Bitstream Vera"),
     "NotoEmoji-Regular.ttf": ("OFL.txt", "Noto Emoji"),
@@ -66,11 +91,17 @@ def graph():
                 raise ValueError(f"Ambiguous package identity {key}")
             available[key] = pkg
         tree = cargo("tree", "--target", target, "--edges", "normal,build",
-                     "--prefix", "none", "--format", "{p}")
+                     "--prefix", "none", "--format", "{p}\t{f}")
         active = set()
         for line in tree.splitlines():
-            name, version, *_ = line.split()
-            active.add((name, version.removeprefix("v")))
+            package, _, features = line.removesuffix(" (*)").partition("\t")
+            name, version, *_ = package.split()
+            key = (name, version.removeprefix("v"))
+            if name in PROTOCOL_NAMES and key not in PROTOCOL_FILES:
+                raise ValueError(f"Review Wayland protocol version for {key}")
+            if key in PROTOCOL_FILES and set(features.split(",")) != {"client", "wayland-client"}:
+                raise ValueError(f"Review Wayland protocol features for {key}")
+            active.add(key)
         for key in sorted(active):
             pkg = available[key]
             name, version = key
@@ -87,6 +118,9 @@ def graph():
                 raise ValueError(f"Review source and license for {key}")
             packages[key] = pkg
             platforms[key].append(label)
+    for key in PROTOCOL_FILES:
+        if platforms.get(key) != ["Linux"]:
+            raise ValueError(f"Review Wayland protocol target selection for {key}")
     return packages, platforms
 
 
@@ -173,9 +207,13 @@ COPYRIGHT = re.compile(
 def collect(pkg, checksum):
     name = pkg["name"]
     texts, credits, assets = {}, set(), []
+    required = PROTOCOL_FILES.get((name, pkg["version"]), {})
+    pending = required.copy()
     files = atspi_files(checksum) if (name, pkg["version"]) == ATSPI else archive(pkg, checksum)
     for path, raw in files:
         file = path.as_posix()
+        if file in required and file not in pending:
+            raise ValueError(f"Duplicate Wayland source in {name}: {file}")
         if ((path.suffix != ".rs" and LICENSE.match(path.name)) or "LICENSES" in path.parts
                 or (name == "epaint_default_fonts" and path.suffix == ".txt")):
             texts[file] = raw.decode()
@@ -196,10 +234,20 @@ def collect(pkg, checksum):
             tagged = re.findall(rb"<copyright>(.*?)</copyright>", raw, re.S)
             if tagged:
                 texts[file] = b"\n".join(tagged).replace(b"<![CDATA[", b"").replace(b"]]>", b"").decode().strip()
+        if file in pending:
+            expected, source = pending.pop(file)
+            # Git object IDs establish provenance. The complete crate has
+            # already passed the independent SHA-256 check in archive().
+            blob = sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+            if blob != expected or not texts.get(file):
+                raise ValueError(f"Review changed Wayland source or missing notice for {file}")
+            credits.add(f"{file}  •  Git blob {blob}\n{source}")
         if name == "khronos_api" and path.suffix == ".xml" and not file.startswith("api_webgl/"):
             header = re.search(rb"(?:<comment>|<!--)(.*?)(?:</comment>|-->)", raw, re.S)
             if header and b"opyright" in header[1]:
                 texts[file] = header[1].decode().strip()
+    if pending:
+        raise ValueError(f"Missing Wayland notices in {name}: {sorted(pending)}")
     if name == "image":
         credits.add("This software is based in part on the work of the Independent JPEG Group.")
     if name == "zmij":
@@ -216,6 +264,8 @@ def supplements(key, texts, shared):
     if key == ATSPI:
         if not {"LICENSE-MIT", "LICENSE.chromium"} <= texts.keys():
             raise ValueError("Missing upstream notices in U30 AccessKit")
+    elif key == MISC:
+        texts["protocols/server-decoration.xml (full LGPL-2.1-or-later text from Plasma)"] = shared["lgpl"]
     elif name.startswith("accesskit"):
         texts["Apache-2.0 (shared standard text)"] = shared["apache"]
         if name != "accesskit_winit":
@@ -252,6 +302,7 @@ def notices():
     shared = {
         "mit": collected["serde", "1.0.230"][0]["LICENSE-MIT"],
         "apache": collected["serde", "1.0.230"][0]["LICENSE-APACHE"],
+        "lgpl": collected[PLASMA][0][LGPL],
         "atspi": collected["atspi-common", "0.9.0"][0]["LICENSE-MIT.txt"],
     }
     index = [

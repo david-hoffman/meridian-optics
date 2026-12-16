@@ -86,8 +86,10 @@ projects and unrelated file.
 | 0~pilot1 | `3748a49d8635fb070f2bf1151f71a84fca6f4a795d4619e8ee122f66f5c9cf7a` | `abf7089e17e0985e1d1184298fcc3fa96bd84db50717223399371bac3cfe4d8a` |
 | 0~pilot2 | `2a6eeb67815f2a117e77e6210d3f4693b46c80284a16f35b65f2862e38726dd9` | `f429dea164f446eb642650505aa38ea60c648f27201dc96448c36d5c69c1f76c` |
 
-The notice digest was
+Those pilot archives used the earlier notice digest
 `7cdd39f66dbdee251f1df7ebac9d6ad8c19f430e8ac993ac992b75e9844c683b`.
+The [current notices](workbench-licenses.md#generate-and-check) include
+additional Wayland source references, so new archive hashes will differ.
 `dpkg-shlibdeps` reported libc6 ≥ 2.39 and libgcc-s1 ≥ 4.2, with a
 loader diversion warning on this merged-/usr system. Runtime-loaded
 libraries are listed separately in the script. The program uses the

@@ -55,7 +55,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U39 | M2 | Done | U09,U18,U31 | Incident beam diameter | Changing 10 to 25 mm passed 1,312 of 2,048 rays. X11 verified units, history, Pinyin and restored pending input. See docs/beam.md. #63. |
 | U40 | M2 | Done | U09,U11,U18 | New optical project | Built a singlet from a plane in air. Saved file reproduced 2,048 rays and 4,096 interactions. See docs/build-singlet.md. #66. |
 | U41 | M2 | Done | U18,U40,D04 | Paraxial detector placement | Independent conjugates verify signed BFL, immersion and rim contact. Keyboard, pointer and exact undo covered. See docs/first-order.md. #68. |
-| U42 | M2 | Active | U18 | Wayland source notices | Verify locked blur and server decoration sources, feature selection and full license references in the package notices. #69. |
+| U42 | M2 | Done | U18 | Wayland source notices | Check both server decoration sources, blur, LGPL text and locked target features. Distribution review remains open under U17. See docs/kde-blur.md. #69. |
 | U43 | M2 | Active | U36,U40 | Compact prescription | Fit two rows in a 770 × 600 window without losing edit controls or selected rows in longer systems. #71. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |

@@ -50,6 +50,7 @@ jobs:
         run: |
           cargo fetch --locked --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin
           python3 notices.py --check
+          python3 -B test_notices.py
       - run: cargo fmt --check
       - run: cargo clippy --locked --offline --all-targets -- -D warnings
       - run: cargo test --locked --offline
