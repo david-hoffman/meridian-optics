@@ -9,15 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #72](https://github.com/david-hoffman/meridian-optics/pull/72),
-  `23a32d6`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #77](https://github.com/david-hoffman/meridian-optics/pull/77),
+  `5575284`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U41 (#68) on `development/paraxial-focus` is the current integration.
-  U42 (#69) covers source attribution and U43 (#71) compact windows.
-  I08 (#73) is testing spectral cancellation. I09 (#76) is adapting
-  the worker queue for imaging results in the background.
+* I08 (#73) and I09 (#76) on `development/spectral-worker` are the
+  current integration. The next independent desktop changes are U42
+  (#69) source attribution and U43 (#71) compact windows. I10 (#78)
+  is preparing a separate read-only native view for spectral projects.
+  Preserve the editable document and file binding during each study.
 * Prioritize two numerical defects from the independent I08 checks.
   For D10 (#74) test parallel exits at x = 1 and 0 m, weights 2⁻⁶⁰ and 1,
   in both orders. The faint contribution can disappear in the weighted
@@ -367,7 +368,8 @@ scientific output.
    16 Python tests passed. Next test placement from signed paraxial focus (U41) and verify the platform
    source credits (U42).
 
-22. U41 (#68) on `development/paraxial-focus` adds **Paraxial** and
+22. U41 [PR #77](https://github.com/david-hoffman/meridian-optics/pull/77)
+   merged as `5575284` after six green checks at `b7d310d`. It adds **Paraxial** and
    Command/Control + Shift + P. The [new project](docs/build-singlet.md)
    now needs three cell edits and one placement. The [guard](docs/first-order.md)
    bounds the transfer and every rim before converting through the source
@@ -389,7 +391,36 @@ scientific output.
    tests, 16 Python tests and both board widths. The workbench passed
    76 ordinary tests per profile, the full native X11 walkthrough, six
    app-local control frames and a separate release construction run.
-   Verify the hosted app and CI before merging.
+   The [hosted Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/49740517777)
+   displayed both focus controls, constructed the lens by paste and
+   reproduced 39.262813488 µm after reopening at 1×. The explicit
+   Paraxial pointer and keyboard exercises ran on Linux.
+
+23. I08 (#73) and I09 (#76) on `development/spectral-worker` give
+   multi-field projects a separate [comparison worker](docs/worker.md).
+   It shares the scheduling code with the spot worker. Only the spot
+   path reuses exits. The editable desktop still accepts 1.0 projects.
+   The imaging worker accepts a shared immutable 1.1 snapshot, prepares
+   views off the UI thread and rejects superseded jobs before publication.
+   [Spectral fits](docs/imaging.md) check cancellation between groups
+   of at most 4,096 samples, including disk construction, sorted runs
+   and weighted thresholds. A single aiming solve and cleanup can still
+   delay return. A 256-entry heap avoids a second million-point array.
+   Two pretraced stress cases showed about 25% extra analysis time.
+   See the [paired timings](docs/spectral-timing.csv) for tracing and
+   analysis together. The saved examples exported identical files with
+   and without checks. Independent tests compared 4,183 bundles, 947
+   interrupts and all 12,816 saved-design ray records. A separate review
+   confirmed 216 energy threshold cases. D10 and D11 affect the earlier
+   scalar solver as well as this path. Address them before depending on
+   extreme weights or near-underflow measurements.
+   Debian 13 passed 151 workspace tests per profile, four benchmark
+   tests, 16 Python tests and both offline board widths. The workbench
+   passed 76 ordinary tests, full X11 input and recovery, and six
+   app-local control frames with the shared scheduler. All eight
+   Vulkan tests passed on Mesa software Vulkan. Both Mesa and SwiftShader
+   matched terminal states over 2,236,928 rays each with 12 CPU retries
+   per implementation. Neither device qualifies as physical GPU evidence.
 
 ## Resume from a fresh checkout
 

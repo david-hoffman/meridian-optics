@@ -66,9 +66,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
 | I07 | M3 | Done | I02 | Immersed distortion | The ideal image height includes object and image indices. An immersed system checks the correction. #17. |
 | I03 | M3 | Done | I01,I02,D05,I06,I07 | Polychromatic comparison | Both saved designs match an independent calculation over 12,816 records. See Comparison.html and docs/achromat.md for color, fields, fans and convergence. #13. |
-| I08 | M3 | Active | I03,U15 | Interruptible spectral analysis | Cancel large pupil, imaging fit and energy threshold passes. Compare scalar results at ties and on saved designs. #73. |
-| I09 | M3 | Active | I03,U12 | Spectral worker | Run 1.1 comparisons on the latest snapshot. Test equal revisions, cancellation, shutdown and CLI parity. #76. |
-| I04 | M3 | Open | I03,U05,I08,I09,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I08 | M3 | Done | I03,U15 | Interruptible spectral analysis | 4,183 bundles matched scalar bits. All 947 injected stops retried successfully. See docs/imaging.md. #73. |
+| I09 | M3 | Done | I03,U12 | Spectral worker | 12,816 records matched direct analysis. Equal revisions, cancellation, stale jobs, retry and shutdown verified. See docs/worker.md. #76. |
+| I10 | M3 | Active | I08,I09,U18 | Native spectral study | Open 1.1 read-only, select field and line, inspect spots and return to the editable project without changing it. #78. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |

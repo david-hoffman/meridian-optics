@@ -1,9 +1,10 @@
-//! Single-document, latest-only CPU spot jobs. See docs/worker.md.
+//! Latest-only CPU spot and imaging jobs. See docs/worker.md.
 //! The UI owns drafts and its last displayed frame. Only completed jobs
 //! matching the current immutable request can leave this worker.
 
 use crate::{
     Design,
+    comparison::Comparison,
     job::{JobError, Report, Run},
     schema::Sampling,
 };
@@ -28,7 +29,7 @@ pub struct Ticket {
     pub revision: u64,
     pub sampling: Sampling,
     pub gap_m: f64,
-    /// Oversized selections retain just the first 65 IDs to report the error.
+    /// Empty for imaging. Oversized spot selections retain just the first 65 IDs to report the error.
     pub layout_ids: Arc<[u64]>,
 }
 
@@ -241,6 +242,16 @@ impl<T> Shared<T> {
 /// One sleeping CPU thread, one pending request and one completion slot.
 /// Drop cancels any work and joins the thread.
 pub struct SpotWorker<T = Arc<Frame>> {
+    queue: Queue<T>,
+}
+
+/// One latest-only worker for multi-field CPU comparisons. Each request
+/// computes all configured fields and wavelengths without using a spot cache.
+pub struct ComparisonWorker<T = Arc<Comparison>> {
+    queue: Queue<T>,
+}
+
+struct Queue<T> {
     shared: Arc<Shared<T>>,
     thread: Option<JoinHandle<()>>,
     serial: u64,
@@ -278,6 +289,97 @@ impl<T: Send + 'static> SpotWorker<T> {
 
     fn start(
         wake: impl Fn() + Send + 'static,
+        execute: impl FnMut(&Request) -> Result<T, JobError> + Send + 'static,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            queue: Queue::start("spot", wake, execute)?,
+        })
+    }
+
+    /// Replace any running, pending or uncollected request. The snapshot
+    /// includes the detector gap and full sampling settings from the design.
+    /// Unsupported imaging jobs and bad selections return errors via poll.
+    pub fn submit(&mut self, design: &Design, layout_ids: &[u64]) -> Ticket {
+        self.queue.submit(Arc::new(design.clone()), layout_ids)
+    }
+
+    /// Discard uncollected successes and errors, even after a wake signal.
+    pub fn cancel(&mut self) {
+        self.queue.cancel();
+    }
+
+    /// True until the latest request is collected or cancelled.
+    pub fn is_busy(&self) -> bool {
+        self.queue.is_busy()
+    }
+
+    /// Collect the current request once. Never wait for computation.
+    pub fn poll(&mut self) -> Option<Completion<T>> {
+        self.queue.poll()
+    }
+}
+
+impl ComparisonWorker {
+    /// Request a repaint on completion. Consume results only through poll.
+    pub fn new(wake: impl Fn() + Send + 'static) -> io::Result<Self> {
+        Self::with_output(wake, |_, comparison, _| Ok(comparison))
+    }
+}
+
+impl<T: Send + 'static> ComparisonWorker<T> {
+    /// Prepare views on the comparison thread. Check for cancellation
+    /// during long passes and return promptly even when the UI is closing.
+    pub fn with_output(
+        wake: impl Fn() + Send + 'static,
+        mut prepare: impl FnMut(
+            Arc<Design>,
+            Arc<Comparison>,
+            &dyn Fn() -> Result<(), JobError>,
+        ) -> Result<T, JobError>
+        + Send
+        + 'static,
+    ) -> io::Result<Self> {
+        let queue = Queue::start("comparison", wake, move |request| {
+            let comparison = request.design.compare(&request.cancel)?;
+            request.check()?;
+            prepare(request.design.clone(), Arc::new(comparison), &|| {
+                request.check()
+            })
+        })?;
+        Ok(Self { queue })
+    }
+
+    /// Snapshot a design and replace any outstanding job. Missing imaging
+    /// settings or other calculation failures arrive through poll.
+    pub fn submit(&mut self, design: &Design) -> Ticket {
+        self.submit_shared(Arc::new(design.clone()))
+    }
+
+    /// Reuse an immutable snapshot without cloning its spectral systems.
+    pub fn submit_shared(&mut self, design: Arc<Design>) -> Ticket {
+        self.queue.submit(design, &[])
+    }
+
+    /// Discard uncollected successes and errors, even after a wake signal.
+    pub fn cancel(&mut self) {
+        self.queue.cancel();
+    }
+
+    /// True until the latest request is collected or cancelled.
+    pub fn is_busy(&self) -> bool {
+        self.queue.is_busy()
+    }
+
+    /// Collect the current request once. Never wait for computation.
+    pub fn poll(&mut self) -> Option<Completion<T>> {
+        self.queue.poll()
+    }
+}
+
+impl<T: Send + 'static> Queue<T> {
+    fn start(
+        kind: &'static str,
+        wake: impl Fn() + Send + 'static,
         mut execute: impl FnMut(&Request) -> Result<T, JobError> + Send + 'static,
     ) -> io::Result<Self> {
         let shared = Arc::new(Shared {
@@ -291,12 +393,12 @@ impl<T: Send + 'static> SpotWorker<T> {
         });
         let worker = shared.clone();
         let thread = thread::Builder::new()
-            .name("meridian-spot".into())
+            .name(format!("meridian-{kind}"))
             .spawn(move || {
                 while let Some(request) = worker.next() {
                     // Keep the next edit usable if a calculation unwinds.
                     let result = catch_unwind(AssertUnwindSafe(|| execute(&request)))
-                        .unwrap_or_else(|_| Err("spot calculation panicked".into()));
+                        .unwrap_or_else(|_| Err(format!("{kind} calculation panicked").into()));
                     let rejected = worker.state.lock().unwrap().publish(&request, result);
                     if rejected.is_none() {
                         // Never call application code while holding the mutex.
@@ -313,10 +415,7 @@ impl<T: Send + 'static> SpotWorker<T> {
         })
     }
 
-    /// Replace any running, pending or uncollected request. The snapshot
-    /// includes the detector gap and full sampling settings from the design.
-    /// Unsupported imaging jobs and bad selections return errors via poll.
-    pub fn submit(&mut self, design: &Design, layout_ids: &[u64]) -> Ticket {
+    fn submit(&mut self, design: Arc<Design>, layout_ids: &[u64]) -> Ticket {
         self.serial = self.serial.checked_add(1).expect("request ID exhausted");
         let ticket = Ticket {
             id: self.serial,
@@ -327,7 +426,7 @@ impl<T: Send + 'static> SpotWorker<T> {
         };
         let request = Arc::new(Request {
             ticket: ticket.clone(),
-            design: Arc::new(design.clone()),
+            design,
             cancel: AtomicBool::new(false),
         });
         let evicted = self.shared.state.lock().unwrap().replace(Some(request));
@@ -336,19 +435,16 @@ impl<T: Send + 'static> SpotWorker<T> {
         ticket
     }
 
-    /// Discard uncollected successes and errors, even after a wake signal.
-    pub fn cancel(&mut self) {
+    fn cancel(&mut self) {
         let evicted = self.shared.state.lock().unwrap().replace(None);
         discard(evicted);
     }
 
-    /// True until the latest request is collected or cancelled.
-    pub fn is_busy(&self) -> bool {
+    fn is_busy(&self) -> bool {
         self.shared.state.lock().unwrap().current.is_some()
     }
 
-    /// Collect the current request once. Never wait for computation.
-    pub fn poll(&mut self) -> Option<Completion<T>> {
+    fn poll(&mut self) -> Option<Completion<T>> {
         let mut state = self.shared.state.lock().unwrap();
         let ready = state.ready.take()?;
         state.current = None;
@@ -356,7 +452,7 @@ impl<T: Send + 'static> SpotWorker<T> {
     }
 }
 
-impl<T> Drop for SpotWorker<T> {
+impl<T> Drop for Queue<T> {
     fn drop(&mut self) {
         let evicted = {
             let mut state = self.shared.state.lock().unwrap();
@@ -625,7 +721,7 @@ mod tests {
         let first = w.submit(&d, &[]);
         ready.recv_timeout(TIMEOUT).unwrap();
         let (old, old_frame) = {
-            let s = w.shared.state.lock().unwrap();
+            let s = w.queue.shared.state.lock().unwrap();
             (
                 s.current.clone().unwrap(),
                 s.ready.as_ref().unwrap().result.as_ref().unwrap().clone(),
@@ -635,7 +731,7 @@ mod tests {
         assert_ne!(first.id, latest.id);
         ready.recv_timeout(TIMEOUT).unwrap();
         {
-            let mut state = w.shared.state.lock().unwrap();
+            let mut state = w.queue.shared.state.lock().unwrap();
             assert!(state.publish(&old, Ok(old_frame)).is_some());
             assert!(state.publish(&old, Err("late error".into())).is_some());
         }
@@ -679,7 +775,7 @@ mod tests {
                 worker.cancel();
             }
             finish
-                .send(Probe(Arc::downgrade(&worker.shared), notify.clone()))
+                .send(Probe(Arc::downgrade(&worker.queue.shared), notify.clone()))
                 .unwrap();
             if !reject {
                 ready.recv_timeout(TIMEOUT).unwrap();
@@ -774,6 +870,157 @@ mod tests {
         w.submit(&singlet(), &[]);
         started.recv_timeout(TIMEOUT).unwrap();
         drop(w);
+        assert!(finished.try_recv().unwrap());
+        assert!(ready.try_recv().is_err());
+    }
+
+    const CROWN: &str = include_str!("../../../examples/crown.json");
+    const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
+
+    #[test]
+    fn comparison_matches_the_cli_calculation_and_retains_its_snapshot() {
+        use crate::comparison::{LineReport, Sample};
+        fn rays(line: &LineReport) -> impl Iterator<Item = &Sample> {
+            line.samples.iter().chain([&line.chief]).chain(&line.fan)
+        }
+
+        let (wake, ready) = mpsc::channel();
+        let mut worker = ComparisonWorker::new(move || wake.send(()).unwrap()).unwrap();
+        for source in [CROWN, ACHROMAT] {
+            let design = Arc::new(Design::load(source, 7).unwrap());
+            let ticket = worker.submit_shared(design.clone());
+            assert!(ticket.layout_ids.is_empty());
+            assert_eq!(ticket.sampling, design.prescription().analysis);
+            assert_eq!(ticket.gap_m, design.gap_m());
+            // The CLI export computes a fresh comparison at the common detector.
+            let reference = design.compare(&AtomicBool::new(false)).unwrap();
+            ready.recv_timeout(TIMEOUT).unwrap();
+            let done = worker.poll().unwrap();
+            assert_eq!(ticket, done.ticket);
+            assert!(Arc::ptr_eq(&done.design, &design));
+            let actual = done.result.unwrap();
+            assert_eq!(actual.revision, ticket.revision);
+            assert_eq!(actual.first_order, reference.first_order);
+            assert_eq!(actual.rms_radius_m, reference.rms_radius_m);
+            assert_eq!(actual.axial_color_m, reference.axial_color_m);
+            assert_eq!(actual.fields.len(), reference.fields.len());
+            for (field, expected) in actual.fields.iter().zip(reference.fields) {
+                assert_eq!(field.combined, expected.combined);
+                assert_eq!(field.lines.len(), expected.lines.len());
+                for (a, b) in field.lines.iter().zip(expected.lines) {
+                    assert_eq!(a.metrics, b.metrics);
+                    assert_eq!(a.status_counts, b.status_counts);
+                    assert_eq!(a.samples.len(), b.samples.len());
+                    assert_eq!(a.fan.len(), b.fan.len());
+                    for (x, y) in rays(a).zip(rays(&b)) {
+                        assert_eq!(x.id, y.id);
+                        assert_eq!(x.aimed, y.aimed);
+                        assert_eq!(x.sensor_m, y.sensor_m);
+                        assert_eq!(x.fan_y_m, y.fan_y_m);
+                    }
+                }
+            }
+            assert!(!worker.is_busy() && worker.poll().is_none());
+        }
+    }
+
+    #[test]
+    fn comparisons_coalesce_and_reject_stale_views_and_errors_at_one_revision() {
+        let (wake, ready) = mpsc::channel();
+        let (enter, paused) = mpsc::channel();
+        let (resume, gate) = mpsc::channel();
+        let (observe, cancelled) = mpsc::channel();
+        let mut sequence = 0;
+        let mut worker = ComparisonWorker::with_output(
+            move || wake.send(()).unwrap(),
+            move |design, comparison, check| {
+                sequence += 1;
+                if sequence <= 2 {
+                    enter.send(design.clone()).unwrap();
+                    gate.recv_timeout(TIMEOUT).unwrap();
+                    observe
+                        .send(check().is_err_and(|e| e.is::<Cancelled>()))
+                        .unwrap();
+                    // A non-cooperative preparer can return either kind of late result.
+                    if sequence == 2 {
+                        return Err("obsolete error".into());
+                    }
+                }
+                Ok((sequence, comparison.revision, design))
+            },
+        )
+        .unwrap();
+        let crown = Arc::new(Design::load(CROWN, 7).unwrap());
+        let achromat = Arc::new(Design::load(ACHROMAT, 7).unwrap());
+        worker.submit_shared(crown.clone());
+        assert!(Arc::ptr_eq(&paused.recv_timeout(TIMEOUT).unwrap(), &crown));
+        for _ in 0..100 {
+            worker.submit_shared(crown.clone());
+        }
+        let old = worker.submit_shared(achromat.clone());
+        resume.send(()).unwrap();
+        assert!(cancelled.recv_timeout(TIMEOUT).unwrap());
+        assert!(Arc::ptr_eq(
+            &paused.recv_timeout(TIMEOUT).unwrap(),
+            &achromat
+        ));
+        assert!(worker.is_busy() && worker.poll().is_none());
+        let latest = worker.submit_shared(achromat.clone());
+        assert_ne!(old.id, latest.id);
+        resume.send(()).unwrap();
+        assert!(cancelled.recv_timeout(TIMEOUT).unwrap());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let done = worker.poll().unwrap();
+        assert_eq!(done.ticket, latest);
+        let (count, revision, snapshot) = done.result.unwrap();
+        assert_eq!((count, revision), (3, 7));
+        assert!(Arc::ptr_eq(&snapshot, &achromat));
+        assert!(ready.try_recv().is_err());
+    }
+
+    #[test]
+    fn comparison_cancel_after_wake_and_retry_after_wrong_document() {
+        let (wake, ready) = mpsc::channel();
+        let mut worker = ComparisonWorker::new(move || wake.send(()).unwrap()).unwrap();
+        let crown = Design::load(CROWN, 7).unwrap();
+        let first = worker.submit(&crown);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        worker.cancel();
+        assert!(!worker.is_busy() && worker.poll().is_none());
+        worker.submit(&singlet());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let error = worker.poll().unwrap().result.unwrap_err();
+        assert!(error.to_string().contains("imaging settings"));
+        let retry = worker.submit(&crown);
+        assert_ne!(first.id, retry.id);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let done = worker.poll().unwrap();
+        assert_eq!(done.ticket, retry);
+        assert!(done.result.is_ok());
+    }
+
+    #[test]
+    fn dropping_a_comparison_joins_active_preparation() {
+        let (wake, ready) = mpsc::channel();
+        let (start, started) = mpsc::channel();
+        let (exit, finished) = mpsc::channel();
+        let mut worker = ComparisonWorker::with_output(
+            move || wake.send(()).unwrap(),
+            move |_, _, check| {
+                start.send(()).unwrap();
+                let deadline = Instant::now() + TIMEOUT;
+                while check().is_ok() && Instant::now() < deadline {
+                    thread::yield_now();
+                }
+                exit.send(check().is_err_and(|e| e.is::<Cancelled>()))
+                    .unwrap();
+                Ok(())
+            },
+        )
+        .unwrap();
+        worker.submit(&Design::load(CROWN, 7).unwrap());
+        started.recv_timeout(TIMEOUT).unwrap();
+        drop(worker);
         assert!(finished.try_recv().unwrap());
         assert!(ready.try_recv().is_err());
     }
