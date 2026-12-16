@@ -69,6 +69,10 @@ def read_labels():
     focused = {'entry': [], 'cell': []}
 
     def labels(node):
+        if node is None:
+            # A dialog closed between counting children and reading one.
+            # Discard the entire snapshot, including any focus evidence.
+            raise SystemExit(os.EX_TEMPFAIL)
         yield node.get_name()
         role = node.get_role()
         if (role in (Atspi.Role.ENTRY, Atspi.Role.TABLE_CELL)
@@ -82,9 +86,19 @@ def read_labels():
     print(json.dumps([list(labels(Atspi.get_desktop(0))), focused]))
 
 
+def accessibility_snapshot():
+    for attempt in range(3):
+        try:
+            return json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != os.EX_TEMPFAIL or attempt == 2:
+                raise
+            time.sleep(0.08)
+
+
 def verify_labels(*expected, entry=None, cell=None, absent=()):
     if AT_SPI_PYTHON:
-        labels, focused = json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
+        labels, focused = accessibility_snapshot()
         for role, target in [('entry', entry), ('cell', cell)]:
             if target:
                 check(list(target) in focused[role],

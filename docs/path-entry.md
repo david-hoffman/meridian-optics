@@ -174,3 +174,17 @@ first copy the heading and then copy, cut and paste each selected
 value. A sentinel replaces the clipboard before each Copy or Cut, so
 old text cannot satisfy the test. The path includes a Greek letter.
 These checks cover Linux X11. Physical Mac shortcuts still need a trial.
+
+## U64 · Read the whole accessibility tree
+
+On Linux a dialog can disappear between counting its accessible children
+and reading one of them. This occurred at 2× on Sway after saving
+`lens光学.json`. The isolated AT-SPI reader discards the whole traversal
+when a node disappears. It waits 80 ms before starting a fresh reader,
+up to three attempts in total. A third interruption fails the check.
+
+A complete traversal must satisfy every required label, absent label
+and focus assertion on its first reading. Unexpected reader failures
+and timeouts still fail the test. From `prototypes/workbench` run
+`python3 -B test_accessibility_snapshot.py -v` for the portable Linux
+controls, then repeat the native checks at both scales.
