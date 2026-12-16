@@ -483,6 +483,30 @@ def rapid_entry(w):
     w.expect('0')
     w.key('Escape')
     saved('cancel invalid', 55, 6)
+    # Deleting the trailing digit must precede a coalesced New command.
+    w.click(*RADIUS_CELL)
+    w.key('5', '1', '5')
+    queue('BackSpace', 'ctrl+n')
+    w.key('ctrl+a')
+    w.expect('51')
+    w.key('Return')
+    saved('delete before new', 51, 6)
+
+    # Escape belongs to the File menu while it is open. Only the next
+    # deliberate cancellation in the field may discard the invalid radius.
+    w.click(*RADIUS_CELL)
+    w.key('0', 'Return')
+    w.click(36, 69)
+    verify_labels('Open project…')
+    w.key('Escape')
+    verify_labels('Unsaved', 'row 1, Radius — use Plane for a flat surface',
+                  absent=('Open project…',))
+    w.capture('draft-after-menu')
+    w.click(56, 340)
+    w.key('ctrl+a')
+    w.expect('0')
+    w.key('Escape')
+    saved('cancel after menu', 51, 6)
     print('Rapid entry preserved cell boundaries, history and invalid draft', flush=True)
 
 

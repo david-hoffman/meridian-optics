@@ -536,7 +536,18 @@ impl Bench {
             self.observe_editor(ctx);
             return;
         }
-        let skip_actions = grid_input && ctx.input(|i| i.pointer.any_released());
+        let skip_actions = grid_input
+            && ctx.input(|i| {
+                i.pointer.any_released()
+                    || i.events.iter().any(|event| {
+                        matches!(
+                            event,
+                            egui::Event::AccessKitActionRequest(request)
+                                if matches!(request.action,
+                                    egui::accesskit::Action::Click | egui::accesskit::Action::Focus)
+                        )
+                    })
+            });
         self.panels(ctx, skip_actions);
         if skip_actions {
             ctx.request_discard("Restore toolbar after delivering queued edits");
@@ -882,6 +893,57 @@ mod tests {
                 paint(&mut b, &ctx, true, events);
                 check_pending_radius(b, &ctx, "57");
             }
+        }
+    }
+
+    #[test]
+    fn pending_paste_precedes_accessible_open_button_activation() {
+        use egui::accesskit::{Action, ActionRequest, Role};
+        for key in [None, Some(Key::Enter), Some(Key::Space)] {
+            let (mut b, ctx) = radius_draft("51");
+            ctx.enable_accesskit();
+            study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+            let tree = paint(&mut b, &ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            let (target, _) = tree
+                .nodes
+                .into_iter()
+                .find(|(_, node)| node.role() == Role::Button && node.label() == Some("Open"))
+                .unwrap();
+            let request = Event::AccessKitActionRequest(ActionRequest {
+                action: if key.is_some() {
+                    Action::Focus
+                } else {
+                    Action::Click
+                },
+                target,
+                data: None,
+            });
+            let mut events = vec![Event::Paste("57".into()), request];
+            if let Some(key) = key {
+                events.extend([true, false].map(|pressed| Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                }));
+            }
+            paint(&mut b, &ctx, true, events);
+            let tree = paint(&mut b, &ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            assert!(
+                tree.nodes
+                    .iter()
+                    .any(|(id, node)| *id == tree.focus
+                        && node.label() == Some("Row 1   ·   Radius")),
+                "Expected the pending edit to keep focus after {key:?}"
+            );
+            check_pending_radius(b, &ctx, "57");
         }
     }
 
@@ -2305,6 +2367,25 @@ mod tests {
         assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
         assert_eq!(b.editor.draft().unwrap().text, "51");
         assert!(!b.editor.can_undo());
+    }
+
+    #[test]
+    fn keys_in_an_unfocused_window_cannot_finish_a_draft() {
+        for key in [Key::Enter, Key::Escape, Key::Tab] {
+            let (mut b, ctx) = pending_radius("51");
+            paint(&mut b, &ctx, false, vec![]);
+            let pressed = Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            paint(&mut b, &ctx, false, vec![pressed]);
+            assert_eq!(b.editor.draft().unwrap().text, "51");
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+            assert!(!b.editor.can_undo());
+        }
     }
 
     #[test]

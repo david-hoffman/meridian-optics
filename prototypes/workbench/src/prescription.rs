@@ -328,6 +328,19 @@ impl Table {
             let mut started = false;
             for (n, event) in i.events.iter().enumerate() {
                 match event {
+                    // A later activation and its keystrokes belong together.
+                    // Keep the request visible to the toolbar guard, but do
+                    // not interpret its Enter or Space as part of the draft.
+                    Event::AccessKitActionRequest(request)
+                        if started
+                            && matches!(
+                                request.action,
+                                accesskit::Action::Focus | accesskit::Action::Click
+                            ) =>
+                    {
+                        i.events.truncate(n + 1);
+                        break;
+                    }
                     _ if self.editing() && draft_key(event) => started = true,
                     Event::Text(_)
                     | Event::Paste(_)
@@ -387,29 +400,32 @@ impl Table {
     ) -> Option<Finish> {
         let selected = self.selected_surface?;
         if !after_click {
-            let active = ctx.memory(|m| m.focused());
-            if self.editing() {
-                if active.is_some() && active != Some(self.draft_id()) {
-                    return None;
+            let target = if self.editing() {
+                self.draft_id()
+            } else {
+                cell_id(selected, self.col)
+            };
+            // Escape clears focus before widgets receive this pass's input.
+            // Only the widget that actually lost focus may claim the cancel
+            // and any earlier text. An unfocused draft owns no other keys.
+            let owns_input = ctx.memory(|m| match m.focused() {
+                Some(id) => id == target,
+                None => {
+                    m.had_focus_last_frame(target)
+                        && events.iter().any(|event| {
+                            matches!(
+                                event,
+                                Event::Key {
+                                    key: Key::Escape,
+                                    pressed: true,
+                                    ..
+                                }
+                            )
+                        })
                 }
-            } else if active != Some(cell_id(selected, self.col)) {
-                // egui handles Escape at the start of a pass, before earlier
-                // input which can itself have opened the draft being cancelled.
-                if active.is_some()
-                    || !ctx.memory(|m| m.had_focus_last_frame(cell_id(selected, self.col)))
-                    || !events.iter().any(|e| {
-                        matches!(
-                            e,
-                            Event::Key {
-                                key: Key::Escape,
-                                pressed: true,
-                                ..
-                            }
-                        )
-                    })
-                {
-                    return None;
-                }
+            });
+            if !owns_input || !ctx.input(|i| i.focused) {
+                return None;
             }
         }
         let mut count = editor.design().prescription().surfaces.len();
