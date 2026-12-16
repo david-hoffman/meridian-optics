@@ -4,7 +4,7 @@
 
 ## Run it
 
-Use the repository Rust toolchain, a system linker and an OpenGL-capable desktop. Linux builds support X11 and Wayland. This directory has its own workspace and lockfile to keep windowing dependencies out of the headless build.
+Use the repository Rust toolchain, a system linker and an OpenGL-capable desktop. Linux builds support X11 and Wayland. On Debian and Ubuntu the X11 backend also needs the runtime package `libxkbcommon-x11-0` to read keyboard mappings. This directory has its own workspace and lockfile to keep windowing dependencies out of the headless build.
 
 ```sh
 cd prototypes/grid

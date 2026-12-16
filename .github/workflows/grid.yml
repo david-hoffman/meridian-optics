@@ -29,6 +29,6 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri
+          sudo apt-get install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri libxkbcommon-x11-0
           SCALE=1 ./smoke-x11.sh
           SCALE=2 ./smoke-x11.sh
