@@ -24,6 +24,11 @@ The workbench has a separate manifest to keep the headless CPU workspace
 free of graphics dependencies. Review the [dependency and font
 audit](../../docs/workbench-licenses.md) before making a package.
 
+For isolated local installation checks see the [Debian package
+pilot](../../docs/debian-pilot.md) and the [Apple Silicon app
+pilot](../../docs/macos-local-install.md). Both need the development
+toolchain and remove the test installations on completion.
+
 ## Walk through the singlet
 
 1. Check the initial detector gap of **49.152542 mm** behind the rear vertex.

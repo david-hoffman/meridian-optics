@@ -220,7 +220,7 @@ scientific output.
    Remove the override once the toolkit resolves the upstream fix.
    U23 still needs audible speech and improved field announcements.
 
-14. U26 and U29 on `development/dense-workbench` keep a [bounded
+14. U26 and U29 [PR #57](https://github.com/david-hoffman/meridian-optics/pull/57) merged as `a1adb89` after six green checks at `c11e34a`. They keep a [bounded
    detector display](docs/dense-plots.md) and the complete scalar result.
    The integrated workbench passed 46 regular tests in both build modes.
    The separate timing test ran at both populations. A reviewer checked
@@ -232,6 +232,23 @@ scientific output.
    and pinned resize outliers. U23 is testing repeated editor focus and
    committed gap announcements. U32 and U33 need isolated install tests
    against the audited source. Verify each on the appropriate OS.
+
+15. U32 and U33 on `development/install-pilots` test isolated installs
+   without uploading binaries. The [Debian 13 pilot](docs/debian-pilot.md)
+   launched two builds through GIO. The three saved prescriptions retained
+   a 48.62540776710226 mm gap after upgrade, rollback and purge. A negative
+   check rejected a changed beam. Interrupted launches left no test processes.
+   The [Mac bundle pilot](docs/macos-local-install.md) passed five portable
+   checks. Confirm LaunchServices, Mach-O inspection and the bundled probe
+   in native CI. U17 reviewed [1,009 generated files](docs/apple-bindings.md)
+   and [dispatch alternatives](docs/dispatch-updates.md). No supported
+   stable upgrade removes the legacy dependency. Maintain the distribution hold.
+16. U35 (#58) measures idle CPU and wake-up. U36 (#59) reproduced lost
+   keyboard focus on Surface 200 when reducing a loaded workbench from
+   1280 × 820 to 640 × 580. Verify scrolling, focus, clipboard and undo
+   on the last row. U16 needs human confirmation of native Mac selections.
+   U34 moves view preparation off the foreground in an isolated experiment.
+   Review cancellation, fit reuse and late completions before adopting it.
 
 ## Resume from a fresh checkout
 
