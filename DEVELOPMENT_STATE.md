@@ -60,8 +60,10 @@ GPU decision. The Lab rows remain parked.
   Preserve all three U17 holds pending distribution review. U55 (#117)
   is checking the live object files in the private pilot's linker map.
 * W04 (#105) on `development/conic-reference` supplies [asphere
-  references](docs/conics.md). W05 (#119) is deriving analytic phase
-  and disk-mode checks. Keep W01 and W02 gated on I05.
+  references](docs/conics.md) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120).
+  W05 (#119) on `development/planar-phase` checks [signed phase and
+  normalized disk modes](docs/wavefront-reference.md). Keep W01 and
+  W02 gated on I05.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
   Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
@@ -72,7 +74,9 @@ GPU decision. The Lab rows remain parked.
   U54 (#114) is fixing keyboard focus after clicking a surface name,
   double-clicking a cell or choosing Edit. Before accepting it, check
   U56 (#118). A click release and first typed character in the same
-  input frame can start an edit on the previous surface.
+  input frame can start an edit on the previous surface. Test single
+  and multiple clicks and verify the exact prescriptions on disk.
+  U57 (#121) is checking Save As with a Wayland input method.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -83,7 +87,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116 and W04. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120 and W05. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -822,6 +826,16 @@ scientific output.
    coefficient failed the independent detector checks. Seven reference
    tests passed on Python 3.12 and 3.13. This is validation preparation.
    No project file or production ray path accepts an asphere yet.
+
+43. W05 defines four prescribed phase examples on a 5 mm radius
+   pupil. The physical focus stays fixed. Moving only the reference
+   center downstream by 0.1 mm gives −1.23824435170110 waves at the
+   rim. The opposite shift gives +1.24317029765256 waves. Tests check
+   the signed phase before any wrapping, the axial offset recorded
+   in the output and preservation of weak defocus. At 64 panels the
+   largest coefficient or RMS error against independent continuous
+   moments was 1.285 × 10⁻¹³ waves. Five tests passed on Python 3.12
+   and 3.13 on Linux. This does not establish accuracy on a traced pupil.
 
 ## Resume from a fresh checkout
 
