@@ -896,41 +896,138 @@ mod tests {
         }
     }
 
-    #[test]
-    fn pending_paste_precedes_accessible_open_button_activation() {
+    fn accessible_open(b: &mut Bench, ctx: &Context, key: Option<Key>) -> Vec<Event> {
         use egui::accesskit::{Action, ActionRequest, Role};
-        for key in [None, Some(Key::Enter), Some(Key::Space)] {
-            let (mut b, ctx) = radius_draft("51");
-            ctx.enable_accesskit();
-            study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
-            let tree = paint(&mut b, &ctx, true, vec![])
-                .platform_output
-                .accesskit_update
-                .unwrap();
-            let (target, _) = tree
-                .nodes
-                .into_iter()
-                .find(|(_, node)| node.role() == Role::Button && node.label() == Some("Open"))
-                .unwrap();
-            let request = Event::AccessKitActionRequest(ActionRequest {
-                action: if key.is_some() {
-                    Action::Focus
-                } else {
-                    Action::Click
-                },
-                target,
-                data: None,
-            });
-            let mut events = vec![Event::Paste("57".into()), request];
-            if let Some(key) = key {
-                events.extend([true, false].map(|pressed| Event::Key {
+        ctx.enable_accesskit();
+        let tree = paint(b, ctx, true, vec![])
+            .platform_output
+            .accesskit_update
+            .unwrap();
+        let (target, _) = tree
+            .nodes
+            .into_iter()
+            .find(|(_, node)| node.role() == Role::Button && node.label() == Some("Open"))
+            .unwrap();
+        let mut events = vec![Event::AccessKitActionRequest(ActionRequest {
+            action: if key.is_some() {
+                Action::Focus
+            } else {
+                Action::Click
+            },
+            target,
+            data: None,
+        })];
+        if let Some(key) = key {
+            for pressed in [true, false] {
+                events.push(Event::Key {
                     key,
                     physical_key: Some(key),
                     pressed,
                     repeat: false,
                     modifiers: Modifiers::NONE,
-                }));
+                });
+                if pressed && key == Key::Space {
+                    events.push(Event::Text(" ".into()));
+                }
             }
+        }
+        events
+    }
+
+    #[test]
+    fn accessible_open_without_an_earlier_edit_asks_before_discarding() {
+        for key in [None, Some(Key::Enter), Some(Key::Space)] {
+            let (mut b, ctx) = radius_draft("51");
+            let events = accessible_open(&mut b, &ctx, key);
+            paint(&mut b, &ctx, true, events);
+            assert!(matches!(b.confirm, Some(Action::Open(false))), "{key:?}");
+            check_pending_radius(b, &ctx, "51");
+        }
+    }
+
+    fn focus_second_radius(b: &mut Bench, ctx: &Context) -> Event {
+        use egui::accesskit::{Action, ActionRequest, Role};
+        ctx.enable_accesskit();
+        let tree = paint(b, ctx, true, vec![])
+            .platform_output
+            .accesskit_update
+            .unwrap();
+        let (target, _) = tree
+            .nodes
+            .into_iter()
+            .find(|(_, node)| {
+                node.role() == Role::Cell
+                    && node.label().is_some_and(|label| {
+                        label.contains("Surface 2") && label.contains("Radius")
+                    })
+            })
+            .unwrap();
+        Event::AccessKitActionRequest(ActionRequest {
+            action: Action::Focus,
+            target,
+            data: None,
+        })
+    }
+
+    #[test]
+    fn paste_precedes_focus_on_another_grid_cell() {
+        let (mut b, ctx) = radius_draft("51");
+        study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+        let events = vec![Event::Paste("57".into()), focus_second_radius(&mut b, &ctx)];
+        paint(&mut b, &ctx, true, events);
+        check_pending_radius(b, &ctx, "57");
+    }
+
+    #[test]
+    fn focus_on_another_cell_keeps_its_keys_out_of_the_old_draft() {
+        for key in [Key::Enter, Key::Tab, Key::Escape] {
+            let (mut b, ctx) = radius_draft("51");
+            let mut events = vec![focus_second_radius(&mut b, &ctx)];
+            events.extend([true, false].map(|pressed| Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }));
+            paint(&mut b, &ctx, true, events);
+            assert_eq!(b.editor.draft().unwrap().text, "51", "{key:?}");
+            assert_eq!(b.editor.design().to_json(), b.saved);
+            assert_eq!(b.editor.design().revision(), 1);
+            assert!(!b.editor.can_undo());
+        }
+    }
+
+    #[test]
+    fn refocusing_the_same_field_keeps_paste_ahead_of_open() {
+        let (mut b, ctx) = radius_draft("51");
+        study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+        let open = accessible_open(&mut b, &ctx, None);
+        let target = paint(&mut b, &ctx, true, vec![])
+            .platform_output
+            .accesskit_update
+            .unwrap()
+            .focus;
+        let mut events = vec![
+            Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+                action: egui::accesskit::Action::Focus,
+                target,
+                data: None,
+            }),
+            Event::Paste("57".into()),
+        ];
+        events.extend(open);
+        paint(&mut b, &ctx, true, events);
+        check_pending_radius(b, &ctx, "57");
+    }
+
+    #[test]
+    fn pending_paste_precedes_accessible_open_button_activation() {
+        for key in [None, Some(Key::Enter), Some(Key::Space)] {
+            let (mut b, ctx) = radius_draft("51");
+            study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+            let mut events = vec![Event::Paste("57".into())];
+            events.extend(accessible_open(&mut b, &ctx, key));
             paint(&mut b, &ctx, true, events);
             let tree = paint(&mut b, &ctx, true, vec![])
                 .platform_output

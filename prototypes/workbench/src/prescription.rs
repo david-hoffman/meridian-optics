@@ -332,17 +332,19 @@ impl Table {
             let mut started = false;
             for (n, event) in i.events.iter().enumerate() {
                 match event {
-                    // A later activation and its keystrokes belong together.
-                    // Keep the request visible to the toolbar guard, but do
-                    // not interpret its Enter or Space as part of the draft.
+                    // A leading activation owns its Enter or Space. After an
+                    // edit, keep the request for the toolbar guard and discard
+                    // the activation's keystrokes instead.
                     Event::AccessKitActionRequest(request)
-                        if started
+                        if request.target != accesskit::NodeId(id.value())
                             && matches!(
                                 request.action,
                                 accesskit::Action::Focus | accesskit::Action::Click
                             ) =>
                     {
-                        i.events.truncate(n + 1);
+                        if started {
+                            i.events.truncate(n + 1);
+                        }
                         break;
                     }
                     _ if self.editing() && draft_key(event) => started = true,
@@ -652,15 +654,26 @@ impl Table {
         let mut keep_focus = false;
         if enabled {
             let mut events = ui.input_mut(|i| std::mem::take(&mut i.events));
-            if let Some(i) = events.iter().position(release)
-                && (events[i + 1..].iter().any(release)
+            let boundary = events.iter().position(release).filter(|&i| {
+                events[i + 1..].iter().any(release)
                     || !self.editing()
                     || ui
                         .ctx()
-                        .interaction_snapshot(|s| s.clicked != Some(self.draft_id())))
-            {
+                        .interaction_snapshot(|s| s.clicked != Some(self.draft_id()))
+            });
+            if let Some(i) = boundary {
                 later = events.split_off(i + 1);
-                keep_focus = events.iter().any(|e| {
+            }
+            // egui records an AccessKit focus request before this pass. Like
+            // a pointer release, it can transfer focus while drawing cells,
+            // before TextEdit receives the preceding edits.
+            let focus = events.iter().position(|e| {
+                matches!(e, Event::AccessKitActionRequest(request)
+                    if request.action == accesskit::Action::Focus
+                        && request.target != accesskit::NodeId(self.draft_id().value()))
+            });
+            if let Some(i) = focus.or(boundary) {
+                keep_focus = events[..i].iter().any(|e| {
                     draft_key(e)
                         || matches!(
                             e,
@@ -672,7 +685,12 @@ impl Table {
                         )
                 });
             }
-            finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
+            // ordered_input leaves a suffix only when focus moved first.
+            // The destination cell is drawn after this call, so the old
+            // draft must not consume its Enter, Tab or Escape.
+            if !self.editing() || focus.is_none_or(|i| i + 1 == events.len()) {
+                finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
+            }
             keep_focus &= self.editing() && ui.memory(|m| m.has_focus(self.draft_id()));
             ui.input_mut(|i| i.events = events);
         }
