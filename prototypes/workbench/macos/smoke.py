@@ -36,10 +36,18 @@ def build(tmp):
     (src / 'lib.rs').write_text(
         '#![allow(dead_code)]\n' + original + '\npub mod probe;\n', encoding='utf-8')
     (src / 'probe.rs').symlink_to(ROOT / 'macos/probe.rs')
-    (src / 'bin' / f'{BINARY}.rs').write_text(
-        'fn main() -> eframe::Result { meridian_workbench::probe::run() }\n', encoding='utf-8')
-    subprocess.run(['cargo', 'build', '--locked', '--offline', '--bin', BINARY,
-                    '--target-dir', TARGET], cwd=project, check=True)
+    (src / 'bin' / f'{BINARY}.rs').symlink_to(ROOT / 'macos/launcher.rs')
+    args = ['cargo', 'rustc', '--locked', '--offline', '--bin', BINARY,
+            '--target-dir', TARGET]
+    if sys.platform == 'darwin':
+        # Only this binary links the app-local test helper.
+        obj = tmp / 'panels.o'
+        subprocess.run(['xcrun', '--sdk', 'macosx', 'clang', '-fobjc-arc',
+                        '-Wall', '-Wextra', '-c', ROOT / 'macos/panels.m',
+                        '-o', obj], check=True)
+        args += ['--', f'-Clink-arg={obj}', '-Clink-arg=-framework',
+                 '-Clink-arg=AppKit', '-Clink-arg=-lobjc']
+    subprocess.run(args, cwd=project, check=True)
 
 
 def main():

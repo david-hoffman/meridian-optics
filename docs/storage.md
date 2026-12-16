@@ -34,6 +34,10 @@ forms are ordinary projects. Keep these copies private. They accumulate
 until explicitly removed. The [desktop session journal](recovery.md)
 separately discovers interrupted edits, including those in untitled documents.
 
+An opened handle records the [project version](project-versions.md).
+Use a new file for a design of a different version. Replacing a 1.0
+file with 1.1 or the reverse can change which rays enter the pupil.
+
 ## Guarantees and limits
 
 Each operation writes a private sibling with mode 0600, flushes the file,

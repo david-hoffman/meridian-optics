@@ -1,12 +1,25 @@
-//! Drive Bench on its real window thread with in-process egui input only.
+//! Drive Bench on its real window thread with app-local events only.
 use super::{Bench, egui};
 use egui::{Context, Event, Key, Modifiers, ViewportCommand};
-use std::{fs, sync::Arc};
+use std::{
+    fs,
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+const COPY: &str = "Bench 01.json";
 
 enum Step {
     Capture(&'static str),
     Command(Key, Modifiers),
     Resize,
+    Dismiss(Key),
+    Cancelled(&'static str),
+    Paste,
+    Press(Key),
+    Saved,
+    Reopened,
 }
 use Step::*;
 
@@ -20,10 +33,35 @@ const STEPS: &[Step] = &[
     Capture("dark"),
     Resize,
     Capture("narrow"),
+    #[cfg(target_os = "macos")]
+    Command(Key::O, Modifiers::NONE),
+    #[cfg(target_os = "macos")]
+    Dismiss(Key::O),
+    #[cfg(target_os = "macos")]
+    Cancelled("native Open"),
+    #[cfg(target_os = "macos")]
+    Command(Key::S, Modifiers::SHIFT),
+    #[cfg(target_os = "macos")]
+    Dismiss(Key::S),
+    #[cfg(target_os = "macos")]
+    Cancelled("native Save As"),
+    Command(Key::O, Modifiers::ALT),
+    Press(Key::Escape),
+    Cancelled("typed Open"),
+    Command(Key::S, Modifiers::ALT),
+    Paste,
+    Press(Key::Enter),
+    Saved,
+    Command(Key::O, Modifiers::ALT),
+    Paste,
+    Press(Key::Enter),
+    Reopened,
 ];
 
 struct Probe {
     bench: Bench,
+    cancel_sheet: fn(bool, bool) -> bool,
+    wait_since: Option<Instant>,
     step: usize,
     handled: bool,
     requested_image: bool,
@@ -41,16 +79,24 @@ impl eframe::App for Probe {
                 self.image = Some(image);
             }
         }
-        if let Some(Command(key, extra)) = STEPS.get(self.step) {
-            for pressed in [true, false] {
-                raw.events.push(Event::Key {
-                    key: *key,
-                    physical_key: None,
-                    pressed,
-                    repeat: false,
-                    modifiers: Modifiers::COMMAND | *extra,
-                });
+        let (key, modifiers) = match STEPS.get(self.step) {
+            Some(Command(key, extra)) => (*key, Modifiers::COMMAND | *extra),
+            Some(Press(key)) => (*key, Modifiers::NONE),
+            Some(Paste) => {
+                assert!(self.bench.dialogs.pending());
+                raw.events.push(Event::Paste(COPY.into()));
+                return;
             }
+            _ => return,
+        };
+        for pressed in [true, false] {
+            raw.events.push(Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            });
         }
     }
 
@@ -94,7 +140,62 @@ impl eframe::App for Probe {
                     return;
                 }
             }
-            Command(..) => {}
+            Command(Key::O | Key::S, _) => {
+                assert!(
+                    self.bench.dialogs.pending() && self.bench.blocked(),
+                    "File dialog did not remain asynchronous"
+                );
+            }
+            Dismiss(key) => {
+                assert!(
+                    self.bench.dialogs.pending(),
+                    "Panel closed before inspection"
+                );
+                let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                let expired = elapsed > Duration::from_secs(8);
+                if !(self.cancel_sheet)(*key == Key::O, expired) {
+                    assert!(!expired, "No visible AppKit file sheet for {key:?}");
+                    ctx.request_repaint_after(Duration::from_millis(50));
+                    return;
+                }
+                self.wait_since = None;
+            }
+            Cancelled(kind) => {
+                if self.bench.dialogs.pending() {
+                    return; // rfd must wake egui through the production waker
+                }
+                assert!(self.bench.notice.starts_with("No file selected"));
+                self.bench.notice.clear();
+                assert!(!self.bench.blocked() && !self.bench.dirty());
+                assert!(self.bench.editor.can_redo() && self.bench.files.path().is_none());
+                assert!(!Path::new(COPY).exists() && !Path::new("Meridian.json").exists());
+                println!("Cancelled {kind} with document unchanged");
+            }
+            Saved | Reopened => {
+                assert!(
+                    !self.bench.dialogs.pending(),
+                    "Enter did not submit typed path"
+                );
+                if self.bench.files.busy() || !self.bench.current() {
+                    return;
+                }
+                assert!(
+                    !self.bench.error && !self.bench.dirty(),
+                    "{}",
+                    self.bench.notice
+                );
+                let path = self.bench.files.path().expect("missing project path");
+                assert_eq!(path, fs::canonicalize(COPY).unwrap());
+                assert_eq!(
+                    fs::read_to_string(path).unwrap(),
+                    self.bench.editor.design().to_json()
+                );
+                // Save preserves history. Opening the same saved project clears it.
+                let saved = matches!(step, Saved);
+                assert_eq!(self.bench.editor.can_redo(), saved);
+                println!("Typed {} verified", if saved { "Save As" } else { "Open" });
+            }
+            Command(..) | Press(..) | Paste => {}
         }
         self.step += 1;
         if self.step == STEPS.len() {
@@ -173,7 +274,7 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     fs::write(format!("{name}-{w}-{h}.rgb"), rgb).unwrap();
 }
 
-pub fn run() -> eframe::Result {
+pub fn run(cancel_sheet: fn(bool, bool) -> bool) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280., 820.])
@@ -183,9 +284,11 @@ pub fn run() -> eframe::Result {
     eframe::run_native(
         "Meridian Optics · Workbench smoke",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             Ok(Box::new(Probe {
                 bench: Bench::new(&cc.egui_ctx)?,
+                cancel_sheet,
+                wait_since: None,
                 step: 0,
                 handled: false,
                 requested_image: false,

@@ -1,6 +1,6 @@
 //! Local project transactions. Only an opened, unmodified source can be replaced.
 //! Use a fresh path for Save As or recovery. See docs/storage.md.
-use crate::{Design, MAX_BYTES};
+use crate::{Design, MAX_BYTES, schema::Version};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Error, ErrorKind, Read, Write},
@@ -15,6 +15,7 @@ use std::{
 pub struct ProjectFile {
     path: PathBuf,
     original: String,
+    schema: Version,
     handle: File,
 }
 
@@ -172,6 +173,7 @@ impl ProjectFile {
             Self {
                 path,
                 original,
+                schema: model.prescription().schema,
                 handle,
             },
             model,
@@ -186,6 +188,7 @@ impl ProjectFile {
         Ok(Self {
             path,
             original,
+            schema: design.prescription().schema,
             handle,
         })
     }
@@ -194,12 +197,30 @@ impl ProjectFile {
         &self.path
     }
 
-    /// Publish a timestamped, standalone recovery document without touching the source.
+    // Version 1.0 samples the incident beam and 1.1 samples the projected
+    // stop. Saving must never switch sampling conventions implicitly.
+    fn require_same_schema(&self, design: &Design) -> io::Result<()> {
+        let next = design.prescription().schema;
+        if next != self.schema {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "The open project uses schema {}.{} and the new design uses {}.{}. Use Save As with a new path.",
+                    self.schema.major, self.schema.minor, next.major, next.minor
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Publish a timestamped, same-version recovery document without touching the source.
     pub fn recoverable_copy(&self, design: &Design) -> io::Result<PathBuf> {
+        self.require_same_schema(design)?;
         snapshot(&self.path, design.to_json(), "recovery")
     }
 
-    /// Return the previous file's backup path on replacement, or None on an exact no-op.
+    /// Save a design with the same schema. Return the backup path on
+    /// replacement or None on an exact no-op. Use create for other versions.
     pub fn save(&mut self, design: &Design) -> io::Result<Option<PathBuf>> {
         self.replace(design, || Ok(()))
     }
@@ -209,6 +230,7 @@ impl ProjectFile {
         design: &Design,
         before_publish: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<Option<PathBuf>> {
+        self.require_same_schema(design)?;
         // Serialize cooperating writers on the current inode. Re-open the name after
         // locking in case it has already been replaced since this handle was acquired.
         let lock = access(&self.path, true)?;
@@ -259,6 +281,7 @@ mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
     const ORIGINAL: &str = include_str!("../../../examples/singlet.json");
+    const IMAGING: &str = include_str!("../../../examples/achromat.json");
 
     struct Fixture(PathBuf);
     impl Fixture {
@@ -442,20 +465,85 @@ mod tests {
     }
 
     #[test]
-    fn both_supported_versions_reopen_and_unknown_versions_remain_untouched() {
-        let dir = Fixture::new();
-        for data in [ORIGINAL, include_str!("../../../examples/achromat.json")] {
-            let design = Design::load(data, 1).unwrap();
-            let target = dir.0.join(unique());
-            ProjectFile::create(&target, &design).unwrap();
+    fn cross_version_saves_require_a_separate_destination() {
+        for (source, other) in [(ORIGINAL, IMAGING), (IMAGING, ORIGINAL)] {
+            let dir = Fixture::new();
+            let raw = source.replace('\n', "\r\n");
+            fs::write(dir.file(), &raw).unwrap();
+            let before = File::open(dir.file()).unwrap();
+            let (mut opened, model) = ProjectFile::open(dir.file(), 1).unwrap();
+            let different = Design::load(other, 1).unwrap();
+
+            let err = opened.save(&different).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidInput);
+            let reason = err.to_string();
+            for detail in ["1.0", "1.1", "Save As"] {
+                assert!(reason.contains(detail), "{reason}");
+            }
             assert_eq!(
-                ProjectFile::open(target, 10).unwrap().1.to_json(),
-                design.to_json()
+                opened.recoverable_copy(&different).unwrap_err().kind(),
+                ErrorKind::InvalidInput
             );
+            assert!(same_file(&before, &File::open(dir.file()).unwrap()).unwrap());
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), raw);
+            assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
+
+            // A distinct Save As creates its own binding. Both handles remain usable.
+            let path = dir.0.join("separate.json");
+            let mut separate = ProjectFile::create(&path, &different).unwrap();
+            assert_eq!(
+                separate.save(&model).unwrap_err().kind(),
+                ErrorKind::InvalidInput
+            );
+            assert!(separate.save(&different).unwrap().is_none());
+            let (_, reopened) = ProjectFile::open(path, 2).unwrap();
+            assert_eq!(reopened.to_json(), different.to_json());
+            let recovery = opened.recoverable_copy(&model).unwrap();
+            assert_eq!(fs::read_to_string(recovery).unwrap(), model.to_json());
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), raw);
         }
-        let future = ORIGINAL.replace("\"major\": 1", "\"major\": 99");
-        fs::write(dir.file(), &future).unwrap();
-        assert!(ProjectFile::open(dir.file(), 11).is_err());
-        assert_eq!(fs::read_to_string(dir.file()).unwrap(), future);
+    }
+
+    #[test]
+    fn same_version_edits_preserve_the_prescription_and_exact_backup() {
+        for data in [ORIGINAL, IMAGING] {
+            let dir = Fixture::new();
+            fs::write(dir.file(), data).unwrap();
+            let (mut file, design) = ProjectFile::open(dir.file(), 1).unwrap();
+            let mut updated = design.prescription().clone();
+            updated.surfaces.last_mut().unwrap().gap += 0.25;
+            let next = Design::compile(updated.clone(), 2).unwrap();
+            let copy = file.recoverable_copy(&next).unwrap();
+            let backup = file.save(&next).unwrap().unwrap();
+            assert_eq!(fs::read_to_string(backup).unwrap(), data);
+            for path in [copy, dir.file()] {
+                let (_, reopened) = ProjectFile::open(path, 3).unwrap();
+                assert_eq!(reopened.prescription(), &updated);
+                assert_eq!(reopened.to_json(), next.to_json());
+            }
+        }
+    }
+
+    #[test]
+    fn unsupported_or_relabelled_versions_remain_untouched() {
+        for (data, major, minor) in [
+            (ORIGINAL, 2, 0),
+            (ORIGINAL, 1, 2),
+            (IMAGING, 1, 2),
+            (ORIGINAL, 1, 1),
+            (IMAGING, 1, 0),
+        ] {
+            let dir = Fixture::new();
+            let mut model: serde_json::Value = serde_json::from_str(data).unwrap();
+            model["schema"] = serde_json::json!({"major": major, "minor": minor});
+            let raw = model.to_string();
+            fs::write(dir.file(), &raw).unwrap();
+            assert_eq!(
+                ProjectFile::open(dir.file(), 1).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), raw);
+            assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
+        }
     }
 }

@@ -166,7 +166,8 @@ scientific output.
    on hold for KDE protocol obligations, Apple SDK terms and dispatch
    [attribution](docs/dispatch.md). The notice verifier and stricter release check are separate.
 
-9. U25 [PR #51](https://github.com/david-hoffman/meridian-optics/pull/51) on `development/session-recovery` adds a private local
+9. U25 [PR #51](https://github.com/david-hoffman/meridian-optics/pull/51) merged as
+   `56d6511` after six green checks at `110ac96`. It adds a private local
    [journal](docs/recovery.md) for unsaved designs and pending edits.
    The source and draft remain separate. A Linux interrupted-process test
    confirmed the exact Unicode paste, restored keyboard focus, Save As,
@@ -174,23 +175,40 @@ scientific output.
    interrupted an 8 MiB write and completed 288 concurrent updates. Five
    initial recovery worker tests passed in 20 repetitions. The final
    workbench passed 42 tests with one conditional system-font test
-   skipped. Twelve independent cases covered loading-time input, close
+   skipped. Thirteen independent cases covered loading-time input, close
    requests, overlapping dialogs, live previews and publication. The
    accessible Linux run caught a crash when a restored field took focus
    before its node existed. Focus now waits for that control to be drawn.
    The Linux release suite passed 123 tests before the path split.
    At `1874363` the hosted Mac rejected the test's raw 0xff filename
-   before the journal ran. Test Unicode files on both platforms and raw
-   Unix filenames on Linux. The additional raw path round trip runs on
+   before the journal ran. The fixed fixture passed with Unicode files
+   on both platforms and raw Unix filenames on Linux. The additional raw path round trip runs on
    both platforms without requiring such a file to exist. Input received while loading must stay with
    the disabled window. Enter, Escape and paste have regression coverage.
-   Hardware power-loss behavior remains unverified. U31 (#50) covers
+   Hardware power-loss behavior remains unverified. U31 (#50) blocks
    unsupported in-place changes between 1.0 and 1.1.
 10. U26 (#44) measures dense plots. U27 (#45) caught a frame where the
    previous status remained visible after editing. The fix requests a
    second layout pass before presentation. No stale status was observed
    in the repeated Linux runs up to 1,048,576 rays. U29 (#48) covers the
    debug overlay on sustained drags and tests the displayed target.
+
+11. U16 and U31 on `development/project-integrity` test native
+   dialog cancellation and [project version integrity](docs/project-versions.md).
+   A 1.0 launch disk and 1.1 projected stop disk differ for a powered
+   front surface. Moving the stop to the rear in the example gives
+   39.262813 vs 43.172442 µm centroid RMS. The independent 70-digit
+   meridional calculation and CLI agreed across five valid cases.
+   A sixth rejects an overfilled stop. A separate round trip preserved
+   1,024 floating-point values in 64 hand-edited files. Local Linux
+   control passed typed cancellation, Save As and reopen. Test native
+   Mac sheets in CI. Accepting a real selection remains open.
+   The full Linux run passed 126 Rust checks in both modes, four
+   benchmark checks, 15 Python tests and mobile and desktop board controls.
+12. U32 (#52) and U33 (#53) are local installation experiments. Test
+   fresh installation, launch, dependencies, upgrade and removal in
+   isolation. Keep binaries private pending U17 and separate authorization
+   for production publication.
 
 ## Resume from a fresh checkout
 
