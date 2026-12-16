@@ -22,9 +22,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U03 | M2 | Open | U02 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
-| I01 | M3 | Active | D02 | Glass and environment | Select licensed, versioned Sellmeier records. Check N-BK7 at F, d, C and reject out-of-range wavelengths. Declare air and temperature assumptions. #8. |
-| I02 | M3 | Active | D03,D04 | Field and pupil model | Aim chief and marginal rays for finite and infinite objects at a specified stop. Check pupils, clipping and vignetting off axis. #10. |
-| I03 | M3 | Open | I01,I02,D05 | Polychromatic comparison | Weight fields and wavelengths. Check singlet versus achromat axial color, ray fans, distortion, field curvature and encircled energy. |
+| I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
+| I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
+| I03 | M3 | Active | I01,I02,D05 | Polychromatic comparison | Weight fields and wavelengths. Check singlet versus achromat axial color, ray fans, distortion, field curvature and encircled energy. #13. |
 | I04 | M3 | Open | I03,U05 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |

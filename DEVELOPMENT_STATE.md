@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 M1 passed both target CI platforms. M2 desktop toolkit qualification is
-active, alongside independent M3 glass and field work. The [tracker](TRACKER.md) owns task state, and
+active alongside M3 comparison work. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -55,7 +55,7 @@ before a routing decision under [the compute gates](docs/compute.md).
   and [PR](https://github.com/david-hoffman/meridian-optics/actions/runs/49722660402)
   suites at `635d739`. The offline board passed Chromium checks in memory
   at 390 and 1366 px, covering Ready, search, both presets and arrow keys.
-* U01 and U06 (#5) use branch `development/desktop-grid`. The isolated
+* U01 and U06 (#5) use branch `development/desktop-grid` and [PR #14](https://github.com/david-hoffman/meridian-optics/pull/14). The isolated
   [grid](prototypes/grid/README.md) passed four Rust tests, strict Clippy
   and X11 smoke checks at 1× and 2×, including native clipboard, pointer,
   draft recovery, accented text and focused-cell AT-SPI queries. The
@@ -64,10 +64,17 @@ before a routing decision under [the compute gates](docs/compute.md).
   and its desktop CI. Repeat on Wayland and macOS, verify candidate-list
   input, speech and native dialogs before a toolkit decision. CI builds
   alone cannot resolve those gates.
-* I01 (#8) and I02 (#10) can progress independently. Verify licensed glass
-  records at F, d and C and check finite and infinite stop aiming against
-  separate calculations. Only begin I03 comparisons after both pass.
-  GPU issue #6 follows I03.
+* On `development/imaging`, I01 (#8) and I02 (#10) passed Linux tests
+  and independent review. [Two CC0 records](docs/glass.md) are pinned by
+  source revision and digest. The [field solver](docs/field.md) uses
+  paraxial seeds and a damped local iteration. It reports unresolved
+  aiming separately from physical vignetting. Six stationary-path reference
+  rays and a 54,000-target review sweep checked placement. These are library
+  APIs. Project integration is in progress.
+* I03 (#13) follows with saved crown and achromat comparisons through
+  one common detector. Check three colors at four fields, including
+  distortion and encircled energy. Then prepare G01 (#6) measurements.
+  Keep hardware routing disabled pending both device platforms.
 
 ## Resume from a fresh checkout
 

@@ -2,7 +2,9 @@
 //! All positions and unit directions use right-handed [x, y, z] coordinates.
 
 mod batch;
+pub mod field;
 pub mod first_order;
+pub mod glass;
 pub mod spot;
 pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};
 
