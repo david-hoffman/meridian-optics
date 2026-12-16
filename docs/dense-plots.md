@@ -17,14 +17,14 @@ its representative at that ray's original coordinates. Marks show
 coverage and carry no density weights.
 
 The renderer caches the projected mesh and pickable marks by immutable
-detector table identity, viewport and transform. A focus edit creates a
+detector table identity, requested range, viewport and transform. A focus edit creates a
 different detector table even if the document revision repeats and the
 worker reuses all exits. Pinning shares the existing table. The live cache
 keeps a weak reference to avoid retaining obsolete tables. Selecting a
 worker ID uses binary search on each ordered table. For arbitrary IDs in
 the synchronous adapter, lookup falls back to a scan.
 
-The [worker](worker.md) prepares the full table, physical grid and
+The [worker](worker.md) prepares the full table, physical grid, block bounds and
 through-focus fit before publishing a matching display. Pinning shares
 the grid along with the table. The UI still counts every offscreen hit
 when a clipped transform changes. The screen mesh and pointer search use
@@ -163,9 +163,150 @@ the UI thread. They do not establish an end-to-end speedup. Peak RSS
 across those processes was 317,904 KiB before and 317,392 KiB after.
 The full printed optical reports matched for each sample size.
 
-Clipped resize remains a separate cost. With both layers clipped, every
-new transform projects up to 2,097,152 detector points to count offscreen
+At U34, with both layers clipped, each
+new transform projected up to 2,097,152 detector points to count offscreen
 hits exactly and keep the first visible ray in each screen cell. The
 physical overview alone cannot give those counts or identify a visible
-ray when its representative falls just outside the viewport. The present
-implementation keeps the exact scan for this case.
+ray when its representative falls just outside the viewport. U34 kept
+the exact scan for this case.
+
+## U37 · Clipped detector views
+
+At more than 65,536 detector hits, the worker records a bounding
+rectangle in µm for every 16 consecutive hits while constructing the
+overview. The rectangle includes exact minima and maxima along each axis.
+The worker copies each physical cell’s first hit into a contiguous array
+in launch order. This avoids fetching widely scattered hits from the full
+table when resizing a fitted view.
+Pinning shares the table and its rectangles. The full table, sample
+weights, RMS calculations and refocus logic are unchanged.
+
+A clipped view starts with an empty screen grid and traverses blocks in
+launch order. Both rectangle corners use the same monotone transform,
+final f32 cast and inclusive 0.01-point allowance as individual marks.
+Every hit in a wholly hidden block counts as outside. A wholly visible
+block can be skipped when its columns lie in one 64-bit word and all
+cells in its screen rectangle already have representatives. All other
+blocks, including those straddling an edge, use the ordinary per-hit
+tests. Repeated hits keep the first visible ID in each cell. An offscreen
+selection stays in the table and has no highlight at the plot margin.
+
+A fixed physical overview loses detail when magnified. An experimental
+version using that overview reduced the initial singlet from 48,234 to
+108 marks at ±2 µm. It was discarded. The block approach matched the
+ordered positions and IDs of all 6,900,744 marks in an independent
+full-scan comparison. The 170 cases used 1,048,576 rays each, the
+initial and 48.625 mm gaps, 17 wide and tall viewport sizes, and limits
+of ±0.005, 2, 5, 10 and 20 µm. Outside counts were identical. Native
+X11 captures of the detector panel at ±2 and ±20 µm, with and without
+a pinned layer, matched the original pixel for pixel.
+
+At ±20 µm in a 488–506 by 253 point viewport, this visited 409,376
+to 413,552 individual hits on the initial layer and 385,984 to 391,664
+on the refocused layer. Each layer also projects the corners of 65,536
+rectangles. In the worst case, an unstructured or finely dispersed
+table still requires individual checks of every hit. A clipped resize
+can still take longer than a frame.
+
+### First measurements with bounds and the original overview indices
+
+These in-process measurements use the same Rust 1.90 optimized harness
+on the shared x86-64 Linux VM with logical CPU 2 affinity. Each row gives
+the median across five processes. Within each process the test omits
+four warmup frames and records 30 frames at widths from 1,280 through
+1,298 points. The versions alternate which runs first in each pair.
+The harness includes egui tessellation and excludes OS and GPU timing.
+
+| Rays | Version | Pinned p50, ms | Pinned p95, ms | Pinned ±20 µm p50, ms | Pinned ±20 µm p95, ms |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 65,536 | U34 | 2.668 | 3.377 | 2.858 | 4.165 |
+| 65,536 | U37 | 2.546 | 3.299 | 2.900 | 4.004 |
+| 1,048,576 | U34 | 6.375 | 7.920 | 21.876 | 33.319 |
+| 1,048,576 | U37 | 7.301 | 8.922 | 18.407 | 34.542 |
+
+Clipped p50 improved in each million-ray pair. The p95 and full-view
+figures show no corresponding gain. Host contention was substantial.
+Individual million-ray clipped p95 values ranged from 24.049 to
+188.273 ms before and 24.432 to 258.096 ms after. Submission through
+collection medians were 708.834 and 1,437.077 ms, respectively. The
+optical reports agreed for each sample size. These data are insufficient
+to infer a change in end-to-end latency.
+
+The bounds add 32 bytes per group of up to 16, or 2 MiB for
+1,048,576 hits. The transient occupancy grid now uses at most 8 KiB.
+Peak process RSS over the million-ray trials was 318,796 KiB before
+and 320,348 KiB after. A separate ten-pair test measured just the worker
+index construction after preparing the full table. Median time rose from
+5.995 to 7.389 ms for the initial gap, and from 5.110 to 6.661 ms after
+refocus. Both versions checked cancellation 256 times per million-ray
+index, once every 4,096 hits. Smaller tables through 65,536 hits skip
+index construction.
+
+### Cache and boundary checks
+
+Two adjacent range limits can select different sampling rules but give
+the same rounded viewport transform. A regression uses 3 µm and its
+previous representable value. Switching between a fitted and a clipped
+view used to omit a visible ray on the clipped side. The cache key now
+includes the requested range. A separate test covers an inclusive
+boundary and the very next f32 point, a partial block and a selected
+offscreen ray.
+
+Independent checks of 377 cached frames visited 31,307,848 table entries,
+including fractional viewports, adjacent limits and the 4,096 and 65,536
+thresholds. Ordered marks, outside counts, meshes and nearest picks all
+matched fresh scans. The clipped view still uses the original physical
+coordinates for every marked sample.
+
+### Integration repeat with the original overview indices
+
+Six more alternating pairs used the release harness above on the U40
+source at `472a345` and the candidate block index. Each process ran on
+logical CPU 2. All twelve optical reports matched. These are medians
+of the per-process p50 and p95 times, in milliseconds, with two
+1,048,576-sample layers.
+
+| View | U40 p50 | With blocks p50 | U40 p95 | With blocks p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Pinned, fit both | 6.42 | 7.38 | 7.37 | 9.36 |
+| Pinned, ±20 µm | 21.61 | 19.27 | 113.60 | 22.83 |
+
+Clipped median time improved in all six pairs, at a cost of about 1 ms
+on the fitted view. The fitted p95 reached 132.25 ms in one trial with
+blocks, and clipped p95 ranged from 23.50 to 262.98 ms without them.
+The two series disagree on tail latency. They do not establish a
+consistent improvement at p95 or an interactive frame-rate guarantee.
+
+### Final implementation with contiguous overview hits
+
+Copying each representative's ID and coordinates into the overview removes
+scattered table lookups. The same area and edge rules still determine
+the representatives. The 377-frame comparison against the original
+index-based implementation passed again after this change.
+
+The [individual runs](dense-resize.csv) cover all six orderings of the
+three versions. Each uses the same release dependencies, logical CPU 2,
+pupil and 30-frame measurements as the integration repeat. The two earlier
+versions used Cargo release builds. The final executable used rustc with
+optimization level 3 and the same locked dependencies. Times below are
+medians of the six process results in milliseconds.
+
+| Implementation | Fitted p50 | Fitted p95 | Clipped p50 | Clipped p95 |
+| --- | ---: | ---: | ---: | ---: |
+| U40 | 9.24 | 28.02 | 30.12 | 52.03 |
+| Bounds with original indices | 9.46 | 12.10 | 24.12 | 39.62 |
+| Bounds with contiguous hits | 3.34 | 5.96 | 22.50 | 43.16 |
+
+All 18 printed optical reports matched. Full-view medians improved in
+every round. Worker completion and p95 varied substantially across runs.
+The CSV includes the shared cgroup's throttled time during each process.
+Those figures also include other activity. No run measured physical
+display latency.
+
+On these 64-bit builds, each of the two distinct million-hit tables
+used 51,836 representative hits. The allocated capacity of 65,536 entries
+takes 1.5 MiB at 24 bytes per hit, replacing 0.5 MiB of indices. Together
+with the 2 MiB of block bounds, this adds at most 3 MiB per distinct full
+table over U40. An initial pin shares the current table. After refocus
+two distinct tables can coexist. The worker uses 64 KiB of temporary
+occupancy storage. The UI uses up to 8 KiB for its screen grid.
