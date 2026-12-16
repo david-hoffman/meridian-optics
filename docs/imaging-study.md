@@ -10,25 +10,58 @@ unsaved lens can stay open while you inspect another design.
 1. Start with **Crown**, **0°**, **All**. The detector receives 1,536
    area rays. The geometric RMS radius for this field is **20.856 µm**.
    The larger 35.1026 µm value on the left combines all four fields.
-2. Click **Achromat**. With the same field and spectrum, the RMS radius
-   falls to **1.026 µm**. The scale changes from ±80 to ±3 µm. Both
-   detectors are at z = 103.39 mm. The shorter detector gap reflects
-   the different rear vertex of the doublet.
-3. Press **Ctrl + Right** twice for **+6°**. Read the geometric RMS radius
-   of **58.092 µm**. Switch to Crown at the same field. Its spot radius
-   is about **61.42 µm**. Compare both energy radii. The doublet fits
-   80% of the geometric flux in a smaller circle but needs a larger
-   circle to enclose the first 50%.
-4. Select **Achromat** and press **Ctrl + Down** for the F line.
-   The 512 F samples have a radius of **56.981 µm**. Cycle the spectrum
-   with **Ctrl + Up/Down**. Use **Ctrl + Left/Right** to move through
-   fields. In a small window scroll down to see the whole diagram.
-5. Press **Escape** or use **Back to lens**. The original project,
-   save destination and undo history are still active.
+2. Choose **Pin reference** (or **Pin** in a narrow window), then
+   **Achromat**. The original crown stays at left. Both panels show
+   the same ±80 µm range. With the same field and spectrum the
+   achromat has a radius of **1.026 µm**. A tiny cluster of overlapping
+   symbols is expected here. Both detectors are at z = 103.39 mm.
+3. Press **Ctrl + Right** twice for **+6°**. The scale expands to
+   ±200 µm. The difference in geometric RMS radius is smaller here.
+   The doublet fits 80% of the flux into a smaller circle but needs
+   a larger circle to enclose the first 50%.
+4. Press **Ctrl + Down** for F. Each side has 512 hits. Compare the
+   dashed circles and the opposite signs of the vertical shifts.
+   **Ctrl + Up/Down** cycles the spectrum. **Ctrl + Left/Right** cycles
+   fields. Scroll for the remaining measurements in a short window.
+5. **Unpin** to inspect the achromat by itself. Press **Ctrl + Left**
+   twice and select **All**. The isolated chart now uses ±3 µm.
+   **Escape** or **Back to lens** returns to the original project,
+   save destination and undo history.
 
-![The crown singlet at zero field with all three wavelengths](screenshots/study-crown.png)
+![The doublet concentrates all three colors near the origin on the same scale as the crown](screenshots/study-pair-axis.png)
 
-![The achromat on axis with a tighter scale in a compact window](screenshots/study-compact.png)
+| Field and spectrum | Crown RMS (µm) | Doublet RMS (µm) | Common limits (µm) |
+| --- | ---: | ---: | ---: |
+| 0°, all | 20.856 | 1.026 | ±80 |
+| +6°, all | 61.419 | 58.092 | ±200 |
+| +6°, F | 89.363 | 56.981 | ±200 |
+
+![At six degrees the F-line spots and their centroids differ](screenshots/study-pair-six-f.png)
+
+## Interpret a pair
+
+Both diagrams have the same physical distance per grid interval. Their
+limits include both designs' hits and RMS circles for the whole field,
+including lines hidden by the wavelength selector. A line change holds
+the range fixed. The common legend uses the current project's nominal
+wavelengths. Unpin for a closer look at a smaller spot or to inspect
+the directional focus, axial color and distortion readouts.
+
+**Δy vs all lines** subtracts that design's combined centroid y from
+its selected line centroid y. Positive is up. At +6° the F line shifts
+**−2.453 µm** on the crown and **+0.273 µm** on the doublet. Each
+origin follows its own design, so the panels show spread and color
+displacement. To compare absolute intercept heights use the exported
+coordinates. If the combined centroid is unavailable, a resolved isolated
+line can still be drawn about its own centroid. Its label changes and
+the relative shift is unavailable.
+
+**Detector z** is measured from each system's first vertex. The two
+examples have different rear gaps, 98.39 and 95.39 mm. Check the
+displayed positions before comparing other lenses. Neither detector
+is moved by these commands.
+
+![Both F-line diagrams still share their scale at 510 × 570](screenshots/study-pair-compact.png)
 
 ## Read the plot
 
@@ -38,8 +71,8 @@ centroid at the origin and holds the scale fixed. The dashed circle
 follows the selected spectrum's own centroid and RMS radius. If only
 an individual line can be resolved, the caption identifies its local
 origin. Read the limits again after changing designs or fields.
-Use the [offline comparison](comparison.md) to see both designs on the
-same scale and inspect ray fans and numerical coordinates.
+Use the [offline comparison](comparison.md) for ray fans and numerical
+coordinates of both examples.
 
 * **F, d and C** are the 486.1327, 587.5618 and 656.2725 nm reference
   lines, with weights 1, 2 and 1 in the examples. Colors and shapes are
@@ -66,7 +99,10 @@ same scale and inspect ray fans and numerical coordinates.
 * **Unresolved samples** suppress the affected measurement. A resolved
   field with no transmitted area rays has a distinct message. Inspect
   the status counts and other lines before interpreting either condition.
-  The model omits diffraction, reflections and absorption. See the
+  A rounded fraction near 0% or 100% uses a bound if some area samples
+  have a different outcome. For example, `>99.99%` unresolved still
+  allows a small transmitted fraction. The model omits diffraction,
+  reflections and absorption. See the
   [metric definitions](imaging.md) and [independent checks](achromat.md).
 
 ## Inspect another project
@@ -76,8 +112,16 @@ Choose **Open** or **By path** within the study. The shortcuts are
 or [achromat.json](../examples/achromat.json). An external
 [version 1.1](project-versions.md) project starts at its first field
 with all lines selected. Only the two bundled examples carry a shared
-selection. Closing and reopening the study returns to the on-axis
-crown example.
+selection.
+
+Use **Ctrl + Shift + R** to pin the current result or clear an existing
+pin. A pin holds an immutable copy of the computed study even if you
+change or reopen its source file. A new project must have [matching
+sampling inputs](imaging.md#matching-two-projects). If a setting
+differs, the workbench shows the current design alone and names the
+first mismatch. Open a compatible study to resume comparison. A failed
+or cancelled load keeps the pin for a retry. Returning to the lens
+clears the pin. Reopening the study starts at the on-axis crown.
 
 The study is read-only. It never takes over the editable lens's file
 handle, checkpoint or Save command. A failed load clears the old

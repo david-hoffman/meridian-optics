@@ -115,6 +115,9 @@ def main():
             check_constructed(work)
             frames['constructed'] = capture(work, 'constructed')
             frames['study'] = capture(work, 'study')
+            frames['paired-study'] = capture(work, 'paired-study')
+            if frames['paired-study'] == frames['study']:
+                raise RuntimeError('Pinning the crown did not change the study frame')
             if 'Imaging study returned to unsaved lens' not in report.splitlines():
                 raise RuntimeError('Imaging study did not return to the constructed lens')
         if frames['initial'] == frames['best-rms']:

@@ -16,7 +16,9 @@ Edit the prescription, pin the original spot and choose **Best RMS**. Save to a 
 The workbench [checkpoints unsaved edits](docs/recovery.md), including
 pending cell and beam text, in a private local directory in plaintext.
 Use **File → Imaging study** to [inspect color correction](docs/imaging-study.md)
-without replacing the lens you are editing. The editor supports on-axis
+without replacing the lens you are editing. Pin **Crown** and switch to
+**Achromat** to compare [both spots at one scale](docs/screenshots/study-pair-axis.png).
+The editor supports on-axis
 constant-index projects. Spectral projects open read-only. A packaged
 alpha is still in development.
 

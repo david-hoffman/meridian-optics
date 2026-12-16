@@ -770,13 +770,16 @@ def study_session(w):
     model['name'] = 'Typed path study'
     external.write_text(json.dumps(model))
     malformed.write_bytes(b'{"schema":')
+    mismatch = Path.cwd() / 'Different sampling.json'
+    analysis = dict(model['analysis'], azimuths=8)
+    mismatch.write_text(json.dumps(dict(model, name='Different sampling', analysis=analysis)))
 
     def snapshot(path):
         return path.read_bytes(), path.stat().st_mtime_ns
 
     w.path('ctrl+alt+s', lens)
     wait_for(lens.is_file, 'Could not save the editable lens')
-    original = {path: snapshot(path) for path in (lens, external, malformed)}
+    original = {path: snapshot(path) for path in (lens, external, malformed, mismatch)}
     w.click(*RADIUS_CELL)
     w.expect('50')
     w.key('Return')
@@ -789,11 +792,14 @@ def study_session(w):
     # a visible dark chart with different pixels for each optical state.
     charts = set()
 
-    def sample(name):
-        w.capture(name)
-        region = f'{w.shots / (name + ".png")}[360x350+445+284]'
+    def fingerprint(name, crop):
+        region = f'{w.shots / (name + ".png")}[{crop}]'
         mean, digest = command('identify', '-format', '%[fx:mean] %#', region).split()
         return float(mean), digest
+
+    def sample(name):
+        w.capture(name)
+        return fingerprint(name, '360x350+445+284')
 
     def study(name, *expected):
         def changed():
@@ -808,7 +814,47 @@ def study_session(w):
 
     w.key('ctrl+shift+i')
     study('study-crown', 'Crown singlet · 100 mm', '35.1026 µm', '20.856 µm')
-    w.key('ctrl+Right')  # +3°
+
+    def pair(name, scale, count, crown_rms, achromat_rms, *line, compact=False):
+        size = (510, 570) if compact else (1280, 820)
+        left, right, top = (52, 278, 344) if compact else (129, 751, 432)
+
+        def rendered():
+            w.capture(name, size)
+            panels = [fingerprint(name, f'180x180+{x}+{top}') for x in (left, right)]
+            fresh = {digest for mean, digest in panels if mean < 0.45}
+            if len(fresh) != 2 or charts.intersection(fresh):
+                return False
+            charts.update(fresh)
+            return True
+
+        wait_for(rendered, f'Missing, identical or unchanged spot charts in {name}')
+        axes = f'±{scale} µm on both axes'
+        info = f'{axes}. {count} marks from {count} detector hits.'
+        verify_labels('Read-only', 'Unpin', 'Shared scale', axes, 'Detector z  103.39 mm',
+                      'Crown singlet · 100 mm', f'Reference. {info}', crown_rms,
+                      'Cemented achromat · 100 mm', f'Current. {info}', achromat_rms,
+                      *line)
+
+    w.key('ctrl+shift+r')  # Pin the on-axis crown as reference.
+    w.click(348, 67)
+    pair('study-pair-axis', 80, 1536, '20.856 µm', '1.026 µm')
+    w.key('ctrl+Right')
+    w.key('ctrl+Right')
+    pair('study-pair-six', 200, 1536, '61.419 µm', '58.092 µm')
+    w.key('ctrl+Down')  # F stays on the all-lines scale.
+    six_f = ('89.363 µm', '56.981 µm', 'F  486.1327 nm',
+             'Δy vs all lines', '−2.453 µm', '+0.273 µm')
+    pair('study-pair-six-f', 200, 512, *six_f)
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    pair('study-pair-compact', 200, 512, *six_f, compact=True)
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.key('ctrl+shift+r')  # Unpin without replacing the current achromat.
+    study('study-unpinned', 'Pin reference', 'Cemented achromat · 100 mm',
+          '56.981 µm', '±150 µm on both axes')
+    w.click(287, 67)
+    study('study-crown-six-f', 'Crown singlet · 100 mm', '89.363 µm')
+    w.key('ctrl+Left', 'ctrl+Up')  # +3° and all wavelengths
     study('study-crown-field', '27.557 µm', '1536 of 1536 hits shown')
     w.key('ctrl+Down')  # F
     study('study-crown-f', 'F  486.1327 nm', '50.235 µm', '512 of 512 hits shown')
@@ -832,6 +878,11 @@ def study_session(w):
     study('study-file', model['name'], '35.1026 µm', '27.557 µm')
     wait_for(lambda: any(journal.glob('meridian-*.draft')),
              'Study lost the recovery checkpoint of the unsaved lens')
+    w.key('ctrl+shift+r')
+    w.path('ctrl+alt+o', mismatch.name)
+    study('study-mismatch', 'Unpin', 'Different sampling',
+          'Showing one study. The stop sampling patterns differ.', '768 of 768 hits shown')
+    w.key('ctrl+shift+r')
     w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
     w.path('ctrl+alt+o', malformed)
     check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')
@@ -855,9 +906,9 @@ def study_session(w):
              'Save did not preserve the edited prescription and original path')
     wait_for(lambda: not any(journal.glob('meridian-*.draft')),
              'Lens save left a pending recovery checkpoint')
-    for path in (external, malformed):
+    for path in (external, malformed, mismatch):
         check(snapshot(path) == original[path], f'Lens Save changed {path.name}')
-    print('Read-only study left the edited lens and both study files intact', flush=True)
+    print('Read-only study left the edited lens and all study files intact', flush=True)
 
 
 def exercise(binary, shots, mode, ime):

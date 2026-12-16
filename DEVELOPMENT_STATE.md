@@ -2,15 +2,15 @@
 
 ## Current checkpoint
 
-M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison and a read-only native spectral study. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
+M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison and a [paired native spectral study](docs/imaging-study.md). G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100),
-  `7c813c0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101),
+  `50bc4ff`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -20,27 +20,19 @@ GPU decision. The Lab rows remain parked.
 * I12 (#88) merged with all six checks passing. Use its exact
   [sampling comparison](docs/imaging.md#matching-two-projects)
   before linking two results.
-* U50 (#97) on `development/path-entry` isolates input and history for
-  [typed paths](docs/path-entry.md). Reuse this field for I14.
-  Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
-  after #100. The hosted Mac queue has experienced capacity delays.
-  Check each head SHA and wait for success before merging into main.
-* I16 (#99) prepares the independent per-ray reference and differences
-  for I05. Keep this evidence separate from the Rust calculation. Include
-  status, identity, first failed surface, signed field reversal and missing
-  values. Check the full validation workflow on Linux and macOS before I05.
-* For I11 (#87), pin one immutable result and link the plots at a
-  common scale. Reuse I12 for wavelength, weight and pupil checks.
-  Use the [independent field checks](docs/achromat.md) to compare RMS,
-  energy radii, colors and centroid positions. Test incompatible projects,
-  linked field changes and unresolved samples before relying on the pair.
-* For I13 (#93), bind each immutable design to its exact report. Never
-  pair by revision alone. Export zero-based field and line selection,
-  full metrics, area counts, coordinates, inputs and diagnostics to a
-  new directory. Validate against CLI bundles. I14 (#94) then adds
-  the background desktop command. I15 (#98) should reopen study.json
-  using the embedded designs and selection. Recompute each result
-  without following file references or trusting exported metrics.
+* U50 (#97) merged after six successful checks. The [typed path
+  editor](docs/path-entry.md) owns its composition and undo history.
+  Confirm the full path in the input before sending Enter in X11 tests.
+* I11 (#87) on `development/paired-spots` links the [native plots](docs/imaging-study.md)
+  at a common scale. The [earlier Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49755335471)
+  verified the +6° F-line view. Check the current revision of
+  [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102)
+  against main. The [reference](docs/achromat.md) includes energy radii,
+  RMS and signed color shifts.
+* U61 (#131) is a priority editor defect. Rapid input can join digits
+  across two cells. In particular, 55, Tab, 6 and Enter can save a
+  556 mm radius. Verify saved values and undo boundaries on the fix
+  before relying on rapid edits.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -49,17 +41,14 @@ GPU decision. The Lab rows remain parked.
 
 ## Related development branches
 
-The first integration after #100 is [U50](https://github.com/david-hoffman/meridian-optics/pull/101).
-The reviewed test helper from I14 reads back the entire typed path before
-pressing Enter. A delayed redraw had demonstrated that a paste and Enter
-in the same frame correctly leave the dialog open. No application guard
-was relaxed.
-
-Subsequent work is staged in #102, #103, #106, #107, #109, #110, #112
-and #115 in order. Read the latest branch for its own evidence before
-working on a later item. Check the live PR list for additions. After
-each squash update the next PR against main, preserve both histories and
-recheck its current head. The board here describes this branch only.
+I13 through I16 extend the comparison to export, reopening and independent
+ray evidence. Subsequent changes are staged in #103, #106, #107, #109,
+#110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133 and
+#134 in order. Check live PR heads for additions and read the newest
+branch for its own evidence before working on later items. After each
+squash verify that main matches the parent, retarget the next PR and
+integrate main without rewriting history. Require independent review
+and CI for the current revision. The board covers this branch.
 
 ## Working and verified locally
 
@@ -633,6 +622,25 @@ scientific output.
    Local Linux checks included 110 ordinary workbench tests, 42 X11
    captures and seven app-local probe frames. Two optional probes
    were skipped. Native Mac input-method checks remain open.
+
+33. I11 keeps an immutable pin across repeated loads, failed comparisons
+   and cancellation. Returning to the editable lens drops both results.
+   Changes to field or wavelength apply to both charts. The +6° F-line
+   displacements are −2.453 µm and +0.273 µm, measured relative to each
+   design's own combined centroid. The limits stay at ±200 µm. A separate
+   70-digit reduction of 162 values agreed within 1.33 × 10⁻¹¹ µm.
+   Verification covered 73,728 plotted markers, 224 layout combinations,
+   cancellation at 983,040 area samples, duplicate line and field lists
+   up to 4,096 entries, and mixed-unit and faint unresolved cases.
+   A stale scroll offset had hidden a comparison warning when returning
+   to compact mode. Both widths now reset independently on a new load.
+   On Debian 13 the debug and release workbench runs each passed 118
+   ordinary tests. Two optional timing and font tests were skipped.
+   Input is applied before collecting a completed load so a queued
+   shortcut cannot alter a new selection before its first paint.
+   Linux verification included 49 X11 captures and eight app-local
+   probe frames. Hosted macOS also passed on `dee03c9`. Recheck after
+   integration with #101.
 
 ## Resume from a fresh checkout
 
