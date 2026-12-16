@@ -1,14 +1,15 @@
-# U12 · Keep the latest detector result
+# U12 and I09 · Keep the latest analysis result
 
 Suppose the designer requests a dense spot, moves the detector twice, then
 undoes the second move. Only the request for the restored gap may update
 the display. A document revision can repeat during undo, a preview or
 opening another document. Ordering comes from the requests themselves.
 
-[SpotWorker](../crates/meridian-project/src/worker.rs) accepts a compiled
-[on-axis prescription](prescriptions.md) and selected layout ray IDs. It
-runs the same double-precision CPU analysis as the CLI. Multi-field
-comparisons use a separate job and currently return an error in this worker.
+The [two workers](../crates/meridian-project/src/worker.rs) run the same
+double-precision CPU analyses as the CLI. Use `SpotWorker` for an
+[on-axis prescription](prescriptions.md) and selected layout rays. Use
+[`ComparisonWorker`](#imaging-comparisons) for a version 1.1 imaging
+project. A mismatched document produces an error through `poll`.
 
 ## Using it from an event loop
 
@@ -18,7 +19,7 @@ outside the queue lock. It must return promptly, including during shutdown.
 A wake means the event loop can poll. It carries no data and may arrive
 after cancellation.
 
-1. Call `let ticket = worker.submit(design, &[0, 15]);` with a valid
+1. For a spot, call `let ticket = worker.submit(design, &[0, 15]);` with a valid
    `&Design`. This snapshots the document, including its analysis settings.
    The ticket holds a worker-local request ID, document revision, sampling
    rule and counts, detector gap in metres and requested path IDs. Keep it
@@ -56,7 +57,41 @@ and the through-focus fit on that same thread. These passes check at
 most 4,096 samples apart. The UI installs the design, frame, views and
 curve together and keeps the previous display while a job is pending.
 
-## What a frame contains
+## Imaging comparisons
+
+`ComparisonWorker::new` delivers an `Arc<Comparison>`. Each request runs
+`Design::compare` for every configured field and wavelength at the common
+detector. The result includes the line and combined metrics, area samples,
+chief rays and fans. Imaging has no exit cache. Its ticket has empty
+`layout_ids`. The full settings remain in the matching immutable design.
+
+For a background view, pass a repaint callback and a preparation function
+to `with_output`. For example, a field table can retain just the radii
+enclosing 80% of the transmitted weight, in metres. Missing values remain
+`None`.
+
+```rust
+use meridian_project::worker::ComparisonWorker;
+
+let mut worker = ComparisonWorker::with_output(request_repaint, |_, report, check| {
+    let mut radii = Vec::with_capacity(report.fields.len());
+    for field in &report.fields {
+        check()?;
+        radii.push(field.combined.and_then(|metrics| metrics.ee80_m));
+    }
+    Ok(radii)
+})?;
+let active = worker.submit_shared(snapshot);
+```
+
+Keep the worker alive across updates. `submit_shared` accepts an
+`Arc<Design>` and avoids copying compiled spectral systems. For a borrowed
+design, `submit(&design)` makes a snapshot on the calling thread.
+Use `worker.poll()` on repaint. Install the returned design and radii
+or error together if the ticket still matches `active`. Cancel outstanding
+work when switching workers. IDs are local to each worker and can coincide.
+
+## What a spot frame contains
 
 `frame.exits.pupil` supplies launch coordinates and incident area weights.
 `frame.exits.results` supplies a terminal status for every ray and interaction
@@ -96,10 +131,14 @@ the previous complete exits available for a retry.
 
 This bounds sample counts between checks. Elapsed time still depends
 on scheduling, allocation, releasing old frames and the cost of one ray
-through a long train. The separate imaging comparison job has its own
-cancellation behavior.
+through a long train. The comparison worker passes the same request flag
+to the [I08 imaging checks](imaging.md#cancelling-a-comparison). These
+include checks during spectral weights, disk sampling, aiming, fitting
+and energy thresholds. One aiming solve or a sort run of up to 4,096
+radii can finish before the next check. Custom preparation must call
+`check()` during its own long passes so shutdown can join promptly.
 
-Each worker caches one complete frame. The caller controls how many previous
+Each spot worker caches one complete frame. The caller controls how many previous
 frames it pins. The project limits area sampling to 1,048,576 rays. Select
 at most 64 layout IDs per request to bound retained paths through long lens
 trains. Out-of-range IDs or too many selections return a calculation error.
@@ -133,3 +172,10 @@ binary inputs, clipped rays and unequal weights. Successful completion
 must reproduce the pre-U15 scalar bits for the current and fitted planes,
 both centroid components and both RMS radii. The tests also interrupt
 each pass of a fully blocked sample.
+
+I09 compares the saved [crown and achromat](achromat.md) against the
+synchronous calculation used for CLI export. It checks both models at
+the same revision, including every area, chief and fan ray. Other tests
+hold preparation across 100 replacements, reject late success and error
+results, cancel after a wake, retry after an incompatible document and
+join during preparation.
