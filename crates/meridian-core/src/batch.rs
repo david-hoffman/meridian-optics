@@ -152,7 +152,7 @@ pub(super) fn trace_one(
             Err(reason) => return Outcome::Failed { surface, reason },
         };
         position = hit.position;
-        let outgoing = if position[0].hypot(position[1]) > s.semi_diameter {
+        let outgoing = if crate::radial_distance(position[0], position[1]) > s.semi_diameter {
             Err(Failure::Clipped)
         } else if hit.grazing {
             Err(Failure::Grazing)

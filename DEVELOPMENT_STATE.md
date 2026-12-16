@@ -49,9 +49,12 @@ before a routing decision under [the compute gates](docs/compute.md).
 ## Branches, issues and next steps
 
 * Base `main` at `0d1a21f`. Integration branch `development/m1-headless`.
-  Check the [open PRs](https://github.com/david-hoffman/meridian-optics/pulls)
-  for that branch and compare its current head against both CI platforms.
-  Issues #1–4, #7 and #9 cover M1. D06 stays open pending CI.
+  [PR #11](https://github.com/david-hoffman/meridian-optics/pull/11)
+  failed the singlet export on Ubuntu and macOS at `95c3cae` despite a clean
+  offline Debian build. D09 (#12) replaces the platform-dependent radius
+  calculation with a shared compensated norm. Check both CI jobs against
+  the latest PR head before closing D09 and D06. Issues #1–4, #7 and #9
+  cover the rest of M1.
 * U01 (#5) is the first desktop gate. Test the isolated grid prototype,
   qualify input methods, scaling, accessibility and real Mac behavior.
   Record a toolkit decision before building U02 on it.

@@ -1,7 +1,7 @@
 //! Equal-area pupil quadrature and centroid-referenced geometric spot fitting.
 //! See docs/spot.md for conventions, equations and numerical checks.
 
-use crate::{Outcome, Ray, RayResult};
+use crate::{Outcome, Ray, RayResult, radial_distance};
 use std::{f64::consts::TAU, fmt};
 
 /// Limit memory for a single generated pupil.
@@ -41,6 +41,7 @@ pub struct Analysis {
 pub enum SpotError {
     InvalidPupil,
     InvalidSampling,
+    UnresolvedRing,
     InvalidWeights,
     InvalidDetector,
     Numerical,
@@ -55,6 +56,7 @@ impl fmt::Display for SpotError {
             Self::InvalidSampling => {
                 "expected at least one ring and three azimuths, at most 1048576 samples"
             }
+            Self::UnresolvedRing => "cannot represent the requested pupil ring at f64 precision",
             Self::InvalidWeights => "expected one finite nonnegative weight per outcome",
             Self::InvalidDetector => "detector must lie beyond the rear vertex and every exit",
             Self::Numerical => {
@@ -68,18 +70,23 @@ impl std::error::Error for SpotError {}
 
 // Rounding each Cartesian component independently can put only some
 // azimuths outside a coincident entrance aperture. Preserve the ring's
-// f64 radius under the kernel's exact hypot test, without an aperture epsilon.
+// f64 radius under the kernel's radius test, without an aperture epsilon.
 fn ring_point(rho: f64, angle: f64) -> Result<[f64; 2], SpotError> {
     let (sin, cos) = angle.sin_cos();
     let (x, y) = (rho * cos, rho * sin);
-    for u in [x, x.next_down(), x.next_up()] {
-        for v in [y, y.next_down(), y.next_up()] {
-            if u.hypot(v) == rho {
+    // Allow one extra step for target-dependent sin_cos rounding.
+    let neighbors = |v: f64| {
+        let (lo, hi) = (v.next_down(), v.next_up());
+        [v, lo, hi, lo.next_down(), hi.next_up()]
+    };
+    for u in neighbors(x) {
+        for v in neighbors(y) {
+            if radial_distance(u, v) == rho {
                 return Ok([u, v]);
             }
         }
     }
-    Err(SpotError::Numerical)
+    Err(SpotError::UnresolvedRing)
 }
 
 /// Uniform collimated disk, ring-major IDs, first azimuth at +x.
@@ -103,7 +110,7 @@ pub fn disk(
     for i in 0..rings {
         let rho = radius_m * ((i as f64 + 0.5) / rings as f64).sqrt();
         if rho == 0.0 {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::UnresolvedRing);
         }
         for j in 0..azimuths {
             let [x, y] = ring_point(rho, TAU * j as f64 / azimuths as f64)?;
@@ -402,6 +409,37 @@ mod tests {
     }
 
     #[test]
+    fn radial_rounding_agrees_with_high_precision_reference_across_scales() {
+        // Signed coordinates for the singlet's (26,9) and (29,1) samples.
+        // See docs/spot.md for Decimal derivation of both nearest radii.
+        for (x, y, rho) in [
+            (
+                -0.0021018576628560257,
+                -0.0008706179501327818,
+                0.002275034340400162,
+            ),
+            (
+                0.002217641669591221,
+                0.0009185772560283979,
+                0.00240035804620894,
+            ),
+        ] {
+            for scale in [1.0, 2_f64.powi(-900), 2_f64.powi(900)] {
+                assert_eq!(radial_distance(x * scale, y * scale), rho * scale);
+                assert_eq!(radial_distance(y * scale, -x * scale), rho * scale);
+            }
+        }
+        assert_eq!(
+            disk(f64::from_bits(1), 0.0, 4, 4),
+            Err(SpotError::UnresolvedRing)
+        );
+        let tiny = f64::from_bits(1);
+        assert_eq!(radial_distance(3.0 * tiny, -4.0 * tiny), 5.0 * tiny);
+        assert_eq!(radial_distance(f64::MAX, 0.0), f64::MAX);
+        assert_eq!(radial_distance(0.0, 0.0), 0.0);
+    }
+
+    #[test]
     fn a_ring_on_the_entrance_rim_stays_rotationally_symmetric() {
         // Ring 4 of 128 has radius 5 mm times sqrt(4.5/128) = 0.9375 mm.
         let pupil = disk(0.005, LAUNCH_Z, 128, 16).unwrap();
@@ -432,7 +470,7 @@ mod tests {
                 let (mut sx, mut sy) = (0.0, 0.0);
                 for r in ring {
                     let [x, y, _] = r.position;
-                    assert_eq!(x.hypot(y), rho);
+                    assert_eq!(radial_distance(x, y), rho);
                     sx += x;
                     sy += y;
                 }

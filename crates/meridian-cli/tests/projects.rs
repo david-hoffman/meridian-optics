@@ -39,7 +39,11 @@ impl Drop for Scratch {
 fn one_command_exports_a_reproducible_bundle_without_overwriting() {
     let dir = Scratch::new("bundle");
     let run = dir.analyze(fixture(), "original");
-    assert!(run.status.success(), "{:?}", run.stderr);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let text = String::from_utf8(run.stdout).unwrap();
     for expected in ["2048/2048", "39.262813", "48.625408", "13.108176"] {
         assert!(text.contains(expected), "{text}");

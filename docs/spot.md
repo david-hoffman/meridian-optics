@@ -28,12 +28,52 @@ by an entire ring.
 
 At a coincident entrance aperture, rounding trigonometric products can put
 a single azimuth just outside the inclusive rim. The sampler tries the
-computed Cartesian components and their immediate floating-point neighbors,
-accepting a pair only when `hypot(x, y) == ρ`. Failure to find a pair
-returns a numerical error. The tracer still uses the strict aperture test.
+computed Cartesian components and up to two neighboring floating-point
+steps in either direction. This accounts for rounding of sine, cosine
+and the product. An accepted pair must reproduce `ρ` exactly under the
+same radius calculation as the aperture and axial intersection tests.
+Failure to find a pair reports `UnresolvedRing`. The aperture remains strict.
 After refraction, accumulated intersection error can affect individual
 decisions at internal rims. Record the affected rays and vary the sampling
 before interpreting tiny asymmetric residuals.
+
+### Reproducible radius calculation
+
+The last bit of the platform `hypot` result can vary. Even the apparently
+equivalent `sqrt(x*x + y*y)` can skip a required radius entirely because
+it rounds three operations before taking the square root. D09 uses the
+same compensated Euclidean norm in the sampler and the tracer.
+
+First sort the magnitudes so `a ≥ b` and scale both by the same power of two
+if necessary to keep the dominant square and its rounding residual in range.
+For rounded squares `A` and `B`, put `S = A+B`. FastTwoSum recovers the
+addition error as `(A−S)+B`. Fused multiply-add recovers each product error.
+Starting from `h = √S`, apply one Newton correction, then undo the scaling.
+
+```text
+e = ((A−S)+B) + (fma(a,a,−A) + fma(b,b,−B))
+r = h + (fma(−h,h,S) + e) / (2h)
+```
+
+Either zero component gives the other magnitude directly. To reproduce
+two independent nearest-radius checks in Python, convert the input floats
+exactly to decimals and round the high-precision result to binary64 only
+at the end.
+
+```python
+from decimal import Decimal, localcontext
+
+with localcontext() as ctx:
+    ctx.prec = 150
+    for x, y in [(-0.0021018576628560257, -0.0008706179501327818),
+                 (0.002217641669591221, 0.0009185772560283979)]:
+        print(float((Decimal(x)**2 + Decimal(y)**2).sqrt()))
+```
+
+The expected radii are 0.002275034340400162 and 0.00240035804620894 m.
+The tests also check both pairs after exact scaling by 2⁹⁰⁰ and 2⁻⁹⁰⁰.
+These fixtures exercise rounding in both directions. They do not establish
+correct rounding for all binary64 pairs.
 
 ## Spot definition
 

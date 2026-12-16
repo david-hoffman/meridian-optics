@@ -147,6 +147,33 @@ fn validate(surfaces: &[Surface]) -> Result<(), InvalidSurface> {
     Ok(())
 }
 
+// Shared by the sampler, aperture test and axial cap intersection.
+// The accuracy of system hypot varies by target. Compensate the rounded
+// squares and their sum before a Newton correction to the square root.
+pub(crate) fn radial_distance(x: f64, y: f64) -> f64 {
+    if x == 0.0 || y == 0.0 || !x.is_finite() || !y.is_finite() {
+        return x.abs() + y.abs();
+    }
+    let (a, b) = (x.abs().max(y.abs()), x.abs().min(y.abs()));
+    // Exact power-of-two scaling keeps the dominant square and its
+    // rounding residual in range, even for subnormal original inputs.
+    let scale = if a > 1e120 {
+        2.0_f64.powi(-600)
+    } else if a < 1e-120 {
+        2.0_f64.powi(600)
+    } else {
+        1.0
+    };
+    let (a, b) = (a * scale, b * scale);
+    let (aa, bb) = (a * a, b * b);
+    let sum = aa + bb;
+    let lost = (aa - sum) + bb; // FastTwoSum, aa >= bb
+    let tail = lost + (a.mul_add(a, -aa) + b.mul_add(b, -bb));
+    let h = sum.sqrt();
+    let residual = (-h).mul_add(h, sum) + tail;
+    (h + residual / (2.0 * h)) / scale
+}
+
 type Vector = [f64; 3];
 
 fn dot(a: Vector, b: Vector) -> f64 {
@@ -174,7 +201,7 @@ struct Hit {
 // For axis-parallel rays compare radii directly. Rounding the quadratic
 // discriminant can turn an exact tangent into a miss or a transmitted ray.
 fn axial_hit(vertex_z: f64, r: f64, [x, y, z]: Vector) -> Result<Hit, Failure> {
-    let h = x.hypot(y);
+    let h = radial_distance(x, y);
     if h > r.abs() {
         return Err(Failure::Miss);
     }
