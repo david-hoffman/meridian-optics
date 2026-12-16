@@ -1,4 +1,4 @@
-"""U65. Check a private Linux preparation and its unstripped executable offline.
+"""U65 and U69. Check a private Linux preparation and its unstripped executable offline.
 Run after the locked build. This diagnostic never authorizes distribution.
 """
 
@@ -21,6 +21,9 @@ SERVER_XML = "protocols/server-decoration.xml"
 # Pin the full Linux inventory, including the feature sets, attributions,
 # change markings, assets, supplements and license texts (not a release file).
 INVENTORY_SHA256 = "9fceaa87df9ec75d8d135eb6e7534e6c95884511c157faade1e8976293767cb7"
+# U69 pins the complete UTF-8 notice body separately from its per-build first line.
+NOTICE_BODY_SHA256 = "34753a58bddf9d05130fff324d0343128aef33e0aba8727545a6cce2bb33d9d0"
+EXECUTABLE_LINE = b"Executable SHA-256  "
 
 
 def graph(root, prepared):
@@ -180,9 +183,7 @@ def inventory(root):
     digest = sha256(payload).hexdigest()
     if digest != INVENTORY_SHA256:
         raise ValueError(f"Review changed prepared Linux inventory {digest}")
-    print(f"Linux inventory {digest}. {len(records) - 3} registry packages, U30, U49 and U65.")
-    print("Plasma absent from lock and active graph. KDE server decoration omitted from misc.")
-    print("Misc MIT and three XML notices retained alongside winit Apache/W3C notices.")
+    return mit, records
 
 
 SYMBOLS = (b"meridian_workbench::", b"winit::platform_impl::linux::wayland::",
@@ -275,8 +276,59 @@ def binary(path):
         raise ValueError("Missing ELF symbol table. Audit before stripping")
     symbols = subprocess.check_output(["nm", "-C", "--defined-only", path])
     markers(symbols, raw)
-    print(f"Unstripped ELF {sha256(raw).hexdigest()}. Wayland, X11 and AccessKit present.")
-    print("No Plasma, KWin blur or server-decoration markers found.")
+    if prep.read(path) != raw:
+        raise ValueError("Executable changed during audit")
+    return sha256(raw).hexdigest()
+
+
+def _notice_body(mit, records):
+    index = [
+        "Meridian Optics workbench  •  Private Linux notices",
+        "Redistribution review pending. Do not distribute this build.",
+        f"Target  {prep.TARGET}",
+        f"Verified inventory SHA-256  {INVENTORY_SHA256}",
+        f"Includes {len(records)} normal and build dependencies and alternative terms where supplied.",
+        "Each feature set is a separate Cargo selection. Numbered references lead to the full texts below.",
+        "", "Meridian Optics", mit, "Third-party packages",
+    ]
+    patches = {n.ATSPI: ("U30", prep.ATSPI_SHA256), WINIT: ("U49", prep.WINIT_SHA256),
+               n.MISC: ("U65", prep.MISC_SHA256)}
+    numbers = {}
+    for key, features, checksum, terms, authors, texts, credits, assets in records:
+        name, version = key
+        index += ["", f"{name} {version}", f"https://crates.io/crates/{name}/{version}",
+                  f"Declared terms  {terms}"]
+        if key in patches:
+            task, tree = patches[key]
+            index.append(f"Meridian {task} patched tree SHA-256  {tree}")
+        if key == n.ATSPI:
+            # U30's inventory checksum covers the vendored tree. Its pinned
+            # README records the upstream archive digest separately.
+            checksum = "890d241cf51fc784f0ac5ac34dfc847421f8d39da6c7c91a0fcc987db62a8267"
+            index.append("Meridian U30 selects MIT and patches the AT-SPI tree read in src/node.rs.")
+        index.append(f"Upstream archive SHA-256  {checksum}")
+        index.extend("Cargo feature set  " + (selection or "(none)") for selection in features)
+        if authors:
+            index.append("Cargo authors  " + ", ".join(authors))
+        index += credits + assets
+        for file, text in sorted(texts.items()):
+            number = numbers.setdefault(text, len(numbers) + 1)
+            index.append(f"  [{number}] {file}")
+    for text, number in numbers.items():
+        index += ["", "=" * 72, f"[{number}]", text]
+    return ("\n".join(index) + "\n").encode()
+
+
+def prepared_notices(root: Path, executable: Path) -> bytes:
+    """Return notices bound to one verified private build. No release authorization."""
+    if root.resolve(strict=True) != Path(os.path.abspath(root)):
+        raise ValueError("Expected the prepared source directory without links")
+    root = root.resolve()
+    mit, records = inventory(root)
+    digest = binary(artifact(root, executable))
+    body = _notice_body(mit, records)
+    prep.checked(body, NOTICE_BODY_SHA256, "prepared Linux notice body")
+    return EXECUTABLE_LINE + digest.encode() + b"\n" + body
 
 
 def main():
@@ -285,8 +337,13 @@ def main():
     parser.add_argument("executable", type=Path, help="unstripped Linux workbench from that build")
     args = parser.parse_args()
     root = args.prepared.resolve(strict=True)
-    inventory(root)
-    binary(artifact(root, args.executable))
+    _, records = inventory(root)
+    print(f"Linux inventory {INVENTORY_SHA256}. {len(records) - 3} registry packages, U30, U49 and U65.")
+    print("Plasma absent from lock and active graph. KDE server decoration omitted from misc.")
+    print("Misc MIT and three XML notices retained alongside winit Apache/W3C notices.")
+    digest = binary(artifact(root, args.executable))
+    print(f"Unstripped ELF {digest}. Wayland, X11 and AccessKit present.")
+    print("No Plasma, KWin blur or server-decoration markers found.")
     print("Private diagnostic only. Redistribution review pending.", file=sys.stderr)
 
 
