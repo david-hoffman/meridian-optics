@@ -13,6 +13,9 @@ For scale, a circular f/10 pupil in air has a first Airy minimum near
 7.17 µm at the d line. A small geometric radius alone cannot establish
 image resolution or contrast.
 
+See [the versioned ray comparison](trace-evidence.md) for all launches,
+surface hits and signed discrepancies, including five loss controls.
+
 ## Reproduce the independent calculation
 
 Run these commands from the repository root. The first prints JSON for all

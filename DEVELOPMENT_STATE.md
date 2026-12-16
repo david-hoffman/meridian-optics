@@ -26,10 +26,11 @@ GPU decision. The Lab rows remain parked.
   Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
   after #100. The hosted Mac queue has experienced capacity delays.
   Check each head SHA and wait for success before merging into main.
-* I16 (#99) prepares the independent per-ray reference and differences
-  for I05. Keep this evidence separate from the Rust calculation. Include
-  status, identity, first failed surface, signed field reversal and missing
-  values. Check the full validation workflow on Linux and macOS before I05.
+* I16 (#99) on `development/trace-evidence` records the [v1 ray
+  comparison](docs/trace-evidence.md). Confirm both platform checks
+  before I05. Preserve the archived inputs and reference values.
+  G05 (#108) is preparing a complete hosted Metal parity check.
+  Never infer a routing decision from a virtual adapter.
 * I11 (#87) on `development/paired-spots` links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
@@ -44,8 +45,8 @@ GPU decision. The Lab rows remain parked.
   Check [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
   for the hosted Mac export and cancellation tests.
 * I15 (#98) on `development/reopen-study` restores [one saved
-  record](docs/imaging-study.md#reopen-a-study). Recheck both
-  platforms, including the hosted Mac paired-study.png after reopening.
+  record](docs/imaging-study.md#reopen-a-study). Check [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
+  on both platforms, including the hosted Mac paired-study.png after reopening.
   I04 still depends on the U05 installation checks.
 * U51 (#104) is checking the Apple bindings selected for the private
   workbench against actual compiler inputs. Preserve all three U17
@@ -698,6 +699,22 @@ scientific output.
    profile, 60 X11 captures and eight Linux app-local probe frames.
    Two optional workbench checks were skipped. I14 had 54 X11 captures
    with the same path readback guard before opening or saving.
+
+37. I16 used clean revision `1fce3da` on Linux x86-64 for the v1 archive.
+   The Python reference freezes all expected values before running
+   the CLI or collecting actual CPU paths. Replaying the archive checks
+   the keyed differences, totals and missing cells and reruns both
+   calculations. The [manifest](data/validation/v1/manifest.json) records
+   host, source and observation digests and the worst signed errors.
+   A separate 64-digit Decimal ray reconstruction checked each of the
+   13,006 samples and each path. Against that calculation, stop, detector
+   and fan differences were at most 1.50 × 10⁻¹⁷ m for Python and
+   1.62 × 10⁻¹⁷ m for Rust. These observations apply to the specified
+   designs, shared glass data and loss controls. I05 remains open.
+   Debian 13 passed 178 ordinary workspace tests per profile, four
+   benchmark checks, 34 Python tests and a clean archive replay.
+   The path probe is skipped during normal workspace test discovery.
+   The replay runs it explicitly with all seven input files.
 
 ## Resume from a fresh checkout
 

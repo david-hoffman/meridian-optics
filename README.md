@@ -27,6 +27,10 @@ alpha is still in development.
 cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml
 ```
 
+[Check the reference traces](docs/trace-evidence.md) for the crown and
+doublet or inspect a particular launch, surface hit or signed detector
+difference in the [v1 archive](data/validation/v1).
+
 ## Focus a saved lens
 
 Edit [the singlet prescription](examples/singlet.json), run a trace and reopen its best-focus copy.

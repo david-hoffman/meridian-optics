@@ -1,0 +1,70 @@
+{
+  "analysis": {
+    "azimuths": 4,
+    "rings": 4,
+    "sampling": "equal_area"
+  },
+  "coordinates": "right_handed_positive_z",
+  "imaging": {
+    "fields": [
+      {
+        "angle_deg": 0,
+        "weight": 1
+      }
+    ],
+    "reference_line": 0
+  },
+  "name": "singular",
+  "object": {
+    "beam_diameter": 16,
+    "kind": "infinite_fields",
+    "launch_z": -1
+  },
+  "schema": {
+    "major": 1,
+    "minor": 1
+  },
+  "sensor": {
+    "id": "detector",
+    "kind": "plane"
+  },
+  "source": "Original analytic control",
+  "stop": "rear",
+  "surfaces": [
+    {
+      "gap": 150,
+      "id": "front",
+      "medium": {
+        "index": 1.5,
+        "kind": "constant"
+      },
+      "semi_diameter": 8,
+      "shape": {
+        "kind": "sphere",
+        "radius": 50
+      }
+    },
+    {
+      "gap": 10,
+      "id": "rear",
+      "medium": {
+        "index": 1,
+        "kind": "constant"
+      },
+      "semi_diameter": 8,
+      "shape": {
+        "kind": "plane"
+      }
+    }
+  ],
+  "units": {
+    "length": "mm",
+    "wavelength": "nm"
+  },
+  "wavelengths": [
+    {
+      "value": 587.5618,
+      "weight": 2
+    }
+  ]
+}
