@@ -8,6 +8,64 @@ At 6° the [example achromat](achromat.md) needs a detector gap of about **93.35
 
 [Spot analysis](spot.md) reports incident and transmitted weight, survivor count, common centroid, RMS radius and the shared best gap. The combined spot includes displacement between colors. Rays with zero weight have no influence on the moments or enclosed flux. A failed ray has no detector point. With no positive transmitted weight all image metrics are absent. An unresolved launch must be reported by the caller before invoking this calculation. The metric alone cannot distinguish an aiming error from an omitted sample.
 
+## Matching two projects
+
+Use [`check_sampling`](../crates/meridian-project/src/comparison/sampling.rs)
+before linking field and line selectors. It returns the first incompatible
+setting and leaves both projects untouched. It never sorts, resamples,
+refocuses or averages their results.
+
+* Require a version 1.1 imaging model on each side. Compare the sampling
+  rule, number of annuli, number of azimuths and illuminated diameter
+  at the projected stop. A 32 × 16 grid and a 16 × 32 grid both have
+  512 samples but address different points.
+* Match signed field angles in degrees and wavelengths in their original
+  order, including duplicate values. Require the same reference line
+  index. The two signs of zero indicate the same on-axis field.
+* Lens shapes, materials, clear apertures and detector locations may
+  differ. The two [examples](achromat.md) both place the detector at
+  z = 103.39 mm from their first vertex. Their rear gaps are 98.39 mm
+  and 95.39 mm. Moving only one detector still permits comparison.
+  Check its position before attributing a difference to the optics.
+
+**Dimensions.** Compare the shortest round-tripping decimals emitted
+by the project writer. For a value with integer significand m and
+decimal exponent e in a unit worth 10ᵖ metres, compare m × 10ᵉ⁺ᵖ
+after removing trailing decimal zeros and increasing the exponent for
+each removed zero. This is exact integer-string comparison. No tolerance
+is added during conversion. With identical units the binary64 inputs
+can be compared directly.
+
+For example, 520.0000610351562 nm matches 0.5200000610351562 µm.
+The next larger representable value in µm fails. A different formatter
+can resolve a decimal tie differently, so the stored format governs
+nominal equivalence. Separate conversions to SI in the two traces may
+still differ in their last bits.
+
+**Weights.** Compare field and wavelength weight vectors independently.
+For positive binary64 vectors a and b, require aᵢ b₀ = bᵢ a₀ at every
+index. Factor each input as an odd integer times an integer power of
+two. Each product has at most 106 significant bits, so an unsigned
+128-bit multiplication and a separate exponent sum suffice, even for
+subnormals. There is no floating-point division or product overflow.
+
+A common scale is harmless only when it preserves these ratios exactly.
+For weights (4, 1) the inner group can contain exactly 80% of the
+energy. Raising the second weight by one representable step can move
+EE80 to an outer group. Likewise, the stored doubles (0.1, 0.2, 0.3)
+and (1, 2, 3) do not have identical ratios. Compatibility certifies the
+sampling request. It makes no claim about the adequacy of the sampling
+density, agreement of the metrics or optical performance.
+
+Run `cargo test --locked -p meridian-project comparison::sampling`.
+The checked-in cases include a save and reopen, reordered lines and
+fields, scaled weights, extreme magnitudes and adjacent values. Additional
+independent checks used Python rational arithmetic for 66,620 pairs of
+weight vectors and 70-digit decimal arithmetic for 418,454 cross-unit
+pairs spanning binary64 exponent classes. The latter yielded 137,956
+matches and 280,498 differences. Both classifications agreed in every
+case tested.
+
 ## Encircled energy
 
 For detector intercepts rᵢ, transmitted weights wᵢ and the common transmitted centroid c, let ρᵢ = ‖rᵢ − c‖. For fraction u, the reported radius is the smallest sampled R satisfying

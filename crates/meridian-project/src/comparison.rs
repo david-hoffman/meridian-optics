@@ -1,6 +1,9 @@
 //! Common-detector imaging jobs. Each sample addresses a point in the
 //! transverse projection of the stop. Keep field, spectrum and ray order.
 
+mod sampling;
+pub use sampling::{SamplingMismatch, check_sampling};
+
 use crate::{
     Design,
     job::{JobError, status},
