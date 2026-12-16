@@ -16,13 +16,17 @@ GPU decision. The Lab rows remain parked.
   sequence and their original test conditions.
 * U49 (#91) on `development/linux-protocol-audit` adds a verified
   [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
-  without the unused KDE blur client. Check its live PR status. The
+  without the unused KDE blur client. Check [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96) first. The
   original dependency graph and all three distribution holds remain.
-* I11 (#87) will pin a study and link both plots at a common scale.
-  For I12 (#88) check compatibility with exact weight ratios and
-  the canonical saved decimals across units. Formatting binary64 with
-  the default Rust scientific formatter rounds some decimal ties
-  differently from the project serializer.
+* I12 (#88) on `development/comparison-inputs` checks
+  [sampling compatibility](docs/imaging.md#matching-two-projects).
+  Check the live PR before integrating the paired view.
+* U50 (#97) comes first for the workbench. Replaying input events
+  reproduced an unconfirmed filename reaching Open or Save As and a
+  discarded path crossing dialogs through undo. Use settled text only,
+  reset edit history and verify the keyboard, paste and native workflows.
+* For I11 (#87), pin one immutable result and link the plots at a
+  common scale. Reuse I12 for wavelength, weight and pupil checks.
   Use the [independent field checks](docs/achromat.md) to compare RMS,
   energy radii, colors and centroid positions. Test incompatible projects,
   linked field changes and unresolved samples before relying on the pair.
@@ -30,7 +34,9 @@ GPU decision. The Lab rows remain parked.
   pair by revision alone. Export zero-based field and line selection,
   full metrics, area counts, coordinates, inputs and diagnostics to a
   new directory. Validate against CLI bundles. I14 (#94) then adds
-  the background desktop command. Saved view settings remain open.
+  the background desktop command. I15 (#98) should reopen study.json
+  using the embedded designs and selection. Recompute each result
+  without following file references or trusting exported metrics.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -572,8 +578,8 @@ scientific output.
    PNG pairs and 534 matching accessibility records on each of two runs.
    The isolated build passed 99 ordinary release tests and 36 X11
    captures. A second clean build at `077e777` passed all 103 ordinary
-   workbench tests in release mode and the same notice and executable
-   checks. Six preparation tests and five audit tests include
+   workbench tests in release mode, 38 X11 captures and the same
+   notice and executable checks. Six preparation tests and five audit tests include
    modified source, missing notices and unexpected build origins.
    Separate artifact probes rejected stock, stripped, wrong-architecture,
    missing-marker and forbidden symbol or byte controls. The stock
@@ -581,6 +587,17 @@ scientific output.
    These checks assume trusted tools and sources. They do not qualify
    shipping a modified dependency or settle redistribution obligations.
    See [the recipe and build hashes](docs/kde-blur.md).
+
+31. I12 adds a GUI-independent comparison of nominal dimensions, signed
+   fields, sampling, reference line and relative weights. Use the project
+   writer for decimal ties and integer products for weight ratios.
+   A one-bit change can move an EE80 threshold to another annulus.
+   Independent Python checks agreed on 66,620 weight-vector pairs and
+   418,454 mixed-unit pairs. Repeated values retain their source order.
+   Tests include reopening, minimum subnormal weights, the last of 4,096
+   lines and each mismatch. On Debian 13, `make check`, the locked
+   release suite, four benchmark checks, 16 Python tests and both offline
+   board sizes passed. The workspace had 165 Rust tests in each profile.
 
 ## Resume from a fresh checkout
 
