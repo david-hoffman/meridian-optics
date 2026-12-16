@@ -11,3 +11,4 @@ path = "src/main.rs"
 
 [dependencies]
 meridian-core = { path = "../meridian-core" }
+meridian-project = { path = "../meridian-project" }
