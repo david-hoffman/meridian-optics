@@ -93,6 +93,7 @@ jobs:
           test -f "$capture/built-singlet.png"
           test -f "$capture/built-paraxial.png"
           test -f "$capture/built-reopened.png"
+          test -f "$capture/long-rear.png"
           test -f "$capture/path-open-undo.png"
           test -f "$capture/path-save-undo.png"
           test -f "$capture/path-rejected.png"

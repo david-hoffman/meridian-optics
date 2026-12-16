@@ -78,7 +78,9 @@ to the built-in example. Save your work before discarding any edits.
    differ from the saved gap by one binary64 step. Undo restores each
    previous full-precision setting. The [placement check](../../docs/first-order.md)
    requires a current CPU result and clear space beyond every surface.
-3. Select the first radius. Press Enter, replace it with `8` and commit.
+3. Select the first radius. Clicking a [surface name](../../docs/long-prescription.md#u54-and-u56--editing-by-surface-name)
+   keeps the current column. Press Enter on the first radius, replace it
+   with `8` and commit.
    The surface cannot cover a 10 mm clear semi-diameter. The draft stays
    available for repair while the previous design remains visible. Escape
    discards it. Arrow keys navigate, Enter edits and Tab advances. You can

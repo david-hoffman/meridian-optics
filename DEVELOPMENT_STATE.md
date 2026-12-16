@@ -58,7 +58,8 @@ GPU decision. The Lab rows remain parked.
   Check the hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
   before changing U51 to Done.
   Preserve all three U17 holds pending distribution review. U55 (#117)
-  on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link).
+  on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link)
+  in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124).
   A hosted Mac on #128 failed at release file identity. Cargo 1.90
   copies the binary on macOS. Verify [the content check](docs/apple-bindings.md#u55--interpret-the-private-release-link)
   on the next Apple build. Twelve portable staging tests and 25
@@ -79,12 +80,16 @@ GPU decision. The Lab rows remain parked.
   window check to [row 200](docs/long-prescription.md#u53-integrated-window-check).
   Verify the ninth capture, gap and save checks on hosted macOS in
   [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116).
-  U54 (#114) is fixing keyboard focus after clicking a surface name,
-  double-clicking a cell or choosing Edit. Before accepting it, check
-  U56 (#118). A click release and first typed character in the same
-  input frame can start an edit on the previous surface. Test single
-  and multiple clicks and verify the exact prescriptions on disk.
-  U57 (#121) is checking Save As with a Wayland input method.
+* U54 (#114) and U56 (#118) on `development/surface-focus` restore
+  [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
+  Verify both native checks, including the new air002 name click.
+  U59 (#125) is a separate clipboard defect. Clicking the Prescription
+  heading before opening Save As can make Copy return the heading.
+  Accessible text and the saved file retained the intended path.
+* U57 (#121) and U58 (#123) are checking Save As with a Wayland input
+  method at two scales. The candidate popup covered the hint and the
+  dialog moved during composition. Keep the field fixed and verify
+  the first preedit before sending the remaining characters.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -95,7 +100,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116, #120, #122 and U55. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120, #122, #124 and U54/U56. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -852,6 +857,18 @@ scientific output.
    malformed maps and duplicate keys failed. Linker commands and
    unredacted maps stay in a temporary directory. The native Apple
    linker format and actual counts still require the hosted Mac.
+
+45. U54 and U56 passed 137 ordinary debug and release tests with two
+   optional tests skipped. Four focus regressions and a strengthened
+   navigation test failed before U54. The U56 test on that intermediate
+   version could write +29 mm to the wrong surface instead of −29 mm
+   on the rear. Sixteen additional independent tests covered both
+   event orders, copy, current and invalid drafts, toolbar actions,
+   covered cells and multiple releases. A second Linux reviewer checked
+   rapid input, access to row 200 and 12 exact saved models across edit,
+   undo and redo. With multiple releases the grid cannot infer every
+   click target and may ignore ambiguous text. Physical input, listening
+   and the separate U59 label selection case still need verification.
 
 ## Resume from a fresh checkout
 

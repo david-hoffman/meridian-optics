@@ -67,11 +67,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U51 | M2 | Active | U06 | Audit Apple bindings | Predicted 146 of 1,009 files for each Mac target. Verify compiler inputs on hosted Apple Silicon. See docs/apple-bindings.md. #104. |
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
 | U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Linux passed five size and scale combinations. Verify the ninth integrated frame on the hosted Mac. See docs/long-prescription.md. #113. |
-| U54 | M2 | Active | U36,U46 | Surface name keyboard focus | After a surface name click, keep cell focus and allow End then Right to reach the last gap. #114. |
+| U54 | M2 | Done | U36,U46 | Surface name keyboard focus | Verified exact copies, draft focus and navigation through row 200 on X11 at three sizes. See docs/long-prescription.md. #114. |
 | U55 | M2 | Active | U33 | Linked Apple inputs | Portable tests passed. Verify the eight release archives and symbol counts on Apple Silicon. See docs/apple-bindings.md. #117. |
-| U56 | M2 | Active | U36,U46 | Rapid edits on a new surface | A click release and text in one frame can edit the previous surface. Check event ordering before accepting U54. #118. |
+| U56 | M2 | Done | U36,U46 | Rapid edits on a new surface | Checked ordered input, ambiguous clicks, signed radius, exact models and undo on X11. See docs/long-prescription.md. #118. |
 | U57 | M2 | Active | U07,U22,U24,U50 | Wayland composition | Check cancellation, Unicode input and saving without XWayland on a private Sway display. #121. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U58 | M2 | Active | U50 | Composition visibility | Prevent the candidate popup from covering the composition hint. Keep the text field and action controls fixed. #123. |
+| U59 | M2 | Active | U46,U50 | Clipboard ownership | A prior heading selection can replace copied text from a focused path or draft. Verify both fields and ordinary label copy. #125. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |

@@ -65,7 +65,7 @@ The final step of the automated run opens an independently generated
 constructed project and comparison checks. The default five-frame
 package probe and manual picker procedure do not load this fixture.
 
-The test clicks a **Plane** radius, sends End and Right, then resizes
+The test clicks the **air002** name, sends End and Right, then resizes
 to 770 × 600. It checks that the last gap stays entirely visible and
 has keyboard focus. An edit of zero must report a positive-length
 error on row 200 without changing the current trace. Escape, a paste
