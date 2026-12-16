@@ -28,6 +28,7 @@ use prescription::Table;
 use std::sync::Arc;
 
 const EXAMPLE: &str = include_str!("../../../examples/singlet.json");
+const STARTER: &str = include_str!("../../../examples/blank.json");
 
 struct Display {
     design: Arc<Design>,
@@ -38,10 +39,19 @@ struct Display {
 
 #[derive(Clone, Copy)]
 enum Action {
+    New,
     Open(bool),
     Reset,
     Restore,
     Quit,
+}
+
+// A path from Files always takes precedence over the untitled label.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Untitled {
+    Example,
+    Starter,
+    Recovered,
 }
 
 struct Bench {
@@ -60,7 +70,7 @@ struct Bench {
     recovery: Option<restore::Recovery>,
     restoration: Option<Entry>,
     recovery_start_error: Option<String>,
-    recovered: bool,
+    untitled: Untitled,
     dialogs: Dialogs,
     saved: String,
     notice: String,
@@ -108,7 +118,7 @@ impl Bench {
             recovery: None,
             restoration: None,
             recovery_start_error: None,
-            recovered: false,
+            untitled: Untitled::Example,
             dialogs: Dialogs::default(),
             saved: String::new(),
             notice: String::new(),
@@ -130,7 +140,8 @@ impl Bench {
         if let Some(recovery) = &mut self.recovery {
             recovery.replaced();
         }
-        self.recovered = false;
+        self.untitled = Untitled::Example;
+        self.restoration = None;
         self.saved = design.to_json().to_owned();
         self.focus_origin = design.gap_m() * 1000.;
         self.announced_gap = None;
@@ -149,7 +160,7 @@ impl Bench {
         self.files = Files::default();
         self.load(item.design);
         self.saved.clear();
-        self.recovered = true;
+        self.untitled = Untitled::Recovered;
         self.show_plots = false;
         if let Some(text) = item.beam_draft {
             self.beam = Some(beam::Beam::new(ctx, &self.editor, text));
@@ -253,15 +264,41 @@ impl Bench {
                     r.restore(entry);
                 }
             }
-            Action::Reset => {
+            Action::New | Action::Reset => {
+                let starter = matches!(action, Action::New);
+                let source = if starter { STARTER } else { EXAMPLE };
+                ctx.memory_mut(|m| m.stop_text_input());
                 self.files = Files::default();
-                self.load(Design::load(EXAMPLE, 1).expect("tested built-in singlet"));
+                self.load(Design::load(source, 1).expect("tested built-in prescription"));
+                if starter {
+                    self.untitled = Untitled::Starter;
+                }
+                self.show_plots = false;
+                ctx.request_repaint();
             }
         }
     }
 
     fn ask(&mut self, ctx: &Context, action: Action) {
         if self.blocked() {
+            return;
+        }
+        // The toolbar handles shortcuts before the grid sees this batch.
+        // A paste or cell edit belongs to the document that received it.
+        if matches!(action, Action::New | Action::Reset)
+            && ctx.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Paste(_)
+                            | egui::Event::Text(_)
+                            | egui::Event::Cut
+                            | egui::Event::Ime(_)
+                    )
+                })
+            })
+        {
+            self.message("Finish the current edit before replacing the project", true);
             return;
         }
         if self.preview.is_some() {
@@ -296,7 +333,6 @@ impl Bench {
                 Ok(FileEvent::Opened(design)) => self.load(design),
                 Ok(FileEvent::Saved(text)) => {
                     self.saved = text;
-                    self.recovered = false;
                     self.message("Project saved", false);
                 }
                 Ok(FileEvent::Recovery(p)) => {
@@ -538,6 +574,345 @@ mod tests {
         (bench, ctx)
     }
 
+    fn new_command(b: &mut Bench, ctx: &Context) -> egui::FullOutput {
+        let key = |pressed| Event::Key {
+            key: Key::N,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        paint(b, ctx, true, vec![key(true), key(false)])
+    }
+
+    fn label(frame: &egui::FullOutput, text: &str) -> bool {
+        frame
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == text))
+    }
+
+    #[test]
+    fn new_does_not_redirect_an_earlier_edit_to_the_starter() {
+        let (mut b, ctx) = start();
+        let cell = pos2(180., 230.);
+        let mouse = |pressed| Event::PointerButton {
+            pos: cell,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::PointerMoved(cell), mouse(true)],
+        );
+        paint(&mut b, &ctx, true, vec![mouse(false)]);
+        let key = |key, modifiers, pressed| Event::Key {
+            key,
+            physical_key: None,
+            modifiers,
+            pressed,
+            repeat: false,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![
+                Event::Paste("72".into()),
+                key(Key::N, Modifiers::COMMAND, true),
+                key(Key::N, Modifiers::COMMAND, false),
+                key(Key::Enter, Modifiers::NONE, true),
+                key(Key::Enter, Modifiers::NONE, false),
+            ],
+        );
+        assert!(b.untitled == Untitled::Example && b.dirty());
+        assert_eq!(b.editor.design().prescription().surfaces.len(), 2);
+        assert!(
+            b.editor.text(0, Column::Radius).as_deref() == Some("72")
+                || b.editor.draft().is_some_and(|pending| pending.text == "72")
+        );
+    }
+
+    #[test]
+    fn new_requires_its_exact_shortcut() {
+        let (mut b, ctx) = start();
+        for modifiers in [
+            Modifiers::NONE,
+            Modifiers::COMMAND | Modifiers::ALT,
+            Modifiers::COMMAND | Modifiers::SHIFT,
+        ] {
+            let key = |pressed| Event::Key {
+                key: Key::N,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            paint(&mut b, &ctx, true, vec![key(true), key(false)]);
+            assert!(b.untitled == Untitled::Example && b.confirm.is_none());
+        }
+        new_command(&mut b, &ctx);
+        assert!(b.untitled == Untitled::Starter);
+    }
+
+    #[test]
+    fn cancelling_new_restores_grid_typing() {
+        for click in [false, true] {
+            let (mut b, ctx) = start();
+            b.table.restore_draft(
+                &ctx,
+                &mut b.editor,
+                meridian_project::recovery::DraftText {
+                    row: 1,
+                    column: Column::Radius,
+                    text: "bad".into(),
+                },
+            );
+            paint(&mut b, &ctx, true, vec![]);
+            let key = |key, modifiers, pressed| Event::Key {
+                key,
+                physical_key: None,
+                modifiers,
+                pressed,
+                repeat: false,
+            };
+            new_command(&mut b, &ctx);
+            assert!(matches!(b.confirm, Some(Action::New)));
+            if click {
+                let frame = paint(&mut b, &ctx, true, vec![]);
+                let pos = frame
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        egui::Shape::Text(t) if t.galley.text() == "Keep editing" => {
+                            Some(t.pos + 0.5 * t.galley.size())
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                let button = |pressed| Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                paint(
+                    &mut b,
+                    &ctx,
+                    true,
+                    vec![Event::PointerMoved(pos), button(true)],
+                );
+                paint(&mut b, &ctx, true, vec![button(false)]);
+            } else {
+                paint(
+                    &mut b,
+                    &ctx,
+                    true,
+                    vec![
+                        key(Key::Escape, Modifiers::NONE, true),
+                        key(Key::Escape, Modifiers::NONE, false),
+                    ],
+                );
+            }
+            paint(&mut b, &ctx, true, vec![]);
+            assert!(b.confirm.is_none() && b.table.editing());
+            assert_eq!(b.editor.draft().unwrap().text, "bad");
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![
+                    key(Key::A, Modifiers::COMMAND, true),
+                    key(Key::A, Modifiers::COMMAND, false),
+                    Event::Paste("-54".into()),
+                ],
+            );
+            assert_eq!(b.editor.draft().unwrap().text, "-54");
+            assert_eq!(b.editor.text(1, Column::Radius).as_deref(), Some("-50"));
+        }
+    }
+
+    #[test]
+    fn new_starts_an_untitled_plane_and_drops_the_previous_worker_result() {
+        let (mut b, ctx) = start();
+        let startup = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&startup, "Singlet example") && label(&startup, "Example"));
+        let example = b.editor.design().to_json().to_owned();
+        b.show_plots = true;
+        // Both documents use revision 1. An uncollected example job is obsolete.
+        b.submit();
+        let fresh = new_command(&mut b, &ctx);
+        assert!(label(&fresh, "Untitled") && label(&fresh, "New"));
+        assert!(!b.show_plots && !b.dirty() && b.untitled != Untitled::Recovered);
+        assert!(b.files.path().is_none() && !b.editor.can_undo() && !b.editor.can_redo());
+        assert_eq!(b.table.selected_surface, Some(0));
+        assert_eq!(b.editor.text(0, Column::Radius).as_deref(), Some("Plane"));
+        assert_eq!(b.focus_origin, 5.);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !b.current() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline, "{:?}", b.failed);
+            std::thread::yield_now();
+        }
+        let d = b.display.as_ref().unwrap();
+        assert_eq!(d.design.to_json(), b.editor.design().to_json());
+        assert_eq!(d.views.surfaces.len(), 1);
+        assert_eq!(d.frame.report.spot.transmitted, 2048);
+        assert!(d.frame.report.spot.best.is_none());
+        // The short air gap leaves room to label the detector on its
+        // right, away from the stop. Confirm the actual rendered geometry.
+        let plane = paint(&mut b, &ctx, true, vec![]);
+        assert!(plane.shapes.iter().any(|shape| {
+            let egui::Shape::Text(label) = &shape.shape else {
+                return false;
+            };
+            let caption = label.visual_bounding_rect();
+            label.galley.text() == "Detector"
+                && plane.shapes.iter().any(|s| {
+                    matches!(&s.shape,
+                egui::Shape::Circle(c) if c.radius == 5. &&
+                (caption.left() - c.center.x - 11.).abs() < 2. &&
+                (caption.center().y - c.center.y + 7.).abs() < 2.)
+                })
+        }));
+        b.focus(FocusEdit::Commit(49.152542372881356));
+        assert!(label(&paint(&mut b, &ctx, true, vec![]), "Unsaved"));
+        assert!(b.editor.undo().unwrap());
+        assert!(label(&paint(&mut b, &ctx, true, vec![]), "New"));
+        b.ask(&ctx, Action::Reset);
+        assert_eq!(b.editor.design().to_json(), example);
+        assert!(label(&paint(&mut b, &ctx, true, vec![]), "Singlet example"));
+    }
+
+    #[test]
+    fn new_keeps_the_pending_grid_draft_until_explicit_discard() {
+        let (mut b, ctx) = start();
+        b.focus(FocusEdit::Commit(48.625));
+        let before = b.editor.design().to_json().to_owned();
+        let draft = meridian_project::recovery::DraftText {
+            row: 1,
+            column: Column::Radius,
+            text: "−bad".into(),
+        };
+        b.table.restore_draft(&ctx, &mut b.editor, draft);
+        new_command(&mut b, &ctx);
+        assert!(matches!(b.confirm, Some(Action::New)));
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert!(b.confirm.is_none() && b.dirty() && b.table.editing());
+        assert_eq!(b.editor.draft().unwrap().text, "−bad");
+        assert_eq!(b.editor.design().to_json(), before);
+        new_command(&mut b, &ctx);
+        assert!(matches!(b.confirm, Some(Action::New)));
+        b.execute(&ctx, Action::New);
+        assert!(!b.table.editing() && !b.editor.has_draft() && !b.dirty());
+        assert!(!b.editor.can_undo() && !b.editor.can_redo());
+        assert_eq!(
+            b.editor.design().to_json(),
+            Design::load(STARTER, 1).unwrap().to_json()
+        );
+    }
+
+    #[test]
+    fn new_respects_recovered_copies_and_beam_and_file_dialogs() {
+        let (mut b, ctx) = start();
+        let recovered = |text| Recovered {
+            design: Design::load(STARTER, 1).unwrap(),
+            draft: None,
+            beam_draft: text,
+        };
+        b.open_recovered(&ctx, recovered(Some("bad".into())));
+        new_command(&mut b, &ctx);
+        assert!(b.confirm.is_none() && b.untitled == Untitled::Recovered && b.dirty());
+        assert_eq!(b.beam.as_ref().unwrap().text, "bad");
+        b.open_recovered(&ctx, recovered(None));
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&frame, "Recovered copy") && label(&frame, "Unsaved"));
+        new_command(&mut b, &ctx);
+        assert!(matches!(b.confirm, Some(Action::New)) && b.untitled == Untitled::Recovered);
+        b.execute(&ctx, Action::New);
+        assert!(!b.dirty() && b.untitled != Untitled::Recovered);
+        b.ask(&ctx, Action::Reset);
+        b.dialogs.open_path(&ctx);
+        new_command(&mut b, &ctx);
+        assert!(b.dialogs.pending() && b.confirm.is_none());
+        assert_eq!(
+            b.editor.design().to_json(),
+            Design::load(EXAMPLE, 1).unwrap().to_json()
+        );
+    }
+
+    #[test]
+    fn new_detaches_an_open_project_before_the_first_edit() {
+        let (mut b, ctx) = start();
+        let example =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/singlet.json");
+        b.files.open(&ctx, example);
+        b.ask(&ctx, Action::New);
+        assert!(b.files.busy() && b.untitled != Untitled::Starter);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while b.files.busy() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&frame, "singlet.json") && label(&frame, "Saved"));
+        new_command(&mut b, &ctx);
+        assert!(b.files.path().is_none() && !b.dirty());
+        assert_eq!(
+            b.editor.design().to_json(),
+            Design::load(STARTER, 1).unwrap().to_json()
+        );
+    }
+
+    #[test]
+    fn new_menu_item_opens_the_starter() {
+        let (mut b, ctx) = start();
+        let click = |b: &mut Bench, text| {
+            let output = paint(b, &ctx, true, vec![]);
+            let pos = output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == text => {
+                        Some(t.pos + 0.5 * t.galley.size())
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            paint(b, &ctx, true, vec![Event::PointerMoved(pos), button(true)]);
+            paint(b, &ctx, true, vec![button(false)]);
+        };
+        click(&mut b, "File");
+        click(&mut b, "New");
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        assert!(label(&frame, "Untitled") && label(&frame, "New"));
+        assert_eq!(
+            b.editor.design().to_json(),
+            Design::load(STARTER, 1).unwrap().to_json()
+        );
+    }
+
     #[test]
     fn committed_focus_announces_the_gap_without_moving_the_active_cell() {
         use egui::accesskit::{Live, Role};
@@ -710,7 +1085,7 @@ mod tests {
             let pending = b.editor.draft().unwrap();
             assert_eq!(DraftText::from(pending), draft);
             assert_eq!(pending.diagnostics.is_empty(), text == "-51");
-            assert!(b.recovered && b.table.editing() && b.dirty());
+            assert!(b.untitled == Untitled::Recovered && b.table.editing() && b.dirty());
             assert!(!b.editor.can_undo());
             assert_eq!(b.table.selected_surface, Some(1));
             assert!(b.files.path().is_none());
@@ -729,12 +1104,12 @@ mod tests {
                 }],
             );
             assert!(!b.editor.has_draft() && !b.table.editing());
-            assert!(b.dirty() && b.recovered);
+            assert!(b.dirty() && b.untitled == Untitled::Recovered);
             assert_eq!(b.editor.design().to_json(), model.to_json());
             b.ask(&ctx, Action::Reset);
             assert!(matches!(b.confirm, Some(Action::Reset)));
             b.execute(&ctx, Action::Reset);
-            assert!(!b.dirty() && !b.recovered);
+            assert!(!b.dirty() && b.untitled != Untitled::Recovered);
         }
     }
 
@@ -750,7 +1125,7 @@ mod tests {
                 draft: None,
             },
         );
-        assert!(b.recovered && b.dirty());
+        assert!(b.untitled == Untitled::Recovered && b.dirty());
         assert!(!b.table.editing() && b.files.path().is_none());
         b.ask(&ctx, Action::Quit);
         assert!(matches!(b.confirm, Some(Action::Quit)));

@@ -282,8 +282,9 @@ scientific output.
    U37 must preserve the visible sample and exact counts on clipped views.
    A rejected experimental index produced a spurious grid at ±2 µm.
 
-19. U39 (#63) on `development/beam-diameter` adds an [incident beam
-   editor](docs/beam.md) and preserves pending text in a separate v2
+19. U39 [PR #67](https://github.com/david-hoffman/meridian-optics/pull/67)
+   merged as `b24b2bc` after six green checks at `b2fd95c`. The [incident beam
+   editor](docs/beam.md) preserves pending text in a separate v2
    checkpoint. Version 1 grid records retain their original format.
    Independent review checked 37,620 inputs against the compiler, project
    size boundaries, older readers, composition, paste and stale results.
@@ -301,6 +302,26 @@ scientific output.
    gap against the saved example. U37 (#61) is comparing exact clipped
    views with a full launch-order scan. U01, U16, U17, U23 and G02 retain
    the platform and redistribution limits above.
+
+20. U40 (#66) on `development/new-optical-project` adds **File → New**
+   and Command/Control + N. [Build a singlet](docs/build-singlet.md)
+   from one plane, save it, refocus, undo and reopen. The Linux desktop
+   checks used individual cell edits and an independent two-row paste.
+   All 2,048 rays and 4,096 interactions agreed with the reference after
+   mapping the IDs. Independent review caught a paste leaking into the
+   replacement document, lost focus after cancelling discard and modified
+   shortcuts. All three have regression tests. The detector label now
+   clears the last plane in the short-gap view.
+   Debian 13 passed 68 ordinary desktop tests in each profile, the full
+   X11 walkthrough, six app-local control frames, the board, 137 workspace
+   tests per profile, four benchmarks and 16 Python tests. The added
+   in-app construction check needs the hosted Mac run. The U39 Mac
+   artifact showed native focus, sheet cancellation and typed save and
+   reopen at 1×. Its 770 × 600 view had only one row visible at a time.
+   Keep physical Mac input, speech and clean-desktop installs open.
+   Next verify U37 (#61) clipped views including adjacent scales, U41
+   (#68) detector placement from signed BFL and U42 (#69) XML provenance
+   in the desktop notices. U17 remains open pending release review.
 
 ## Resume from a fresh checkout
 

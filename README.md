@@ -10,11 +10,11 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
-Open an untitled singlet, edit the prescription, pin the original blur and
-choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
+Start with the example or [build the singlet from one plane](docs/build-singlet.md).
+Edit the prescription, pin the original spot and choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
 The workbench [checkpoints unsaved edits](docs/recovery.md), including
-pending cell text, in a private local directory in plaintext.
+pending cell and beam text, in a private local directory in plaintext.
 The provisional UI supports on-axis constant-index projects. Use the offline
 study for spectral designs. A packaged alpha is still in development.
 

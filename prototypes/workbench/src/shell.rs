@@ -1,9 +1,10 @@
-use super::{Action, Bench, FocusEdit};
+use super::{Action, Bench, FocusEdit, Untitled};
 use eframe::egui::{
     self, Align, Button, Color32 as Color, Context, FontId, Key, Layout, Modifiers, RichText, Ui,
     vec2,
 };
 
+const NEW: egui::KeyboardShortcut = egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
 const NAVY: Color = Color::from_rgb(20, 41, 63);
 const MINT: Color = Color::from_rgb(101, 232, 209);
 const TEAL: Color = Color::from_rgb(8, 119, 109);
@@ -140,6 +141,14 @@ impl Bench {
         if hit(alt, Key::D) {
             self.dark = !self.dark;
             self.theme(ctx);
+        } else if ctx.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key {
+            key: Key::N, pressed: true, repeat: false, modifiers, ..
+        } if modifiers.matches_exact(NEW.modifiers))
+            })
+        }) {
+            self.ask(ctx, Action::New);
         } else if hit(alt, Key::O) {
             self.ask(ctx, Action::Open(true));
         } else if hit(cmd, Key::O) {
@@ -208,10 +217,10 @@ impl Bench {
                             .path()
                             .and_then(|p| p.file_name())
                             .map(|n| n.to_string_lossy());
-                        let title = path.as_deref().unwrap_or(if self.recovered {
-                            "Recovered copy"
-                        } else {
-                            "Singlet example"
+                        let title = path.as_deref().unwrap_or(match self.untitled {
+                            Untitled::Recovered => "Recovered copy",
+                            Untitled::Starter => "Untitled",
+                            Untitled::Example => "Singlet example",
                         });
                         ui.add_sized(
                             [260., 26.],
@@ -240,6 +249,8 @@ impl Bench {
                                 "Unsaved"
                             } else if self.files.path().is_some() {
                                 "Saved"
+                            } else if self.untitled == Untitled::Starter {
+                                "New"
                             } else {
                                 "Example"
                             })
@@ -258,6 +269,13 @@ impl Bench {
                 ui.add_enabled_ui(!self.blocked() && self.preview.is_none(), |ui| {
                     ui.horizontal(|ui| {
                         ui.menu_button("File", |ui| {
+                            if ui
+                                .add(Button::new("New").shortcut_text(ctx.format_shortcut(&NEW)))
+                                .clicked()
+                            {
+                                ui.close();
+                                self.ask(ctx, Action::New);
+                            }
                             if ui.button("Open project…").clicked() {
                                 ui.close();
                                 self.ask(ctx, Action::Open(false));
@@ -749,21 +767,22 @@ impl Bench {
         let Some(action) = self.confirm else {
             return;
         };
+        let mut keep_editing = false;
         let response = egui::Modal::new("discard".into()).show(ctx, |ui| {
             ui.set_width(365.);
             ui.heading("Unsaved changes");
             ui.label("Continuing will discard the current edits. Go back to save a copy first.");
             ui.horizontal(|ui| {
-                if ui.button("Keep editing").clicked() {
-                    self.confirm = None;
-                }
+                keep_editing = ui.button("Keep editing").clicked();
                 if ui.button("Discard and continue").clicked() {
                     self.execute(ctx, action);
                 }
             });
         });
-        if response.should_close() {
+        if self.confirm.is_some() && (keep_editing || response.should_close()) {
             self.confirm = None;
+            self.table.resume_edit();
+            ctx.request_repaint();
         }
     }
 }
