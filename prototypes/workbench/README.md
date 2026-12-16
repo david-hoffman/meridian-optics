@@ -90,7 +90,10 @@ to the built-in example. Save your work before discarding any edits.
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
    [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
    gives each committed value its own undo step. **Unsaved** also covers
-   a draft. Finish the edit before issuing a file or beam shortcut.
+   a draft. [Dismiss a menu](../../docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
+   without losing a pending value. Finish the edit before issuing a file
+   or beam shortcut. A [composition preview](../../docs/ime.md#u68--compose-a-prescription-value)
+   stays separate from the recoverable value until you accept it.
 4. Change the first semi-diameter to `4 mm`. The 10 mm beam overfills it.
    The calculated transmission is **64.06%** (1,312 of 2,048 sampled rays).
    Choose **Details**, then **Rejected**. Use **Home** and **Enter**
@@ -181,7 +184,8 @@ adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 gdbus and the accessibility service to verify native labels as well. See
 the [macOS frame harness](macos/README.md) for its separate procedure.
 The [Wayland Pinyin check](../../docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
-exercises a real candidate popup, clipboard and saved project on a
+exercises a radius draft, its recovery file, a real candidate popup,
+clipboard and saved project on a
 private Sway desktop at 1× and 2×.
 
 On Debian 13 x86-64, the X11 workflow passed with keyboard, pointer, clipboard,

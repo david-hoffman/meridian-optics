@@ -128,8 +128,17 @@ exact value below the table and the rounded status at bottom right
 remain visible. The harness checks the original file byte for byte,
 the corrected copy against the expected model, and undo history after
 Save As. Initial 1280 × 820 runs at scales 1, 1.25 and 2 and 1024 × 642
-runs at scales 1 and 2 passed on Linux. The Mac workflow repeats this
-in its own native window. Events are injected inside the application.
+runs at scales 1 and 2 passed on Linux.
+
+![Hosted Apple Silicon window after redo, with the full detector gap below row 200](screenshots/row-200-macos.png)
+
+The [Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/49768918517/job/153322365265)
+at `e988ffc` passed all nine frames and Save As. The ninth frame
+shows 128 of 128 rays and 3.769 µm RMS at 770 × 600 and 1×.
+Before the edit the probe measured 2.463196593810 µm. Redo restored
+3.768847229153 µm. Both agree with the independent calculation within
+10⁻¹¹ µm. This version started from a Plane cell. The later air002
+name click needs its own run. Events are injected inside the application.
 Physical keyboard input and mixed-density monitor tests remain open.
 
 ## U54 and U56 · Editing by surface name
@@ -235,3 +244,30 @@ the draft and restores the saved status. File errors, recovery warnings
 and external change alerts remain visible when you start editing.
 
 ![Unsaved radius draft with the zero still in the editor](screenshots/rapid-invalid.png)
+
+## U66 and U67 · Keep a draft while changing focus
+
+Start a radius edit and enter **51**. Select the draft, type **57**
+and immediately click **Open**. If a confirmation appears, choose
+**Keep editing**. The radius draft should read 57. Press Enter in the
+field and save a copy. Earlier builds could silently keep 51. Deleting
+the final 5 in 515 immediately before New could similarly leave 515.
+
+The grid processes the edit first when both actions reach one redraw.
+Finish the edit and repeat the toolbar command if it did not open.
+A command that starts first keeps its own activation keys. Switching
+focus through accessibility controls follows the same rule. The grid
+does not queue text for a future dialog.
+
+Try entering zero instead and press Enter. With the error still visible,
+open **File** and press Escape. The menu closes. The zero, error and
+**Unsaved** remain. Pressing Escape while inspecting a ray also leaves
+the draft alone. Return to the field to cancel or correct it. Pressing
+Enter while the plot has focus cannot submit a value in the background.
+
+The [rapid entry check](#u61--rapid-entry-across-cells) verifies the
+saved lens after Backspace followed by New, and again after dismissing
+File with a rejected zero. The Rust tests control the order of text,
+clipboard, history, pointer and accessibility events in a single redraw.
+Independent Linux desktop trials compared the full saved prescription
+and undo history. See also [composing a value](ime.md#u68--compose-a-prescription-value).
