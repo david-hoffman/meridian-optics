@@ -74,10 +74,12 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
 | U59 | M2 | Done | U46,U50 | Clipboard ownership | A focused path, beam or cell draft takes priority over stale label text. Verified Copy and Cut. See docs/path-entry.md. #125. |
 | U60 | M2 | Done | U32 | Clean Debian runtime | Checked libraries before adding harness tools. Offline install, upgrade, rollback and purge preserved all three project digests. See docs/debian-pilot.md. #127. |
-| U61 | M2 | Active | U56,U59 | Rapid multi-cell editing | A rapid 55, Tab, 6, Enter can store 556 in the original cell. Preserve input order, invalid drafts, saved values and undo boundaries. #131. |
-| U62 | M2 | Active | U29,U34 | Navigate hidden records | Reach intermediate and final rows of the linked detector and layout tables by keyboard and verify focus and selection. #132. |
+| U61 | M2 | Done | U56,U59 | Rapid multi-cell editing | 55 mm and 6 mm survive all 16 input partitions. Checked saved values, invalid drafts and separate history. See docs/long-prescription.md. #131. |
+| U62 | M2 | Done | U29,U34 | Navigate hidden records | Reached detector ray 2047 and layout surface 200 by keyboard on Linux. Focus and selection checked separately. See docs/linked-views.md. #132. |
+| U63 | M2 | Done | U18,U61 | Save confirmation lifetime | Unsaved drafts retire the prior success message. File, conflict and recovery warnings persist. See docs/long-prescription.md. #135. |
+| U64 | M2 | Done | U57 | Complete accessibility snapshots | Discard interrupted AT-SPI reads. Keep all focus and label assertions. Two Sway scales and X11 Pinyin passed. See docs/path-entry.md. #136. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
