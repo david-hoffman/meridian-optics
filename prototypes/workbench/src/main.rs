@@ -795,6 +795,127 @@ mod tests {
         (b, ctx)
     }
 
+    fn radius_draft(text: &str) -> (Bench, Context) {
+        let (mut b, ctx) = with_radius_selected();
+        study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+        paint(&mut b, &ctx, true, vec![Event::Paste(text.into())]);
+        if text == "0" {
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+            assert!(!b.editor.draft().unwrap().diagnostics.is_empty());
+        }
+        assert_eq!(b.editor.draft().unwrap().text, text);
+        (b, ctx)
+    }
+
+    fn check_pending_radius(mut b: Bench, ctx: &Context, value: &str) {
+        // The editor may defer the command or ask for confirmation.
+        if b.confirm.is_some() {
+            study_key(&mut b, ctx, Key::Escape, Modifiers::NONE);
+        }
+        paint(&mut b, ctx, true, vec![]);
+        assert!(!b.blocked() && b.dirty() && b.table.editing());
+        let draft = b.editor.draft().unwrap();
+        assert_eq!(
+            (draft.row, draft.column, draft.text.as_str()),
+            (0, Column::Radius, value)
+        );
+        assert!(draft.diagnostics.is_empty());
+        let mut expected = Editor::load(EXAMPLE, 1).unwrap();
+        assert_eq!(b.saved, expected.design().to_json());
+        assert_eq!(b.editor.design().to_json(), b.saved);
+        assert_eq!(b.editor.design().revision(), 1);
+
+        // Enter must still belong to this field. Only its final text is committed.
+        study_key(&mut b, ctx, Key::Enter, Modifiers::NONE);
+        expected.stage(0, Column::Radius, value).unwrap();
+        let changed = expected.commit().unwrap();
+        assert!(!b.editor.has_draft() && !b.table.editing());
+        assert_eq!(b.editor.design().to_json(), expected.design().to_json());
+        assert_eq!(b.editor.design().revision(), expected.design().revision());
+        if changed {
+            study_key(&mut b, ctx, Key::Z, Modifiers::COMMAND);
+            assert!(b.editor.can_redo());
+        }
+        assert!(!b.editor.can_undo() && !b.dirty());
+        assert_eq!(b.editor.design().to_json(), b.saved);
+    }
+
+    #[test]
+    fn pending_radius_replacement_precedes_an_open_button_click() {
+        for text in ["51", "0"] {
+            for paste in [false, true] {
+                let (mut b, ctx) = radius_draft(text);
+                study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+                let pos = paint(&mut b, &ctx, true, vec![])
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if t.galley.text() == "Open" => {
+                            Some(t.pos + 0.5 * t.galley.size())
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                paint(&mut b, &ctx, true, vec![Event::PointerMoved(pos)]);
+                let mut events = if paste {
+                    vec![Event::Paste("57".into())]
+                } else {
+                    vec![Event::Text("5".into()), Event::Text("7".into())]
+                };
+                events.extend([true, false].map(|pressed| Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }));
+                paint(&mut b, &ctx, true, events);
+                check_pending_radius(b, &ctx, "57");
+            }
+        }
+    }
+
+    #[test]
+    fn pending_radius_deletion_and_undo_precede_replacement_shortcuts() {
+        let key = |key, modifiers| Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        for (action, modifiers) in [
+            (Key::N, Modifiers::COMMAND),
+            (Key::O, Modifiers::COMMAND | Modifiers::ALT),
+        ] {
+            for edit in [Key::Backspace, Key::Delete, Key::X, Key::Z] {
+                let (mut b, ctx) = radius_draft("515");
+                let event = match edit {
+                    Key::Delete => {
+                        study_key(&mut b, &ctx, Key::ArrowLeft, Modifiers::NONE);
+                        key(edit, Modifiers::NONE)
+                    }
+                    Key::X => {
+                        study_key(&mut b, &ctx, Key::ArrowLeft, Modifiers::SHIFT);
+                        Event::Cut
+                    }
+                    Key::Z => key(edit, Modifiers::COMMAND),
+                    _ => key(edit, Modifiers::NONE),
+                };
+                let output = paint(&mut b, &ctx, true, vec![event, key(action, modifiers)]);
+                if edit == Key::X {
+                    assert!(
+                        output
+                            .platform_output
+                            .commands
+                            .iter()
+                            .any(|c| matches!(c, egui::OutputCommand::CopyText(s) if s=="5"))
+                    );
+                }
+                check_pending_radius(b, &ctx, if edit == Key::Z { "50" } else { "51" });
+            }
+        }
+    }
+
     #[test]
     fn rapid_grid_input_stays_ahead_of_history_and_dialog_shortcuts() {
         for shortcut in [Key::Z, Key::S] {
