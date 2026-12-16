@@ -267,6 +267,16 @@ impl eframe::App for Bench {
 }
 
 impl Bench {
+    fn presentation(&self) -> (u64, bool, bool, bool, bool) {
+        (
+            self.requested,
+            self.worker.is_busy(),
+            self.table.editing(),
+            self.cancelled,
+            self.failed.is_some(),
+        )
+    }
+
     fn paint(&mut self, ctx: &Context) {
         self.collect();
         // A cancelled drag may report drag_stopped in the very same frame.
@@ -291,6 +301,9 @@ impl Bench {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.ask(ctx, Action::Quit);
         }
+        // The status bar and toolbar reserve space before the editor draws.
+        // Rebuild this frame if any later widget changes their data.
+        let presented = self.presentation();
         self.shortcuts(ctx);
         self.panels(ctx);
         if !held {
@@ -305,6 +318,11 @@ impl Bench {
             self.message("", false);
             self.submit();
             ctx.request_repaint();
+        }
+        if presented != self.presentation() {
+            ctx.request_discard(
+                "Synchronize the prescription, status and displayed optical revision",
+            );
         }
         // Never put a second modal into the same focus pass. The closing
         // discard prompt would consume the path field's focus request.
@@ -374,6 +392,37 @@ mod tests {
             paint(&mut bench, &ctx, true, vec![]);
         }
         (bench, ctx)
+    }
+
+    #[test]
+    fn undo_refreshes_the_status_before_presenting_the_edited_frame() {
+        let (mut b, ctx) = start();
+        b.focus(FocusEdit::Commit(48.625));
+        let old = b.requested;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+            events: vec![Event::Key {
+                key: Key::Z,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::COMMAND,
+            }],
+            focused: true,
+            ..Default::default()
+        };
+        let mut passes = 0;
+        let _ = ctx.run(raw, |ctx| {
+            passes += 1;
+            b.paint(ctx);
+        });
+        assert!(passes >= 2);
+        assert_ne!(b.requested, old);
+        assert_eq!(b.requested, b.editor.design().revision());
+        assert!(!b.dirty() && b.editor.can_redo());
+        if b.current() {
+            assert_eq!(b.display.unwrap().design.revision(), b.requested);
+        }
     }
 
     #[test]

@@ -19,7 +19,7 @@ The script compiles the actual workbench entry module as a temporary library wit
 | `best-rms.png` | Command + Shift + F applies the 48.625407767 mm gap. Reprojecting cached exits yields 13.108175889 µm. Undo is available and the document has unsaved edits. |
 | `undo.png` | Command + Z restores the original gap, RMS radius and saved state. Redo is available. |
 | `dark.png` | Command + Option + D changes the panel colors. The same optical result remains current. |
-| `narrow.png` | A native resize to 770 × 680 points shows the compact lens view. |
+| `narrow.png` | A native resize to 770 × 600 points shows the compact lens view. |
 
 The probe waits for matching editor, worker and plot revisions. It checks the [128-ring reference](../../../docs/validation.md#error-budgets) within 10⁻⁸ mm in gap and 10⁻⁶ µm in RMS radius, allowing for rounding of the tabulated values. It checks for the masthead, panel colors and visible spot samples in the wide view. `probe.txt` records revisions, ray counts, optical results, window geometry and physical pixel sizes. Review all five images for readability.
 

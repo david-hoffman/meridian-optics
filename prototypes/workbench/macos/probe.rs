@@ -86,7 +86,8 @@ impl eframe::App for Probe {
                 capture(ctx, name, &image);
             }
             Resize => {
-                let size = egui::vec2(770., 680.);
+                // The hosted Mac provides 642 points below its menu and title bars.
+                let size = egui::vec2(770., 600.);
                 if (ctx.content_rect().size() - size).length() > 2. {
                     ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
                     ctx.request_repaint();

@@ -135,14 +135,18 @@ scientific output.
    gates](docs/compute.md). Software devices can test the protocol only.
    Keep automatic routing disabled.
 
-6. U18 on `development/native-workbench` (#34) integrates the actual
+6. U18 [PR #42](https://github.com/david-hoffman/meridian-optics/pull/42)
+   on `development/native-workbench` (#34) integrates the actual
    singlet. The [walkthrough](prototypes/workbench/README.md) opens
    the sample, edits a radius, checks 1,312 of 2,048 rays after clipping,
    restores full transmission, refocuses, undoes, redoes, saves, refuses
    a collision and reopens. Debian 13 X11 passed with AT-SPI, light and
    dark themes and narrow mode. The cache warning persisted. Local controls
    for the [Mac frame check](prototypes/workbench/macos/README.md) passed
-   at 1× and 2×. Review actual hosted Mac captures after CI.
+   at 1× and 2×. At `b7103e1` the Mac validated focus and undo before its
+   642-point desktop prevented the 680-point resize. U28 (#46) requests
+   a 600-point height and retains the five-frame check. Check the rerun
+   and inspect its artifacts. Linux passed the original CI workflow.
 7. U13 and U20 (#23 and #36) include calibrated [linked views](docs/linked-views.md)
    and [through-focus RMS](docs/focus-curve.md). Independent reviewers
    checked 19,957 rays and 13,247 projections respectively. U19 and U21
@@ -156,6 +160,11 @@ scientific output.
    [254 package records](docs/workbench-licenses.md). Keep binary releases
    on hold for KDE protocol obligations, Apple SDK terms and dispatch
    attribution. The notice verifier and stricter release check are separate.
+
+9. U25 (#43) adds crash checkpoints for untitled designs and drafts.
+   U26 (#44) measures dense plots. U27 (#45) caught a frame where the
+   previous status remained visible after editing. The fix requests a
+   second layout pass before presentation. Verify under real load.
 
 ## Resume from a fresh checkout
 
