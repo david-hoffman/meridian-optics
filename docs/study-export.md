@@ -38,6 +38,24 @@ can have a different revision in the summary. Saved inputs include
 project names, source descriptions and surface identifiers. Treat these
 files as private if the inputs are private.
 
+## Restore the view
+
+Open [study.json within Imaging study](imaging-study.md#reopen-a-study).
+The file is self-contained. The workbench reads one bounded regular
+file and checks its contents, regardless of its name. A final symlink
+or a named pipe is rejected. An ordinary project named study.json still
+opens as a project. The record contains the selected field and line
+indices, with a nullable reference and a nullable line. Embedded
+prescriptions must each be valid version 1.1 projects with matching
+sampling when paired. An edited record need not describe the data
+in the original report files.
+
+Both roles go through the same CPU worker in sequence, reference first.
+A cancellation or replacement discards the whole pending pair. No
+intermediate result reaches the plots. A previous pin can stay in
+memory until the new reports are ready. For very dense studies,
+clearing an unneeded pin first can reduce peak memory use.
+
 ## Read the table
 
 Group by `role`, `field`, `spectrum` and `line`. The `all` spectrum has

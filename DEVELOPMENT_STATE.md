@@ -41,9 +41,12 @@ GPU decision. The Lab rows remain parked.
   record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
 * I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
   with a background job and typed or selected parent directories.
-  Check the hosted Mac export in CI. I15 (#98) should restore the saved
-  selection with fresh calculations from the embedded designs. Keep
-  both roles together even if one is cancelled, invalid or superseded.
+  Check [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
+  for the hosted Mac export and cancellation tests.
+* I15 (#98) on `development/reopen-study` restores [one saved
+  record](docs/imaging-study.md#reopen-a-study). Recheck both
+  platforms, including the hosted Mac paired-study.png after reopening.
+  I04 still depends on the U05 installation checks.
 * U51 (#104) is checking the Apple bindings selected for the private
   workbench against actual compiler inputs. Preserve all three U17
   holds pending distribution review. W04 (#105) prepares independent
@@ -678,6 +681,23 @@ scientific output.
    The Linux app-local probe passed eight frames and recomputed both F
    radii from the exported rays. The native Mac picker still needs a
    human selection.
+
+36. I15 identifies a saved study or a project by content after a bounded
+   read of one regular file. It never loads paths from a study. One
+   worker processes a reference and current study in order, publishing
+   only a complete pair. A single clears the previous pin on success.
+   Failed opens leave the previous pin available for retry. With a pin
+   and two large incoming designs, three reports can coexist briefly.
+   Private checks covered two full 8 MiB projects, terminal links,
+   named pipes, errors in either role, replacement and cancellation.
+   X11 reopened moved, renamed single and paired records at +6° F,
+   verified roles by the marks in the upper part of each plot and
+   checked new exports. Bad reference and line inputs cleared the
+   old plots. The original edited lens stayed untouched. Debian 13
+   passed 178 workspace and 126 ordinary workbench tests in each
+   profile, 60 X11 captures and eight Linux app-local probe frames.
+   Two optional workbench checks were skipped. I14 had 54 X11 captures
+   with the same path readback guard before opening or saving.
 
 ## Resume from a fresh checkout
 

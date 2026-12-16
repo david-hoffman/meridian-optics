@@ -10,7 +10,7 @@ has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet or --beam-only for beam editing.
-Pass --study-only to inspect and export read-only imaging projects.
+Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
@@ -78,11 +78,13 @@ def read_labels():
     print(json.dumps([list(labels(Atspi.get_desktop(0))), focused]))
 
 
-def verify_labels(*expected, entry=None):
+def verify_labels(*expected, entry=None, absent=()):
     if AT_SPI_PYTHON:
         labels, focused = json.loads(command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'read_labels'))
         if entry:
             check(list(entry) in focused, f'Expected focused entry {entry!r}, saw {focused!r}')
+        unexpected = set(absent).intersection(labels)
+        check(not unexpected, f'AT-SPI retained stale labels {unexpected!r}')
         missing = set(expected).difference(labels)
         check(not missing, f'AT-SPI missing {missing!r}. Read {labels!r}')
         print('AT-SPI verified ' + ', '.join(expected), flush=True)
@@ -840,7 +842,7 @@ def study_session(w):
         w.capture(name)
         return fingerprint(name, '360x350+445+284')
 
-    def study(name, *expected):
+    def study(name, *expected, absent=()):
         def changed():
             mean, digest = sample(name)
             if mean >= 0.45 or digest in charts:
@@ -849,7 +851,7 @@ def study_session(w):
             return True
 
         wait_for(changed, f'Missing or unchanged geometric spot in {name}')
-        verify_labels('Read-only', 'Back to lens', 'Geometric spot', *expected)
+        verify_labels('Read-only', 'Back to lens', 'Geometric spot', *expected, absent=absent)
 
     w.key('ctrl+shift+i')
     study('study-crown', 'Crown singlet · 100 mm', '35.1026 µm', '20.856 µm')
@@ -886,11 +888,11 @@ def study_session(w):
              'Δy vs all lines', '−2.453 µm', '+0.273 µm')
     pair('study-pair-six-f', 200, 512, *six_f)
 
-    def export(path, paired):
+    def export(path, paired, prefix='study-export'):
         w.submit_path(path)
         marker = path / 'study.json'
         wait_for(lambda: marker.is_file() and marker.stat().st_size, f'No export at {path}')
-        w.capture('study-export-pair' if paired else 'study-export-single')
+        w.capture(prefix + ('-pair' if paired else '-single'))
         verify_labels('Study exported', 'Done')
         check_study_export(path, paired)
         w.key('Escape' if paired else 'Return')  # Done receives focus on success.
@@ -958,8 +960,50 @@ def study_session(w):
     w.capture('study-scrolled', (770, 600))
     w.key('ctrl+alt+d')
     command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+
+    # Move the records alone. The reports, CSVs and projects stay behind.
+    portable = Path.cwd() / 'Portable λ'
+    portable.mkdir()
+    recomputed = 'Recomputed from embedded prescriptions'
+    selection = 'Field 4   6°   ·   F'
+    for folder, kind in [(both, 'pair'), (single, 'single')]:
+        record = (folder / 'study.json').rename(portable / f'{kind}.json')
+        original[record] = snapshot(record)
+        w.path('ctrl+alt+o', record)
+        if folder == both:
+            pair('study-reopen-pair', 200, 512, *six_f, recomputed, selection)
+            # At +6° the crown F spot extends farther above the axis. Check
+            # the marks in the upper strip of each chart to catch swapped roles.
+            left, right = [fingerprint('study-reopen-pair', f'88x44+{x}+385')[0]
+                           for x in (175, 797)]
+            check(left > right + 0.02, 'Expected the wider crown F spot on the left')
+        else:
+            study('study-reopen-single', recomputed, selection, 'Pin reference',
+                  'Cemented achromat · 100 mm', '56.981 µm', '±150 µm on both axes')
+        # Check field, wavelength and roles independently of accessibility.
+        w.key('ctrl+shift+e')
+        export(Path('Recomputed ' + kind), folder == both, 'study-reexport')
+        if folder == both:
+            w.key('ctrl+Left', 'ctrl+Up')  # The single must replace the selection and pin.
+
+    for key in ('reference', 'line'):
+        damaged = json.loads((portable / 'pair.json').read_bytes())
+        if key == 'reference':
+            damaged['inputs']['reference']['schema']['minor'] = 0
+            reason = 'inputs.reference: expected a version 1.1 imaging project'
+        else:
+            damaged['line'] = 3
+            reason = 'line: selected wavelength is outside the study'
+        path = portable / f'Bad {key}.json'
+        path.write_text(json.dumps(damaged))
+        original[path] = snapshot(path)
+        w.path('ctrl+alt+o', path)
+        check(sample('study-invalid-' + key)[0] > 0.85, f'Bad {key} left a stale plot')
+        verify_labels('Study unavailable', 'Retry', 'Could not open the study. ' + reason,
+                      absent=(recomputed,))
+
     w.path('ctrl+alt+o', external.name)
-    study('study-file', model['name'], '35.1026 µm', '27.557 µm')
+    study('study-file', model['name'], '35.1026 µm', '27.557 µm', absent=(recomputed,))
     wait_for(lambda: any(journal.glob('meridian-*.draft')),
              'Study lost the recovery checkpoint of the unsaved lens')
     w.key('ctrl+shift+r')
@@ -990,8 +1034,9 @@ def study_session(w):
              'Save did not preserve the edited prescription and original path')
     wait_for(lambda: not any(journal.glob('meridian-*.draft')),
              'Lens save left a pending recovery checkpoint')
-    for path in (external, malformed, mismatch):
-        check(snapshot(path) == original[path], f'Lens Save changed {path.name}')
+    for path, state in original.items():
+        if path != lens:
+            check(snapshot(path) == state, f'Lens Save changed {path.name}')
     print('Read-only study left the edited lens and all study files intact', flush=True)
 
 
@@ -1033,7 +1078,7 @@ def main():
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
                       help='Only build the singlet from a new one-plane project')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
-                      help='Inspect and export imaging studies alongside an edited lens')
+                      help='Inspect, export and reopen imaging studies alongside an edited lens')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')

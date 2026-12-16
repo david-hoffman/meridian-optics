@@ -1,11 +1,16 @@
 //! Local project transactions. Only an opened, unmodified source can be replaced.
 //! Use a fresh path for Save As or recovery. See docs/storage.md.
-use crate::{Design, MAX_BYTES, schema::Version};
+use crate::{
+    Design, MAX_BYTES,
+    saved_study::{MAX_STUDY_BYTES, SavedStudy},
+    schema::Version,
+};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Error, ErrorKind, Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
+    sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -61,10 +66,14 @@ fn access(path: &Path, write: bool) -> io::Result<File> {
 }
 
 fn read(file: &File) -> io::Result<String> {
+    read_limited(file, MAX_BYTES, "project exceeds 8 MiB")
+}
+
+fn read_limited(file: &File, limit: usize, overflow: &str) -> io::Result<String> {
     let mut text = String::new();
-    file.take(MAX_BYTES as u64 + 1).read_to_string(&mut text)?;
-    if text.len() > MAX_BYTES {
-        return Err(invalid("project exceeds 8 MiB"));
+    file.take(limit as u64 + 1).read_to_string(&mut text)?;
+    if text.len() > limit {
+        return Err(invalid(overflow));
     }
     Ok(text)
 }
@@ -161,6 +170,40 @@ fn snapshot(path: &Path, text: &str, kind: &str) -> io::Result<PathBuf> {
     let target = path.with_file_name(name);
     Stage::write(&target, text)?.publish_new(&target, text)?;
     Ok(target)
+}
+
+/// One read-only file selected inside Imaging study. A project can use
+/// either schema so the caller can explain where to edit a 1.0 lens.
+#[derive(Debug)]
+pub enum StudyInput {
+    Project(Arc<Design>),
+    Saved(SavedStudy),
+}
+
+impl StudyInput {
+    /// Open one bounded regular file. Classify by its top-level format key,
+    /// independent of its name. Never follow paths from the record.
+    pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
+        #[derive(serde::Deserialize)]
+        struct Header {
+            #[serde(rename = "format")]
+            _format: serde::de::IgnoredAny,
+        }
+
+        let file = source(&resolve(path.as_ref())?)?;
+        let text = read_limited(&file, MAX_STUDY_BYTES, "saved study exceeds the size limit")?;
+        // Only probe for the key. Validate the original text, including
+        // duplicate keys, with the corresponding strict reader.
+        if text.trim_start().starts_with('{') && serde_json::from_str::<Header>(&text).is_ok() {
+            return SavedStudy::parse(&text)
+                .map(Self::Saved)
+                .map_err(|e| invalid(e.to_string()));
+        }
+        if text.len() > MAX_BYTES {
+            return Err(invalid("project exceeds 8 MiB"));
+        }
+        Ok(Self::Project(Arc::new(parse(&text, 1)?)))
+    }
 }
 
 impl ProjectFile {
@@ -308,6 +351,84 @@ mod tests {
     }
     fn edited() -> Design {
         Design::load(&ORIGINAL.replace("49.152542372881356", "48.625"), 2).unwrap()
+    }
+
+    #[test]
+    fn study_input_uses_the_content_of_one_selected_file() {
+        let dir = Fixture::new();
+        let path = dir.0.join("study.json");
+        for text in [ORIGINAL, IMAGING] {
+            fs::write(&path, text).unwrap();
+            let StudyInput::Project(project) = StudyInput::open(&path).unwrap() else {
+                panic!("ordinary prescription mistaken for a saved study");
+            };
+            assert_eq!(project.to_json(), Design::load(text, 1).unwrap().to_json());
+        }
+        let current = Design::load(IMAGING, 1).unwrap();
+        let reference = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
+        let bytes = crate::saved_study::encode(
+            current.prescription(),
+            Some(reference.prescription()),
+            3,
+            Some(1),
+        )
+        .unwrap();
+        fs::write(&path, &bytes).unwrap();
+        fs::rename(&path, dir.file()).unwrap();
+        let StudyInput::Saved(record) = StudyInput::open(dir.file()).unwrap() else {
+            panic!("moved study mistaken for a prescription");
+        };
+        assert_eq!((record.field, record.line), (3, Some(1)));
+        assert_eq!(record.current.to_json(), current.to_json());
+        assert_eq!(record.reference.unwrap().to_json(), reference.to_json());
+        assert_eq!(fs::read(dir.file()).unwrap(), bytes);
+        assert_eq!(dir.0.read_dir().unwrap().count(), 1);
+        symlink(dir.file(), &path).unwrap();
+        assert!(StudyInput::open(&path).is_err());
+        assert!(StudyInput::open(&dir.0).is_err());
+    }
+
+    #[test]
+    fn study_input_bounds_both_formats_and_preserves_project_errors() {
+        let dir = Fixture::new();
+        let path = dir.file();
+        let malformed = IMAGING.replace("\"azimuths\": 16", "\"azimuths\": false");
+        for text in ["{", malformed.as_str()] {
+            fs::write(&path, text).unwrap();
+            assert_eq!(
+                StudyInput::open(&path).unwrap_err().to_string(),
+                ProjectFile::open(&path, 1).unwrap_err().to_string()
+            );
+        }
+        for text in [r#"{"format":"meridian-study-1"}"#, r#"{"format":null}"#] {
+            fs::write(&path, text).unwrap();
+            assert!(
+                StudyInput::open(&path)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("study")
+            );
+        }
+        let design = Design::load(IMAGING, 1).unwrap();
+        let mut bytes = crate::saved_study::encode(design.prescription(), None, 0, None).unwrap();
+        bytes.resize(MAX_BYTES + 1, b' ');
+        fs::write(&path, &bytes).unwrap();
+        assert!(matches!(StudyInput::open(&path), Ok(StudyInput::Saved(_))));
+        bytes.resize(MAX_STUDY_BYTES + 1, b' ');
+        fs::write(&path, bytes).unwrap();
+        assert!(
+            StudyInput::open(&path)
+                .unwrap_err()
+                .to_string()
+                .contains("size limit")
+        );
+        let mut project = IMAGING.as_bytes().to_vec();
+        project.resize(MAX_BYTES + 1, b' ');
+        fs::write(&path, project).unwrap();
+        assert_eq!(
+            StudyInput::open(&path).unwrap_err().to_string(),
+            "project exceeds 8 MiB"
+        );
     }
 
     #[test]
