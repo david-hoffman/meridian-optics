@@ -12,6 +12,11 @@ Run `cargo test --locked -p meridian-core` for the [entry-point example](../crat
 
 ## Intersections and D07 tangency checks
 
+The CPU uses a [shared radius](radius.md) for clipping and axial
+sphere hits. Round the transverse norm once before comparing it with
+the stored radius. The separate oblique discriminant test below has
+its own uncertainty bound.
+
 Translate coordinates to the vertex. A spherical surface of signed radius `R` satisfies `P·P/R − 2 Pz = 0` on the cap `Pz/R ≤ 1`. Its incident-side normal is the unit vector along `P/R − (0,0,1)`. Plane intersections use the positive travel distance `(z_vertex − z_start)/dz`.
 
 For an axis-parallel ray compare `h = hypot(x,y)` directly to `|R|`. Larger heights miss. At equality the tangent lies on the equator. For heights within the sphere, use

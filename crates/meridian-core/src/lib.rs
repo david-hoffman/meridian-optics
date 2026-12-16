@@ -173,30 +173,84 @@ fn validate(surfaces: &[Surface]) -> Result<(), InvalidSurface> {
 }
 
 // Shared by the sampler, aperture test and axial cap intersection.
-// The accuracy of system hypot varies by target. Compensate the rounded
-// squares and their sum before a Newton correction to the square root.
+// Round the exact radius to nearest, with ties to even.
 pub(crate) fn radial_distance(x: f64, y: f64) -> f64 {
     if x == 0.0 || y == 0.0 || !x.is_finite() || !y.is_finite() {
         return x.abs() + y.abs();
     }
     let (a, b) = (x.abs().max(y.abs()), x.abs().min(y.abs()));
-    // Exact power-of-two scaling keeps the dominant square and its
-    // rounding residual in range, even for subnormal original inputs.
-    let scale = if a > 1e120 {
-        2.0_f64.powi(-600)
-    } else if a < 1e-120 {
-        2.0_f64.powi(600)
-    } else {
-        1.0
-    };
-    let (a, b) = (a * scale, b * scale);
+    if !(1e-120..=1e120).contains(&a) {
+        return exact_radius(a, b);
+    }
+    if b < a * (1. / 134_217_728.) {
+        return a; // b/a < 2^-27 cannot increase a by half a step.
+    }
+    // In this range products and their residuals stay normal or zero.
+    // Correct sqrt using the rounding errors in both squares and the sum.
     let (aa, bb) = (a * a, b * b);
     let sum = aa + bb;
     let lost = (aa - sum) + bb; // FastTwoSum, aa >= bb
     let tail = lost + (a.mul_add(a, -aa) + b.mul_add(b, -bb));
     let h = sum.sqrt();
-    let residual = (-h).mul_add(h, sum) + tail;
-    (h + residual / (2.0 * h)) / scale
+    let correction = ((-h).mul_add(h, sum) + tail) / (2. * h);
+    let rounded = h + correction;
+    // Retain the residual of this last addition. Near a midpoint even
+    // a tiny error in the correction can change which ray clears a stop.
+    // The step below is the smaller of the two at a power of two.
+    let remainder = (h - rounded) + correction;
+    let step = rounded - rounded.next_down();
+    if remainder.abs() < (0.5 - 4096. * f64::EPSILON) * step {
+        rounded
+    } else {
+        exact_radius(a, b)
+    }
+}
+
+// Exact rounding path. Positive finite a >= b. Measure both coordinates
+// in half-steps of a's binary64 spacing, so both possible midpoint grids
+// are integers. Keep track of any discarded part of the smaller square.
+fn exact_radius(a: f64, b: f64) -> f64 {
+    const HIDDEN: u64 = 1 << 52;
+    let parts = |x: f64| {
+        let bits = x.to_bits();
+        let exp = bits >> 52;
+        let fraction = bits & (HIDDEN - 1);
+        (
+            exp.max(1),
+            if exp == 0 {
+                fraction
+            } else {
+                fraction | HIDDEN
+            },
+        )
+    };
+    let (e, ma) = parts(a);
+    let (f, mb) = parts(b);
+    // At this separation b/a < 2^-27, hence the increase is below
+    // a * 2^-55, less than half a step even at the top of a binade.
+    if e - f >= 28 {
+        return a;
+    }
+    let shift = 2 * (e - f);
+    let square_b = u128::from(mb * 2).pow(2);
+    let low = square_b & ((1_u128 << shift) - 1);
+    // At most 109 bits. The floor of the square root depends only on
+    // the integer part. A fractional tail breaks an otherwise exact tie.
+    let sum = u128::from(ma * 2).pow(2) + (square_b >> shift);
+    let root = sum.isqrt() as u64;
+    let wider = u64::from(root >= 4 * HIDDEN);
+    if e + wider > 2046 {
+        return f64::INFINITY;
+    }
+    let mut significand = root >> (1 + wider);
+    let midpoint = (2 * significand + 1) << wider;
+    let threshold = u128::from(midpoint).pow(2);
+    if sum > threshold || sum == threshold && (low != 0 || significand & 1 != 0) {
+        significand += 1;
+    }
+    // Addition handles a carry into the next exponent, including
+    // subnormal to normal and the largest finite value to infinity.
+    f64::from_bits(((e + wider - 1) << 52) + significand)
 }
 
 type Vector = [f64; 3];

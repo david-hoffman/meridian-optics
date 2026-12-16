@@ -17,7 +17,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
 | D10 | M1 | Done | D05 | Centroid with dominant weights | Retain faint rays in detector moments at high contrast. Signed cancellation and constant-axis checks in docs/spot.md. #74. |
 | D11 | M1 | Done | D05 | Underflow in best focus | Unresolved products report Numerical. Sparse tiny RMS agrees within one binary64 step on 24 cases. See docs/spot.md. #75. |
-| D12 | M1 | Active | D08,D09 | Radius rounding at midpoints | A boundary error can admit a ray one radius step outside. Verify exact ties, neighbors and scaled plane and sphere decisions. #160. |
+| D12 | M1 | Done | D08,D09 | Radius rounding at midpoints | 251,745 exact rounding checks and plane and sphere decisions passed. See docs/radius.md. #160. |
 | D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
@@ -109,14 +109,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I13 | M3 | Done | I03,I12 | Reproducible study export | Full role bundles, area metrics and a portable record reproduced 672 files across 96 moved studies. See docs/study-export.md. #93. |
 | I14 | M3 | Done | I11,I12,I13,U50 | Export from the workbench | Background export, desktop cancellation, retry and preservation of the editable lens passed. See docs/imaging-study.md. #94. |
 | I15 | M3 | Done | I11,I12,I13,I14 | Reopen an exported study | Restored moved pairs and singles from embedded prescriptions, with cancellation, corrupted file and re-export checks. See docs/imaging-study.md. #98. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
-| W08 | M4 | Active | W04 | Local asphere geometry | Evaluate conic and even polynomial sag and normals in SI. Verify the domain, exact rim, scale and limiting cases independently. #156. |
+| W08 | M4 | Active | W04,D12 | Local asphere geometry | Evaluate conic and even polynomial sag and normals in SI. Verify the domain, exact rim, scale and limiting cases independently. #156. |
 | W01 | M4 | Open | I05,W04,W08 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
