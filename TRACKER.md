@@ -24,9 +24,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U10 | M2 | Active | U06 | Native macOS frames | Capture the running grid, resize and exercise app-local events on macOS CI. Verify screenshots separately from physical input. #19. |
 | U11 | M2 | Active | D02 | Atomic project files | Test exclusive creation, interrupted writes, conflict detection, backups and recovery without replacing an unknown file. #20. |
 | U12 | M2 | Active | D06 | Latest analysis worker | Bound pending work, cancel obsolete traces and check revision and request identity before displaying a result. #21. |
+| U13 | M2 | Active | D06 | Linked optical views | Check calibrated layout, spot, selected failures, clear aperture clipping and reference scale on the same job. #23. |
 | U02 | M2 | Open | U01,D02,U09 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -44,8 +45,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
-| G01 | GPU | Active | I03 | CPU workload baseline | Record throughput, memory and p95 for scalar, multicore and vectorized paths with identical outputs. #6. |
-| G02 | GPU | Open | G01 | Device experiment | Run optional wgpu batches on real Vulkan and Metal. Check packing, chunking, accuracy and fallback on boundary cases. |
+| G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
+| G02 | GPU | Active | G01 | Device experiment | Run optional wgpu batches on real Vulkan and Metal. Check packing, chunking, accuracy and fallback on boundary cases. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
 | L02 | Lab | Parked | L01 | Non-sequential transport | Prototype a separate scene solver for sources, detectors, scattering, ghosts and stray light with energy accounting. |
