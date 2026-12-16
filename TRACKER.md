@@ -7,19 +7,21 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F01 | M0 | Done | - | Local project foundation | Main branch, MIT license, Rust workspace, checked task graph and two-OS CI definition. |
 | F02 | M0 | Done | F01 | CPU reference trace | meridian-core tests cover the singlet, a plane and failed rays. See docs/optics.md for conventions. |
 | F03 | M0 | Done | F02 | Interactive focus experiment | CLI and Meridian.html project the same sampled rays. Compare paraxial and minimum RMS results. |
-| D01 | M1 | Open | F03 | Prescription v1 | Load and round-trip a JSON singlet with explicit units, stable IDs, stop, object and sensor. Reject unknown major versions and invalid geometry with row and field. |
-| D02 | M1 | Open | D01 | Compile a design | Convert to immutable SI tables. Track surface IDs and revision, and trace the file to the same intercepts as the built-in fixture. |
-| D03 | M1 | Open | D02 | Batch diagnostics | Define the batch backend contract and CPU parity fixtures. Handle arbitrary launch positions and directions. Export ordered paths, status counts, unit labels and sampling metadata to CSV plus JSON. |
-| D04 | M1 | Open | D03 | First-order analysis | Compute EFL, principal planes, BFL and focal ratio for centered systems. Flag afocal cases and compare to independent matrices. |
-| D05 | M1 | Open | D03 | General spot and refocus | Sample 2D pupils with weights. Report centroid, valid flux, RMS and best gap. Match singlet and handle zero surviving rays. |
-| D06 | M1 | Open | D04,D05 | Reproduction command | A single CLI invocation loads a file, traces and exports. Pass clean Linux and macOS runs including invalid input and round-trip cases. |
-| U01 | M2 | Open | D01 | Desktop toolkit proof | Test egui on Linux and macOS with a 200-row prescription. Verify keyboard, IME, scaling, clipboard and accessibility. Record go or switch. |
+| D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
+| D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
+| D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |
+| D03 | M1 | Done | D02,D07 | Batch diagnostics | CPU batches preserve arbitrary forward launches and ordered optional hits. CSV and JSON compared against seven independent cases. #2. |
+| D04 | M1 | Done | D03 | First-order analysis | Matrix tests cover signed EFL, BFL, principal planes, f-number, afocal and immersed designs. See docs/first-order.md. #3. |
+| D08 | M1 | Done | D03 | Rotational symmetry on a pupil rim | Disk tests preserve the exact sampled radius across all azimuths. A 0.9375 mm rim and its adjacent interior float distinguish full annuli. #9. |
+| D05 | M1 | Done | D03,D08 | General spot and refocus | Weighted 2D centroid, flux, RMS, valid best gap, convergence, complete loss and a minimum inside glass checked. See docs/validation.md. #3. |
+| D06 | M1 | Active | D04,D05 | Reproduction command | Analyze and reopen a singlet, reject a bad radius, verify Linux and macOS clean checkouts. Local Linux passes. Check both CI jobs before closure. #4. |
+| U01 | M2 | Active | D01 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
 | U02 | M2 | Open | U01,D02 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
-| I01 | M3 | Open | D02 | Glass and environment | Select licensed, versioned Sellmeier records. Check N-BK7 at F, d, C and reject out-of-range wavelengths. Declare air and temperature assumptions. |
-| I02 | M3 | Open | D03,D04 | Field and pupil model | Aim chief and marginal rays for finite and infinite objects at a specified stop. Check pupils, clipping and vignetting off axis. |
+| I01 | M3 | Active | D02 | Glass and environment | Select licensed, versioned Sellmeier records. Check N-BK7 at F, d, C and reject out-of-range wavelengths. Declare air and temperature assumptions. #8. |
+| I02 | M3 | Active | D03,D04 | Field and pupil model | Aim chief and marginal rays for finite and infinite objects at a specified stop. Check pupils, clipping and vignetting off axis. #10. |
 | I03 | M3 | Open | I01,I02,D05 | Polychromatic comparison | Weight fields and wavelengths. Check singlet versus achromat axial color, ray fans, distortion, field curvature and encircled energy. |
 | I04 | M3 | Open | I03,U05 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |

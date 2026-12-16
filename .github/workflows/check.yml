@@ -16,3 +16,4 @@ jobs:
       - run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
       - run: rustup override set 1.90.0
       - run: make check
+      - run: cargo test --workspace --release --locked
