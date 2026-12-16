@@ -19,9 +19,13 @@ CAPTURES = ('initial', 'last-row', 'invalid', 'narrow')
 def build(tmp):
     # Keep the regular binary and checkout intact. Reuse the grid's locked
     # dependency build. Only the temporary crate sees the extra test module.
+    project = tmp / 'grid'
+    project.mkdir()
+    # Keep the relative Cargo override and the nested probe's module path.
+    (tmp / 'shared').symlink_to(ROOT.parent / 'shared', target_is_directory=True)
     for name in ('Cargo.toml', 'Cargo.lock'):
-        shutil.copyfile(ROOT / name, tmp / name)
-    source = tmp / 'src/bin' / BINARY
+        shutil.copyfile(ROOT / name, project / name)
+    source = project / 'src/bin' / BINARY
     grid = source / 'grid'
     grid.mkdir(parents=True)
     (grid.parents[1] / 'shared').symlink_to(ROOT.parent / 'shared', target_is_directory=True)
@@ -34,7 +38,7 @@ def build(tmp):
         encoding='utf-8',
     )
     subprocess.run(['cargo', 'build', '--offline', '--locked', '--bin', BINARY,
-                    '--target-dir', TARGET], cwd=tmp, check=True)
+                    '--target-dir', TARGET], cwd=project, check=True)
 
 
 def png(rgb, width, height):

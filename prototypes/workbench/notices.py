@@ -22,11 +22,14 @@ LOCAL = {
     "meridian-project": ROOT / "crates/meridian-project",
 }
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
-MANIFEST_SHA256 = "470d849ec93ae58356ad264b98979add3236f3a22be2475f8e7d73c34e62f025"
-LOCK_SHA256 = "a9b901b81c77f239252496beffe9bd0b04157eba466f2532143d4946b8b62499"
+MANIFEST_SHA256 = "6bbf0ee510fca8efa102df573f7234d9c1455dda2494d3063bac7f374c38fb11"
+LOCK_SHA256 = "ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6"
+ATSPI = ("accesskit_atspi_common", "0.14.2")
+ATSPI_DIR = HERE.parent / "shared" / ATSPI[0]
+ATSPI_SHA256 = "bc99e0e16ab3fd8e68f8b584b63091ef5f713f1e9eeda536060b448d3c15f776"
 # Pin the actual normal/build graph, SPDX declarations, attributions, selected
 # licensed assets and complete text. A dependency update requires a new review.
-NOTICES_SHA256 = "22ac0e31e936aa2a659c6e9ad3cfc52899cf3278e08b3b1d098c4127e12c3bee"
+NOTICES_SHA256 = "7cdd39f66dbdee251f1df7ebac9d6ad8c19f430e8ac993ac992b75e9844c683b"
 OUTPUT = HERE / "target/THIRD-PARTY-NOTICES.txt"
 REVIEW = (
     "Review KDE blur protocol bindings derived from LGPL-2.1-or-later XML.",
@@ -76,7 +79,11 @@ def graph():
                         or Path(pkg["manifest_path"]) != LOCAL[name] / "Cargo.toml"):
                     raise ValueError(f"Review first-party package {name}")
                 continue
-            if pkg["source"] != REGISTRY or not pkg["license"]:
+            if key == ATSPI:
+                if (pkg["source"] is not None or pkg["license"] != "MIT"
+                        or Path(pkg["manifest_path"]) != ATSPI_DIR / "Cargo.toml"):
+                    raise ValueError("Review U30 AccessKit origin and terms")
+            elif pkg["source"] != REGISTRY or not pkg["license"]:
                 raise ValueError(f"Review source and license for {key}")
             packages[key] = pkg
             platforms[key].append(label)
@@ -91,6 +98,25 @@ def locked_sources():
         raise ValueError("Review the changed workbench Cargo.lock")
     return {(p["name"], p["version"]): p["checksum"]
             for p in tomllib.loads(raw.decode())["package"] if p.get("source") == REGISTRY}
+
+
+def atspi_files(expected):
+    # Cargo omits checksums for path dependencies. Verify every relative
+    # path and file, including both upstream license texts and the U30 fix.
+    if ATSPI_DIR.resolve() != ATSPI_DIR:
+        raise ValueError("Unexpected AccessKit source location")
+    files = []
+    digest = sha256()
+    for path in sorted(ATSPI_DIR.rglob("*")):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError(f"Unexpected AccessKit entry {path}")
+        if path.is_file():
+            relative, raw = path.relative_to(ATSPI_DIR), path.read_bytes()
+            digest.update(relative.as_posix().encode() + b"\0" + sha256(raw).digest())
+            files.append((relative, raw))
+    if digest.hexdigest() != expected:
+        raise ValueError("Review changed U30 AccessKit sources and licenses")
+    return files
 
 
 def archive(pkg, expected):
@@ -147,7 +173,8 @@ COPYRIGHT = re.compile(
 def collect(pkg, checksum):
     name = pkg["name"]
     texts, credits, assets = {}, set(), []
-    for path, raw in archive(pkg, checksum):
+    files = atspi_files(checksum) if (name, pkg["version"]) == ATSPI else archive(pkg, checksum)
+    for path, raw in files:
         file = path.as_posix()
         if ((path.suffix != ".rs" and LICENSE.match(path.name)) or "LICENSES" in path.parts
                 or (name == "epaint_default_fonts" and path.suffix == ".txt")):
@@ -186,7 +213,10 @@ def collect(pkg, checksum):
 def supplements(key, texts, shared):
     """Fill omissions in monorepo archives and account for nested grants."""
     name, version = key
-    if name.startswith("accesskit"):
+    if key == ATSPI:
+        if not {"LICENSE-MIT", "LICENSE.chromium"} <= texts.keys():
+            raise ValueError("Missing upstream notices in U30 AccessKit")
+    elif name.startswith("accesskit"):
         texts["Apache-2.0 (shared standard text)"] = shared["apache"]
         if name != "accesskit_winit":
             texts["MIT (AccessKit LICENSE-MIT)"] = shared["mit"]
@@ -215,6 +245,9 @@ def supplements(key, texts, shared):
 def notices():
     sources = locked_sources()
     packages, platforms = graph()
+    if platforms[ATSPI] != ["Linux"]:
+        raise ValueError("Review U30 AccessKit target selection")
+    sources[ATSPI] = ATSPI_SHA256
     collected = {key: collect(pkg, sources[key]) for key, pkg in packages.items()}
     shared = {
         "mit": collected["serde", "1.0.230"][0]["LICENSE-MIT"],
@@ -240,6 +273,8 @@ def notices():
             f"https://crates.io/crates/{name}/{version}",
             f"Declared terms  {pkg['license']}",
         ]
+        if key == ATSPI:
+            index.append("Meridian U30 uses the MIT option and patches the Linux tree read.")
         if pkg["authors"]:
             index.append("Cargo authors  " + ", ".join(pkg["authors"]))
         index += credits + assets
@@ -263,7 +298,7 @@ def main():
     digest = sha256(data).hexdigest()
     if digest != NOTICES_SHA256:
         raise ValueError(f"Review changed workbench notices, SHA-256 {digest}")
-    print(f"Verified {packages} registry packages and {count} distinct texts. SHA-256 {digest}")
+    print(f"Verified {packages - 1} registry packages, 1 vendored dependency and {count} distinct texts. SHA-256 {digest}")
     if REVIEW:
         print("Redistribution review pending", *REVIEW, sep="\n  •  ", file=sys.stderr)
         if args.release_check:

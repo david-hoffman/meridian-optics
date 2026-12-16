@@ -1,0 +1,51 @@
+# Meridian U30, based on the normalized 0.14.2 manifest. See README.md.
+[package]
+edition = "2021"
+rust-version = "1.77.2"
+name = "accesskit_atspi_common"
+version = "0.14.2"
+authors = ["The AccessKit contributors"]
+build = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "AccessKit UI accessibility infrastructure: core AT-SPI translation layer"
+readme = "README.md"
+keywords = [
+    "gui",
+    "ui",
+    "accessibility",
+]
+categories = ["gui"]
+license = "MIT"
+publish = false
+repository = "https://github.com/AccessKit/accesskit"
+
+[features]
+simplified-api = []
+
+[lib]
+name = "accesskit_atspi_common"
+path = "src/lib.rs"
+
+[dependencies.accesskit]
+version = "0.21.1"
+
+[dependencies.accesskit_consumer]
+version = "0.31.0"
+
+[dependencies.atspi-common]
+version = "0.9"
+default-features = false
+
+[dependencies.serde]
+version = "1.0"
+
+[dependencies.thiserror]
+version = "1.0"
+
+[dependencies.zvariant]
+version = "5.4"
+default-features = false
