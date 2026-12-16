@@ -15,6 +15,8 @@ pub struct Prescription {
     pub surfaces: Vec<Interface>,
     pub sensor: Sensor,
     pub analysis: Sampling,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imaging: Option<Imaging>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
@@ -85,6 +87,7 @@ pub struct Object {
 #[serde(rename_all = "snake_case")]
 pub enum ObjectKind {
     CollimatedOnAxis,
+    InfiniteFields,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
@@ -111,10 +114,11 @@ pub enum Shape {
     Plane {},
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Medium {
     Constant { index: f64 },
+    Glass { name: String, source_sha256: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -142,4 +146,20 @@ pub struct Sampling {
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     EqualArea,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Imaging {
+    pub fields: Vec<FieldSpec>,
+    /// Zero-based spectral line used for the paraxial distortion reference.
+    pub reference_line: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldSpec {
+    /// Projected angle, positive toward +y.
+    pub angle_deg: f64,
+    pub weight: f64,
 }

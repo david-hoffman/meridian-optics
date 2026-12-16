@@ -15,7 +15,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-fn metric(s: Spot) -> Value {
+pub(super) fn metric(s: Spot) -> Value {
     json!({"gap_m": s.gap_m, "centroid_m": s.centroid_m, "rms_radius_m": s.rms_radius_m})
 }
 
@@ -120,18 +120,32 @@ fn write_rays(
     Ok(())
 }
 
+pub(super) fn bundle<T>(
+    dir: &Path,
+    write: impl FnOnce(&mut dyn FnMut(&str) -> std::io::Result<File>) -> Result<T, JobError>,
+) -> Result<T, JobError> {
+    fs::create_dir(dir)?;
+    let mut created = Vec::new();
+    let mut create = |name: &str| -> std::io::Result<File> {
+        let path = dir.join(name);
+        let file = File::create_new(&path)?;
+        created.push(path);
+        Ok(file)
+    };
+    let result = write(&mut create);
+    if result.is_err() {
+        for file in created {
+            let _ = fs::remove_file(file);
+        }
+        let _ = fs::remove_dir(dir);
+    }
+    result
+}
+
 impl Design {
     /// Export to a new directory. No existing directory or file is replaced.
     pub fn export(&self, dir: &Path, cancel: &AtomicBool) -> Result<Report, JobError> {
-        fs::create_dir(dir)?;
-        let mut created = Vec::new();
-        let mut create = |name: &str| -> std::io::Result<File> {
-            let path = dir.join(name);
-            let file = File::create_new(&path)?;
-            created.push(path);
-            Ok(file)
-        };
-        let result = (|| -> Result<Report, JobError> {
+        bundle(dir, |create| {
             let mut paths = BufWriter::new(create("paths.csv")?);
             writeln!(paths, "ray_id,surface_id,x_m,y_m,z_m,dx,dy,dz")?;
             let run = self.run(Paths::All, cancel, |chunk| {
@@ -151,13 +165,6 @@ impl Design {
             let text = serde_json::to_string_pretty(&summary(self, &run.report))?;
             writeln!(create("summary.json")?, "{text}")?;
             Ok(run.report)
-        })();
-        if result.is_err() {
-            for file in created {
-                let _ = fs::remove_file(file);
-            }
-            let _ = fs::remove_dir(dir);
-        }
-        result
+        })
     }
 }

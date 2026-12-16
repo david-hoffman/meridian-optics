@@ -1,0 +1,699 @@
+//! Common-detector imaging jobs. Each sample addresses a point in the
+//! transverse projection of the stop. Keep field, spectrum and ray order.
+
+use crate::{
+    Design,
+    job::{JobError, status},
+};
+use meridian_core::{
+    Cancelled, Failure, Outcome, RayResult,
+    field::{self, AimError, AimedRay, Aimer, Field},
+    first_order::{self, FirstOrder},
+    imaging::{self, Analysis},
+    spot::{self, Pupil},
+};
+use std::{
+    collections::BTreeMap,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+pub const MAX_COMBINATIONS: usize = 4096;
+pub const FAN_POINTS: usize = 21;
+
+#[derive(Debug)]
+pub struct Comparison {
+    pub revision: u64,
+    /// One transfer per wavelength in source order. Only interpret the
+    /// f-number when the entrance pupil is finite. For a singular pupil
+    /// the transfer uses the stop diameter and aiming reports a failure.
+    pub first_order: Vec<FirstOrder>,
+    pub fields: Vec<FieldReport>,
+    /// RMS about each field's own combined centroid, weighted by the
+    /// field's requested weight times its transmitted fraction.
+    pub rms_radius_m: Option<f64>,
+    /// Confirmed transmitted fraction of the requested stop-area weight.
+    pub valid_flux: f64,
+    /// Fraction with no established physical outcome. A nonzero fraction
+    /// suppresses the aggregate RMS but leaves every sample available.
+    pub unresolved_flux: f64,
+    /// Shortest wavelength BFL minus longest wavelength BFL.
+    pub axial_color_m: Option<f64>,
+}
+
+#[derive(Debug)]
+pub struct FieldReport {
+    pub lines: Vec<LineReport>,
+    /// None if any positive-weight ray was unresolved. A fully resolved
+    /// but dark field has an analysis with no current spot.
+    pub combined: Option<Analysis>,
+    /// Rectilinear reference height, −tan(field) / C for incident air.
+    pub ideal_y_m: Option<f64>,
+    /// Departure of the reference chief. Analysis uses the centroid instead.
+    pub distortion_percent: Option<f64>,
+    pub valid_flux: f64,
+    pub unresolved_flux: f64,
+}
+
+#[derive(Debug)]
+pub struct LineReport {
+    pub metrics: Option<Analysis>,
+    pub samples: Vec<Sample>,
+    pub chief: Sample,
+    pub fan: Vec<Sample>,
+    pub valid_flux: f64,
+    pub unresolved_flux: f64,
+    /// Counts and failure locations are for the area samples alone.
+    pub status_counts: BTreeMap<&'static str, usize>,
+    pub failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    /// Within this field and line, disk first, then chief, then fan.
+    pub id: u64,
+    pub target_m: [f64; 2],
+    /// Conditional on this field and line. Chief and fan carry zero.
+    pub weight: f64,
+    pub aimed: Result<AimedRay, AimError>,
+    pub sensor_m: Option<[f64; 2]>,
+    /// Signed tangential fan departure from this wavelength's chief.
+    pub fan_y_m: Option<f64>,
+}
+
+impl Sample {
+    pub fn status(&self) -> &'static str {
+        match self.aimed {
+            Ok(a) => status(a.outcome),
+            Err(AimError::InvalidStop) => "aim_invalid_stop",
+            Err(AimError::InvalidField) => "aim_invalid_field",
+            Err(AimError::InvalidTarget) => "aim_invalid_target",
+            Err(AimError::Singular) => "aim_singular",
+            Err(AimError::Numerical) => "aim_numerical",
+            Err(AimError::Trace { reason, .. }) => match reason {
+                Failure::InvalidInput => "aim_trace_invalid_input",
+                Failure::Miss => "aim_trace_miss",
+                Failure::Clipped => "aim_trace_clipped",
+                Failure::Grazing => "aim_trace_grazing",
+                Failure::TotalInternalReflection => "aim_trace_total_internal_reflection",
+                Failure::NonForward => "aim_trace_non_forward",
+                Failure::Numerical => "aim_trace_numerical",
+            },
+            Err(AimError::NoConvergence { .. }) => "aim_no_convergence",
+        }
+    }
+
+    pub fn failed_surface(&self) -> Option<usize> {
+        match self.aimed {
+            Ok(AimedRay {
+                outcome: Outcome::Failed { surface, .. },
+                ..
+            })
+            | Err(AimError::Trace { surface, .. }) => Some(surface),
+            _ => None,
+        }
+    }
+
+    fn unresolved(&self) -> bool {
+        matches!(
+            self.aimed,
+            Err(_)
+                | Ok(AimedRay {
+                    outcome: Outcome::Failed {
+                        reason: Failure::Numerical | Failure::InvalidInput,
+                        ..
+                    },
+                    ..
+                })
+        )
+    }
+}
+
+fn check(cancel: &AtomicBool) -> Result<(), JobError> {
+    if cancel.load(Ordering::Relaxed) {
+        Err(Cancelled.into())
+    } else {
+        Ok(())
+    }
+}
+
+// Compensated sums are small here (one term per field or color). Keeping
+// them in source order makes the reported flux independent of scheduling.
+fn sum(terms: impl Iterator<Item = f64>) -> f64 {
+    let (mut total, mut error) = (0.0, 0.0);
+    for term in terms {
+        let corrected = term - error;
+        let next = total + corrected;
+        error = (next - total) - corrected;
+        total = next;
+    }
+    total
+}
+
+fn finite(x: f64) -> Result<f64, JobError> {
+    if x.is_finite() {
+        Ok(x)
+    } else {
+        Err("imaging result outside numerical range".into())
+    }
+}
+
+fn fractions(values: impl Iterator<Item = f64> + Clone) -> Vec<f64> {
+    let total = sum(values.clone());
+    values.map(|x| x / total).collect()
+}
+
+struct Job<'a> {
+    design: &'a Design,
+    disk: Pupil,
+    colors: Vec<f64>,
+    spectral_samples: Vec<f64>,
+    cancel: &'a AtomicBool,
+}
+
+impl Job<'_> {
+    fn metrics(
+        &self,
+        rays: &[RayResult],
+        weights: &[f64],
+        ideal_y_m: Option<f64>,
+    ) -> Result<Analysis, JobError> {
+        check(self.cancel)?;
+        let d = self.design;
+        let mut m = imaging::analyze(
+            rays,
+            weights,
+            d.rear_z_m(),
+            d.gap_m(),
+            [0.0, ideal_y_m.unwrap_or(0.0)],
+        )?;
+        // The fit sees sampled exit points. The physical sensor must clear
+        // the entire optical train, even where no samples hit the edge.
+        m.spot.best = m.spot.best.filter(|s| d.clears_optics(s.gap_m));
+        m.tangential_gap_m = m.tangential_gap_m.filter(|&g| d.clears_optics(g));
+        m.sagittal_gap_m = m.sagittal_gap_m.filter(|&g| d.clears_optics(g));
+        check(self.cancel)?;
+        Ok(m)
+    }
+
+    fn line(
+        &self,
+        index: usize,
+        field: Field,
+        ideal_y_m: Option<f64>,
+        rays: &mut Vec<RayResult>,
+    ) -> Result<LineReport, JobError> {
+        let d = self.design;
+        let aimer = Aimer::new(d.system_at(index), d.stop(), field);
+        let sample = |id, target_m, weight| -> Result<Sample, JobError> {
+            check(self.cancel)?;
+            let aimed = match &aimer {
+                Ok(a) => a.aim(target_m, id),
+                Err(e) => Err(*e),
+            };
+            let sensor_m = match aimed {
+                Ok(a) => spot::intercept(a.outcome, d.rear_z_m(), d.gap_m())?,
+                Err(_) => None,
+            };
+            Ok(Sample {
+                id,
+                target_m,
+                weight,
+                aimed,
+                sensor_m,
+                fan_y_m: None,
+            })
+        };
+
+        let n = self.disk.rays.len();
+        let mut samples = Vec::with_capacity(n);
+        let mut status_counts = BTreeMap::new();
+        let mut failures: BTreeMap<String, BTreeMap<_, _>> = BTreeMap::new();
+        let (mut valid, mut unresolved) = (0, 0);
+        let start = rays.len();
+        for (ray, &weight) in self.disk.rays.iter().zip(&self.disk.weights) {
+            let [x, y, _] = ray.position;
+            let s = sample(ray.id, [x, y], weight)?;
+            *status_counts.entry(s.status()).or_default() += 1;
+            if let Some(i) = s.failed_surface() {
+                let counts = failures.entry(d.surface_id(i).to_owned()).or_default();
+                *counts.entry(s.status()).or_insert(0usize) += 1;
+            }
+            valid += usize::from(s.sensor_m.is_some());
+            unresolved += usize::from(s.unresolved());
+            if let Ok(a) = s.aimed {
+                rays.push(RayResult {
+                    id: s.id,
+                    outcome: a.outcome,
+                    path: vec![],
+                });
+            }
+            samples.push(s);
+        }
+        let metrics = if unresolved == 0 {
+            Some(self.metrics(&rays[start..], &self.disk.weights, ideal_y_m)?)
+        } else {
+            None
+        };
+
+        let chief = sample(n as u64, [0.0; 2], 0.0)?;
+        let mut fan = Vec::with_capacity(FAN_POINTS);
+        for j in 0..FAN_POINTS {
+            let fraction = 2.0 * j as f64 / (FAN_POINTS - 1) as f64 - 1.0;
+            let y = 0.5 * d.beam_diameter_m() * fraction;
+            let mut s = sample((n + 1 + j) as u64, [0.0, y], 0.0)?;
+            if let (Some(point), Some(center)) = (s.sensor_m, chief.sensor_m) {
+                s.fan_y_m = Some(finite(point[1] - center[1])?);
+            }
+            fan.push(s);
+        }
+        Ok(LineReport {
+            metrics,
+            samples,
+            chief,
+            fan,
+            valid_flux: valid as f64 / n as f64,
+            unresolved_flux: unresolved as f64 / n as f64,
+            status_counts,
+            failures,
+        })
+    }
+
+    fn field(
+        &self,
+        angle_deg: f64,
+        reference: usize,
+        power_per_m: Option<f64>,
+    ) -> Result<FieldReport, JobError> {
+        let angle = angle_deg.to_radians();
+        let field = Field::Infinite {
+            angles_rad: [0.0, angle],
+            launch_z_m: self.design.launch_z_m(),
+        };
+        let ideal_y_m = power_per_m
+            .map(|power| finite(angle.tan() / power))
+            .transpose()?;
+        let mut rays = Vec::with_capacity(self.disk.rays.len() * self.colors.len());
+        let mut lines = Vec::with_capacity(self.colors.len());
+        for i in 0..self.colors.len() {
+            lines.push(self.line(i, field, ideal_y_m, &mut rays)?);
+        }
+        let weighted = |f: fn(&LineReport) -> f64| {
+            sum(lines.iter().zip(&self.colors).map(|(line, w)| w * f(line)))
+        };
+        let valid_flux = weighted(|line| line.valid_flux);
+        let unresolved_flux = weighted(|line| line.unresolved_flux);
+        let combined = if unresolved_flux == 0.0 {
+            let mut m = self.metrics(&rays, &self.spectral_samples, ideal_y_m)?;
+            // Normalize only the reported fluxes, after selecting EE radii.
+            m.spot.valid_flux /= m.spot.total_flux;
+            m.spot.total_flux = 1.0;
+            Some(m)
+        } else {
+            None
+        };
+        let distortion_percent = match (ideal_y_m, lines[reference].chief.sensor_m) {
+            (Some(ideal), Some([_, y])) if ideal != 0.0 => {
+                Some(finite(100.0 * ((y - ideal) / ideal))?)
+            }
+            _ => None,
+        };
+        Ok(FieldReport {
+            lines,
+            combined,
+            ideal_y_m,
+            distortion_percent,
+            valid_flux,
+            unresolved_flux,
+        })
+    }
+}
+
+impl Design {
+    /// Compare all configured field angles and wavelengths at one physical
+    /// detector. A cancelled request never publishes partial results.
+    pub fn compare(&self, cancel: &AtomicBool) -> Result<Comparison, JobError> {
+        check(cancel)?;
+        let config = self
+            .imaging()
+            .ok_or("imaging settings required for a comparison")?;
+        let lines = self.wavelengths();
+        let sampling = self.prescription().analysis;
+        let n = sampling.rings * sampling.azimuths;
+        let combinations = config
+            .fields
+            .len()
+            .checked_mul(lines.len())
+            .ok_or("too many field-line combinations")?;
+        if combinations == 0
+            || combinations > MAX_COMBINATIONS
+            || n > spot::MAX_SAMPLES / combinations
+        {
+            return Err("imaging request exceeds sample or field-line limit".into());
+        }
+        let colors = fractions(lines.iter().map(|l| l.weight));
+        let weights = fractions(config.fields.iter().map(|f| f.weight));
+        if weights
+            .iter()
+            .any(|f| colors.iter().any(|l| !(f * l / n as f64).is_normal()))
+        {
+            return Err("imaging sample weights outside numerical range".into());
+        }
+        let mut first_order = Vec::with_capacity(lines.len());
+        for i in 0..lines.len() {
+            check(cancel)?;
+            let system = self.system_at(i);
+            let diameter = self.beam_diameter_m();
+            let entrance = field::pupils(system, self.stop())?.entrance;
+            let incident = entrance.map_or(diameter, |p| {
+                diameter * (p.radius_m / system.surfaces()[self.stop()].semi_diameter)
+            });
+            first_order.push(first_order::analyze(system, incident)?);
+        }
+        let reference = config.reference_line;
+        // In reduced angles the image scale is B − AD/C = −1/C at
+        // paraxial focus. This equals image-space EFL divided by n'.
+        let transfer = first_order[reference];
+        let power_per_m = transfer.focal.map(|_| -transfer.matrix[1][0]);
+        let shortest = lines
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.value.total_cmp(&b.value))
+            .unwrap()
+            .0;
+        let longest = lines
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.value.total_cmp(&b.value))
+            .unwrap()
+            .0;
+        let axial_color_m = match (first_order[shortest].focal, first_order[longest].focal) {
+            (Some(a), Some(b)) if lines[shortest].value < lines[longest].value => {
+                Some(finite(a.bfl_m - b.bfl_m)?)
+            }
+            _ => None,
+        };
+
+        // Each wavelength uses the same equal-area disk. The common 1/N
+        // factor cancels. Dividing by the sum of weights here could move
+        // an exact EE threshold. Divide by an exact power of two instead,
+        // retaining the largest exponent while dropping its fraction.
+        let largest = lines
+            .iter()
+            .map(|l| l.weight)
+            .fold(f64::MIN_POSITIVE, f64::max);
+        let unit = f64::from_bits(largest.to_bits() & 0x7ff0_0000_0000_0000);
+        let spectral_samples = lines
+            .iter()
+            .flat_map(|l| std::iter::repeat_n(l.weight / unit, n))
+            .collect();
+        let job = Job {
+            design: self,
+            spectral_samples,
+            disk: spot::disk(
+                self.beam_diameter_m() / 2.0,
+                self.launch_z_m(),
+                sampling.rings,
+                sampling.azimuths,
+            )?,
+            colors,
+            cancel,
+        };
+        let mut fields = Vec::with_capacity(config.fields.len());
+        for f in &config.fields {
+            check(cancel)?;
+            fields.push(job.field(f.angle_deg, reference, power_per_m)?);
+        }
+        check(cancel)?;
+        let valid_flux = sum(fields.iter().zip(&weights).map(|(f, w)| f.valid_flux * w));
+        let unresolved_flux = sum(fields
+            .iter()
+            .zip(&weights)
+            .map(|(f, w)| f.unresolved_flux * w));
+        let rms_radius_m = if valid_flux > 0.0 && unresolved_flux == 0.0 {
+            // The field centroids are different image locations. Avoid
+            // including their separation in the blur radius.
+            let mut rms = 0.0_f64;
+            for (f, w) in fields.iter().zip(weights) {
+                if let Some(s) = f.combined.and_then(|a| a.spot.current) {
+                    rms = rms.hypot((w * f.valid_flux / valid_flux).sqrt() * s.rms_radius_m);
+                }
+            }
+            Some(finite(rms)?)
+        } else {
+            None
+        };
+        check(cancel)?;
+        Ok(Comparison {
+            revision: self.revision(),
+            first_order,
+            fields,
+            rms_radius_m,
+            valid_flux,
+            unresolved_flux,
+            axial_color_m,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::{FieldSpec, Medium, Shape};
+
+    const CROWN: &str = include_str!("../../../examples/crown.json");
+    const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
+
+    fn near(x: f64, y: f64) {
+        assert!((x - y).abs() < 1e-12, "{x} vs {y}");
+    }
+
+    #[test]
+    fn independent_achromat_and_crown_comparison() {
+        // tools/achromat_reference.py uses an angle-based skew trace and
+        // three independent projections for each focus fit.
+        for (example, color_mm, rms_um) in [
+            (CROWN, -1.535463337766629, 35.1025530551294),
+            (ACHROMAT, -2.05779713269294e-8, 27.67230833962997),
+        ] {
+            let d = Design::load(example, 42).unwrap();
+            let report = d.compare(&AtomicBool::new(false)).unwrap();
+            assert_eq!(report.revision, 42);
+            assert_eq!(report.fields.len(), 4);
+            near(report.axial_color_m.unwrap(), color_mm * 1e-3);
+            near(report.rms_radius_m.unwrap(), rms_um * 1e-6);
+            near(report.valid_flux, 1.0);
+            assert_eq!(report.unresolved_flux, 0.0);
+            for f in report.fields {
+                assert_eq!(f.lines.len(), 3);
+                for line in f.lines {
+                    let n = line.samples.len();
+                    assert_eq!(n, 32 * 16);
+                    assert_eq!(line.status_counts["transmitted"], n);
+                    assert_eq!(line.chief.id, n as u64);
+                    assert_eq!(line.fan.len(), 21);
+                    assert_eq!(line.fan[10].fan_y_m, Some(0.0));
+                    for (i, sample) in line
+                        .samples
+                        .iter()
+                        .chain([&line.chief])
+                        .chain(&line.fan)
+                        .enumerate()
+                    {
+                        assert_eq!(sample.id, i as u64);
+                        assert_eq!(sample.aimed.unwrap().ray.id, sample.id);
+                        assert_eq!(sample.weight, if i < n { 1.0 / n as f64 } else { 0.0 });
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn encircled_energy_respects_an_exact_spectral_boundary() {
+        // Reproduce with tools.achromat_reference using WEIGHTS F=2,d=7,C=1
+        // and reference_v1(1,8). The inner d and C rings enclose 8/10.
+        // Increasing only the outer F weight by one ULP moves EE80 to F.
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.analysis.rings = 1;
+        p.analysis.azimuths = 8;
+        for scale in [1.0, 2.0_f64.powi(1020), f64::from_bits(1)] {
+            let outer = 2.0 * scale;
+            for (f, radius_um) in [
+                (outer, 19.795617988582425),
+                (outer.next_up(), 34.87378274628483),
+            ] {
+                for (line, w) in p.wavelengths.iter_mut().zip([f, 7.0 * scale, scale]) {
+                    line.weight = w;
+                }
+                let d = Design::compile(p.clone(), 1).unwrap();
+                let report = d.compare(&AtomicBool::new(false)).unwrap();
+                let a = report.fields[1].combined.unwrap();
+                near(a.spot.total_flux, 1.0);
+                near(a.spot.valid_flux, 1.0);
+                near(a.ee80_m.unwrap(), radius_um * 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn immersed_image_uses_air_object_field_scale() {
+        // A chief incident on the vertex sees an axial normal. Obtain its
+        // image height directly with signed Snell refraction, in metres.
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.surfaces.truncate(1);
+        p.surfaces[0].shape = Shape::Sphere { radius: 50.0 };
+        p.surfaces[0].medium = Medium::Constant { index: 1.5 };
+        p.surfaces[0].gap = 150.0;
+        p.imaging.as_mut().unwrap().fields = vec![FieldSpec {
+            angle_deg: 0.01,
+            weight: 1.0,
+        }];
+        let d = Design::compile(p, 1).unwrap();
+        let report = d.compare(&AtomicBool::new(false)).unwrap();
+        let field = &report.fields[0];
+        let theta = 0.01_f64.to_radians();
+        let chief = 0.150 * (theta.sin() / 1.5).asin().tan();
+        let ideal = 0.050 / (1.5 - 1.0) * theta.tan();
+        near(field.lines[1].chief.sensor_m.unwrap()[1], chief);
+        near(field.ideal_y_m.unwrap(), ideal);
+        near(
+            field.distortion_percent.unwrap(),
+            100.0 * (chief - ideal) / ideal,
+        );
+    }
+
+    #[test]
+    fn fixed_plane_distortion_curvature_and_fan_use_distinct_references() {
+        let design = Design::load(ACHROMAT, 1).unwrap();
+        let report = design.compare(&AtomicBool::new(false)).unwrap();
+        let f = &report.fields[3];
+        let combined = f.combined.unwrap();
+        near(combined.spot.current.unwrap().gap_m, design.gap_m());
+        near(combined.ee80_m.unwrap(), 70.6472116703587e-6);
+        near(combined.tangential_gap_m.unwrap(), 93.35684009150279e-3);
+        near(combined.sagittal_gap_m.unwrap(), 94.45051814181217e-3);
+        near(combined.distortion_percent.unwrap(), -0.13444892300580324);
+        near(f.distortion_percent.unwrap(), -0.012498911899072596);
+        assert_eq!(report.fields[1].distortion_percent, None);
+        let d = &f.lines[1];
+        near(d.chief.sensor_m.unwrap()[1], 10.509109798447243e-3);
+        near(d.fan[0].fan_y_m.unwrap(), 66.31438596624761e-6);
+        near(d.fan[20].fan_y_m.unwrap(), -144.15057379223305e-6);
+    }
+
+    fn aperture_test(sphere: bool) -> Design {
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.surfaces.truncate(2);
+        p.stop = p.surfaces[1].id.clone();
+        for s in &mut p.surfaces {
+            s.shape = Shape::Plane {};
+            s.medium = Medium::Constant { index: 1.0 };
+            s.gap = 10.0;
+        }
+        p.surfaces[0].semi_diameter = 4.0;
+        p.surfaces[1].semi_diameter = 8.0;
+        p.object.beam_diameter = 16.0;
+        p.analysis.rings = 64;
+        p.analysis.azimuths = 8;
+        let fields = &mut p.imaging.as_mut().unwrap().fields;
+        *fields = vec![FieldSpec {
+            angle_deg: 0.0,
+            weight: 1.0,
+        }];
+        if sphere {
+            p.surfaces[0].shape = Shape::Sphere { radius: 5.0 };
+        } else {
+            fields.push(FieldSpec {
+                angle_deg: 60.0,
+                weight: 3.0,
+            });
+        }
+        Design::compile(p, 2).unwrap()
+    }
+
+    #[test]
+    fn transmission_weights_fields_and_keeps_a_dark_field() {
+        // First aperture passes 1/4 of the on-axis disk and none of the
+        // tilted disk (10 sqrt(3) mm lateral shift, radii 4 and 8 mm).
+        let d = aperture_test(false);
+        let report = d.compare(&AtomicBool::new(false)).unwrap();
+        near(report.valid_flux, 1.0 / 16.0);
+        near(report.rms_radius_m.unwrap(), 0.004 / 2.0_f64.sqrt());
+        let dark = &report.fields[1];
+        assert_eq!(dark.valid_flux, 0.0);
+        assert!(dark.combined.unwrap().spot.current.is_none());
+        assert_eq!(dark.lines[0].status_counts["clipped"], 64 * 8);
+        assert!(dark.lines[0].fan.iter().all(|s| s.fan_y_m.is_none()));
+    }
+
+    #[test]
+    fn unsolved_aims_are_neither_clips_nor_zero_radius_spots() {
+        // Squared targets in mm² are 0.5, 1.5, ..., 63.5. Up to 16 they
+        // transmit. From 16 to 25 the intended launch clips. Beyond 25
+        // the first cap is missed even with its clear aperture extended.
+        let design = aperture_test(true);
+        let report = design.compare(&AtomicBool::new(false)).unwrap();
+        near(report.valid_flux, 16.0 / 64.0);
+        near(report.unresolved_flux, 39.0 / 64.0);
+        assert_eq!(report.rms_radius_m, None);
+        let field = &report.fields[0];
+        assert!(field.combined.is_none());
+        let line = &field.lines[0];
+        assert!(line.metrics.is_none());
+        assert_eq!(line.status_counts["clipped"], 9 * 8);
+        assert_eq!(line.status_counts["aim_trace_miss"], 39 * 8);
+        assert_eq!(line.samples.len(), 64 * 8);
+        assert_eq!(line.samples[63 * 8].failed_surface(), Some(0));
+        assert!(line.samples[63 * 8].aimed.is_err());
+        assert_eq!(line.samples[63 * 8].sensor_m, None);
+    }
+
+    #[test]
+    fn singular_entrance_pupil_preserves_every_unresolved_target() {
+        let mut p = aperture_test(true).prescription().clone();
+        // Power 10/m followed by a reduced gap of 0.1 m gives A = 0
+        // at the stop. No unique on-axis launch maps to its center.
+        p.surfaces[0].shape = Shape::Sphere { radius: 50.0 };
+        p.surfaces[0].medium = Medium::Constant { index: 1.5 };
+        p.surfaces[0].gap = 150.0;
+        let d = Design::compile(p, 3).unwrap();
+        let report = d.compare(&AtomicBool::new(false)).unwrap();
+        assert_eq!(report.rms_radius_m, None);
+        near(report.unresolved_flux, 1.0);
+        for line in &report.fields[0].lines {
+            assert_eq!(line.status_counts["aim_singular"], 64 * 8);
+            assert_eq!(line.samples.len(), 64 * 8);
+            assert_eq!(line.chief.aimed, Err(AimError::Singular));
+            assert!(line.fan.iter().all(|s| s.aimed == Err(AimError::Singular)));
+        }
+    }
+
+    #[test]
+    fn reversing_lines_and_rescaling_weights_preserve_color_and_rms() {
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        // Reversing F,d,C leaves d in the same reference slot.
+        p.wavelengths.reverse();
+        for line in &mut p.wavelengths {
+            line.weight *= 1e-200;
+        }
+        for field in &mut p.imaging.as_mut().unwrap().fields {
+            field.weight *= 1e200;
+        }
+        let report = Design::compile(p, 2)
+            .unwrap()
+            .compare(&AtomicBool::new(false))
+            .unwrap();
+        near(report.axial_color_m.unwrap(), -1.535463337766629e-3);
+        near(report.rms_radius_m.unwrap(), 35.1025530551294e-6);
+        assert!(
+            report.first_order[0].focal.unwrap().bfl_m > report.first_order[2].focal.unwrap().bfl_m
+        );
+    }
+
+    #[test]
+    fn cancellation_publishes_no_partial_comparison() {
+        let d = Design::load(CROWN, 1).unwrap();
+        let err = d.compare(&AtomicBool::new(true)).unwrap_err();
+        assert!(err.is::<meridian_core::Cancelled>());
+    }
+}
