@@ -15,6 +15,8 @@ import sys
 import tempfile
 import tomllib
 
+import link_map
+
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = 'aarch64-apple-darwin'
@@ -176,12 +178,9 @@ def main():
     files = resources()
     package = tomllib.loads((ROOT / 'Cargo.toml').read_text(encoding='utf-8'))['package']
     target = Path(os.environ.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve()
-    subprocess.run(['cargo', 'build', '--locked', '--offline', '--release',
-                    '--target', HOST, '--target-dir', target, '--bin', package['name']],
-                   cwd=ROOT, check=True)
-    source = target / HOST / 'release' / package['name']
     with tempfile.TemporaryDirectory(prefix='Meridian Local Install ') as tmp:
         directory = Path(tmp).resolve()
+        source = link_map.release(target, HOST, package['name'], directory)
         bundle = bundle_at(directory, source, package['version'], files)
         launch(directory, bundle)
         exercise(directory, package['version'], files)

@@ -58,10 +58,14 @@ GPU decision. The Lab rows remain parked.
   Check the hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
   before changing U51 to Done.
   Preserve all three U17 holds pending distribution review. U55 (#117)
-  is checking the live object files in the private pilot's linker map.
+  on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link).
+  Check the private Mac release log for eight archive digests, live and
+  discarded counts, SDK and tool versions. A zero count cannot prove
+  that a library contributed no code.
 * W04 (#105) on `development/conic-reference` supplies [asphere
   references](docs/conics.md) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120).
-  W05 (#119) on `development/planar-phase` checks [signed phase and
+  W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
+  on `development/planar-phase` checks [signed phase and
   normalized disk modes](docs/wavefront-reference.md). Keep W01 and
   W02 gated on I05.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
@@ -87,7 +91,7 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116, #120 and W05. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120, #122 and U55. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -836,6 +840,14 @@ scientific output.
    largest coefficient or RMS error against independent continuous
    moments was 1.285 × 10⁻¹³ waves. Five tests passed on Python 3.12
    and 3.13 on Linux. This does not establish accuracy on a traced pupil.
+
+44. U55 passed ten private application tests and the six compiler
+   input tests on Debian 13. Independent review included a synthetic
+   arm64 Mach-O link with one live and one dead symbol attributed to
+   the older dispatch archive. Ambiguous inputs, changed paths,
+   malformed maps and duplicate keys failed. Linker commands and
+   unredacted maps stay in a temporary directory. The native Apple
+   linker format and actual counts still require the hosted Mac.
 
 ## Resume from a fresh checkout
 

@@ -1,11 +1,16 @@
 """Exercise the U33 packaging policy with small fixtures on any host."""
 
+import io
+import json
 from pathlib import Path
 import plistlib
+import shlex
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import link_map
 from local_app import inspect, inspect_commands, stage, verify
 
 
@@ -87,6 +92,158 @@ class LocalApp(unittest.TestCase):
             (contents / 'MacOS/test').symlink_to(source)
             with self.assertRaises(ValueError):
                 verify(bundle, source, info, resources)
+
+
+class LinkMap(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / 'Private, work bench'
+        self.binary = self.root / 'release/meridian-workbench'
+        deps = self.binary.parent / 'deps'
+        deps.mkdir(parents=True)
+        self.binary.write_bytes(b'arm64 fixture')
+        linked = deps / 'meridian_workbench-0123456789abcdef'
+        linked.hardlink_to(self.binary)
+        self.linked = str(linked)
+        self.log = self.root / 'private.map'
+        self.args = ['/usr/bin/clang', self.linked + '.abc.rcgu.o', '-o', self.linked,
+                     '-Xlinker', '-map', '-Xlinker', str(self.log)]
+        self.events = []
+        self.dispatch = None
+        for index, (package, label) in enumerate(link_map.inventory().items()):
+            name = label.split()[0].replace('-', '_')
+            library = deps / f'lib{name}-{index:016x}.rlib'
+            library.write_bytes(b'archive')
+            self.args.append(str(library))
+            self.events.append(dict(reason='compiler-artifact', profile=dict(test=False, opt_level='3'),
+                                    target=dict(name=name, kind=['lib']), package_id=package,
+                                    filenames=[str(library), str(library.with_suffix('.rmeta'))]))
+            if label == 'dispatch 0.2.0':
+                self.dispatch = str(library)
+            if label == 'dispatch2 0.3.1':
+                self.new = str(library)
+        self.events.extend([
+            dict(reason='compiler-artifact', profile=dict(test=False, opt_level='3'), fresh=False,
+                 target=dict(name='meridian-workbench', kind=['bin']),
+                 manifest_path=str(link_map.ROOT / 'Cargo.toml'), executable=str(self.binary)),
+            dict(reason='build-finished', success=True),
+        ])
+        self.text = f"""# Path: {linked}
+# Arch: arm64
+# Object files:
+[  0] linker synthesized
+[  1] {linked}.abc.rcgu.o
+[  2] {self.dispatch}[3](old.o)
+[  3] {self.new}(new.o)
+[  4] /usr/lib/swift/libswiftCore.dylib
+# Sections:
+# Address Size Segment Section
+0x100000000 0x00000100 __TEXT __text
+# Symbols:
+# Address Size File Name
+0x100000000 0x00000010 [  1] _main
+0x100000010 0x00000004 [  2] private name
+
+# Dead Stripped Symbols:
+# Size File Name
+<<dead>> 0x00000004 [  3] _dead
+"""
+
+    def report(self, text=None):
+        stream = b''.join(json.dumps(e).encode() + b'\n' for e in self.events)
+        libs = link_map.libraries(stream, self.binary)
+        with patch.object(link_map, 'command', return_value=b'old.o\nnew.o\n'):
+            return link_map.report((text or self.text).encode(), self.args, self.log, self.binary, libs)
+
+    def test_distinct_archives_stripping_and_private_summary(self):
+        self.args[:0] = ['env', '-u', 'IPHONEOS_DEPLOYMENT_TARGET', '-u', 'SDKROOT',
+                         'LC_ALL=C', 'PATH=/private path', 'ZERO_AR_DATE=1']
+        self.args.pop()  # A compiled crate may have no direct linker input.
+        output = self.report()
+        self.assertIn('input=unknown', output)
+        self.assertIn('dispatch 0.2.0  input=yes  objects=1  live=1  dead=0', output)
+        self.assertIn('dispatch2 0.3.1  input=yes  objects=1  live=0  dead=1', output)
+        self.assertIn('objc2-app-kit 0.2.2  input=yes  objects=0  live=0  dead=0', output)
+        for value in ('private name', 'libswift', 'work bench', str(self.root)):
+            self.assertNotIn(value, output)
+
+    def test_reject_malformed_or_unrelated_map(self):
+        for old, new in [
+            ('# Path: ', '# Path: /elsewhere'), ('arm64', 'x86_64'),
+            ('[  4] ', '[  3] '), ('[  3] _dead', '[  9] _dead'),
+            ('# Symbols:', '# Symbols:\n# Symbols:'), ('<<dead>>', '0x0001'),
+            ('[  1] _main', '[  0] _main'), ('# Sections:', '# Objects:'),
+            (self.dispatch, self.dispatch.replace('deps/', 'other/')),
+            ('[  4] ', f'[  5] {self.dispatch}(old.o)\n[  4] '),
+            ('[  4] ', f'[  5] {self.linked}.abc.rcgu.o\n[  4] '),
+            ('[  0] linker synthesized', '[  8] linker synthesized'),
+            ('[  3] _dead', '[  ٣] _dead'),
+            (self.dispatch, self.dispatch.replace('deps/', 'deps/.rlib-other/')),
+            ('old.o', 'missing.o'), ('old.o', 'wrong/old.o'),
+            ('[3](old.o)', '[3](old.o'), ('0x100000010', 'bad-address'),
+            ('.abc.rcgu.o', '.other.rcgu.o'), ('# Size File Name', ''),
+        ]:
+            with self.subTest(change=old), self.assertRaises(ValueError):
+                self.report(self.text.replace(old, new))
+        with self.assertRaises(ValueError):
+            self.report(self.text.split('# Dead')[0])
+        for arg in [self.dispatch, self.dispatch.replace('deps/', 'other/')]:
+            self.args.append(arg)
+            with self.assertRaises(ValueError):
+                self.report()
+            self.args.pop()
+        self.args.insert(0, '/usr/bin/cc')
+        with self.assertRaises(ValueError):
+            self.report()
+        self.args.pop(0)
+        self.args.remove(self.dispatch)
+        with self.assertRaises(ValueError):
+            self.report()
+
+    def test_private_command_and_versions(self):
+        def command(*args):
+            if args[0] == 'cargo' and args[1] == 'rustc':
+                self.assertIn('--locked', args)
+                self.assertIn('--offline', args)
+                self.assertIn('--release', args)
+                self.assertIn(f'link-arg={self.root / "release.map"}', args)
+                self.args[self.args.index(str(self.log))] = str(self.root / 'release.map')
+                (self.root / 'release.map').write_text(self.text)
+                (self.root / 'link-args').write_text(shlex.join(self.args))
+                return b''.join(json.dumps(e).encode() + b'\n' for e in self.events)
+            return {
+                'ar': b'old.o\nnew.o\n', 'otool': LOADS.encode(),
+                'rustc': b'rustc 1.90.0 (fixture)', 'cargo': b'cargo 1.90.0 (fixture)',
+                'xcodebuild': b'Xcode 16.4\nBuild version 16F6',
+                '/usr/bin/clang': b'Apple clang version 17.0.0 (fixture)',
+            }[args[1] if args[0] == 'xcrun' else args[0]]
+
+        with patch.object(link_map, 'command', side_effect=command), patch('sys.stdout', io.StringIO()) as output:
+            linked = link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
+            self.assertEqual(linked, self.binary)
+            self.assertIn('SDK 15.2  ld 1115.7.3', output.getvalue())
+            self.assertNotIn(str(self.root), output.getvalue())
+            with self.assertRaises(SystemExit):  # Reusing files cannot attest a new link.
+                link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
+
+    def test_no_driver_details_on_failure(self):
+        error = subprocess.CalledProcessError(1, ['cargo', str(self.root)])
+        with patch.object(link_map, 'command', side_effect=error), self.assertRaises(SystemExit) as exit:
+            link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
+        self.assertNotIn(str(self.root), str(exit.exception))
+
+    def test_exact_release_events(self):
+        events = self.events
+        for changes in [events[:-1], events[1:], events[:1] + events,
+                        events[:-2] + [dict(events[-2], fresh=True), events[-1]],
+                        events[:-1] + [dict(events[-1], success=False)],
+                        [dict(events[0], target=dict(name=None))] + events[1:],
+                        [dict(events[0], profile=dict(test=True, opt_level='3'))] + events[1:],
+                        [dict(events[0], package_id='wrong')] + events[1:]]:
+            self.events = changes
+            with self.assertRaises(ValueError):
+                self.report()
 
 
 if __name__ == '__main__':

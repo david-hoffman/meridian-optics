@@ -76,6 +76,42 @@ with spaces, stale artifacts, mismatched sources and optional environment
 entries. The native check runs separately on macOS. The Intel target
 currently has a prediction only.
 
+## U55 · Interpret the private release link
+
+On an Apple Silicon Mac with Xcode and a graphical login, follow the
+[local application pilot](../prototypes/workbench/macos/local_app.py).
+From `prototypes/workbench` run the following commands.
+
+```sh
+cargo fetch --locked --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin
+python3 -B macos/test_local_app.py -v
+python3 -B macos/local_app.py
+```
+
+The pilot runs one locked offline `cargo rustc --release` for the application.
+A unique Apple linker map path forces a new final link. Cargo can reuse
+cached dependencies. The [check](../prototypes/workbench/macos/link_map.py) matches
+Cargo's package IDs and artifact paths, rustc's driver arguments, the mapped
+arm64 output and the executable used to stage the bundle. It checks reported
+members of the eight reviewed archives against `ar -t`. Only the summary,
+tool versions and SHA-256 digests go to the log. The raw command and map
+contain private paths and are removed with the disposable application.
+
+* `input=yes` means the archive appeared as a driver argument. `unknown`
+  means that attribution could not be made.
+* `objects` counts object rows for that archive. `live` and `dead` count
+  rows attributed to those objects in the symbols and dead-stripped
+  tables. An object may have both. Entries include data and labels.
+* A zero count cannot establish absence. Optimizations, generics and
+  inlining can move work to other objects. Archive attribution cannot
+  identify the generated source lines present in the executable.
+
+The parser requires the reviewed Cargo release layout and Apple map
+tables, including dead-strip records. An unfamiliar layout needs review.
+Linux fixtures exercise the parser only. The Apple build still needs its
+own evidence. Keep dispatch 0.2.0 distinct from dispatch2 0.3.1 and retain
+all U17 review items for distribution.
+
 ## Public terms to match to the release
 
 Apple’s [terms index](https://developer.apple.com/support/terms/) links the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf), EA2002 dated 06/08/2026, PDF SHA-256 `5e6bd16bcba3dd591bde1c57f7c6f19f08a194c84cdc54485c4660f90e2a26ec`. Sections 1 and 2.2 define SDK contents including headers and APIs and describe testing and development. Section 2.4 expressly addresses distribution of compliant macOS applications and libraries outside the Store and separately requires the developer program agreement for Store distribution. Sections 2.5–2.7 address copies, notices, redistribution and derivative works of Apple Software, including exceptions. Those provisions leave the treatment of these generated bindings for release review.
