@@ -73,10 +73,12 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U57 | M2 | Done | U07,U22,U24,U50 | Wayland composition | Fcitx cancellation, committed Unicode, clipboard and saved model verified on Sway at 1× and 2×. See docs/path-entry.md. #121. |
 | U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
 | U59 | M2 | Done | U46,U50 | Clipboard ownership | A focused path, beam or cell draft takes priority over stale label text. Verified Copy and Cut. See docs/path-entry.md. #125. |
-| U60 | M2 | Active | U32 | Clean Debian runtime | The private package omitted Wayland EGL and D-Bus. Check dependencies before adding test tools, then upgrade, roll back and purge offline. #127. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U60 | M2 | Done | U32 | Clean Debian runtime | Checked libraries before adding harness tools. Offline install, upgrade, rollback and purge preserved all three project digests. See docs/debian-pilot.md. #127. |
+| U61 | M2 | Active | U56,U59 | Rapid multi-cell editing | A rapid 55, Tab, 6, Enter can store 556 in the original cell. Preserve input order, invalid drafts, saved values and undo boundaries. #131. |
+| U62 | M2 | Active | U29,U34 | Navigate hidden records | Reach intermediate and final rows of the linked detector and layout tables by keyboard and verify focus and selection. #132. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

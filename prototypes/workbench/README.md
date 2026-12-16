@@ -47,7 +47,10 @@ audit](../../docs/workbench-licenses.md) before making a package.
 For isolated local installation checks see the [Debian package
 pilot](../../docs/debian-pilot.md) and the [Apple Silicon app
 pilot](../../docs/macos-local-install.md). Both need the development
-toolchain and remove the test installations on completion.
+toolchain and remove the test installations on completion. The separate
+[clean Debian trial](../../docs/debian-pilot.md#u60--clean-debian-13-runtime)
+installs two different private builds offline in a disposable container
+without a compiler. It requires local Docker access on the build host.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
 tests a separate build without the unused KDE blur client. The default

@@ -9,6 +9,15 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* **Correctness priority** — U61 (#131). In the workbench at `4ba8088`,
+  typing 55, Tab, 6 and Enter rapidly can save a 556 mm front radius
+  and leave the gap at 5 mm. Check the saved model even if the display
+  looks plausible. Reproduce with both queued and live key events.
+  Require 55 mm and 6 mm, separate undo steps and invalid draft safety.
+  U62 (#132) tracks keyboard access to the last detector and layout
+  records in Details. On the 200-surface fixture End could leave
+  surface 9 selected. These issues keep U02 and U04 open.
+
 * The last merged change at this checkpoint is [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100),
   `7c813c0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
@@ -82,15 +91,16 @@ GPU decision. The Lab rows remain parked.
   Check [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
   for the new air002 name click on both native jobs.
   U59 (#125) on `development/clipboard-owner` fixes [Copy and
-  Cut](docs/path-entry.md#u59-copy-and-cut) after a click on a heading.
+  Cut](docs/path-entry.md#u59-copy-and-cut) after a click on a heading in
+  [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130).
   A drag alone may leave the unedited grid cell focused.
 * U57 (#121) and U58 (#123) on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
   in Save As at two scales in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128).
   Run the optional Sway test serially.
-  U60 (#127) is checking a private offline Debian installation. Its
-  baseline missed libwayland-egl.so.1 and libdbus-1.so.3. Verify both
-  before installing any desktop test helpers.
+  U60 (#127) on `development/debian-runtime` verified an [offline
+  Debian installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
+  and added Wayland EGL and D-Bus to the pilot runtime dependencies.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -101,7 +111,8 @@ GPU decision. The Lab rows remain parked.
 ## Integrate the open changes
 
 The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128 and U59. These branches build on each
+#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130
+and U60. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -891,6 +902,17 @@ scientific output.
    opt-in tests skipped, plus both Wayland scales, X11 Pinyin and
    the nine-frame Linux control. See the focused commands in the
    [path guide](docs/path-entry.md#u59-copy-and-cut).
+
+48. U60 installed two different debug builds in a clean Debian 13.8
+   amd64 container without networking or a compiler. The three user
+   launches saved the same 48.62540776710226 mm detector gap. After
+   purge all three projects and an unrelated file retained their
+   hashes. The unprivileged pilot passed as well. Four portable
+   controls passed with ordinary and optimized Python, and independent
+   review exercised 30 inventory and status mutations. The local
+   daemon needs network access to prepare its public package cache.
+   Hosted CI runs only the portable controls and prefix test. Physical
+   desktop launch and redistribution approval remain open.
 
 ## Resume from a fresh checkout
 

@@ -26,7 +26,8 @@ DESKTOP = Path('usr/share/applications') / (PACKAGE + '.desktop')
 DOC = Path('usr/share/doc') / PACKAGE
 # Runtime-loaded desktop libraries supplement dpkg-shlibdeps' linked libraries.
 DESKTOP_LIBS = ('libegl1 libgl1 libwayland-client0 libxkbcommon0 libxkbcommon-x11-0 '
-                'libx11-6 libx11-xcb1 libxcb1 libxcursor1 libxi6 libxrandr2').split()
+                'libx11-6 libx11-xcb1 libxcb1 libxcursor1 libxi6 libxrandr2 '
+                'libwayland-egl1 libdbus-1-3').split()
 
 
 def check(condition, message):
@@ -52,7 +53,7 @@ def notices():
     return data
 
 
-def build(tmp, binary, revision, credits):
+def build(tmp, binary, revision, credits, *, root_owner=False):
     data = binary.read_bytes()
     check(os.access(binary, os.X_OK) and data[:6] == b'\x7fELF\x02\x01'
           and data[18:20] == b'\x3e\x00', f'Expected an executable x86-64 ELF at {binary}')
@@ -99,14 +100,15 @@ Description: Meridian local installation test, distribution review pending
         if path.is_dir():
             path.chmod(0o755)
 
-    # The local package deliberately carries the caller's UID and GID. Root
-    # ownership would require chown during this unprivileged installation.
+    # Only the clean container test installs root-owned files. The private
+    # dpkg prefix must retain the unprivileged caller's UID and GID.
+    owner = ['--root-owner-group'] if root_owner else []
     deb = work / f'{PACKAGE}.deb'
     env = dict(os.environ, SOURCE_DATE_EPOCH='946684800')
-    run('dpkg-deb', '-Znone', '--build', image, deb, env=env)
+    run('dpkg-deb', *owner, '-Znone', '--build', image, deb, env=env)
     first = digest(deb.read_bytes())
     deb.unlink()
-    run('dpkg-deb', '-Znone', '--build', image, deb, env=env)
+    run('dpkg-deb', *owner, '-Znone', '--build', image, deb, env=env)
     check(digest(deb.read_bytes()) == first, 'Package rebuild differed')
     print(version, linked, 'ELF', digest(data), 'repeated .deb', first, flush=True)
     return deb, version, name, {path: digest(raw) for path, raw in files.items()}
