@@ -26,6 +26,8 @@ const HELP: [&str; 5] = [
 #[derive(Default)]
 pub struct Table {
     pub selected_surface: Option<usize>,
+    // The pass and revision at which a transferred cell reached Save.
+    pub(super) history_save: Option<(u64, u64)>,
     previous: Option<(usize, String)>,
     last_cell_click: Option<(Id, f64)>,
     col: usize,
@@ -521,7 +523,39 @@ impl Table {
         }
         let mut stream = std::mem::take(remaining);
         let mut ime_key = false;
+        let mut lost_cell = false;
+        let mut transferred_history = false;
         for event in stream.by_ref() {
+            if transferred_history
+                && !self.editing()
+                && let Event::Key {
+                    key: Key::S,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = &event
+                && modifiers.command
+            {
+                if modifiers.matches_exact(egui::Modifiers::COMMAND) {
+                    self.history_save =
+                        Some((ctx.cumulative_pass_nr(), editor.design().revision()));
+                }
+                break;
+            }
+            // History can delete the cell targeted earlier in this packet.
+            // Keep consecutive Undo/Redo, but never copy or edit its neighbour.
+            if lost_cell {
+                match &event {
+                    Event::Key {
+                        key: Key::Z | Key::Y,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command && !modifiers.alt => {}
+                    Event::Key { pressed: false, .. } | Event::Copy => continue,
+                    _ => break,
+                }
+            }
             let event = match event {
                 Event::Ime(ImeEvent::Enabled) => continue,
                 Event::Ime(ImeEvent::Disabled) => {
@@ -609,13 +643,15 @@ impl Table {
                                 self.error = Some(e.to_string());
                                 break;
                             }
+                            transferred_history = after_transfer;
                             let surfaces = &editor.design().prescription().surfaces;
                             count = surfaces.len();
-                            let Some(index) = surfaces.iter().position(|s| s.id == id) else {
+                            if let Some(index) = surfaces.iter().position(|s| s.id == id) {
+                                self.select(index, self.col);
+                            } else {
                                 self.select(row.min(count - 1), self.col);
-                                break;
-                            };
-                            self.select(index, self.col);
+                                lost_cell = true;
+                            }
                         }
                         _ => {
                             events.push(event);

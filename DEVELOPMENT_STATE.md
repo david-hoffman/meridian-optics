@@ -9,17 +9,24 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* **Check history and accessible paste before new editor work.** U71 (#148)
-  reproduced on `31a7a90` with keyboard input under X11. Saving directly
-  after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
-  Undo presses can collapse to one. Wait for the displayed revision
-  before saving. Compare disk, Undo, Redo and Copy across event orders.
-  U73 (#150) reproduced an accessibility click on the rear name
-  directing the next paste to the front gap. Compare keyboard,
-  pointer and accessibility focus before combining the changes.
-  For U74 (#154) check a second Undo and Save after the first
-  Undo removes the selected surface.
-* U72 (#149) on `development/stale-plot-input` keeps
+* **D12 (#160) takes priority before W08.** At (0.01875,
+  0.025000000000000005) m the compensated radius can select
+  0.03125 m when the nearest float is one step higher. This can
+  change a boundary decision. Verify a correction against exact
+  integer midpoint squares, both tie directions, subnormal radii
+  and traced examples. Preserve D08 and D09 regression controls.
+
+* **Check earlier saved values.** U71 (#148) on `development/history-order`
+  fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
+  On `31a7a90`, a rapid Save could retain 6 mm after Undo restored
+  the 5 mm front gap. U73 (#150) fixes [paste after an accessibility
+  action](docs/long-prescription.md#select-a-cell-through-accessibility)
+  that could set the front gap instead of the rear. U74 (#154)
+  covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
+  U76 (#158) should check the focused control and the blue outline
+  after Insert. Click the highlighted cell to give it keyboard focus.
+* U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
+  on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
   available for inspection while disconnecting links to a changed
   grid. Retry before using the old plot values for a new lens.
@@ -45,7 +52,12 @@ GPU decision. The Lab rows remain parked.
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
-  stays intact. U17 remains open.
+  stays intact. U17 remains open. U77 (#159) is testing a separate
+  Foundation 0.2.2 change for the legacy dispatch dependency.
+  Offline Cargo graph comparisons kept the Linux packages and
+  removed only dispatch 0.2.0 on both Mac targets. Require pinned
+  inputs, native behavior and release linker evidence before drawing
+  any conclusion about the private build or distribution rights.
 * U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
   on `development/apple-release-inputs` checks the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
@@ -160,8 +172,8 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153 and
-`development/stale-plot-input`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153, #157 and
+`development/history-order`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1088,6 +1100,31 @@ scientific output.
    identical, blocked Best and completed Retry. All 64 X11 captures,
    nine Linux control frames, workspace tests in both profiles, 55
    Python checks and both board widths passed. Check macOS separately.
+
+59. U71 and U73 at `4741dcc` passed 183 workbench checks in both
+   profiles and independent review. On Debian, eight isolated X11
+   sessions checked 68 combinations of accessible state and file
+   contents. Copy before Undo gave the full 6.123456789012345 mm
+   value and Copy afterward gave 5. Either Redo shortcut restored
+   the full value. The selection survived Save even when keyboard
+   focus moved to the frame. Real AT-SPI activation and focus
+   produced a 45 mm rear gap and a −57 mm rear radius in separate
+   trials. Both restored the original model through Undo and Save.
+   Native input can span redraws. Only the in-memory tests force
+   all four event splits. Sway at 1× and 2× and X11 Pinyin passed.
+   VoiceOver, listening tests and physical devices remain open.
+
+60. U74 passed 187 workbench tests in each profile, strict Clippy,
+   66 native X11 captures, the nine-frame Linux control and
+   independent review. The workspace checks passed, including 55
+   Python tests, 13,006 ray records and both board sizes. Two X11
+   trials changed the front radius to 55 mm and inserted a plane.
+   With AT-SPI focus on that plane, one and two Undo commands
+   followed by Save wrote the complete expected two-surface designs
+   at 55 and 50 mm respectively. For ambiguous actions the editor
+   asks for Save again, including during a trace failure. After
+   clicking Insert, select the highlighted cell before typing.
+   Selection alone did not give it native keyboard focus.
 
 ## Resume from a fresh checkout
 

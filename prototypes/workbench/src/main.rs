@@ -507,18 +507,29 @@ impl Bench {
                 self.focus(FocusEdit::Cancel);
             }
         }
-        // Both the header and global commands run before the grid. Resolve
-        // its pending edits before letting a modal block their destination.
-        let history = self.history_commands(ctx);
+        // History may postpone global shortcuts until a focus transfer
+        // is resolved by the grid. Never lose a blocked Save silently.
+        const RETRY_SAVE: &str = "Project not saved. Check the selection and repeat Save.";
+        let queued_save = ctx.input(|i| {
+            i.events.iter().any(|event| {
+                matches!(event, egui::Event::Key { key: egui::Key::S, modifiers, pressed: true, .. } if modifiers.command)
+            })
+        });
+        let history = self.history_commands(ctx, queued_save);
         if matches!(history, shell::HistoryInput::Redraw) {
             if ctx.input(|i| i.viewport().close_requested()) {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            }
+            if queued_save {
+                self.message(RETRY_SAVE, true);
             }
             self.submit();
             self.observe_editor(ctx);
             ctx.request_discard("History changed the target of a pending activation");
             return;
         }
+        // Both the header and global commands run before the grid. Resolve
+        // its pending edits before letting a modal block their destination.
         let grid_input = !self.blocked() && self.preview.is_none() && self.table.ordered_input(ctx);
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
             if grid_input {
@@ -575,6 +586,22 @@ impl Bench {
             self.message("", false);
             self.submit();
             ctx.request_repaint();
+        }
+        if queued_save && let shell::HistoryInput::Grid { conflict } = history {
+            // Only the resolved cell can acknowledge reaching Save after
+            // the preceding history. A new dialog needs a fresh focus pass.
+            if !conflict
+                && self.table.history_save
+                    == Some((ctx.cumulative_pass_nr(), self.editor.design().revision()))
+                && self.files.path().is_some()
+                && !self.blocked()
+                && self.preview.is_none()
+            {
+                self.save(ctx, false, false);
+            } else {
+                self.message(RETRY_SAVE, true);
+            }
+            ctx.request_discard("Refresh deferred Save status");
         }
         if presented != self.presentation() {
             if held && previewing && self.preview.is_some() {
@@ -1295,6 +1322,124 @@ mod tests {
             paint(&mut b, &ctx, true, [redo(), redo()].concat());
             assert_eq!(b.editor.design().surface_id(1), "s3");
             assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "55");
+        }
+
+        #[test]
+        fn transfer_then_undo_deletes_the_cell_but_preserves_history() {
+            for copy in [false, true] {
+                let (mut b, ctx) = inserted_radius();
+                let mut events = vec![focus_second_radius(&mut b, &ctx)];
+                events.extend(undo());
+                if copy {
+                    events.push(Event::Copy);
+                }
+                events.extend(undo());
+                if copy {
+                    events.push(Event::Paste("-57".into()));
+                    events.extend(stroke(Key::Enter, Modifiers::NONE));
+                }
+                let frame = paint(&mut b, &ctx, true, events);
+                assert!(
+                    !frame
+                        .platform_output
+                        .commands
+                        .iter()
+                        .any(|c| matches!(c, egui::OutputCommand::CopyText(_)))
+                );
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert_eq!(b.editor.text(1, Column::Radius).unwrap(), "-50");
+                assert!(!b.editor.has_draft());
+                assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+                assert!(!b.editor.can_undo() && b.editor.can_redo());
+                assert_eq!(b.requested, b.editor.design().revision());
+            }
+        }
+
+        #[test]
+        fn save_after_grid_history_uses_the_exact_intermediate_lens() {
+            for (steps, trailing) in [(1, false), (1, true), (2, false)] {
+                let (mut b, ctx) = inserted_radius();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-transfer-{}-{steps}-{trailing}.json",
+                    std::process::id()
+                ));
+                b.files.save_as(&ctx, path.clone(), b.editor.design());
+                await_file(&mut b);
+                assert!(b.files.path().is_some());
+                let mut events = vec![focus_second_radius(&mut b, &ctx)];
+                for _ in 0..steps {
+                    events.extend(undo());
+                }
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                if trailing {
+                    events.extend(undo());
+                }
+                paint(&mut b, &ctx, true, events);
+                await_file(&mut b);
+                let disk = std::fs::read_to_string(&path).unwrap();
+                std::fs::remove_file(path).unwrap();
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert_eq!(
+                    b.editor.text(0, Column::Radius).unwrap(),
+                    if steps == 1 { "55" } else { "50" }
+                );
+                assert_eq!(disk, b.editor.design().to_json());
+                assert_eq!(b.saved, disk);
+                assert!(!b.dirty() && b.editor.can_redo());
+            }
+        }
+
+        #[test]
+        fn another_shortcut_cannot_let_save_overtake_grid_history() {
+            for prefix_first in [true, false] {
+                let (mut b, ctx) = inserted_radius();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-conflict-{}-{prefix_first}.json",
+                    std::process::id()
+                ));
+                b.files.save_as(&ctx, path.clone(), b.editor.design());
+                await_file(&mut b);
+                assert!(b.files.path().is_some());
+                let saved = b.saved.clone();
+                let focus = focus_second_radius(&mut b, &ctx);
+                let mut events = stroke(Key::A, Modifiers::COMMAND).to_vec();
+                events.insert(if prefix_first { 0 } else { events.len() }, focus);
+                events.extend(undo());
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                paint(&mut b, &ctx, true, events);
+                await_file(&mut b);
+                let disk = std::fs::read_to_string(&path).unwrap();
+                std::fs::remove_file(path).unwrap();
+                assert!(b.error && b.notice.contains("not saved"));
+                assert_eq!(disk, saved);
+                assert_eq!(b.editor.design().surface_id(1), "rear");
+                assert!(b.dirty());
+            }
+        }
+
+        #[test]
+        fn unresolved_grid_history_save_warns_in_the_same_frame() {
+            for inverse in [false, true] {
+                let (mut b, ctx) = inserted_radius();
+                let focus = focus_second_radius(&mut b, &ctx);
+                let mut events = if inverse {
+                    let mut prefix = undo().to_vec();
+                    prefix.push(focus);
+                    prefix
+                } else {
+                    let mut prefix = vec![focus.clone(), focus];
+                    prefix.extend(undo());
+                    prefix
+                };
+                events.extend(stroke(Key::S, Modifiers::COMMAND));
+                b.failed = Some("Trace unavailable".into());
+                let frame = paint(&mut b, &ctx, true, events);
+                assert!(!b.dialogs.pending() && !b.files.busy() && b.dirty());
+                assert!(b.error && b.notice.contains("not saved"));
+                assert!(frame.shapes.iter().any(|s| matches!(
+                    &s.shape, egui::Shape::Text(t) if t.galley.text().contains("not saved")
+                )));
+            }
         }
 
         #[test]

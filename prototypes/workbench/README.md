@@ -90,7 +90,8 @@ to the built-in example. Save your work before discarding any edits.
    discards it. Arrow keys navigate, Enter edits and Tab advances. You can
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
    [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
-   gives each committed value its own undo step. **Unsaved** also covers
+   gives each committed value its own undo step. [Undo before saving](../../docs/long-prescription.md#u71-and-u73--undo-before-saving)
+   checks both the clipboard and the saved lens. **Unsaved** also covers
    a draft. [Dismiss a menu](../../docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
    without losing a pending value. Finish the edit before issuing a file
    or beam shortcut. A [composition preview](../../docs/ime.md#u68--compose-a-prescription-value)
@@ -185,7 +186,10 @@ typed Open and Save As, or `--beam-only` for the diameter workflow.
 The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
-gdbus and the accessibility service to verify native labels as well. See
+gdbus and the accessibility service to verify native labels as well.
+With that setting, `--rapid-only` also checks [paste after an accessible
+row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).
+See
 the [macOS frame harness](macos/README.md) for its separate procedure.
 The [Wayland Pinyin check](../../docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
 exercises a radius draft, its recovery file, a real candidate popup,

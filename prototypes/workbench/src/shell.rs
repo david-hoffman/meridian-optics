@@ -6,7 +6,7 @@ use eframe::egui::{
 
 pub(super) enum HistoryInput {
     Continue,
-    Grid,
+    Grid { conflict: bool },
     Redraw,
 }
 
@@ -226,7 +226,7 @@ impl Bench {
     // consume_key removes every matching press, and checking Save first
     // can write the model from before a queued Undo. Deliver each leading
     // history or Copy command once, leaving later input to its own control.
-    pub(super) fn history_commands(&mut self, ctx: &Context) -> HistoryInput {
+    pub(super) fn history_commands(&mut self, ctx: &Context, queued_save: bool) -> HistoryInput {
         use egui::Event;
         if self.blocked()
             || self.preview.is_some()
@@ -351,20 +351,36 @@ impl Bench {
         }
         // A later shortcut cannot jump ahead of a history key belonging
         // to the next control (e.g. after a click).
-        let grid_first = events
-            .iter()
-            .find_map(|event| match event {
-                Event::Key {
-                    pressed: true,
-                    modifiers,
-                    ..
-                } if modifiers.command => Some(history(event).is_some()),
-                _ => None,
-            })
-            .unwrap_or(false);
+        // When a Save is pending, compare it directly to unresolved
+        // history. Another command (even Select All) cannot let Save
+        // overtake Undo or identify the intended document.
+        let mut grid_first = false;
+        let mut conflict = false;
+        for event in &events {
+            if let Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = event
+                && modifiers.command
+            {
+                if *key == Key::S {
+                    break;
+                }
+                if history(event).is_some() {
+                    grid_first = true;
+                } else {
+                    conflict = true;
+                }
+                if !queued_save {
+                    break;
+                }
+            }
+        }
         ctx.input_mut(|i| i.events = events);
         if grid_first {
-            HistoryInput::Grid
+            HistoryInput::Grid { conflict }
         } else {
             HistoryInput::Continue
         }
@@ -659,7 +675,13 @@ impl Bench {
                         .on_hover_text(alert);
                 }
                 if !self.notice.is_empty() || self.failed.is_some() {
-                    let message = self.failed.as_deref().unwrap_or(&self.notice).to_owned();
+                    let message = match &self.failed {
+                        Some(reason) if self.error && !self.notice.is_empty() => {
+                            format!("{}  ·  {reason}", self.notice)
+                        }
+                        Some(reason) => reason.clone(),
+                        None => self.notice.clone(),
+                    };
                     ui.horizontal(|ui| {
                         let color = if self.error || self.failed.is_some() {
                             warning
