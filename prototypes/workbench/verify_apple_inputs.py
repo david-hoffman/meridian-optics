@@ -104,7 +104,8 @@ def binding(event, predicted, deps):
     target = name.replace("-", "_")
     manifest = Path(event["manifest_path"])
     root = manifest.parent
-    require(root.is_absolute() and root.name == f"{name}-{version}"
+    require(manifest.is_file() and not manifest.is_symlink() and str(manifest) == event["manifest_path"]
+            and root.is_absolute() and not root.is_symlink() and root.name == f"{name}-{version}"
             and manifest.name == "Cargo.toml" and root.parents[1].name == "src"
             and root.parents[2].name == "registry"
             and event["target"]["src_path"] == str(root / "src/lib.rs")
@@ -117,7 +118,8 @@ def binding(event, predicted, deps):
     require(len(libs) == 1 and len(outputs) == 2, "Missing or ambiguous Apple library")
     lib = libs[0]
     meta = lib.with_suffix(".rmeta")
-    require(meta in outputs and lib.parent == deps
+    require(list(map(str, outputs)) == event["filenames"]
+            and meta in outputs and lib.parent == deps
             and re.fullmatch(f"lib{target}-[0-9a-f]{{16}}", lib.stem),
             "Unexpected Apple library artifact")
     regular(lib)
@@ -136,6 +138,7 @@ def binding(event, predicted, deps):
     for filename in ["src/lib.rs", *files]:
         require((root / filename).read_bytes() == members.get(Path(filename)),
                 "Binding source differs from its locked archive")
+    return str(lib)
 
 
 def unique(entries):
@@ -144,7 +147,19 @@ def unique(entries):
     return obj
 
 
-def compare(records, stream, project, profile):
+def release_profile(profile):
+    return (isinstance(profile, dict) and profile.get("test") is False and profile.get("opt_level") == "3"
+            and profile.get("debug_assertions") is False and profile.get("overflow_checks") is False)
+
+
+def compare(records, stream, project, profile, *, release=False):
+    if release:
+        require(profile.parts[-2:] == (TARGET, "release")
+                and (profile / "deps").resolve() == profile / "deps",
+                "Expected the native release artifact directory")
+    else:
+        require(profile.name == "debug", "Expected the native debug artifact directory")
+    verified = {}
     expected = {REGISTRY + "#" + c["crate"] + "@" + c["version"]: c for c in records}
     require(len(expected) == len(records) > 0, "Ambiguous Apple predictions")
     app = finished = False
@@ -159,22 +174,42 @@ def compare(records, stream, project, profile):
             target = message["target"]
             name = target["name"]
             require(isinstance(name, str) and name, "Malformed Cargo target name")
+            binding_target = name == "dispatch2" or (name.startswith("objc2_") and name != "objc2_encode")
+            if release and (name == APP or binding_target):
+                require(release_profile(message["profile"]), "Wrong compiler profile for release inputs")
             if name == APP:
                 binary = profile / APP
                 require(not app and target["kind"] == ["bin"]
                         and message["profile"]["test"] is False
                         and message["manifest_path"] == str(project / "Cargo.toml")
                         and message["executable"] == str(binary), "Unexpected workbench artifact")
+                if release:
+                    regular(project / "src/main.rs")
+                    require(message["fresh"] is False and message["filenames"] == [str(binary)]
+                            and message["package_id"] == f"path+{project.as_uri()}#{APP}@0.1.0"
+                            and target["src_path"] == str(project / "src/main.rs")
+                            and not (project / "Cargo.toml").is_symlink(),
+                            "Unexpected release workbench identity")
                 regular(binary)
                 app = True
-            elif name == "dispatch2" or (name.startswith("objc2_") and name != "objc2_encode"):
+            elif binding_target:
                 prediction = expected.pop(message["package_id"], None)
                 require(prediction and name == prediction["crate"].replace("-", "_"),
                         "Missing, duplicate or unexpected Apple package identity")
-                binding(message, prediction, profile / "deps")
+                lib = binding(message, prediction, profile / "deps")
+                require(lib not in verified, "Duplicate Apple archive")
+                verified[lib] = f"{prediction['crate']} {prediction['version']}"
         else:
             require(reason in ("build-script-executed", "compiler-message"), "Unknown Cargo event")
     require(app and finished and not expected, "Incomplete workbench build evidence")
+    return verified
+
+
+def summary(target, records):
+    count = sum(len(c["paths"]) for c in records)
+    digest = sha256(json.dumps(records, sort_keys=True).encode()).hexdigest()
+    return (f"{target}  verified {count} generated rustc inputs in {len(records)} crates\n"
+            f"Matched prediction records SHA-256  {digest}")
 
 
 def run(target):
@@ -190,10 +225,7 @@ def run(target):
     events = command("cargo", "build", "--locked", "--offline", "--bin", APP,
                      "--target-dir", directory, "--message-format=json")
     compare(records, events, HERE, directory / "debug")
-    count = sum(len(c["paths"]) for c in records)
-    digest = sha256(json.dumps(records, sort_keys=True).encode()).hexdigest()
-    print(f"{target}  verified {count} generated rustc inputs in {len(records)} crates")
-    print(f"Matched prediction records SHA-256  {digest}")
+    print(summary(target, records))
     print("This check does not determine linked contents or grant redistribution rights.")
 
 

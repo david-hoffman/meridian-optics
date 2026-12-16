@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -19,6 +20,8 @@ class AppleInputs(unittest.TestCase):
         cls.artifacts = cls.app / "target/debug"
         deps = cls.artifacts / "deps"
         deps.mkdir(parents=True)
+        (cls.app / "src").mkdir()
+        (cls.app / "src/main.rs").write_bytes(b"fn main() {}")
         cls.exe = cls.artifacts / "meridian-workbench"
         cls.exe.write_bytes(b"fixture")
         cls.output = cls.app / "Cargo.toml"
@@ -50,6 +53,10 @@ class AppleInputs(unittest.TestCase):
                         "--emit=dep-info,metadata,link", "--out-dir", deps,
                         "-Cextra-filename=-f0123456789abcde", lib], check=True)
         cls.original = cls.dep.read_bytes()
+        cls.release_dir = cls.app / "target" / verify.TARGET / "release"
+        shutil.copytree(cls.artifacts, cls.release_dir)
+        (cls.release_dir / "deps" / cls.dep.name).write_bytes(
+            cls.original.replace(bytes(cls.artifacts), bytes(cls.release_dir)))
         cls.package = verify.REGISTRY + "#objc2-app-kit@0.2.2"
         cls.prediction = {
             "crate": "objc2-app-kit", "version": "0.2.2", "features": ["One"],
@@ -71,6 +78,65 @@ class AppleInputs(unittest.TestCase):
     def check(self, *messages):
         payload = b"".join(json.dumps(row).encode() + b"\n" for row in messages)
         return verify.compare([self.prediction], payload, self.app, self.artifacts)
+
+    def release(self, library=None, workbench=None, profile=None):
+        root = self.release_dir
+        flags = dict(test=False, opt_level="3", debug_assertions=False, overflow_checks=False)
+        artifact = dict(self.binding, profile=flags,
+                        filenames=[str(root / "deps" / Path(f).name) for f in self.binding["filenames"]])
+        app = dict(self.application, profile=flags, fresh=False, executable=str(root / verify.APP),
+                   filenames=[str(root / verify.APP)], package_id=f"path+{self.app.as_uri()}#{verify.APP}@0.1.0",
+                   target=dict(name=verify.APP, kind=["bin"], src_path=str(self.app / "src/main.rs")))
+        payload = b"".join(json.dumps(row).encode() + b"\n" for row in
+                           (artifact | (library or {}), app | (workbench or {}), self.done))
+        return verify.compare([self.prediction], payload, self.app, profile or root, release=True)
+
+    def test_release_dep_info_and_exact_identities(self):
+        lib = self.release_dir / "deps" / Path(self.binding["filenames"][0]).name
+        self.assertEqual(self.release(), {str(lib): "objc2-app-kit 0.2.2"})
+        bad = {"profile": dict(test=False, opt_level="0", debug_assertions=True, overflow_checks=True)}
+        for changes in [
+            dict(library=dict(profile=[])), dict(workbench=dict(profile=None)),
+            dict(profile=self.artifacts), dict(library=bad), dict(workbench=bad),
+            dict(library=dict(features=[])), dict(library=dict(package_id=self.package + "0")),
+            dict(library=dict(filenames=self.binding["filenames"])),
+            dict(library=dict(filenames=[str(lib).replace("/deps/", "/./deps/"),
+                                         str(lib.with_suffix(".rmeta"))])),
+            dict(workbench=dict(executable=str(self.exe))), dict(workbench=dict(fresh=True)),
+            dict(workbench=dict(filenames=[str(self.exe)])),
+            dict(workbench=dict(package_id="path+file:///other#meridian-workbench@0.1.0")),
+            dict(workbench=dict(target=dict(name=verify.APP, kind=["bin"], src_path="/other/main.rs"))),
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(verify.Drift):
+                self.release(**changes)
+
+    def test_release_requires_its_own_verified_inputs(self):
+        dep = self.release_dir / "deps" / self.dep.name
+        original = dep.read_bytes()
+        try:
+            dep.write_bytes(self.original)  # Stale debug output rules.
+            with self.assertRaises(verify.Drift):
+                self.release()
+        finally:
+            dep.write_bytes(original)
+        path = self.src / "src/generated/One.rs"
+        original = path.read_bytes()
+        try:
+            path.write_bytes(original + b" ")
+            with self.assertRaises(verify.Drift):
+                self.release()
+        finally:
+            path.write_bytes(original)
+        deps = dep.parent
+        alternate = deps.with_name("other")
+        deps.rename(alternate)
+        try:
+            deps.symlink_to(alternate)
+            with self.assertRaises(verify.Drift):
+                self.release()
+        finally:
+            deps.unlink()
+            alternate.rename(deps)
 
     def test_real_dep_info_and_unrelated_stale_artifact(self):
         stale = self.dep.with_name("objc2_app_kit-deadbeefdeadbeef.d")

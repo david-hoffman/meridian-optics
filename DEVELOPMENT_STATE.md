@@ -36,9 +36,12 @@ GPU decision. The Lab rows remain parked.
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
   stays intact. U17 remains open.
-* U70 (#146) will compare the compiler inputs with the same release
-  link that produced the private Apple binary. W07 (#145) on
-  `development/tilt-reference` checks [signed shifts and transfer
+* U70 (#146) on `development/apple-release-inputs` checks the
+  [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
+  for the same private link. Verify all 146 files, seven binding
+  archives, eight linker records and the staged digest on hosted
+  Apple Silicon. W07 (#145) in [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152)
+  on `development/tilt-reference` checks [signed shifts and transfer
   phase](docs/tilt-reference.md) with independent pupil integration.
 * In [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138) on `development/rapid-cell-entry`, U61 (#131) preserves [rapid
   input across cells](docs/long-prescription.md#u61--rapid-entry-across-cells).
@@ -146,7 +149,7 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #102 is #103,
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151 and `development/tilt-reference`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152 and `development/apple-release-inputs`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1053,6 +1056,15 @@ scientific output.
    An independent reviewer checked 13 deliberate errors. See the
    [scope and tolerances](docs/tilt-reference.md#accuracy-and-limits).
    This analytic check has no traced-lens or combined-spectrum result.
+
+57. U70 passed four prediction, eight compiler-input and fourteen
+   application controls in normal and optimized Python on Debian.
+   The synthetic release transcript used seven actual locked source
+   archives. One change in each failed as intended. Independent checks
+   rejected 51 duplicate owner cases and 22 other input and staging
+   faults. The Linux release control confirmed the Cargo package ID
+   and default profile shape. These checks cannot replace native
+   release records. Keep U70 active until the hosted result is verified.
 
 ## Resume from a fresh checkout
 

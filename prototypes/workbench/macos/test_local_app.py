@@ -1,5 +1,6 @@
 """Exercise the U33 packaging policy with small fixtures on any host."""
 
+from hashlib import sha256
 import io
 import json
 from pathlib import Path
@@ -73,7 +74,10 @@ class LocalApp(unittest.TestCase):
             resources = {'LICENSE': b'license', 'THIRD-PARTY-NOTICES.txt': b'notices'}
             bundle = base / 'A Pilot.app'
             info = stage(bundle, source, '0.1.0', '11.0', resources)
-            verify(bundle, source, info, resources)
+            digest = sha256(source.read_bytes()).hexdigest()
+            verify(bundle, source, info, resources, release_hash=digest)
+            with self.assertRaises(ValueError):
+                verify(bundle, source, info, resources, release_hash='0' * 64)
             with self.assertRaises(FileExistsError):
                 stage(bundle, source, '0.1.0', '11.0', resources)
             contents = bundle / 'Contents'
@@ -98,7 +102,7 @@ class LinkMap(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve() / 'Private, work bench'
+        self.root = Path(tmp.name).resolve() / 'Private, work bench' / 'aarch64-apple-darwin'
         self.binary = self.root / 'release/meridian-workbench'
         deps = self.binary.parent / 'deps'
         deps.mkdir(parents=True)
@@ -110,13 +114,15 @@ class LinkMap(unittest.TestCase):
         self.args = ['/usr/bin/clang', self.linked + '.abc.rcgu.o', '-o', self.linked,
                      '-Xlinker', '-map', '-Xlinker', str(self.log)]
         self.events = []
+        profile = dict(test=False, opt_level='3', debug_assertions=False, overflow_checks=False)
         self.dispatch = None
         for index, (package, label) in enumerate(link_map.inventory().items()):
             name = label.split()[0].replace('-', '_')
             library = deps / f'lib{name}-{index:016x}.rlib'
             library.write_bytes(b'archive')
+            library.with_suffix('.rmeta').write_bytes(b'metadata')
             self.args.append(str(library))
-            self.events.append(dict(reason='compiler-artifact', profile=dict(test=False, opt_level='3'),
+            self.events.append(dict(reason='compiler-artifact', profile=profile,
                                     target=dict(name=name, kind=['lib']), package_id=package,
                                     filenames=[str(library), str(library.with_suffix('.rmeta'))]))
             if label == 'dispatch 0.2.0':
@@ -124,8 +130,11 @@ class LinkMap(unittest.TestCase):
             if label == 'dispatch2 0.3.1':
                 self.new = str(library)
         self.events.extend([
-            dict(reason='compiler-artifact', profile=dict(test=False, opt_level='3'), fresh=False,
-                 target=dict(name='meridian-workbench', kind=['bin']),
+            dict(reason='compiler-artifact', profile=profile, fresh=False,
+                 package_id=f'path+{link_map.ROOT.as_uri()}#meridian-workbench@0.1.0',
+                 filenames=[str(self.binary)],
+                 target=dict(name='meridian-workbench', kind=['bin'],
+                             src_path=str(link_map.ROOT / 'src/main.rs')),
                  manifest_path=str(link_map.ROOT / 'Cargo.toml'), executable=str(self.binary)),
             dict(reason='build-finished', success=True),
         ])
@@ -201,6 +210,9 @@ class LinkMap(unittest.TestCase):
             self.args[self.args.index('-o') + 1] = str(path)
             with self.subTest(path=path), self.assertRaises(link_map.Invalid):
                 self.report(self.text.replace(self.linked, str(path)))
+        self.args[self.args.index('-o') + 1] = self.linked.replace('/deps/', '/./deps/')
+        with self.assertRaises(link_map.Invalid):
+            self.report()
         self.args[self.args.index('-o') + 1] = self.linked
         self.args.extend(['-o', self.linked])
         with self.assertRaises(link_map.Invalid):
@@ -262,13 +274,53 @@ class LinkMap(unittest.TestCase):
                 '/usr/bin/clang': b'Apple clang version 17.0.0 (fixture)',
             }[args[1] if args[0] == 'xcrun' else args[0]]
 
-        with patch.object(link_map, 'command', side_effect=command), patch('sys.stdout', io.StringIO()) as output:
-            linked = link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
+        # Real release stream parser, fixture paths in place of the registry.
+        # The dep-info and archive checks run separately in test_verify_apple_inputs.py.
+        with patch.object(link_map, 'command', side_effect=command) as calls, \
+                patch.object(link_map.inputs, 'binding',
+                             side_effect=lambda event, *_: event['filenames'][0]) as checked, \
+                patch('sys.stdout', io.StringIO()) as output:
+            linked, digest = link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
             self.assertEqual(linked, self.binary)
+            self.assertEqual(digest, sha256(self.binary.read_bytes()).hexdigest())
+            self.assertEqual(checked.call_count, 7)
+            self.assertEqual(sum(call.args[:2] == ('cargo', 'rustc') for call in calls.call_args_list), 1)
+            self.assertIn('verified 146 generated rustc inputs in 7 crates', output.getvalue())
             self.assertIn('SDK 15.2  ld 1115.7.3', output.getvalue())
             self.assertNotIn(str(self.root), output.getvalue())
             with self.assertRaises(SystemExit):  # Reusing files cannot attest a new link.
                 link_map.release(self.root.parent, self.root.name, self.binary.name, self.root)
+
+    def test_release_joins_the_seven_generated_archives_by_path_and_identity(self):
+        stream = b''.join(json.dumps(e).encode() + b'\n' for e in self.events)
+        libs = link_map.libraries(stream, self.binary)
+        generated = {path: label for path, label in libs.items() if path != self.dispatch}
+        for different in [libs, {k: v for k, v in generated.items() if k != self.new},
+                          generated | {self.new: 'dispatch 0.2.0'},
+                          {k.replace('/deps/', '/debug/'): v for k, v in generated.items()}]:
+            with patch.object(link_map.inputs, 'compare', return_value=different), \
+                    self.assertRaises(link_map.Invalid):
+                link_map.release_inputs(stream, self.binary, libs)
+
+    def test_release_rejects_redirected_archives_or_swapped_bytes(self):
+        stream = b''.join(json.dumps(e).encode() + b'\n' for e in self.events)
+        libs = link_map.libraries(stream, self.binary)
+        expected = link_map.digests(self.binary, libs)
+        for path in [Path(self.new), self.binary]:
+            original = path.read_bytes()
+            path.write_bytes(original + b'!')
+            with patch.object(link_map, 'command', return_value=b'old.o\nnew.o\n'), \
+                    self.assertRaises(link_map.Invalid):
+                link_map.report(self.text.encode(), self.args, self.log, self.binary, libs,
+                                expected=expected)
+            path.write_bytes(original)
+        for path in [Path(self.new), Path(self.new).with_suffix('.rmeta')]:
+            path.unlink()
+            path.hardlink_to(self.dispatch)
+            with self.assertRaises(link_map.Invalid):
+                link_map.libraries(stream, self.binary)
+            path.unlink()
+            path.write_bytes(b'restored')
 
     def test_no_driver_details_on_failure(self):
         error = subprocess.CalledProcessError(1, ['cargo', str(self.root)])
@@ -278,7 +330,10 @@ class LinkMap(unittest.TestCase):
 
     def test_exact_release_events(self):
         events = self.events
+        unrelated = dict(events[0], target=dict(name='unrelated', kind=['lib']))
         for changes in [events[:-1], events[1:], events[:1] + events,
+                        [unrelated] + events,
+                        [dict(unrelated, filenames=[str(self.binary)])] + events,
                         events[:-2] + [dict(events[-2], fresh=True), events[-1]],
                         events[:-1] + [dict(events[-1], success=False)],
                         [dict(events[0], target=dict(name=None))] + events[1:],
