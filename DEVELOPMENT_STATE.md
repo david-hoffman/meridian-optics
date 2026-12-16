@@ -572,8 +572,8 @@ scientific output.
    PNG pairs and 534 matching accessibility records on each of two runs.
    The isolated build passed 99 ordinary release tests and 36 X11
    captures. A second clean build at `077e777` passed all 103 ordinary
-   workbench tests in release mode and the same notice and executable
-   checks. Six preparation tests and five audit tests include
+   workbench tests in release mode, 38 X11 captures and the same
+   notice and executable checks. Six preparation tests and five audit tests include
    modified source, missing notices and unexpected build origins.
    Separate artifact probes rejected stock, stripped, wrong-architecture,
    missing-marker and forbidden symbol or byte controls. The stock
