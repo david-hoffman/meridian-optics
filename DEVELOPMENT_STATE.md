@@ -160,10 +160,10 @@ scientific output.
    U22 and U24 passed the [X11 IME exercise](docs/ime.md) with a local
    Noto fallback. The running workbench saved and displayed a Unicode
    filename. U23 [Orca results](docs/screen-reader.md) include a
-   keyboard-only stall on one of three launches. Reproduce that stall under U30 (#49).
+   keyboard-only stall on one of three launches. U30 (#49) reproduced a deadlock below.
    Physical Mac input and monitor transitions remain unverified. U17 (#33) checked
    [254 package records](docs/workbench-licenses.md). Keep binary releases
-   on hold for KDE protocol obligations, Apple SDK terms and dispatch
+   on hold for [KDE protocol obligations](docs/kde-blur.md), Apple SDK terms and dispatch
    [attribution](docs/dispatch.md). The notice verifier and stricter release check are separate.
 
 9. U25 [PR #51](https://github.com/david-hoffman/meridian-optics/pull/51) merged as
@@ -193,7 +193,7 @@ scientific output.
    in the repeated Linux runs up to 1,048,576 rays. U29 (#48) covers the
    debug overlay on sustained drags and tests the displayed target.
 
-11. U16 and U31 on `development/project-integrity` test native
+11. U16 and U31 [PR #54](https://github.com/david-hoffman/meridian-optics/pull/54) merged as `4090434` after six green checks at `62fce68`. It tests native
    dialog cancellation and [project version integrity](docs/project-versions.md).
    A 1.0 launch disk and 1.1 projected stop disk differ for a powered
    front surface. Moving the stop to the rear in the example gives
@@ -201,14 +201,24 @@ scientific output.
    meridional calculation and CLI agreed across five valid cases.
    A sixth rejects an overfilled stop. A separate round trip preserved
    1,024 floating-point values in 64 hand-edited files. Local Linux
-   control passed typed cancellation, Save As and reopen. Test native
-   Mac sheets in CI. Accepting a real selection remains open.
+   control passed typed cancellation, Save As and reopen. The [hosted Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/49731052892)
+   cancelled the native Open and Save sheets with the document unchanged,
+   then verified typed save and reopen. Accepting a real selection remains open.
    The full Linux run passed 126 Rust checks in both modes, four
    benchmark checks, 15 Python tests and mobile and desktop board controls.
 12. U32 (#52) and U33 (#53) are local installation experiments. Test
    fresh installation, launch, dependencies, upgrade and removal in
    isolation. Keep binaries private pending U17 and separate authorization
    for production publication.
+
+13. U30 (#49) on `development/accessible-redraw` fixes a [queued-writer
+   deadlock](docs/accessibility-lock.md) in the Linux adapter.
+   Repeated private Orca tests, the integrated workbench and grid
+   smoke tests, the driver regression and both platform dependency
+   graphs passed locally. A working 1.90 build uses one shared, pinned
+   copy under the upstream MIT option with Chromium terms retained.
+   Remove the override once the toolkit resolves the upstream fix.
+   U23 still needs audible speech and improved field announcements.
 
 ## Resume from a fresh checkout
 

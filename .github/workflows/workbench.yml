@@ -53,6 +53,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --offline --all-targets -- -D warnings
       - run: cargo test --locked --offline
+      - name: Check AT-SPI state queries during a redraw
+        if: runner.os == 'Linux'
+        run: cargo test --locked --offline -p accesskit_atspi_common --lib
       - run: cargo build --locked --offline
       - name: Edit, refocus, save, reject collisions, interrupt and recover on Linux
         if: runner.os == 'Linux'

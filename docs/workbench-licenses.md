@@ -5,7 +5,7 @@
 covers the normal and build dependencies of this prototype, including the
 12 external packages in the [core workspace](third-party.md).
 
-| Target | Registry packages | Unique to target |
+| Target | Third-party packages | Unique to target |
 | --- | ---: | ---: |
 | x86_64-unknown-linux-gnu | 222 | 111 |
 | aarch64-apple-darwin | 143 | 32 |
@@ -13,6 +13,13 @@ covers the normal and build dependencies of this prototype, including the
 
 The two target graphs share 111 packages. Counts distinguish multiple
 versions of a crate and exclude Meridian’s three local MIT packages.
+Linux has 221 registry packages and one vendored dependency. All 143 macOS
+packages come from the registry. Across both targets there are 253 distinct
+registry packages and the Linux-only [U30 AccessKit backport](../prototypes/shared/accesskit_atspi_common/README.md).
+The grid and workbench share this source. The collector verifies its exact
+version, location, target selection and SHA-256 over sorted relative paths
+and file hashes, including the MIT and Chromium notices from the original
+AccessKit revision. Every other third-party package must be from crates.io.
 The macOS inventory uses Cargo target resolution on Linux. A native Mac
 build and inspection of the final bundle still need to be done.
 
@@ -23,8 +30,8 @@ build and inspection of the final bundle still need to be done.
    marked LGPL-2.1-or-later by Martin Gräßlin and Marco Martin.
    [winit’s KWin integration](https://docs.rs/crate/winit/0.30.13/source/src/platform_impl/linux/wayland/types/kwin_blur.rs)
    references the generated types. The collector preserves the XML credits
-   and LGPL text. Determine what the linked binary contains and whether
-   source, relinking or other obligations attach to the bindings. A notice
+   and LGPL text. The [Linux binary audit](kde-blur.md) found generated
+   symbols and a live manager bind. Review source and relinking duties. A notice
    alone cannot resolve that question.
 2. **Apple SDK-derived bindings.** The [objc2 maintainers](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
    explicitly identify uncertainty around redistribution of derived SDK work.
@@ -66,7 +73,7 @@ collector verifies the manifest, lockfile and each selected crates.io archive
 by SHA-256. It reads members directly, credits source authors and groups
 identical texts under numbered references. The combined file contains 258
 distinct texts and has SHA-256
-`22ac0e31e936aa2a659c6e9ad3cfc52899cf3278e08b3b1d098c4127e12c3bee`.
+`7cdd39f66dbdee251f1df7ebac9d6ad8c19f430e8ac993ac992b75e9844c683b`.
 
 When changing dependencies, inspect the affected archives and features
 for new data, source headers, exceptions and upstream notices. Refresh the

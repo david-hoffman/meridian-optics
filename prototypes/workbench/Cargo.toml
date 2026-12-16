@@ -14,3 +14,7 @@ eframe = { version = "=0.33.3", default-features = false, features = ["accesskit
 meridian-core = { path = "../../crates/meridian-core" }
 meridian-project = { path = "../../crates/meridian-project" }
 rfd = { version = "=0.17.2", default-features = false, features = ["xdg-portal"] }
+
+# U30. Avoid a recursive tree read during Linux AT-SPI state queries.
+[patch.crates-io]
+accesskit_atspi_common = { path = "../shared/accesskit_atspi_common" }

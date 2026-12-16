@@ -2,6 +2,8 @@
 
 Orca reached and read the prescription, including exact numbers, validation help, changes and undo. **Keyboard-only startup traversal was intermittent.** The AT-SPI cache warning appeared in every tested session. It did not prevent the successful runs, and these tests cannot establish that it caused the stall.
 
+See the [queued-writer investigation](accessibility-lock.md) for the reproduced Linux deadlock, focused fix and repeat tests.
+
 ## What ran
 
 - Debian 13 x86-64, Orca 48.1, AT-SPI 2.56.2 and Speech Dispatcher 0.12.0. The native debug workbench ran at 1280 × 820, 1× scale, with Mesa software rendering. The repeated runs used a build with the through-focus plot. Its SHA-256 was `1087b0d633d094ebb231ae33a80d9cb3689687bd132d6f3fb6e84d1547fad377`.
@@ -21,4 +23,4 @@ Both runs that started with a click completed, one before and one after the thro
 
 ## Limits
 
-The logs verify the text Orca sent through Speech Dispatcher. Pronunciation, interruption at a natural speech rate, audible quality and independent use by a screen-reader user remain untested. The probe did not establish complete chart, file-dialog or platform coverage. Ctrl+Shift+F announced the changed gap when that cell had focus. When focus remained on the aperture, the new value was heard only after navigating back to the rear gap. The clear semi-diameter editor did not repeat its label on entry in either pointer-started run. Keep keyboard accessibility open pending reliable startup traversal and a user walkthrough.
+The logs verify the text Orca sent through Speech Dispatcher. Pronunciation, interruption at a natural speech rate, audible quality and independent use by a screen-reader user remain untested. The probe did not establish complete chart, file-dialog or platform coverage. Ctrl+Shift+F announced the changed gap when that cell had focus. When focus remained on the aperture, the new value was heard only after navigating back to the rear gap. The clear semi-diameter editor did not repeat its label on entry in either pointer-started run. The [fixed Linux build](accessibility-lock.md) passed the repeated startup sequence. Keep accessibility open for the missing announcements and a user walkthrough.

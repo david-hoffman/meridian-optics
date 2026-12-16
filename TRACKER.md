@@ -27,21 +27,21 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
-| U16 | M2 | Active | U11 | File dialogs | Private GTK portal and typed paths passed on Linux. Test cancellation and accepted selection through native macOS dialogs. #29. |
+| U16 | M2 | Active | U11 | File dialogs | Linux GTK dialogs, native Mac cancellation and typed paths passed. Verify accepted native selection on Mac. #29. |
 | U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and cell values. One of three keyboard-only startup trials stalled. See docs/screen-reader.md. #40. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Orca read errors and values after U30. Check missing announcements, audible delivery and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Active | U12,U13,U15 | Dense workbench | Bound drawing and interaction cost for million-ray samples, preserve full results and record latency. #44. |
 | U27 | M2 | Done | U12 | Edit frame consistency | Synchronize UI before presenting an edit. No stale status seen in repeated loaded runs at 16,384 to 1,048,576 rays. #45. |
 | U28 | M2 | Done | U10 | Hosted Mac resize | Hosted Mac captured and verified all five frames including 770 × 600 in PR #42. #46. |
 | U29 | M2 | Active | U27 | Sustained preview | Eliminate the debug overlay and second pass on sustained detector drags. Verify displayed targets and plot revisions. #48. |
-| U30 | M2 | Active | U06 | Keyboard startup stall | Isolate the intermittent 10.4 s Orca query and exercise keyboard startup repeatedly under load. #49. |
+| U30 | M2 | Done | U06 | Keyboard startup stall | A queued redraw exposed a recursive read. The corrected adapter passed forced contention and native Orca input. See docs/accessibility-lock.md. #49. |
 | U31 | M2 | Done | U11 | Project version integrity | Both cross-version saves fail without touching originals. Five CLI results agree with the independent pupil calculation. See docs/project-versions.md. #50. |
 | U32 | M2 | Active | U18 | Linux local installation | Stage a local build in a private root. Exercise launch, upgrade, rollback and removal without distributing binaries. #52. |
 | U33 | M2 | Active | U18 | macOS local application | Check a local app bundle, runtime dependencies and startup in a path with spaces. Keep binaries on the test runner. #53. |
