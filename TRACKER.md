@@ -70,6 +70,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U54 | M2 | Active | U36,U46 | Surface name keyboard focus | After a surface name click, keep cell focus and allow End then Right to reach the last gap. #114. |
 | U55 | M2 | Active | U33 | Linked Apple inputs | Use the private pilot link map to check live objects and distinguish dispatch versions. Preserve U17 release holds. #117. |
 | U56 | M2 | Active | U36,U46 | Rapid edits on a new surface | A click release and text in one frame can edit the previous surface. Check event ordering before accepting U54. #118. |
+| U57 | M2 | Active | U07,U22,U24,U50 | Wayland composition | Check cancellation, Unicode input and saving without XWayland on a private Sway display. #121. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -91,7 +92,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
-| W05 | M4 | Active | D03,D04 | Wavefront conventions | Derive analytic references for signed phase, normalized disk modes and convergence before W02. #119. |
+| W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
