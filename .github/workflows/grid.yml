@@ -1,0 +1,34 @@
+name: Desktop grid
+on:
+  push:
+    paths: ['prototypes/grid/**', '.github/workflows/grid.yml', 'rust-toolchain.toml']
+  pull_request:
+    paths: ['prototypes/grid/**', '.github/workflows/grid.yml', 'rust-toolchain.toml']
+permissions:
+  contents: read
+jobs:
+  grid:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: prototypes/grid
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - name: Exercise the Linux grid at two display scales
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri libxkbcommon-x11-0
+          SCALE=1 ./smoke-x11.sh
+          SCALE=2 ./smoke-x11.sh
