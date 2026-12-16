@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 M1 passed both target CI platforms. M2 desktop toolkit qualification is
-active. M3 has a verified file-based comparison. G02 has started. The [tracker](TRACKER.md) owns task state, and
+active. M3 has a verified file-based comparison. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -102,9 +102,13 @@ scientific output.
    unit sweep and 40 repetitions of the eight worker tests passed. The
    worker reuses exit rays on focus changes, rejects stale completions and
    caps selection storage. Compiler diagnostics still expose row and field
-   information as text. U15 (#28) addresses cancellation delays during
-   large pupil generation and reduction.
-3. U11 on `development/project-files` (#20) adds [local saves](docs/storage.md).
+   information as text. U15 (#28) on
+   `development/bounded-cancellation` checks pupil, fit and projection
+   passes every 4,096 samples or sooner. A separate review repeated the
+   optimized worker suite 30 times. This bounds work between checks,
+   without promising a particular latency.
+3. U11 [PR #32](https://github.com/david-hoffman/meridian-optics/pull/32)
+   merged as `9c56a07` after four green checks at `75f7e44`. It adds [local saves](docs/storage.md).
    Eight repository and 20 independent Linux checks passed. Review
    exposed stage and backup corruption, access checks and filename limits.
    The corrected implementation verifies identity and contents again
@@ -120,11 +124,20 @@ scientific output.
    cases and scalar parity across 53,340 additional boundary inputs.
    This shared Linux host was sometimes throttled. Repeat the CPU timings
    alongside each device measurement.
-5. G02 tests a separate wgpu prototype on `development/gpu-device`. No physical GPU is exposed
-   here. Review G04 (#26) aperture cancellation and critical-angle guards.
+5. [PR #31](https://github.com/david-hoffman/meridian-optics/pull/31)
+   merged as `550f265` after six green checks at `43e5f8c`. The
+   [G02 prototype](prototypes/gpu/README.md) passed on SwiftShader and
+   Mesa lavapipe. On each, 2,236,928 rays matched CPU terminal status and
+   surface after 12 guarded retries. G04 (#26) covers precision loss,
+   critical branches and fallback. No physical GPU is exposed here.
    Require real Vulkan and Metal measurements under [the compute
    gates](docs/compute.md). Software devices can test the protocol only.
    Keep automatic routing disabled.
+
+6. U18 (#34) evaluates a provisional native workbench. U19 (#35)
+   tracks a slider rounding defect on first render. U17 (#33) tracks
+   notices for Linux and macOS. Review the obligations for KDE Wayland
+   protocol bindings and Apple SDK terms before any binary distribution.
 
 ## Resume from a fresh checkout
 

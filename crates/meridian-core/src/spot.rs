@@ -7,6 +7,9 @@ use std::{f64::consts::TAU, fmt};
 /// Limit memory for a single generated pupil.
 pub const MAX_SAMPLES: usize = 1 << 20;
 
+// Check by sample count even when a pupil consists of a single ring.
+const CHECK_INTERVAL: usize = 4096;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pupil {
     pub rays: Vec<Ray>,
@@ -97,22 +100,42 @@ pub fn disk(
     rings: usize,
     azimuths: usize,
 ) -> Result<Pupil, SpotError> {
+    disk_checked(radius_m, launch_z_m, rings, azimuths, || Ok(()))
+}
+
+/// Generate a [disk] with a cooperative cancellation check. After validating
+/// the parameters, call `check` before allocation, every 4,096 samples and
+/// before returning the pupil. An error discards all partial results.
+pub fn disk_checked<E: From<SpotError>>(
+    radius_m: f64,
+    launch_z_m: f64,
+    rings: usize,
+    azimuths: usize,
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<Pupil, E> {
     if !(radius_m.is_finite() && radius_m > 0.0 && launch_z_m.is_finite()) {
-        return Err(SpotError::InvalidPupil);
+        return Err(SpotError::InvalidPupil.into());
     }
     let count = rings
         .checked_mul(azimuths)
         .ok_or(SpotError::InvalidSampling)?;
     if rings == 0 || azimuths < 3 || count > MAX_SAMPLES {
-        return Err(SpotError::InvalidSampling);
+        return Err(SpotError::InvalidSampling.into());
     }
+    check()?;
     let mut rays = Vec::with_capacity(count);
+    let mut weights = Vec::with_capacity(count);
+    let weight = 1.0 / count as f64;
     for i in 0..rings {
         let rho = radius_m * ((i as f64 + 0.5) / rings as f64).sqrt();
         if rho == 0.0 {
-            return Err(SpotError::UnresolvedRing);
+            return Err(SpotError::UnresolvedRing.into());
         }
         for j in 0..azimuths {
+            if !rays.is_empty() && rays.len().is_multiple_of(CHECK_INTERVAL) {
+                check()?;
+            }
+            weights.push(weight);
             let [x, y] = ring_point(rho, TAU * j as f64 / azimuths as f64)?;
             rays.push(Ray {
                 id: rays.len() as u64,
@@ -121,10 +144,8 @@ pub fn disk(
             });
         }
     }
-    Ok(Pupil {
-        rays,
-        weights: vec![1.0 / count as f64; count],
-    })
+    check()?;
+    Ok(Pupil { rays, weights })
 }
 
 struct Exit {
@@ -227,17 +248,33 @@ pub fn analyze(
     rear_z_m: f64,
     gap_m: f64,
 ) -> Result<Analysis, SpotError> {
+    analyze_checked(results, weights, rear_z_m, gap_m, || Ok(()))
+}
+
+/// Fit a spot as in [analyze], checking for cancellation before each group
+/// of at most 4,096 samples in every pass and before returning the analysis.
+/// An error discards the partial fit. Sums always span the full input.
+pub fn analyze_checked<E: From<SpotError>>(
+    results: &[RayResult],
+    weights: &[f64],
+    rear_z_m: f64,
+    gap_m: f64,
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<Analysis, E> {
     if results.len() != weights.len() {
-        return Err(SpotError::InvalidWeights);
+        return Err(SpotError::InvalidWeights.into());
     }
     check_detector(rear_z_m, gap_m)?;
     let samples = results.iter().zip(weights);
     // Change weight units before forming products to avoid tiny squared
     // distances losing all significance under an arbitrary flux scale.
     let mut max_weight = 0.0_f64;
-    for (r, &w) in samples.clone() {
+    for (i, (r, &w)) in samples.clone().enumerate() {
+        if i.is_multiple_of(CHECK_INTERVAL) {
+            check()?;
+        }
         if !w.is_finite() || w < 0.0 {
-            return Err(SpotError::InvalidWeights);
+            return Err(SpotError::InvalidWeights.into());
         }
         if matches!(r.outcome, Outcome::Transmitted { .. }) {
             max_weight = max_weight.max(w);
@@ -248,7 +285,10 @@ pub fn analyze(
     let (mut mean_p, mut mean_q) = ([0.0; 2], [0.0; 2]);
     let (mut pq, mut qq) = (Sum::default(), Sum::default());
     let mut flux = Sum::default();
-    for (r, &w) in samples.clone() {
+    for (i, (r, &w)) in samples.clone().enumerate() {
+        if i.is_multiple_of(CHECK_INTERVAL) {
+            check()?;
+        }
         total.add(w);
         let Some(ray) = exit(r.outcome, rear_z_m)? else {
             continue;
@@ -264,7 +304,7 @@ pub fn analyze(
         valid.add(w);
         let relative = w / max_weight;
         if !relative.is_normal() {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::Numerical.into());
         }
         let (a, b) = factors(&mut flux, relative);
         for k in 0..2 {
@@ -277,13 +317,13 @@ pub fn analyze(
         }
     }
     if gap_m <= min_gap {
-        return Err(SpotError::InvalidDetector);
+        return Err(SpotError::InvalidDetector.into());
     }
     if ![total.value, valid.value, pq.value, qq.value]
         .into_iter()
         .all(f64::is_finite)
     {
-        return Err(SpotError::Numerical);
+        return Err(SpotError::Numerical.into());
     }
     let mut analysis = Analysis {
         transmitted,
@@ -293,14 +333,18 @@ pub fn analyze(
         best: None,
     };
     if valid.value == 0.0 {
+        check()?;
         return Ok(analysis);
     }
     // Project from the actual exits and evaluate centered residuals.
     // Subtracting raw second moments can destroy a nearly perfect focus.
-    let measure = |gap: f64| {
+    let mut measure = |gap: f64| -> Result<Spot, E> {
         let mut centroid_m = [0.0; 2];
         let (mut flux, mut variance) = (Sum::default(), Sum::default());
-        for (r, &w) in samples.clone() {
+        for (i, (r, &w)) in samples.clone().enumerate() {
+            if i.is_multiple_of(CHECK_INTERVAL) {
+                check()?;
+            }
             if w == 0.0 {
                 continue;
             }
@@ -315,7 +359,7 @@ pub fn analyze(
         }
         let rms_radius_m = (variance.value / flux.value).sqrt();
         if !rms_radius_m.is_finite() {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::Numerical.into());
         }
         Ok(Spot {
             gap_m: gap,
@@ -327,12 +371,13 @@ pub fn analyze(
     if qq.value > 0.0 {
         let best = -pq.value / qq.value;
         if !best.is_finite() {
-            return Err(SpotError::Numerical);
+            return Err(SpotError::Numerical.into());
         }
         if best > min_gap {
             analysis.best = Some(measure(best)?);
         }
     }
+    check()?;
     Ok(analysis)
 }
 
@@ -367,6 +412,95 @@ mod tests {
                 reason: Failure::Clipped,
             },
             path: vec![],
+        }
+    }
+
+    // U15. Interrupt the actual calculation at a chosen checkpoint.
+    // No sleeps, worker scheduling assumptions or test-only loop hooks.
+    fn interrupt(at: usize) -> impl FnMut() -> Result<(), Box<dyn std::error::Error>> {
+        let mut times = 0;
+        move || {
+            times += 1;
+            if times == at {
+                Err(crate::Cancelled.into())
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    #[test]
+    fn interrupt_inside_an_oversized_ring_or_across_ring_boundaries() {
+        // Check before launch, after 4,096 and 8,192 samples, and at completion.
+        for (rings, azimuths) in [(1, 8229), (2743, 3)] {
+            let run = |at| disk_checked(0.005, LAUNCH_Z, rings, azimuths, interrupt(at));
+            for at in 1..=4 {
+                assert!(run(at).unwrap_err().is::<crate::Cancelled>());
+            }
+            let pupil = run(5).unwrap();
+            assert_eq!(pupil, disk(0.005, LAUNCH_Z, rings, azimuths).unwrap());
+            for (i, ray) in pupil.rays.iter().enumerate() {
+                assert_eq!(ray.id, i as u64);
+                assert_eq!(pupil.weights[i], 1.0 / 8229.0);
+            }
+        }
+    }
+
+    #[test]
+    fn interrupt_every_spot_pass_and_preserve_scalar_order() {
+        // All inputs are dyadic. Include failures, zero weights and unequal
+        // contributions on both sides of each checkpoint.
+        let mut rays = Vec::new();
+        let mut weights = Vec::new();
+        for i in 0..8229 {
+            let x = ((37 * i % 97) as f64 - 48.) / 1024.;
+            let y = ((11 * i % 67) as f64 - 33.) / 1024.;
+            rays.push(if i % 11 == 0 {
+                clipped()
+            } else {
+                result(i, [x, y, 0.], [-2. * x, -3. * y, 1.])
+            });
+            weights.push((13 * i % 31) as f64 / 32.);
+        }
+        // Three checks in each of weight validation, fitting and both RMS
+        // passes, then a final check before handing out the result.
+        let run = |at| analyze_checked(&rays, &weights, 0., 0.25, interrupt(at));
+        for at in 1..=13 {
+            assert!(run(at).unwrap_err().is::<crate::Cancelled>());
+        }
+        let fit = run(14).unwrap();
+        assert_eq!(fit, analyze(&rays, &weights, 0., 0.25).unwrap());
+        // Pre-U15 scalar output for these exact inputs. Guard against
+        // restarting the compensated sums at the checkpoint boundaries.
+        assert_eq!(fit.transmitted, 7480);
+        assert_eq!(fit.total_flux, 3856.75);
+        assert_eq!(fit.valid_flux, 3505.9375);
+        let bits =
+            |s: Spot| [s.gap_m, s.centroid_m[0], s.centroid_m[1], s.rms_radius_m].map(f64::to_bits);
+        assert_eq!(
+            bits(fit.current.unwrap()),
+            [
+                0x3fd0000000000000,
+                0xbef049ad1897fd42,
+                0x3f066cc0adc901f0,
+                0x3f8da394a09a5f93
+            ]
+        );
+        assert_eq!(
+            bits(fit.best.unwrap()),
+            [
+                0x3fda78f6633b13c6,
+                0xbed681f614dcb834,
+                0xbf059bc380c87b06,
+                0x3f7ae302619ffcda
+            ]
+        );
+        // Even an entirely dark beam must remain interruptible in both
+        // passes and during the final check preceding the early return.
+        rays.fill(clipped());
+        for at in 1..=7 {
+            let err = analyze_checked(&rays, &weights, 0., 0.25, interrupt(at)).unwrap_err();
+            assert!(err.is::<crate::Cancelled>());
         }
     }
 

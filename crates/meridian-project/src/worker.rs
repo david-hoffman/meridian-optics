@@ -88,13 +88,18 @@ impl Cache {
         &source == current
     }
 
-    fn refocus(&self, design: &Design) -> Result<Report, JobError> {
+    fn refocus(
+        &self,
+        design: &Design,
+        check: impl FnMut() -> Result<(), JobError>,
+    ) -> Result<Report, JobError> {
         let exits = &self.frame.exits;
-        let mut spot = spot::analyze(
+        let mut spot = spot::analyze_checked(
             &exits.results,
             &exits.pupil.weights,
             design.rear_z_m(),
             design.gap_m(),
+            check,
         )?;
         spot.best = spot.best.filter(|s| design.clears_optics(s.gap_m));
         let old = &self.frame.report;
@@ -122,7 +127,11 @@ fn compute(request: &Request, cache: &mut Option<Cache>) -> Result<Arc<Frame>, J
     let (report, exits, reprojected) = match cache.as_ref() {
         Some(hit) if hit.matches(request) => {
             request.check()?;
-            (hit.refocus(design)?, hit.frame.exits.clone(), true)
+            (
+                hit.refocus(design, || request.check())?,
+                hit.frame.exits.clone(),
+                true,
+            )
         }
         _ => {
             *cache = None;
@@ -386,6 +395,55 @@ mod tests {
                 spot::intercept(ray.outcome, focused.rear_z_m(), focused.gap_m()).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn interrupt_a_cached_fit_inside_the_weight_pass_then_retry() {
+        let (wake, ready) = mpsc::channel();
+        let (pause, paused) = mpsc::channel();
+        let (resume, gate) = mpsc::channel();
+        let (report, interrupted) = mpsc::channel();
+        let mut cache = None;
+        let mut worker = SpotWorker::start(
+            move || wake.send(()).unwrap(),
+            move |request| {
+                if request.ticket.id != 2 {
+                    return compute(request, &mut cache);
+                }
+                let mut checks = 0;
+                let error = cache
+                    .as_ref()
+                    .unwrap()
+                    .refocus(&request.design, || {
+                        checks += 1;
+                        if checks == 2 {
+                            pause.send(()).unwrap();
+                            gate.recv_timeout(TIMEOUT).unwrap();
+                        }
+                        request.check()
+                    })
+                    .unwrap_err();
+                // Assertions belong on the test thread. The worker traps panics.
+                report.send((checks, error.is::<Cancelled>())).unwrap();
+                Err(error)
+            },
+        )
+        .unwrap();
+
+        let mut p = singlet().prescription().clone();
+        p.analysis.rings = 1024;
+        let d = Design::compile(p.clone(), 7).unwrap();
+        let original = run(&mut worker, &ready, &d, &[]).result.unwrap();
+        p.surfaces[1].gap = 48.625;
+        let focused = Design::compile(p, 8).unwrap();
+        worker.submit(&focused, &[]);
+        paused.recv_timeout(TIMEOUT).unwrap();
+        worker.cancel();
+        resume.send(()).unwrap();
+        assert_eq!(interrupted.recv_timeout(TIMEOUT).unwrap(), (2, true));
+        let retry = run(&mut worker, &ready, &focused, &[]).result.unwrap();
+        assert!(Arc::ptr_eq(&original.exits, &retry.exits));
+        assert_eq!(retry.report.spot.current.unwrap().gap_m, focused.gap_m());
     }
 
     #[test]
