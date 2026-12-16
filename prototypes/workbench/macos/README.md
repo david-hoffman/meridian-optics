@@ -121,4 +121,6 @@ application contains no probe code. Private Linux tests with a synthetic
 picker passed two positive flows and rejected twelve unexpected choices,
 including an immediate affirmative response in cancellation mode and
 alternative spellings of the requested paths. A system-call trace showed
-no access to the unexpected fixture. Native Mac confirmation is outstanding.
+no access to the unexpected fixture. The hosted Mac passed automatic
+cancellation and typed paths. Manual affirmative Mac picker selections
+remain outstanding.

@@ -1,8 +1,8 @@
 //! Virtualized prescription grid. The editor owns transactions, including
 //! failed rectangular pastes. The grid owns selection and text input state.
 use eframe::egui::{
-    self, Align, Align2, Color32, Context, Event, FontId, Id, Key, Rect, RichText, ScrollArea,
-    Sense, StrokeKind, Ui, accesskit, pos2,
+    self, Align, Align2, Color32, Context, Event, FontId, Id, ImeEvent, Key, Rect, RichText,
+    ScrollArea, Sense, StrokeKind, Ui, accesskit, pos2,
     text::{CCursor, CCursorRange},
     vec2,
 };
@@ -34,7 +34,10 @@ pub struct Table {
     viewport: Option<(Id, f32)>,
     draft: Option<String>,
     draft_pass: u64,
-    composing: bool,
+    // A candidate is display-only. The recoverable draft and TextEdit's
+    // selection and undo history contain only confirmed text.
+    preedit: String,
+    ime_frame: Option<u64>,
     focus_restored: bool,
     error: Option<String>,
 }
@@ -60,6 +63,24 @@ pub(super) fn units(editor: &Editor) -> &'static str {
         LengthUnit::M => "m",
         LengthUnit::Mm => "mm",
         LengthUnit::Um => "µm",
+    }
+}
+
+// TextEdit handles these directly, without a corresponding Text event.
+// Keep deletion and local history in the same order as pasted or typed text.
+fn draft_key(event: &Event) -> bool {
+    match event {
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => {
+            matches!(key, Key::Backspace | Key::Delete)
+                || modifiers.command && matches!(key, Key::Z | Key::Y)
+                || modifiers.ctrl && matches!(key, Key::H | Key::K | Key::U | Key::W)
+        }
+        _ => false,
     }
 }
 
@@ -102,7 +123,7 @@ impl Table {
     pub fn discard(&mut self, editor: &mut Editor) {
         editor.cancel();
         self.draft = None;
-        self.composing = false;
+        self.preedit.clear();
         self.error = None;
     }
 
@@ -129,7 +150,7 @@ impl Table {
             // The host cancelled or replaced the document between frames.
             // Never apply stale text to a different prescription.
             self.draft = None;
-            self.composing = false;
+            self.preedit.clear();
             self.error = None;
         }
         let Some(mut row) = self.selected_surface else {
@@ -207,6 +228,7 @@ impl Table {
     }
 
     pub(super) fn return_to_lens(&mut self) {
+        self.preedit.clear();
         self.focus_restored = true;
         self.reveal = true;
     }
@@ -256,7 +278,7 @@ impl Table {
         // A recovery can precede the first draft widget. A pointer click
         // opening the editor can also clear focus as the widget appears.
         self.focus_restored = true;
-        self.composing = false;
+        self.preedit.clear();
         self.error = None;
         self.reveal = true;
     }
@@ -278,7 +300,7 @@ impl Table {
                 return;
             }
             self.draft = None;
-            self.composing = false;
+            self.preedit.clear();
             self.error = None;
             if let Finish::Advance(reverse) = finish {
                 self.advance(row, editor.design().prescription().surfaces.len(), reverse);
@@ -310,6 +332,22 @@ impl Table {
             let mut started = false;
             for (n, event) in i.events.iter().enumerate() {
                 match event {
+                    // A leading activation owns its Enter or Space. After an
+                    // edit, keep the request for the toolbar guard and discard
+                    // the activation's keystrokes instead.
+                    Event::AccessKitActionRequest(request)
+                        if request.target != accesskit::NodeId(id.value())
+                            && matches!(
+                                request.action,
+                                accesskit::Action::Focus | accesskit::Action::Click
+                            ) =>
+                    {
+                        if started {
+                            i.events.truncate(n + 1);
+                        }
+                        break;
+                    }
+                    _ if self.editing() && draft_key(event) => started = true,
                     Event::Text(_)
                     | Event::Paste(_)
                     | Event::Cut
@@ -368,29 +406,32 @@ impl Table {
     ) -> Option<Finish> {
         let selected = self.selected_surface?;
         if !after_click {
-            let active = ctx.memory(|m| m.focused());
-            if self.editing() {
-                if active.is_some() && active != Some(self.draft_id()) {
-                    return None;
+            let target = if self.editing() {
+                self.draft_id()
+            } else {
+                cell_id(selected, self.col)
+            };
+            // Escape clears focus before widgets receive this pass's input.
+            // Only the widget that actually lost focus may claim the cancel
+            // and any earlier text. An unfocused draft owns no other keys.
+            let owns_input = ctx.memory(|m| match m.focused() {
+                Some(id) => id == target,
+                None => {
+                    m.had_focus_last_frame(target)
+                        && events.iter().any(|event| {
+                            matches!(
+                                event,
+                                Event::Key {
+                                    key: Key::Escape,
+                                    pressed: true,
+                                    ..
+                                }
+                            )
+                        })
                 }
-            } else if active != Some(cell_id(selected, self.col)) {
-                // egui handles Escape at the start of a pass, before earlier
-                // input which can itself have opened the draft being cancelled.
-                if active.is_some()
-                    || !ctx.memory(|m| m.had_focus_last_frame(cell_id(selected, self.col)))
-                    || !events.iter().any(|e| {
-                        matches!(
-                            e,
-                            Event::Key {
-                                key: Key::Escape,
-                                pressed: true,
-                                ..
-                            }
-                        )
-                    })
-                {
-                    return None;
-                }
+            });
+            if !owns_input || !ctx.input(|i| i.focused) {
+                return None;
             }
         }
         let mut count = editor.design().prescription().surfaces.len();
@@ -398,11 +439,63 @@ impl Table {
         let mut handled = false;
         // A shared iterator keeps repeated Tab transitions linear in the
         // number of events, without copying paste payloads.
+        let frame = ctx.cumulative_frame_nr();
+        // Preserve transaction boundaries. A later cell's candidate
+        // must never absorb an earlier Tab in the same packet.
+        if !self.preedit.is_empty() {
+            self.ime_frame = Some(frame);
+        }
         if remaining.len() == 0 {
             *remaining = std::mem::take(events).into_iter();
         }
         let mut stream = std::mem::take(remaining);
+        let mut ime_key = false;
         for event in stream.by_ref() {
+            let event = match event {
+                Event::Ime(ImeEvent::Enabled) => continue,
+                Event::Ime(ImeEvent::Disabled) => {
+                    self.preedit.clear();
+                    continue;
+                }
+                Event::Ime(ImeEvent::Preedit(candidate)) => {
+                    if !candidate.is_empty() {
+                        if !self.editing() {
+                            self.start(ctx, editor, self.selected_surface.unwrap());
+                        }
+                        self.ime_frame = Some(frame);
+                    }
+                    self.preedit = candidate;
+                    continue;
+                }
+                Event::Ime(ImeEvent::Commit(text)) => {
+                    self.ime_frame = Some(frame);
+                    self.preedit.clear();
+                    Event::Text(text)
+                }
+                Event::Key {
+                    key: key @ (Key::Escape | Key::Enter | Key::Tab),
+                    pressed: true,
+                    ..
+                } if self.editing() && self.ime_frame == Some(frame) => {
+                    if key == Key::Escape {
+                        self.preedit.clear();
+                    }
+                    // Consume the confirm key, and keep later cell input
+                    // out of this draft. Still deliver IME events above.
+                    handled = true;
+                    ime_key = true;
+                    continue;
+                }
+                Event::Key { pressed: true, .. }
+                | Event::Text(_)
+                | Event::Paste(_)
+                | Event::Cut
+                    if ime_key || !self.preedit.is_empty() =>
+                {
+                    continue;
+                }
+                other => other,
+            };
             let row = self.selected_surface.unwrap();
             match &event {
                 Event::Paste(text) | Event::Text(text)
@@ -469,18 +562,13 @@ impl Table {
                     events.push(event);
                     continue;
                 }
-                Event::Ime(ime) => {
-                    self.composing = matches!(ime, egui::ImeEvent::Preedit(s) if !s.is_empty());
-                    events.push(event);
-                    continue;
-                }
                 Event::Key {
                     key,
                     pressed: true,
                     modifiers,
                     repeat,
                     ..
-                } if self.editing() && !self.composing && (!repeat || *key == Key::Tab) => {
+                } if self.editing() && (!repeat || *key == Key::Tab) => {
                     finish = Some(match key {
                         Key::Escape => Finish::Cancel,
                         Key::Enter => Finish::Apply,
@@ -566,22 +654,43 @@ impl Table {
         let mut keep_focus = false;
         if enabled {
             let mut events = ui.input_mut(|i| std::mem::take(&mut i.events));
-            if let Some(i) = events.iter().position(release)
-                && (events[i + 1..].iter().any(release)
+            let boundary = events.iter().position(release).filter(|&i| {
+                events[i + 1..].iter().any(release)
                     || !self.editing()
                     || ui
                         .ctx()
-                        .interaction_snapshot(|s| s.clicked != Some(self.draft_id())))
-            {
+                        .interaction_snapshot(|s| s.clicked != Some(self.draft_id()))
+            });
+            if let Some(i) = boundary {
                 later = events.split_off(i + 1);
-                keep_focus = events.iter().any(|e| {
-                    matches!(
-                        e,
-                        Event::Paste(_) | Event::Text(_) | Event::Copy | Event::Cut | Event::Ime(_)
-                    )
+            }
+            // egui records an AccessKit focus request before this pass. Like
+            // a pointer release, it can transfer focus while drawing cells,
+            // before TextEdit receives the preceding edits.
+            let focus = events.iter().position(|e| {
+                matches!(e, Event::AccessKitActionRequest(request)
+                    if request.action == accesskit::Action::Focus
+                        && request.target != accesskit::NodeId(self.draft_id().value()))
+            });
+            if let Some(i) = focus.or(boundary) {
+                keep_focus = events[..i].iter().any(|e| {
+                    draft_key(e)
+                        || matches!(
+                            e,
+                            Event::Paste(_)
+                                | Event::Text(_)
+                                | Event::Copy
+                                | Event::Cut
+                                | Event::Ime(_)
+                        )
                 });
             }
-            finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
+            // ordered_input leaves a suffix only when focus moved first.
+            // The destination cell is drawn after this call, so the old
+            // draft must not consume its Enter, Tab or Escape.
+            if !self.editing() || focus.is_none_or(|i| i + 1 == events.len()) {
+                finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
+            }
             keep_focus &= self.editing() && ui.memory(|m| m.has_focus(self.draft_id()));
             ui.input_mut(|i| i.events = events);
         }
@@ -1036,7 +1145,22 @@ impl Table {
                     .any(|e| matches!(e, Event::Paste(s) if has_grid(s)))
             });
         let label = format!("Row {}   ·   {}", row + 1, col.label());
+        let composing =
+            !self.preedit.is_empty() || self.ime_frame == Some(ui.ctx().cumulative_frame_nr());
+        let applicable = !composing && ui.input(|i| i.focused);
         ui.horizontal(|ui| {
+            if !self.preedit.is_empty() {
+                // Reuse the heading row even in the short layout. Limit
+                // display work without truncating the eventual commit.
+                let preview: String = self.preedit.chars().take(128).collect();
+                ui.label(RichText::new(&label).strong());
+                ui.add(
+                    egui::Label::new(format!("Composing  {preview}"))
+                        .truncate()
+                        .show_tooltip_when_elided(false),
+                );
+                return;
+            }
             if inline_error && let Some(error) = &self.error {
                 ui.add(
                     egui::Label::new(RichText::new(error).color(ui.visuals().error_fg_color))
@@ -1071,6 +1195,15 @@ impl Table {
                 )
             })
         });
+        // egui remembers the focused widget while the window is blurred,
+        // and a click can focus the field inside TextEdit. Any raw IME
+        // events still here belong to another target. Keep its packet
+        // intact and unavailable to the draft, even on a refocus click.
+        let suspend = !ui.is_enabled()
+            || ui.input(|i| {
+                !i.focused || i.events.iter().any(|event| matches!(event, Event::Ime(_)))
+            });
+        let withheld = suspend.then(|| ui.input_mut(|i| std::mem::take(&mut i.events)));
         let text = self.draft.as_mut().unwrap();
         let response = if multiline {
             // Scroll long pastes inside the text field and keep Apply and Cancel below it.
@@ -1101,12 +1234,21 @@ impl Table {
                     .return_key(None),
             )
         };
+        if let Some(events) = withheld {
+            ui.input_mut(|i| i.events = events);
+        }
         if let Some(saved) = surrender {
             ui.ctx()
                 .options_mut(|o| o.input_options.surrender_focus_on = saved);
         }
         if ui.is_enabled() && std::mem::take(&mut self.focus_restored) {
             response.request_focus();
+            ui.ctx().request_repaint();
+        }
+        if !response.has_focus() || !ui.is_enabled() {
+            self.preedit.clear();
+        }
+        if composing && self.preedit.is_empty() {
             ui.ctx().request_repaint();
         }
         ui.ctx().accesskit_node_builder(id, |node| {
@@ -1128,7 +1270,10 @@ impl Table {
                     _ => &[],
                 };
                 for option in options {
-                    if ui.button(*option).clicked() {
+                    if ui
+                        .add_enabled(applicable, egui::Button::new(*option))
+                        .clicked()
+                    {
                         *text = (*option).into();
                         response.request_focus();
                         changed = true;
@@ -1137,7 +1282,8 @@ impl Table {
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                 if ui
-                    .add(
+                    .add_enabled(
+                        applicable,
                         egui::Button::new(RichText::new("Apply").color(Color32::WHITE))
                             .fill(Color32::from_rgb(8, 119, 109)),
                     )
@@ -1314,7 +1460,11 @@ mod tests {
             self.frame(vec![primary(pos, false)])
         }
 
-        fn frame(&mut self, mut events: Vec<Event>) -> egui::FullOutput {
+        fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
+            self.window(true, events)
+        }
+
+        fn window(&mut self, focused: bool, mut events: Vec<Event>) -> egui::FullOutput {
             // Release after each synthetic key press, as winit does.
             for i in 0..events.len() {
                 let mut event = events[i].clone();
@@ -1324,6 +1474,7 @@ mod tests {
                 }
             }
             let input = RawInput {
+                focused,
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
                 events,
                 ..Default::default()
@@ -1853,6 +2004,167 @@ mod tests {
             .memory_mut(|m| m.request_focus(Id::new("other-input")));
         p.frame(vec![Event::Paste("7".into())]);
         assert!(!p.table.editing());
+    }
+
+    #[test]
+    fn preedit_keeps_invalid_recovery_and_selection_even_in_compact_mode() {
+        use egui::ImeEvent::*;
+        let mut p = Probe::new();
+        p.size = vec2(400., 246.);
+        p.frame(vec![Event::Text("0".into()), key(Key::Enter)]);
+        p.frame(vec![command(Key::A)]);
+        let out = p.frame(vec![
+            Event::Ime(Enabled),
+            Event::Ime(Preedit("55".into())),
+            key(Key::Backspace),
+            key(Key::Enter),
+        ]);
+        let draft = p.editor.draft().unwrap();
+        assert_eq!(draft.text, "0");
+        assert!(!draft.diagnostics.is_empty());
+        assert_eq!(p.table.draft.as_deref(), Some("0"));
+        assert_eq!(p.editor.design().revision(), 1);
+        let tree = out.platform_output.accesskit_update.unwrap();
+        let status = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == accesskit::Role::Label && n.value() == Some("Composing  55"))
+            .unwrap()
+            .1
+            .bounds()
+            .unwrap();
+        assert!(status.y0 >= 0. && status.y1 <= p.size.y as f64 && status.x1 <= p.size.x as f64);
+        assert_eq!(copied(&p.frame(vec![Event::Copy])), ["0"]);
+        p.frame(vec![key(Key::Escape), Event::Ime(Disabled)]);
+        assert_eq!(p.editor.draft().unwrap().text, "0");
+        assert!(p.ctx.memory(|m| m.has_focus(p.table.draft_id())));
+        p.frame(vec![Event::Text("56".into()), key(Key::Enter)]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "56");
+    }
+
+    #[test]
+    fn ime_commit_needs_separate_confirmation_and_supports_local_undo() {
+        use egui::ImeEvent::*;
+        let mut p = Probe::new();
+        p.frame(vec![key(Key::F2)]);
+        p.frame(vec![Event::Ime(Enabled), Event::Ime(Preedit("56".into()))]);
+        p.frame(vec![
+            Event::Ime(Preedit(String::new())),
+            Event::Ime(Commit("55000 µm".into())),
+            Event::Ime(Disabled),
+            key(Key::Tab),
+            Event::Text("6".into()),
+            key(Key::Enter),
+        ]);
+        assert_eq!(p.editor.draft().unwrap().text, "55000 µm");
+        assert_eq!(p.editor.design().revision(), 1);
+        assert_eq!(p.table.column(), Column::Radius);
+        p.frame(vec![command(Key::Z)]);
+        assert_eq!(p.editor.draft().unwrap().text, "50");
+        p.frame(vec![command(Key::Y)]);
+        assert_eq!(p.editor.draft().unwrap().text, "55000 µm");
+        p.frame(vec![key(Key::Enter)]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "55");
+        assert!(p.editor.undo().unwrap());
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "50");
+    }
+
+    #[test]
+    fn disabled_or_cancelled_candidate_never_submits_the_original_edit() {
+        use egui::ImeEvent::*;
+        for keypress in [Key::Escape, Key::Enter, Key::Tab] {
+            let mut p = Probe::new();
+            p.frame(vec![Event::Text("51".into()), command(Key::A)]);
+            p.frame(vec![Event::Ime(Preedit("55".into()))]);
+            p.frame(vec![Event::Ime(Disabled), key(keypress)]);
+            assert_eq!(p.editor.draft().unwrap().text, "51");
+            assert_eq!(p.editor.design().revision(), 1);
+            assert!(p.ctx.memory(|m| m.has_focus(p.table.draft_id())));
+            p.frame(vec![key(Key::Escape)]);
+            assert!(!p.table.editing());
+        }
+    }
+
+    #[test]
+    fn apply_ignores_unconfirmed_preedit_and_a_coalesced_commit() {
+        use egui::ImeEvent::*;
+        for commit in [false, true] {
+            let mut p = Probe::new();
+            p.frame(vec![Event::Text("51".into()), command(Key::A)]);
+            let pos = p.button("Apply").1;
+            p.frame(vec![Event::Ime(Preedit("55".into()))]);
+            let mut events = vec![Event::PointerMoved(pos), primary(pos, true)];
+            if commit {
+                events.push(Event::Ime(Commit("56".into())));
+            }
+            events.push(primary(pos, false));
+            p.frame(events);
+            let expected = if commit { "56" } else { "51" };
+            assert_eq!(p.editor.draft().unwrap().text, expected);
+            assert_eq!(p.editor.design().revision(), 1);
+            p.frame(vec![Event::Ime(Disabled)]);
+            let pos = p.button("Apply").1;
+            p.click(pos);
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn blur_and_refocus_never_send_unowned_input_to_a_draft() {
+        use egui::ImeEvent::*;
+        let mut p = Probe::new();
+        p.frame(vec![Event::Text("51".into()), command(Key::A)]);
+        p.frame(vec![Event::Ime(Preedit("55".into()))]);
+        for event in [
+            Event::Paste("59".into()),
+            Event::Text("58".into()),
+            key(Key::Backspace),
+            Event::Cut,
+            Event::Ime(Preedit("57".into())),
+            Event::Ime(Commit("56".into())),
+        ] {
+            p.window(false, vec![event]);
+            assert_eq!(p.editor.draft().unwrap().text, "51");
+        }
+        let id = p.table.draft_id();
+        p.ctx.memory_mut(|m| m.surrender_focus(id));
+        let pos = p.ctx.read_response(id).unwrap().rect.center();
+        p.frame(vec![
+            Event::Ime(Enabled),
+            Event::Ime(Preedit("62".into())),
+            Event::PointerMoved(pos),
+            primary(pos, true),
+            primary(pos, false),
+        ]);
+        assert_eq!(p.editor.draft().unwrap().text, "51");
+        assert!(p.ctx.memory(|m| m.has_focus(id)));
+        p.frame(vec![key(Key::Escape)]);
+        assert!(!p.table.editing());
+        assert_eq!(p.editor.design().revision(), 1);
+    }
+
+    #[test]
+    fn later_composition_never_swallows_an_earlier_tab() {
+        use egui::ImeEvent::*;
+        for commit in [true, false] {
+            let mut p = Probe::new();
+            let mut events = vec![Event::Text("55".into()), key(Key::Tab)];
+            if !commit {
+                events.push(Event::Text("6".into()));
+            }
+            events.extend([Event::Ime(Enabled), Event::Ime(Preedit("7".into()))]);
+            if commit {
+                events.push(Event::Ime(Commit("6".into())));
+            }
+            events.extend([Event::Ime(Disabled), key(Key::Enter)]);
+            p.frame(events);
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "55");
+            assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "5");
+            let d = p.editor.draft().unwrap();
+            assert_eq!((d.column, d.text.as_str()), (Column::Gap, "6"));
+            p.frame(vec![key(Key::Enter)]);
+            assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "6");
+        }
     }
 
     #[test]

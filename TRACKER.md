@@ -66,9 +66,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
 | U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
-| U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Linux passed five size and scale combinations. Verify the ninth integrated frame on the hosted Mac. See docs/long-prescription.md. #113. |
+| U53 | M2 | Done | U10,U36,U43 | Row 200 on macOS | Hosted Mac passed the ninth frame at 770 × 600, both gap references, undo, redo and Save As. See docs/long-prescription.md. #113. |
 | U54 | M2 | Done | U36,U46 | Surface name keyboard focus | Verified exact copies, draft focus and navigation through row 200 on X11 at three sizes. See docs/long-prescription.md. #114. |
-| U55 | M2 | Active | U33 | Linked Apple inputs | Portable tests passed. Verify the eight release archives and symbol counts on Apple Silicon. See docs/apple-bindings.md. #117. |
+| U55 | M2 | Done | U33 | Linked Apple inputs | Verified eight release archives on Apple Silicon. Six live dispatch 0.2.0 rows. Rights review pending. See docs/apple-bindings.md. #117. |
 | U56 | M2 | Done | U36,U46 | Rapid edits on a new surface | Checked ordered input, ambiguous clicks, signed radius, exact models and undo on X11. See docs/long-prescription.md. #118. |
 | U57 | M2 | Done | U07,U22,U24,U50 | Wayland composition | Fcitx cancellation, committed Unicode, clipboard and saved model verified on Sway at 1× and 2×. See docs/path-entry.md. #121. |
 | U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
@@ -79,10 +79,11 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U63 | M2 | Done | U18,U61 | Save confirmation lifetime | Unsaved drafts retire the prior success message. File, conflict and recovery warnings persist. See docs/long-prescription.md. #135. |
 | U64 | M2 | Done | U57 | Complete accessibility snapshots | Discard interrupted AT-SPI reads. Keep all focus and label assertions. Two Sway scales and X11 Pinyin passed. See docs/path-entry.md. #136. |
 | U65 | M2 | Done | U42,U49 | Private Linux protocol inputs | Excluded two unused KDE clients in a private build. Verified source, compiler records, notices, ELF, Pinyin and clipboard. See docs/kde-blur.md. #137. |
-| U66 | M2 | Active | U61 | Draft before toolbar commands | Keep typing, deletion and local history ahead of a later Open click or shortcut. Check the saved radius. #139. |
-| U67 | M2 | Active | U61 | Scope draft commands to focus | Dismissing a menu or using another control must preserve drafts and validation errors. #141. |
-| U68 | M2 | Active | U22,U61 | Keep composition provisional | Only committed text can change a prescription draft. Verify cancellation, focus changes, recovery and deliberate application. #142. |
+| U66 | M2 | Done | U61 | Draft before toolbar commands | Verified saved radii and undo after typing, paste and deletion before Open and New. See docs/long-prescription.md. #139. |
+| U67 | M2 | Done | U61 | Scope draft commands to focus | File, Trace details and plot focus preserve valid drafts and rejected zero. See docs/long-prescription.md. #141. |
+| U68 | M2 | Done | U22,U61 | Keep composition provisional | Wayland at both scales kept Pinyin candidates out of recovery until accepted. Tested cancellation and local undo. See docs/ime.md. #142. |
 | U69 | M2 | Active | U60,U65 | Private Linux package notices | Bind each offline pilot to its exact executable and prepared notices through upgrade, rollback and purge. #143. |
+| U70 | M2 | Active | U51,U55 | Release compiler inputs | Match generated Apple inputs to the library files from the same release link. #146. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -106,6 +107,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
+| W07 | M4 | Active | W05,W06 | Signed diffraction check | Verify tilt direction and complex transfer phase on physical axes against independent pupil integrals. #145. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |

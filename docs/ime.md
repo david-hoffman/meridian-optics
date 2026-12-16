@@ -163,3 +163,35 @@ and a warm filesystem cache on Debian 13 x86-64.
 These measurements isolate font handling from creating a native window.
 Both builds selected Noto face 2 and rendered four distinct atlas glyphs
 per family versus one repeated replacement with all paths absent.
+
+## U68 · Compose a prescription value
+
+In the singlet, edit the front radius to **51** without applying it.
+Select both digits. While Pinyin offers candidates, **Composing**
+shows the provisional text separately. The selected value stays 51,
+Apply is disabled and the grid and plots still use the original 50 mm.
+An earlier build could overwrite the selection and the crash recovery
+file before the input method confirmed a candidate.
+
+![The selected radius draft stays at 51 while Pinyin offers 光学](screenshots/radius-wayland.png)
+
+1. Enter `nihao` and cancel the suggestion with Escape. Copy the
+   selection. It should still be `51`.
+2. Enter `guangxue` and select **光学**. The candidate now replaces
+   the selection as draft text. Confirming a candidate never applies
+   a lens change in the same redraw.
+3. Switch to ordinary keyboard entry and press Enter. The field reports
+   that a finite length in m, mm or µm is required. Local Undo restores
+   `51`. Escape in the field returns to 50 mm and clears recovery.
+
+Use the [two-scale Wayland procedure](path-entry.md#reproduce-the-check).
+The script checks the focused entry, selection, separate candidate label,
+recovery text and original model. Each candidate stays open beyond two
+recovery delays. It then saves a copy of the original project. The
+Rust tests also use numeric candidates, cancel on focus change, read
+a recovery record back from disk and check the exact applied value.
+
+The native X11 test at 1280 × 820 and 510 × 570 passed with the external
+XIM candidate window. That route did not expose the inline preedit
+problem. Native Wayland did. These private sessions do not qualify
+physical keyboards, other input engines or macOS.
