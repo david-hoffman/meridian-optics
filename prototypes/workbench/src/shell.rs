@@ -1,0 +1,634 @@
+use super::{Action, Bench, FocusEdit};
+use eframe::egui::{
+    self, Align, Button, Color32 as Color, Context, FontId, Key, Layout, Modifiers, RichText, Ui,
+    vec2,
+};
+
+const NAVY: Color = Color::from_rgb(20, 41, 63);
+const MINT: Color = Color::from_rgb(101, 232, 209);
+const TEAL: Color = Color::from_rgb(8, 119, 109);
+const INK: Color = Color::from_rgb(23, 46, 67);
+
+fn card(ui: &Ui) -> egui::Frame {
+    egui::Frame::new()
+        .fill(ui.visuals().panel_fill)
+        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+        .corner_radius(9)
+        .inner_margin(13)
+}
+
+impl Bench {
+    pub(super) fn theme(&self, ctx: &Context) {
+        let mut v = if self.dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
+        v.panel_fill = if self.dark {
+            Color::from_rgb(23, 41, 58)
+        } else {
+            Color::WHITE
+        };
+        v.widgets.noninteractive.fg_stroke.color = if self.dark {
+            Color::from_rgb(224, 236, 245)
+        } else {
+            INK
+        };
+        v.widgets.noninteractive.bg_stroke.color = if self.dark {
+            Color::from_rgb(58, 78, 94)
+        } else {
+            Color::from_rgb(208, 221, 231)
+        };
+        v.widgets.inactive.weak_bg_fill = if self.dark {
+            Color::from_rgb(38, 61, 80)
+        } else {
+            Color::from_rgb(236, 242, 247)
+        };
+        v.widgets.inactive.fg_stroke.color = v.widgets.noninteractive.fg_stroke.color;
+        v.selection.bg_fill = if self.dark {
+            Color::from_rgb(36, 79, 101)
+        } else {
+            Color::from_rgb(194, 225, 244)
+        };
+        v.selection.stroke.color = if self.dark { MINT } else { TEAL };
+        ctx.set_visuals(v);
+        ctx.style_mut(|s| {
+            s.spacing.item_spacing = vec2(7., 7.);
+            s.spacing.button_padding = vec2(11., 5.);
+            s.spacing.interact_size.y = 27.;
+            s.text_styles
+                .insert(egui::TextStyle::Heading, FontId::proportional(20.));
+            s.text_styles
+                .insert(egui::TextStyle::Body, FontId::proportional(14.));
+            s.text_styles
+                .insert(egui::TextStyle::Button, FontId::proportional(14.));
+        });
+    }
+
+    fn history(&mut self, redo: bool) {
+        if self.table.editing() || self.editor.has_draft() {
+            return;
+        }
+        let result = if redo {
+            self.editor.redo()
+        } else {
+            self.editor.undo()
+        };
+        if let Err(e) = result {
+            self.message(e.to_string(), true);
+        }
+    }
+
+    fn best(&self) -> Option<f64> {
+        if !self.current()
+            || self.editor.has_draft()
+            || self.table.editing()
+            || self.editor.design().revision() != self.requested
+        {
+            return None;
+        }
+        self.display
+            .as_ref()?
+            .frame
+            .report
+            .spot
+            .best
+            .map(|b| b.gap_m * 1000.)
+    }
+
+    pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        if self.blocked() || self.preview.is_some() {
+            return;
+        }
+        let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
+        let cmd = Modifiers::COMMAND;
+        let shift = cmd | Modifiers::SHIFT;
+        let alt = cmd | Modifiers::ALT;
+        if hit(alt, Key::D) {
+            self.dark = !self.dark;
+            self.theme(ctx);
+        } else if hit(alt, Key::O) {
+            self.ask(ctx, Action::Open(true));
+        } else if hit(cmd, Key::O) {
+            self.ask(ctx, Action::Open(false));
+        } else if hit(alt, Key::S) {
+            self.save(ctx, true, true);
+        } else if hit(shift, Key::S) {
+            self.save(ctx, true, false);
+        } else if hit(cmd, Key::S) {
+            self.save(ctx, false, false);
+        } else if !self.table.editing() && !self.editor.has_draft() {
+            if hit(shift, Key::Z) || hit(cmd, Key::Y) {
+                self.history(true);
+            } else if hit(cmd, Key::Z) {
+                self.history(false);
+            } else if hit(shift, Key::F)
+                && let Some(gap) = self.best()
+            {
+                self.focus(FocusEdit::Commit(gap));
+            }
+        }
+    }
+
+    fn header(&mut self, ctx: &Context, narrow: bool) {
+        egui::TopBottomPanel::top("title")
+            .frame(
+                egui::Frame::new()
+                    .fill(NAVY)
+                    .inner_margin(egui::Margin::symmetric(17, 9)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(32., 31.), egui::Sense::hover());
+                    let p = ui.painter();
+                    let c = r.center();
+                    for side in [-1., 1.] {
+                        let points = (0..=24)
+                            .map(|i| {
+                                let t = i as f32 / 12. - 1.;
+                                c + vec2(side * (1. - t * t) * 6.4, 13. * t)
+                            })
+                            .collect();
+                        p.add(egui::Shape::line(points, (1.7, MINT)));
+                        for y in [-5., 5.] {
+                            p.line_segment(
+                                [
+                                    c + vec2(8. * side, y),
+                                    c + vec2(15. * side, if side > 0. { y * 0.45 } else { y }),
+                                ],
+                                (1.5, MINT),
+                            );
+                        }
+                    }
+                    ui.label(
+                        RichText::new("Meridian Optics")
+                            .color(Color::WHITE)
+                            .size(20.),
+                    );
+                    if !narrow {
+                        ui.add_space(14.);
+                        ui.label(RichText::new("/").color(Color::LIGHT_GRAY));
+                        let path = self
+                            .files
+                            .path()
+                            .and_then(|p| p.file_name())
+                            .map(|n| n.to_string_lossy());
+                        let title = path.as_deref().unwrap_or("Singlet example");
+                        ui.add_sized(
+                            [260., 26.],
+                            egui::Label::new(RichText::new(title).size(15.).color(Color::WHITE))
+                                .truncate(),
+                        )
+                        .on_hover_text(title);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add(
+                                Button::new(
+                                    RichText::new(if self.dark { "Light" } else { "Dark" })
+                                        .color(Color::WHITE),
+                                )
+                                .fill(Color::from_rgb(42, 68, 90)),
+                            )
+                            .on_hover_text("Switch theme")
+                            .clicked()
+                        {
+                            self.dark = !self.dark;
+                            self.theme(ctx);
+                        }
+                        ui.label(
+                            RichText::new(if self.dirty() {
+                                "Unsaved"
+                            } else if self.files.path().is_some() {
+                                "Saved"
+                            } else {
+                                "Example"
+                            })
+                            .color(MINT),
+                        );
+                    });
+                });
+            });
+        egui::TopBottomPanel::top("actions")
+            .frame(
+                egui::Frame::new()
+                    .fill(ctx.style().visuals.panel_fill)
+                    .inner_margin(egui::Margin::symmetric(15, 7)),
+            )
+            .show(ctx, |ui| {
+                ui.add_enabled_ui(!self.blocked() && self.preview.is_none(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.menu_button("File", |ui| {
+                            if ui.button("Open project…").clicked() {
+                                ui.close();
+                                self.ask(ctx, Action::Open(false));
+                            }
+                            if ui.button("Save as…").clicked() {
+                                ui.close();
+                                self.save(ctx, true, false);
+                            }
+                            if ui.button("Open by path…").clicked() {
+                                ui.close();
+                                self.ask(ctx, Action::Open(true));
+                            }
+                            if ui.button("Save as by path…").clicked() {
+                                ui.close();
+                                self.save(ctx, true, true);
+                            }
+                            if ui
+                                .add_enabled(
+                                    self.files.path().is_some()
+                                        && !self.editor.has_draft()
+                                        && !self.table.editing(),
+                                    Button::new("Save recovery copy"),
+                                )
+                                .clicked()
+                            {
+                                ui.close();
+                                self.files.recover(ctx, self.editor.design());
+                            }
+                            ui.separator();
+                            if ui.button("Reset to singlet example").clicked() {
+                                ui.close();
+                                self.ask(ctx, Action::Reset);
+                            }
+                        });
+                        if !narrow && ui.button("Open").clicked() {
+                            self.ask(ctx, Action::Open(false));
+                        }
+                        if ui.button("Save").clicked() {
+                            self.save(ctx, false, false);
+                        }
+                        ui.separator();
+                        if ui
+                            .add_enabled(
+                                self.editor.can_undo() && !self.table.editing(),
+                                Button::new("Undo"),
+                            )
+                            .clicked()
+                        {
+                            self.history(false);
+                        }
+                        if ui
+                            .add_enabled(
+                                self.editor.can_redo() && !self.table.editing(),
+                                Button::new("Redo"),
+                            )
+                            .clicked()
+                        {
+                            self.history(true);
+                        }
+                        if narrow {
+                            ui.separator();
+                            ui.selectable_value(&mut self.show_plots, false, "Lens");
+                            ui.selectable_value(&mut self.show_plots, true, "Plots");
+                        } else {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let d = self.editor.design();
+                                ui.label(format!(
+                                    "{} rays    ·    {:.3} nm    ·    {:.3} mm beam",
+                                    d.prescription().analysis.rings
+                                        * d.prescription().analysis.azimuths,
+                                    d.wavelengths()[0].value * 1e9,
+                                    d.beam_diameter_m() * 1e3
+                                ));
+                            });
+                        }
+                    });
+                });
+            });
+    }
+
+    fn footer(&mut self, ctx: &Context, narrow: bool) {
+        egui::TopBottomPanel::bottom("status")
+            .frame(
+                egui::Frame::new()
+                    .fill(ctx.style().visuals.panel_fill)
+                    .inner_margin(egui::Margin::symmetric(15, 5)),
+            )
+            .show(ctx, |ui| {
+                let warning = if self.dark {
+                    Color::from_rgb(255, 182, 137)
+                } else {
+                    Color::from_rgb(165, 61, 25)
+                };
+                if !self.notice.is_empty() || self.failed.is_some() {
+                    let message = self.failed.as_deref().unwrap_or(&self.notice).to_owned();
+                    ui.horizontal(|ui| {
+                        let color = if self.error || self.failed.is_some() {
+                            warning
+                        } else {
+                            ui.visuals().text_color()
+                        };
+                        ui.add_sized(
+                            [ui.available_width() - 60., 23.],
+                            egui::Label::new(RichText::new(&message).color(color)).truncate(),
+                        )
+                        .on_hover_text(message);
+                        if self.failed.is_none() && ui.small_button("Hide").clicked() {
+                            self.notice.clear();
+                        }
+                    });
+                }
+                ui.horizontal(|ui| {
+                    let good = if self.dark { MINT } else { TEAL };
+                    let (label, alert) = if self.files.busy() {
+                        ("File operation…", true)
+                    } else if self.table.editing() {
+                        ("Draft  ·  last valid plots", true)
+                    } else if self.cancelled {
+                        ("Cancelled  ·  previous plots", true)
+                    } else if self.failed.is_some() {
+                        ("Failed  ·  previous plots", true)
+                    } else if !self.current() {
+                        ("Tracing  ·  previous plots", true)
+                    } else if self.preview.is_some() {
+                        ("Preview", true)
+                    } else {
+                        ("CPU  ·  f64", false)
+                    };
+                    ui.colored_label(
+                        if alert { warning } else { good },
+                        RichText::new(label).strong(),
+                    );
+                    if self.worker.is_busy() {
+                        if ui.small_button("Cancel").clicked() {
+                            self.worker.cancel();
+                            self.cancelled = true;
+                        }
+                    } else if (self.cancelled || self.failed.is_some())
+                        && ui.small_button("Retry").clicked()
+                    {
+                        if self.preview.is_some() {
+                            self.focus(FocusEdit::Cancel);
+                        } else {
+                            self.submit();
+                        }
+                    }
+                    if let Some(d) = &self.display {
+                        let s = &d.frame.report.spot;
+                        let count = d.frame.exits.results.len();
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if let Some(current) = s.current {
+                                ui.monospace(format!("RMS {:.3} µm", current.rms_radius_m * 1e6));
+                            } else {
+                                ui.colored_label(warning, "No rays reached the detector");
+                            }
+                            if !narrow || !alert {
+                                ui.separator();
+                                ui.colored_label(
+                                    if s.transmitted < count {
+                                        warning
+                                    } else {
+                                        ui.visuals().text_color()
+                                    },
+                                    format!("{} / {} rays", s.transmitted, count),
+                                );
+                            }
+                            if !narrow {
+                                ui.separator();
+                                ui.label(format!("Revision {}", d.design.revision()));
+                            }
+                        });
+                    }
+                });
+            });
+    }
+
+    fn focus_panel(&mut self, ui: &mut Ui) {
+        let can_edit = !self.table.editing();
+        let value = self
+            .preview
+            .unwrap_or_else(|| self.editor.design().gap_m() * 1e3);
+        let best = self.best();
+        let accent = if self.dark { MINT } else { TEAL };
+        ui.horizontal(|ui| {
+            ui.heading("Detector");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let apply = Button::new(RichText::new("Best RMS").color(Color::WHITE)).fill(TEAL);
+                if ui
+                    .add_enabled(best.is_some(), apply)
+                    .on_hover_text("Set the best valid gap for the current pupil")
+                    .clicked()
+                    && let Some(gap) = best
+                {
+                    self.focus(FocusEdit::Commit(gap));
+                }
+            });
+        });
+        ui.label("Gap from the last surface vertex");
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{value:.6} mm"))
+                    .monospace()
+                    .size(20.)
+                    .color(accent),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.monospace(format!("{:+.4} mm from open", value - self.focus_origin));
+            });
+        });
+        ui.add_enabled_ui(can_edit, |ui| {
+            let span = (self.focus_origin * 0.055).max(1.);
+            let center = self.focus_origin;
+            let lo = (center - span).min(value).max(1e-8);
+            let hi = (center + span).max(value);
+            let mut gap = value;
+            ui.horizontal(|ui| {
+                if ui
+                    .button("−")
+                    .on_hover_text("Decrease gap by 1 µm")
+                    .clicked()
+                {
+                    self.focus(FocusEdit::Commit(value - 0.001));
+                }
+                ui.spacing_mut().slider_width = (ui.available_width() - 45.).max(120.);
+                let drag = ui.add(
+                    egui::Slider::new(&mut gap, lo..=hi)
+                        .show_value(false)
+                        .smart_aim(false)
+                        .clamping(egui::SliderClamping::Edits),
+                );
+                if (drag.drag_stopped() && self.preview.is_some())
+                    || (drag.changed() && !drag.dragged())
+                {
+                    self.focus(FocusEdit::Commit(gap));
+                } else if drag.changed() {
+                    self.focus(FocusEdit::Preview(gap));
+                }
+                if ui
+                    .button("+")
+                    .on_hover_text("Increase gap by 1 µm")
+                    .clicked()
+                {
+                    self.focus(FocusEdit::Commit(value + 0.001));
+                }
+            });
+        });
+        if let Some(d) = &self.display {
+            let s = &d.frame.report.spot;
+            ui.separator();
+            ui.horizontal(|ui| {
+                let full = s.total_flux;
+                let accepted = 100. * s.valid_flux / full;
+                let color = if s.transmitted < d.frame.exits.results.len() {
+                    if self.dark {
+                        Color::LIGHT_RED
+                    } else {
+                        Color::from_rgb(169, 64, 24)
+                    }
+                } else {
+                    accent
+                };
+                ui.label("Transmission");
+                ui.label(
+                    RichText::new(format!("{accepted:.2}%"))
+                        .monospace()
+                        .color(color),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if let Some(b) = s.best {
+                        ui.monospace(format!("Best {:.6} mm", b.gap_m * 1e3));
+                    } else {
+                        ui.label("No valid minimum");
+                    }
+                });
+            });
+        }
+    }
+
+    fn left(&mut self, ui: &mut Ui) {
+        let prev = self.table.selected_surface;
+        let height =
+            (ui.available_height() - 216.).max(if self.table.editing() { 329. } else { 245. });
+        card(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.allocate_ui(vec2(ui.available_width(), height - 28.), |ui| {
+                self.table.show(ui, &mut self.editor);
+            });
+        });
+        if self.table.selected_surface != prev {
+            self.plots.selected_ray = None;
+        }
+        self.plots.selected_surface = self.table.selected_surface;
+        card(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            self.focus_panel(ui);
+        });
+        if ui.available_height() >= 181. && self.display.is_some() {
+            let enabled = self.current()
+                && !self.editor.has_draft()
+                && !self.table.editing()
+                && self.editor.design().revision() == self.requested;
+            let d = self.display.as_ref().unwrap();
+            let choice = card(ui)
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.add_enabled_ui(enabled, |ui| self.curve.show(ui, &d.design, &d.frame))
+                        .inner
+                })
+                .inner;
+            if enabled && let Some(mm) = choice {
+                self.focus(FocusEdit::Commit(mm));
+            }
+        }
+    }
+
+    fn right(&mut self, ui: &mut Ui) {
+        if let Some(d) = &self.display {
+            let prev = self.plots.selected_surface;
+            let edit = self.plots.show(ui, &d.design, &d.frame, &d.views);
+            if let Some(act) = edit
+                && (self.current() || self.preview.is_some())
+            {
+                self.focus(act);
+            }
+            if self.plots.selected_surface != prev && !self.table.editing() {
+                self.table.selected_surface = self.plots.selected_surface;
+            }
+        } else {
+            ui.centered_and_justified(|ui| {
+                ui.label(if self.worker.is_busy() {
+                    "Tracing the pupil…"
+                } else {
+                    "No result available"
+                });
+            });
+        }
+    }
+
+    pub(super) fn panels(&mut self, ctx: &Context) {
+        let narrow = ctx.content_rect().width() < 955.;
+        self.header(ctx, narrow);
+        if ((narrow && !self.show_plots) || self.blocked())
+            && self.plots.cancel_drag()
+            && self.preview.is_some()
+        {
+            self.ignore_pointer = true;
+            self.focus(FocusEdit::Cancel);
+        }
+        self.footer(ctx, narrow);
+        let bg = if self.dark {
+            Color::from_rgb(16, 27, 40)
+        } else {
+            Color::from_rgb(237, 242, 246)
+        };
+        if !narrow {
+            egui::SidePanel::left("editor")
+                .resizable(true)
+                .default_width(488.)
+                .width_range(426.0..=(ctx.content_rect().width() - 475.).max(426.))
+                .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin {
+                    left: 12,
+                    right: 6,
+                    top: 12,
+                    bottom: 12,
+                }))
+                .show(ctx, |ui| {
+                    if self.blocked() {
+                        ui.disable();
+                    }
+                    self.left(ui);
+                });
+        }
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin {
+                left: if narrow { 12 } else { 6 },
+                right: 12,
+                top: 12,
+                bottom: 12,
+            }))
+            .show(ctx, |ui| {
+                if self.blocked() {
+                    ui.disable();
+                }
+                if narrow && !self.show_plots {
+                    self.left(ui);
+                } else {
+                    self.right(ui);
+                }
+            });
+    }
+
+    pub(super) fn confirm_discard(&mut self, ctx: &Context) {
+        let Some(action) = self.confirm else {
+            return;
+        };
+        let response = egui::Modal::new("discard".into()).show(ctx, |ui| {
+            ui.set_width(365.);
+            ui.heading("Unsaved changes");
+            ui.label("Continuing will discard the current edits. Go back to save a copy first.");
+            ui.horizontal(|ui| {
+                if ui.button("Keep editing").clicked() {
+                    self.confirm = None;
+                }
+                if ui.button("Discard and continue").clicked() {
+                    self.execute(ctx, action);
+                }
+            });
+        });
+        if response.should_close() {
+            self.confirm = None;
+        }
+    }
+}

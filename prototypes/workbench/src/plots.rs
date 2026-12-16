@@ -1,0 +1,1344 @@
+//! Linked plots for one complete CPU result. Geometry remains in physical
+//! units until the final projection into egui points. See docs/workbench.md.
+use crate::optics::{self, Bounds, Transform, Views};
+use eframe::egui::{
+    self, Align, Align2, Button, Color32 as Color, CursorIcon, FontId, Layout, Painter, Pos2, Rect,
+    RichText, Sense, Shape, Ui, Vec2, pos2, vec2,
+};
+use meridian_project::{Design, worker::Frame};
+
+/// Gaps are millimetres from the last vertex. One release ends one gesture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FocusEdit {
+    Preview(f64),
+    Commit(f64),
+    Cancel,
+}
+
+struct Drag {
+    start_x: f32,
+    gap_mm: f64,
+    scale: f64,
+    layout: Bounds,
+    spot_limit: f64,
+    moved: bool,
+}
+
+struct Reference {
+    revision: u64,
+    gap_mm: f64,
+    radius_um: Option<f64>,
+    points: Vec<[f64; 2]>,
+    extent: f64,
+}
+
+#[derive(Default)]
+pub struct Plots {
+    pub selected_surface: Option<usize>,
+    pub selected_ray: Option<u64>,
+    drag: Option<Drag>,
+    // View-only controls. Resetting the view never changes the prescription.
+    zoom_steps: i8,
+    pan: Vec2,
+    range_um: Option<f64>,
+    reference: Option<Reference>,
+    details: bool,
+    tab: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Theme {
+    card: Color,
+    line: Color,
+    text: Color,
+    muted: Color,
+    background: Color,
+    accent: Color,
+    blue: Color,
+    amber: Color,
+    error: Color,
+}
+
+const fn rgb(r: u8, g: u8, b: u8) -> Color {
+    Color::from_rgb(r, g, b)
+}
+
+const MINT: Color = rgb(105, 242, 209);
+const GOLD: Color = rgb(255, 192, 101);
+const SKY: Color = rgb(199, 222, 240);
+const SCOPE: Color = rgb(13, 34, 52);
+
+impl Theme {
+    fn new(dark: bool) -> Self {
+        if dark {
+            Self {
+                card: rgb(23, 41, 58),
+                line: rgb(48, 71, 89),
+                text: rgb(233, 244, 252),
+                muted: rgb(174, 195, 212),
+                background: rgb(15, 32, 48),
+                accent: MINT,
+                blue: rgb(124, 191, 255),
+                amber: GOLD,
+                error: rgb(255, 147, 119),
+            }
+        } else {
+            Self {
+                card: Color::WHITE,
+                line: rgb(214, 226, 233),
+                text: rgb(23, 46, 67),
+                muted: rgb(75, 100, 120),
+                background: rgb(245, 249, 251),
+                accent: rgb(8, 119, 109),
+                blue: rgb(21, 101, 183),
+                amber: rgb(150, 80, 0),
+                error: rgb(180, 52, 39),
+            }
+        }
+    }
+}
+
+fn project(t: &Transform, point: [f64; 2]) -> Pos2 {
+    let [x, y] = t.project(point);
+    pos2(x as f32, y as f32)
+}
+
+fn fit(bounds: &Bounds, rect: Rect) -> Transform {
+    bounds.fit(
+        [rect.left() as f64, rect.top() as f64],
+        [rect.width().max(1.) as f64, rect.height().max(1.) as f64],
+    )
+}
+
+fn control(ui: &mut Ui, label: &str, selected: bool, tip: &str) -> bool {
+    ui.add(
+        Button::new(RichText::new(label).size(13.))
+            .min_size(vec2(25., 24.))
+            .corner_radius(5)
+            .selected(selected),
+    )
+    .on_hover_text(tip)
+    .clicked()
+}
+
+fn text(p: &Painter, at: Pos2, align: Align2, label: impl ToString, color: Color) {
+    p.text(at, align, label.to_string(), FontId::monospace(11.), color);
+}
+
+fn concise(x: f64, decimals: usize) -> String {
+    if x == 0. || (0.000001..100_000.).contains(&x.abs()) {
+        // Keep at least two significant digits when a range below one
+        // micrometre would round to zero at the requested precision.
+        let digits = if x == 0. {
+            decimals
+        } else {
+            decimals.max((1. - x.abs().log10().floor()) as usize)
+        };
+        format!("{x:.digits$}")
+    } else {
+        format!("{x:.2e}")
+    }
+}
+
+fn layout_bounds(mut base: Bounds, selected: Option<&optics::RayPath>) -> Bounds {
+    // A path outside the sparse layout sample may clip well beyond the rim.
+    if let Some(path) = selected {
+        for point in &path.points_mm {
+            for (i, &x) in point.iter().enumerate() {
+                base.min[i] = base.min[i].min(x);
+                base.max[i] = base.max[i].max(x);
+            }
+        }
+    }
+    base
+}
+
+/// Round a length down to a convenient 1, 2, 5 scale bar.
+fn interval(max: f64) -> f64 {
+    let power = 10f64.powf(max.log10().floor());
+    [5., 2., 1.]
+        .into_iter()
+        .map(|a| a * power)
+        .find(|&a| a <= max && a > 0.)
+        .unwrap_or(max)
+}
+
+fn scale_bar(p: &Painter, r: Rect, t: &Transform, unit: &str, ink: Color) {
+    let unit_len = interval((r.width() * 0.26).min(94.) as f64 / t.px_per_unit);
+    let start = r.left_bottom() + vec2(13., -12.);
+    let end = start + vec2((unit_len * t.px_per_unit) as f32, 0.);
+    let cap = vec2(0., 3.);
+    for line in [
+        [start, end],
+        [start - cap, start + cap],
+        [end - cap, end + cap],
+    ] {
+        p.line_segment(line, (1.4, ink));
+    }
+    let n = if (0.001..10000.).contains(&unit_len) {
+        format!("{}", (unit_len * 1000.).round() / 1000.)
+    } else {
+        format!("{unit_len:.0e}")
+    };
+    text(
+        p,
+        end + vec2(6., 0.),
+        Align2::LEFT_CENTER,
+        format!("{n} {unit}"),
+        ink,
+    );
+}
+
+/// The sparse grid uses physical units and stays attached to the origin
+/// while panning. The same transform is used for both axes and picking.
+fn grid(p: &Painter, r: Rect, t: &Transform, step: f64, faint: Color, axis: Color) {
+    let origin = project(t, [0., 0.]);
+    let pitch = (step * t.px_per_unit) as f32;
+    if !pitch.is_finite() || pitch < 1. {
+        return;
+    }
+    for (o, start, end, horizontal) in [
+        (origin.x, r.left(), r.right(), false),
+        (origin.y, r.top(), r.bottom(), true),
+    ] {
+        let first = start + (o - start).rem_euclid(pitch);
+        for j in 0..=((end - start) / pitch).ceil() as usize {
+            let point = first + j as f32 * pitch;
+            if point > end {
+                break;
+            }
+            let line = if horizontal {
+                [pos2(r.left(), point), pos2(r.right(), point)]
+            } else {
+                [pos2(point, r.top()), pos2(point, r.bottom())]
+            };
+            p.line_segment(
+                line,
+                (1., if (point - o).abs() < 0.4 { axis } else { faint }),
+            );
+        }
+    }
+}
+
+fn cross(p: &Painter, at: Pos2, color: Color) {
+    for delta in [vec2(3.5, 3.5), vec2(3.5, -3.5)] {
+        p.line_segment([at - delta, at + delta], (1.9, color));
+    }
+}
+
+fn extent(v: &Views) -> f64 {
+    v.spot
+        .min
+        .into_iter()
+        .chain(v.spot.max)
+        .map(f64::abs)
+        .fold(0., f64::max)
+}
+
+fn range(extent: f64) -> f64 {
+    if extent <= 0. {
+        return 1.;
+    }
+    let step = interval(extent / 3.);
+    if step == 0. {
+        return extent;
+    }
+    (extent / step).ceil() * step
+}
+
+impl Plots {
+    /// A hidden viewport cannot receive the matching pointer-up event.
+    pub fn cancel_drag(&mut self) -> bool {
+        self.drag.take().is_some()
+    }
+
+    fn fit_limit(&self, v: &Views) -> f64 {
+        let active = extent(v);
+        range(
+            self.reference
+                .as_ref()
+                .map_or(active, |b| b.extent.max(active)),
+        )
+    }
+
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        design: &Design,
+        run: &Frame,
+        views: &Views,
+    ) -> Option<FocusEdit> {
+        if views.revision != design.revision() || run.report.revision != views.revision {
+            ui.label("Waiting for a matching optical result");
+            return self.drag.take().map(|_| FocusEdit::Cancel);
+        }
+        let previous = (self.selected_ray, self.selected_surface);
+        let theme = Theme::new(ui.visuals().dark_mode);
+        let height = ui.available_height();
+        let mut edit = None;
+        let mut paint = |ui: &mut Ui| {
+            ui.spacing_mut().item_spacing = vec2(6., 6.);
+            ui.spacing_mut().button_padding = vec2(8., 3.);
+            let visuals = ui.visuals_mut();
+            visuals.widgets.inactive.weak_bg_fill = theme.background;
+            visuals.widgets.inactive.bg_stroke = (1., theme.line).into();
+            visuals.widgets.inactive.fg_stroke.color = theme.text;
+            visuals.widgets.hovered.weak_bg_fill = theme.line;
+            visuals.widgets.hovered.bg_stroke = (1., theme.blue).into();
+            visuals.widgets.hovered.fg_stroke.color = theme.blue;
+            visuals.selection.bg_fill = theme.accent.gamma_multiply(0.16);
+            visuals.selection.stroke = (1., theme.accent).into();
+            let frame = egui::Frame::new()
+                .fill(theme.card)
+                .stroke((1., theme.line))
+                .corner_radius(9)
+                .inner_margin(11);
+            let total = height.max(488.) - 6.;
+            let upper = (total * 0.46).round();
+            frame.show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                edit = self.layout(ui, design, run, views, upper - 24., theme);
+            });
+            frame.show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                self.spot(ui, design, run, views, total - upper - 24., theme);
+            });
+        };
+        ui.scope(|ui| {
+            if height < 488. {
+                egui::ScrollArea::vertical().show(ui, paint);
+            } else {
+                paint(ui);
+            }
+        });
+        self.show_details(ui, design, run, views);
+        if previous != (self.selected_ray, self.selected_surface) {
+            // The linked chart may have been painted before the selection.
+            ui.ctx().request_repaint();
+        }
+        edit
+    }
+
+    fn layout(
+        &mut self,
+        ui: &mut Ui,
+        d: &Design,
+        run: &Frame,
+        v: &Views,
+        height: f32,
+        c: Theme,
+    ) -> Option<FocusEdit> {
+        let top = ui.cursor().top();
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Optical layout")
+                    .size(17.)
+                    .strong()
+                    .color(c.text),
+            );
+            if ui.available_width() > 387. {
+                ui.label(
+                    RichText::new(format!("{} paths", v.rays.len()))
+                        .color(c.muted)
+                        .size(12.),
+                );
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if control(ui, "Fit", false, "Show the entire layout at equal scale") {
+                    self.zoom_steps = 0;
+                    self.pan = Vec2::ZERO;
+                }
+                if control(ui, "+", false, "Zoom in") {
+                    self.zoom_steps = (self.zoom_steps + 1).min(10);
+                }
+                if control(ui, "−", false, "Zoom out") {
+                    self.zoom_steps = (self.zoom_steps - 1).max(-3);
+                }
+                if ui.available_width() > 161. {
+                    ui.label(
+                        RichText::new(format!("Gap {} mm", concise(d.gap_m() * 1e3, 3)))
+                            .monospace()
+                            .color(c.accent),
+                    );
+                }
+            });
+        });
+        let h = (height - (ui.cursor().top() - top) - 24.).max(104.);
+        let (r, response) =
+            ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click_and_drag());
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 6., c.background);
+        let selected = self
+            .selected_ray
+            .and_then(|id| optics::ray_path(d, run, id).ok());
+        let bounds = self
+            .drag
+            .as_ref()
+            .map_or_else(|| layout_bounds(v.layout, selected.as_ref()), |g| g.layout);
+        let frame = r.shrink2(vec2(29., 24.));
+        let size = frame.size() * 2f32.powf(self.zoom_steps as f32 / 2.);
+        let t = fit(
+            &bounds,
+            Rect::from_center_size(frame.center() + self.pan, size),
+        );
+        let detector_x = project(&t, [v.sensor_z_mm, 0.]).x;
+        let pointer = response
+            .interact_pointer_pos()
+            .or_else(|| response.hover_pos());
+        let hit = pointer
+            .filter(|pos| r.contains(*pos))
+            .map(|pos| t.unproject([pos.x as f64, pos.y as f64]));
+        let sensor_hover = pointer.is_some_and(|pos| (pos.x - detector_x).abs() <= 9.);
+        let surface = hit.and_then(|xy| v.nearest_surface(xy, 6. / t.px_per_unit));
+        let ray = hit.and_then(|xy| v.nearest_ray(xy, 5. / t.px_per_unit));
+        if response.hovered() {
+            ui.ctx().set_cursor_icon(if sensor_hover {
+                CursorIcon::ResizeHorizontal
+            } else if surface.is_some() || ray.is_some() {
+                CursorIcon::PointingHand
+            } else {
+                CursorIcon::Grab
+            });
+        }
+        if response.hovered() && self.drag.is_none() {
+            if let Some(i) = surface {
+                response
+                    .clone()
+                    .on_hover_text(format!("Surface {} · {}", i + 1, v.surfaces[i].id));
+            } else if let Some(id) = ray
+                && !sensor_hover
+            {
+                response.clone().on_hover_text(format!("Select ray {id}"));
+            }
+        }
+        if response.clicked() && !sensor_hover && self.drag.is_none() {
+            if surface.is_some() {
+                self.selected_surface = surface;
+                self.selected_ray = None;
+            } else {
+                self.selected_ray = ray;
+                if ray.is_none() {
+                    self.selected_surface = None;
+                }
+            }
+        }
+        // A half-millimetre focus correction is often smaller than egui's
+        // click threshold. Capture the handle on press, independent of pan.
+        let press = ui.input(|i| i.pointer.press_origin());
+        if response.enabled()
+            && response.contains_pointer()
+            && ui.input(|i| i.pointer.primary_pressed())
+            && let Some(origin) = press
+            && (origin.x - detector_x).abs() <= 9.
+        {
+            self.drag = Some(Drag {
+                start_x: origin.x,
+                gap_mm: d.gap_m() * 1000.,
+                scale: t.px_per_unit,
+                layout: bounds,
+                spot_limit: self.fit_limit(v),
+                moved: false,
+            });
+        }
+        let mut edit = None;
+        let mut detector_guide = detector_x;
+        let mut valid = true;
+        if let Some(g) = &mut self.drag {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+            let (pos, down, cancel, dx) = ui.input(|i| {
+                (
+                    i.pointer.latest_pos(),
+                    i.pointer.primary_down(),
+                    !i.focused || i.key_pressed(egui::Key::Escape),
+                    i.pointer.delta().x,
+                )
+            });
+            if let Some(pos) = pos
+                && !cancel
+            {
+                let mm = g.gap_mm + f64::from(pos.x - g.start_x) / g.scale;
+                valid = d.clears_optics(mm * 1e-3);
+                detector_guide = project(&t, [d.rear_z_m() * 1e3 + mm, 0.]).x;
+                if down {
+                    if valid && dx != 0. && (g.moved || pos.x != g.start_x) {
+                        g.moved = true;
+                        edit = Some(FocusEdit::Preview(mm));
+                    }
+                } else {
+                    if pos.x != g.start_x && valid {
+                        edit = Some(FocusEdit::Commit(mm));
+                    } else if g.moved {
+                        edit = Some(FocusEdit::Cancel);
+                    }
+                    self.drag = None;
+                }
+            } else {
+                self.drag = None;
+                edit = Some(FocusEdit::Cancel);
+            }
+        } else if response.dragged() {
+            self.pan += response.drag_delta();
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        }
+
+        grid(
+            &p,
+            r,
+            &t,
+            interval(69. / t.px_per_unit),
+            c.line,
+            c.muted.gamma_multiply(0.65),
+        );
+        self.draw_layout(&p, &t, d, selected.as_ref(), v, c);
+        let stroke = if valid { c.accent } else { c.error };
+        p.line_segment(
+            [
+                pos2(detector_guide, r.top() + 18.),
+                pos2(detector_guide, r.bottom() - 20.),
+            ],
+            (2., stroke),
+        );
+        let grip = pos2(detector_guide, r.top() + 19.);
+        p.circle_filled(
+            grip,
+            if sensor_hover || self.drag.is_some() {
+                7.
+            } else {
+                5.
+            },
+            stroke,
+        );
+        p.line_segment([grip - vec2(3., 0.), grip + vec2(3., 0.)], (1.5, c.card));
+        text(
+            &p,
+            grip - vec2(11., 7.),
+            Align2::RIGHT_CENTER,
+            if valid { "Detector" } else { "Inside optics" },
+            stroke,
+        );
+        scale_bar(&p, r, &t, "mm", c.muted);
+        text(
+            &p,
+            r.right_bottom() - vec2(11., 12.),
+            Align2::RIGHT_CENTER,
+            "+z →",
+            c.muted,
+        );
+        text(
+            &p,
+            r.left_top() + vec2(11., 12.),
+            Align2::LEFT_CENTER,
+            "+y",
+            c.muted,
+        );
+        ui.horizontal(|ui| {
+            let msg = run.report.first_order.focal.map_or_else(
+                || "Afocal".to_owned(),
+                |l| {
+                    format!(
+                        "EFL {} mm    BFL {} mm",
+                        concise(l.efl_m * 1e3, 3),
+                        concise(l.bfl_m * 1e3, 3)
+                    )
+                },
+            );
+            ui.label(RichText::new(msg).monospace().size(12.).color(c.muted))
+                .on_hover_text("Effective focal length and paraxial back focal length");
+            let label = if let Some(id) = self.selected_ray {
+                format!("Ray {id}")
+            } else if let Some(i) = self.selected_surface.filter(|&i| i < v.surfaces.len()) {
+                format!(
+                    "S{}  {}{}",
+                    i + 1,
+                    v.surfaces[i].id,
+                    if v.surfaces[i].stop { " · stop" } else { "" }
+                )
+            } else if ui.available_width() > 225. {
+                "Drag the detector to refocus".to_owned()
+            } else {
+                format!("{} paths", v.rays.len())
+            };
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add(egui::Label::new(RichText::new(label).size(12.).color(c.blue)).truncate());
+            });
+        });
+        edit
+    }
+
+    fn draw_layout(
+        &self,
+        p: &Painter,
+        t: &Transform,
+        d: &Design,
+        selected_path: Option<&optics::RayPath>,
+        v: &Views,
+        c: Theme,
+    ) {
+        // Fill strips only up to the common clear diameter. Concave sections
+        // can't be passed to a convex polygon tessellator as one large face.
+        let mut glass = egui::Mesh::default();
+        for (i, pair) in d.system().surfaces().windows(2).enumerate() {
+            if v.surfaces[i].n_after == 1. {
+                continue;
+            }
+            let aperture = pair[0].semi_diameter.min(pair[1].semi_diameter);
+            let steps = v.surfaces[i]
+                .points_mm
+                .len()
+                .max(v.surfaces[i + 1].points_mm.len())
+                - 1;
+            let radius = pair
+                .iter()
+                .filter_map(|face| face.radius.map(f64::abs))
+                .reduce(f64::min);
+            let theta = radius.map_or(0., |r| (aperture / r).asin());
+            for k in 0..=steps {
+                let fraction = k as f64 / steps as f64 * 2. - 1.;
+                // Use polar spacing on the steeper face to resolve a nearly
+                // hemispherical rim, keeping both aperture endpoints exact.
+                let y = match radius {
+                    Some(r) if k > 0 && k < steps && theta > 0. => {
+                        (r * (fraction * theta).sin()).clamp(-aperture, aperture)
+                    }
+                    _ => aperture * fraction,
+                };
+                let id = glass.vertices.len() as u32;
+                let points = [0, 1].map(|j| project(t, [pair[j].z_at(y) * 1000., y * 1000.]));
+                for pt in points {
+                    glass.colored_vertex(pt, c.accent.gamma_multiply(0.16));
+                }
+                if k > 0 {
+                    glass.add_triangle(id - 2, id - 1, id);
+                    glass.add_triangle(id, id - 1, id + 1);
+                }
+                if k == 0 || k == steps {
+                    p.line_segment(points, (1., c.accent));
+                }
+            }
+        }
+        if !glass.indices.is_empty() {
+            p.add(glass);
+        }
+        for (i, face) in v.surfaces.iter().enumerate() {
+            let selected = self.selected_surface == Some(i);
+            let stroke = if selected {
+                (3., c.blue)
+            } else {
+                (1.8, c.accent)
+            };
+            let points: Vec<_> = face.points_mm.iter().map(|&a| project(t, a)).collect();
+            if face.stop {
+                for a in [points[0], *points.last().unwrap()] {
+                    p.line_segment([a - vec2(5., 0.), a + vec2(5., 0.)], (2.6, c.text));
+                }
+            }
+            p.add(Shape::line(points, stroke));
+        }
+        let line = |path: &optics::RayPath, selected: bool| {
+            let points: Vec<_> = path.points_mm.iter().map(|&a| project(t, a)).collect();
+            if path.failed_surface.is_some() {
+                cross(p, *points.last().unwrap(), c.error);
+            }
+            let stroke = if selected {
+                (2.5, c.amber)
+            } else if path.failed_surface.is_some() {
+                (1.5, c.error)
+            } else {
+                (1.25, c.blue.gamma_multiply(0.8))
+            };
+            if points.len() > 1 {
+                p.add(Shape::line(points, stroke));
+            }
+        };
+        for path in &v.rays {
+            line(path, false);
+        }
+        if let Some(path) = selected_path {
+            line(path, true);
+        }
+    }
+
+    fn spot(&mut self, ui: &mut Ui, d: &Design, run: &Frame, v: &Views, height: f32, c: Theme) {
+        let top = ui.cursor().top();
+        let narrow = ui.available_width() < 485.;
+        let rms = run.report.spot.current.map(|s| s.rms_radius_m * 1e6);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(if narrow { "Spot" } else { "Detector spot" })
+                    .size(17.)
+                    .strong()
+                    .color(c.text),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if control(
+                    ui,
+                    "Details",
+                    self.details,
+                    "Inspect samples and failed paths",
+                ) {
+                    self.details = !self.details;
+                }
+                let pin = self.reference.is_some();
+                if control(
+                    ui,
+                    if pin {
+                        "Unpin"
+                    } else if narrow {
+                        "Pin"
+                    } else {
+                        "Pin baseline"
+                    },
+                    pin,
+                    "Overlay the current detector result in gold",
+                ) {
+                    self.reference = if pin {
+                        None
+                    } else {
+                        Some(Reference {
+                            revision: v.revision,
+                            gap_mm: d.gap_m() * 1000.,
+                            radius_um: rms,
+                            points: v.spots.iter().map(|s| s.xy_um).collect(),
+                            extent: extent(v),
+                        })
+                    }
+                }
+                let auto = self.fit_limit(v);
+                if control(
+                    ui,
+                    if self.reference.is_some() {
+                        "Fit both"
+                    } else {
+                        "Fit"
+                    },
+                    false,
+                    "Show all points at the current scale setting",
+                ) {
+                    self.range_um = self.range_um.map(|_| auto);
+                }
+                if control(
+                    ui,
+                    if self.range_um.is_some() {
+                        "Locked"
+                    } else {
+                        "Lock scale"
+                    },
+                    self.range_um.is_some(),
+                    "Keep the same physical range during focus changes",
+                ) {
+                    self.range_um = if self.range_um.is_some() {
+                        None
+                    } else {
+                        Some(auto)
+                    };
+                }
+            });
+        });
+        let h = (height - (ui.cursor().top() - top)).max(157.);
+        let (body, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+        let metrics = (body.width() * 0.32).clamp(165., 236.);
+        let chart = body.with_max_x(body.right() - metrics);
+        let side = body.with_min_x(chart.right() + 12.);
+        let limit = self
+            .range_um
+            .or_else(|| self.drag.as_ref().map(|g| g.spot_limit))
+            .unwrap_or_else(|| self.fit_limit(v));
+        let outside = self.scatter(ui, v, chart, limit, rms);
+        let mut data = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(side)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        data.shrink_clip_rect(side);
+        data.spacing_mut().item_spacing.y = if h < 215. { 2. } else { 5. };
+        data.label(
+            RichText::new("RMS radius about centroid")
+                .size(12.)
+                .color(c.muted),
+        );
+        let value = rms.map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
+        data.label(
+            RichText::new(value)
+                .size(if narrow || h < 215. { 21. } else { 29. })
+                .strong()
+                .color(c.accent),
+        );
+        if let Some(b) = &self.reference {
+            let value = b
+                .radius_um
+                .map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
+            data.label(
+                RichText::new(format!("Pinned  {value}"))
+                    .size(13.)
+                    .color(c.amber),
+            )
+            .on_hover_text(format!("Revision {} · Gap {:.5} mm", b.revision, b.gap_mm));
+            if let (Some(now), Some(before)) = (rms, b.radius_um) {
+                data.label(
+                    RichText::new(format!("Δ RMS  {:+.3} µm", now - before))
+                        .size(13.)
+                        .color(c.muted),
+                );
+            }
+        } else if let Some(best) = run.report.spot.best {
+            data.label(
+                RichText::new(format!("Best gap  {:.3} mm", best.gap_m * 1e3))
+                    .size(13.)
+                    .color(c.muted),
+            );
+        }
+        data.separator();
+        let flux = run.report.spot.valid_flux / run.report.spot.total_flux;
+        data.label(
+            RichText::new(format!("Throughput  {:.2}%", 100. * flux))
+                .color(c.text)
+                .size(13.),
+        );
+        if !v.failed.is_empty() {
+            if data
+                .button(RichText::new(format!("{} rejected", v.failed.len())).color(c.error))
+                .clicked()
+            {
+                self.tab = 1;
+                self.details = true;
+            }
+        } else {
+            data.label(
+                RichText::new(format!("{} rays reached sensor", v.spots.len()))
+                    .color(c.muted)
+                    .size(12.),
+            );
+        }
+        if outside > 0 {
+            data.label(
+                RichText::new(format!("{outside} outside view"))
+                    .color(c.error)
+                    .size(12.),
+            );
+        } else if h > 231. && rms.is_some() {
+            data.label(
+                RichText::new("Dashed circle = RMS radius")
+                    .color(c.muted)
+                    .size(12.),
+            );
+        }
+        if data.available_height() > 74. {
+            data.separator();
+            if let Some(id) = self.selected_ray {
+                data.label(RichText::new(format!("Ray {id}")).color(c.blue).strong());
+                if let Some(s) = v.spots.iter().find(|s| s.id == id) {
+                    for (axis, value) in ["x", "y"].into_iter().zip(s.xy_um) {
+                        data.label(
+                            RichText::new(format!("{axis}   {value:+.4} µm"))
+                                .monospace()
+                                .size(12.)
+                                .color(c.text),
+                        );
+                    }
+                } else if let Some(f) = v.failed.iter().find(|f| f.id == id) {
+                    data.label(
+                        RichText::new(format!("S{}   {}", f.surface + 1, f.status)).color(c.error),
+                    );
+                }
+            } else {
+                let a = d.prescription().analysis;
+                data.label(RichText::new("Equal-area pupil").color(c.text).size(13.));
+                data.label(
+                    RichText::new(format!("{} rings × {} azimuths", a.rings, a.azimuths))
+                        .color(c.muted)
+                        .size(12.),
+                );
+                data.label(
+                    RichText::new(if v.spots.is_empty() {
+                        "Inspect a rejected ray"
+                    } else {
+                        "Select a point to trace its path"
+                    })
+                    .color(c.blue)
+                    .size(12.),
+                );
+            }
+        }
+    }
+
+    fn scatter(&mut self, ui: &mut Ui, v: &Views, r: Rect, limit: f64, rms: Option<f64>) -> usize {
+        let response = ui.interact(r, ui.id().with("scatter"), Sense::click());
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 6., SCOPE);
+        let viewport = r.shrink2(vec2(13., 24.));
+        let t = fit(
+            &Bounds {
+                min: [-limit; 2],
+                max: [limit; 2],
+            },
+            viewport,
+        );
+        grid(&p, r, &t, limit / 2., rgb(30, 59, 78), rgb(66, 97, 117));
+        let mut outside = 0;
+        if let Some(b) = &self.reference {
+            outside += points(
+                &p,
+                &t,
+                b.points.iter().copied(),
+                GOLD.gamma_multiply(0.8),
+                viewport,
+            );
+        }
+        outside += points(&p, &t, v.spots.iter().map(|s| s.xy_um), MINT, viewport);
+        if let (Some(center), Some(radius)) = (v.centroid_um, rms) {
+            let at = project(&t, center);
+            let size = (radius * t.px_per_unit) as f32;
+            if size < r.width().max(r.height()) * 2. {
+                let ring: Vec<_> = (0..=96)
+                    .map(|i| at + Vec2::angled(i as f32 * std::f32::consts::TAU / 96.) * size)
+                    .collect();
+                p.extend(Shape::dashed_line(&ring, (1.25, Color::WHITE), 4., 3.));
+            }
+            p.circle_filled(at, 2.1, Color::WHITE);
+        }
+        if v.spots.is_empty() {
+            p.rect_filled(
+                Rect::from_center_size(r.center(), vec2(196., 32.)),
+                6.,
+                rgb(27, 54, 75),
+            );
+            p.text(
+                r.center(),
+                Align2::CENTER_CENTER,
+                "No rays reached the detector",
+                FontId::proportional(13.),
+                SKY,
+            );
+        }
+        if let Some(pos) = response.hover_pos().filter(|&p| visible(viewport, p)) {
+            let id = if outside == 0 {
+                let [x, y] = t.unproject([pos.x as f64, pos.y as f64]);
+                v.nearest_spot([x, y], 6. / t.px_per_unit)
+            } else {
+                // An invisible point just beyond the edge must neither win
+                // the hit test nor obscure a visible neighbour.
+                v.spots
+                    .iter()
+                    .filter_map(|s| {
+                        let p = project(&t, s.xy_um);
+                        let distance = p.distance_sq(pos);
+                        (distance <= 36. && visible(viewport, p)).then_some((distance, s.id))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, id)| id)
+            };
+            if response.clicked() {
+                self.selected_ray = id;
+            }
+            if let Some(id) = id {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                response.on_hover_text(format!("Select ray {id}"));
+            }
+        }
+        if let Some(id) = self.selected_ray
+            && let Some(s) = v.spots.iter().find(|s| s.id == id)
+            && visible(viewport, project(&t, s.xy_um))
+        {
+            p.circle_stroke(project(&t, s.xy_um), 5., (2., GOLD));
+        }
+        text(
+            &p,
+            r.left_top() + vec2(11., 12.),
+            Align2::LEFT_CENTER,
+            "+y",
+            SKY,
+        );
+        text(
+            &p,
+            r.right_top() + vec2(-11., 12.),
+            Align2::RIGHT_CENTER,
+            format!(
+                "{} ±{} µm",
+                if viewport.width() < viewport.height() {
+                    "x"
+                } else {
+                    "y"
+                },
+                concise(limit, 1)
+            ),
+            SKY,
+        );
+        text(
+            &p,
+            r.right_bottom() - vec2(11., 12.),
+            Align2::RIGHT_CENTER,
+            "+x →",
+            SKY,
+        );
+        scale_bar(&p, r, &t, "µm", SKY);
+        outside
+    }
+
+    fn show_details(&mut self, ui: &mut Ui, d: &Design, run: &Frame, v: &Views) {
+        egui::Window::new("Trace details")
+            .open(&mut self.details)
+            .default_width(422.)
+            .vscroll(true)
+            .show(ui.ctx(), |ui| {
+                let a = d.prescription().analysis;
+                ui.label(format!(
+                    "Revision {}   ·   CPU f64   ·   On axis",
+                    v.revision
+                ));
+                ui.label(format!(
+                    "Equal pupil area   ·   {} rings × {} azimuths",
+                    a.rings, a.azimuths
+                ));
+                ui.label(format!(
+                    "{} layout paths   ·   {} transmitted of {}",
+                    v.rays.len(),
+                    v.spots.len(),
+                    run.exits.results.len()
+                ));
+                ui.label(format!(
+                    "Weight per ray   {:.8}",
+                    run.exits.pupil.weights[0]
+                ));
+                if let [w] = d.wavelengths() {
+                    ui.label(format!("{:.4} nm    weight {}", w.value * 1e9, w.weight));
+                } else {
+                    ui.collapsing(format!("{} wavelengths", d.wavelengths().len()), |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt("wavelengths")
+                            .max_height(84.)
+                            .show_rows(ui, 19., d.wavelengths().len(), |ui, rows| {
+                                for i in rows {
+                                    let w = d.wavelengths()[i];
+                                    ui.label(format!(
+                                        "{:.4} nm    weight {}",
+                                        w.value * 1e9,
+                                        w.weight
+                                    ));
+                                }
+                            });
+                    });
+                }
+                for (status, count) in &run.report.status_counts {
+                    if *status != "transmitted" {
+                        ui.label(format!("{status}  {count}"));
+                    }
+                }
+                if let Some([x, y]) = v.centroid_um {
+                    ui.label(format!("Centroid  ({x:.5}, {y:.5}) µm"));
+                }
+                if let Some(r) = self.reference.as_ref() {
+                    ui.label(format!(
+                        "Pinned revision {}   ·   Gap {:.5} mm   ·   Δ gap {:+.5} mm",
+                        r.revision,
+                        r.gap_mm,
+                        d.gap_m() * 1e3 - r.gap_mm
+                    ));
+                }
+                ui.separator();
+                ui.horizontal_wrapped(|ui| {
+                    for (i, title) in ["Detector (µm)", "Rejected", "Layout (mm)", "Ray path"]
+                        .iter()
+                        .enumerate()
+                    {
+                        ui.selectable_value(&mut self.tab, i, *title);
+                    }
+                });
+                if self.tab == 3 {
+                    // Preserve the actual interaction sequence. A miss can
+                    // have no hit at its failed surface and no sensor point.
+                    let Some(id) = self.selected_ray else {
+                        ui.label("Select a ray in Detector or Rejected to inspect its path.");
+                        return;
+                    };
+                    let Ok(path) = optics::ray_path(d, run, id) else {
+                        ui.label("Select a ray from this run.");
+                        return;
+                    };
+                    let status = path.failed_surface.map_or_else(
+                        || "transmitted".to_owned(),
+                        |i| format!("failed at S{}", i + 1),
+                    );
+                    ui.label(format!(
+                        "Ray {id}   ·   {status}   ·   Projected layout coordinates"
+                    ));
+                    ui.monospace("Point             z (mm)         y (mm)");
+                    egui::ScrollArea::vertical()
+                        .id_salt(("path", id))
+                        .max_height(280.)
+                        .show_rows(ui, 20., path.points_mm.len(), |ui, rows| {
+                            for i in rows {
+                                let name = if i == 0 {
+                                    "Launch".to_owned()
+                                } else if i > v.surfaces.len() {
+                                    "Sensor".to_owned()
+                                } else {
+                                    format!("S{i}")
+                                };
+                                let [z, y] = path.points_mm[i];
+                                ui.monospace(format!("{name:<10} {z:>13.6}  {y:>13.6}"));
+                            }
+                        });
+                    return;
+                }
+                let n = match self.tab {
+                    0 => v.spots.len(),
+                    1 => v.failed.len(),
+                    _ => v.surfaces.len(),
+                };
+                if n == 0 {
+                    ui.label("No samples in this table");
+                    return;
+                }
+                ui.monospace(match self.tab {
+                    0 => "Ray ID           x             y",
+                    1 => "Ray ID    Surface    Status",
+                    _ => "Surface    Vertex z     Clear radius",
+                });
+                egui::ScrollArea::vertical()
+                    .id_salt(("coordinates", self.tab))
+                    .max_height(280.)
+                    .show_rows(ui, 22., n, |ui, rows| {
+                        for i in rows {
+                            let (ray, row, value) = match self.tab {
+                                0 => {
+                                    let a = v.spots[i];
+                                    (
+                                        Some(a.id),
+                                        None,
+                                        format!(
+                                            "{:<8} {:>12.5} {:>12.5}",
+                                            a.id, a.xy_um[0], a.xy_um[1]
+                                        ),
+                                    )
+                                }
+                                1 => {
+                                    let a = v.failed[i];
+                                    (
+                                        Some(a.id),
+                                        Some(a.surface),
+                                        format!("{:<8} S{:<8} {}", a.id, a.surface + 1, a.status),
+                                    )
+                                }
+                                _ => {
+                                    let face = &v.surfaces[i];
+                                    let z = face.points_mm[face.points_mm.len() / 2][0];
+                                    (
+                                        None,
+                                        Some(i),
+                                        format!(
+                                            "S{:<5} {:>11.5} {:>13.5}  {}",
+                                            i + 1,
+                                            z,
+                                            -face.points_mm[0][1],
+                                            face.id
+                                        ),
+                                    )
+                                }
+                            };
+                            let active = ray.map_or(self.selected_surface == row, |id| {
+                                self.selected_ray == Some(id)
+                            });
+                            if ui
+                                .selectable_label(active, RichText::new(value).monospace())
+                                .clicked()
+                            {
+                                self.selected_ray = ray;
+                                if row.is_some() {
+                                    self.selected_surface = row;
+                                }
+                            }
+                        }
+                    });
+            });
+    }
+}
+
+// Only the final projection rounds to f32. Keep the same subpixel edge
+// allowance for painting, selection marks and hit testing.
+fn visible(viewport: Rect, p: Pos2) -> bool {
+    viewport.expand(0.01).contains(p)
+}
+
+/// One mesh avoids allocating a widget or a path per ray. Coalesce marks that
+/// fall in the same screen pixel. Metrics, picking and tables retain all rays.
+fn points(
+    p: &Painter,
+    t: &Transform,
+    xy: impl Iterator<Item = [f64; 2]>,
+    color: Color,
+    viewport: Rect,
+) -> usize {
+    let width = viewport.width().ceil().max(1.) as usize;
+    let height = viewport.height().ceil().max(1.) as usize;
+    let mut occupied = vec![false; width * height];
+    let mut mesh = egui::Mesh::default();
+    let mut outside = 0;
+    for point in xy {
+        let at = project(t, point);
+        if !visible(viewport, at) {
+            outside += 1;
+            continue;
+        }
+        let pixel = at - viewport.min;
+        let index = (pixel.y as usize).min(height - 1) * width + (pixel.x as usize).min(width - 1);
+        if !occupied[index] {
+            occupied[index] = true;
+            mesh.add_colored_rect(Rect::from_center_size(at, Vec2::splat(2.1)), color);
+        }
+    }
+    if !mesh.indices.is_empty() {
+        p.add(mesh);
+    }
+    outside
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, RawInput};
+    use meridian_project::worker::SpotWorker;
+    use std::{sync::mpsc, time::Duration};
+
+    #[test]
+    fn small_spots_and_nonrepresentative_failed_paths_retain_their_scale() {
+        let limit = range(0.03908639238);
+        assert_eq!(concise(limit, 1).parse::<f64>().unwrap(), 0.04);
+        let path = optics::RayPath {
+            id: 2004,
+            points_mm: vec![[-20., 5.], [100., 94.528]],
+            failed_surface: Some(1),
+        };
+        let base = Bounds {
+            min: [-20., -47.],
+            max: [149., 47.],
+        };
+        let fitted = layout_bounds(base, Some(&path));
+        assert_eq!(fitted.min, base.min);
+        assert_eq!(fitted.max, [149., 94.528]);
+    }
+
+    #[test]
+    fn a_spot_clipped_by_a_locked_range_cannot_be_selected_in_the_margin() {
+        let d = Design::load(include_str!("../../../examples/singlet.json"), 1).unwrap();
+        let mut p = d.prescription().clone();
+        p.analysis.rings = 1;
+        p.analysis.azimuths = 4;
+        let d = Design::compile(p, 2).unwrap();
+        let run = d
+            .analyze(&[], &std::sync::atomic::AtomicBool::new(false))
+            .unwrap();
+        let v = Views::new(&d, &run).unwrap();
+        let limit = extent(&v) * 0.94;
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(320., 248.));
+        let viewport = rect.shrink2(vec2(13., 24.));
+        let t = fit(
+            &Bounds {
+                min: [-limit; 2],
+                max: [limit; 2],
+            },
+            viewport,
+        );
+        let pos = project(&t, v.spots[1].xy_um);
+        assert!(rect.contains(pos) && !viewport.contains(pos));
+        let mut plots = Plots::default();
+        let ctx = egui::Context::default();
+        let click = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![],
+            vec![Event::PointerMoved(pos), click(true)],
+            vec![click(false)],
+        ] {
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(rect),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| {
+                            assert_eq!(plots.scatter(ui, &v, rect, limit, None), 2);
+                        });
+                },
+            );
+        }
+        assert!(plots.selected_ray.is_none());
+    }
+
+    #[test]
+    fn dragging_by_two_points_previews_then_commits_or_cancels() {
+        let d = Design::load(include_str!("../../../examples/singlet.json"), 1).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let mut worker = SpotWorker::new(move || tx.send(()).unwrap()).unwrap();
+        worker.submit(&d, &optics::layout_ids(&d));
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let run = worker.poll().unwrap().result.unwrap();
+        let views = Views::new(&d, &run).unwrap();
+        let press = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for (width, height, cancel) in [(720., 700., false), (440., 490., true)] {
+            let ctx = egui::Context::default();
+            let mut plots = Plots::default();
+            let mut step = |events| {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, height))),
+                    events,
+                    ..Default::default()
+                };
+                let mut edit = None;
+                let frame = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| {
+                            edit = plots.show(ui, &d, &run, &views).or(edit);
+                        });
+                });
+                (edit, frame)
+            };
+            // Locate the painted handle instead of assuming a pixel position.
+            let (_, first) = step(vec![]);
+            let start = first
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Circle(c) if c.radius == 5. => Some(c.center),
+                    _ => None,
+                })
+                .unwrap();
+            let end = start - vec2(2., 0.);
+            assert_eq!(
+                step(vec![Event::PointerMoved(start), press(start, true)]).0,
+                None
+            );
+            let Some(FocusEdit::Preview(mm)) = step(vec![Event::PointerMoved(end)]).0 else {
+                panic!("missing preview")
+            };
+            assert!(mm > 0. && mm < d.gap_m() * 1000.);
+            if cancel {
+                let esc = Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                    physical_key: None,
+                };
+                assert_eq!(step(vec![esc]).0, Some(FocusEdit::Cancel));
+            }
+            assert_eq!(
+                step(vec![press(end, false)]).0,
+                (!cancel).then_some(FocusEdit::Commit(mm))
+            );
+            assert_eq!(step(vec![]).0, None);
+        }
+    }
+}

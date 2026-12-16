@@ -25,15 +25,24 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
 | U11 | M2 | Done | D02 | Atomic project files | Exclusive Save As, guarded replacement, standalone recovery and interrupted writes passed Linux checks. See docs/storage.md. #20. |
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
-| U13 | M2 | Active | D06 | Linked optical views | Check calibrated layout, spot, selected failures, clear aperture clipping and reference scale on the same job. #23. |
+| U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
 | U16 | M2 | Active | U11 | File dialogs | Test asynchronous Linux portal and macOS dialogs, cancellation and manual path entry. #29. |
 | U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
 | U18 | M2 | Active | U09,U11,U12,U15 | Integrated desktop evaluation | Exercise a live worker with linked optical views, edits, undo, files and theme changes. Keep toolkit provisional. #34. |
-| U19 | M2 | Active | U09 | First paint precision | Preserve the exact detector gap on open and undo. Verify the focus slider causes no implicit edit. #35. |
+| U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
+| U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
+| U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
+| U22 | M2 | Active | U06 | Candidate input | Check Fcitx selection and cancellation in an isolated Linux window. #39. |
+| U23 | M2 | Active | U06 | Screen reader workflow | Verify Orca announces cells, edits, errors and recovery. Physical VoiceOver still required. #40. |
+| U24 | M2 | Active | U06 | Font fallback | Chinese text round-tripped through XIM but rendered missing glyphs. Check installed font coverage and fallback. #41. |
+| U25 | M2 | Active | U11 | Recovery journal | Checkpoint valid designs and drafts, ignore live journals and offer interrupted work as a separate copy. #43. |
+| U26 | M2 | Active | U12,U13,U15 | Dense workbench | Bound drawing and interaction cost for million-ray samples, preserve full results and record latency. #44. |
+| U27 | M2 | Active | U12 | Edit frame consistency | A stale status appeared on an undo frame. Rebuild the UI pass before presentation and retest under load. #45. |
+| U28 | M2 | Active | U10 | Hosted Mac resize | Request 770 × 600 within the 642-point desktop. Verify all five frames in CI. #46. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02,U11,U16 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U03 | M2 | Open | U02,U11,U16,U25 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
