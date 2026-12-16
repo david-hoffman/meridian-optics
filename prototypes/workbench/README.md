@@ -53,7 +53,7 @@ installs two different private builds offline in a disposable container
 without a compiler. It requires local Docker access on the build host.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
-tests a separate build without the unused KDE blur client. The default
+tests a build without the unused KDE blur and server-decoration clients. The default
 workbench and both packaging pilots still use the original winit.
 Keep the diagnostic source and binaries local.
 
