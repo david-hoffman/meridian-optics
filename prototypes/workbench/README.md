@@ -2,10 +2,24 @@
 
 This native evaluation opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
 It exercises real prescription edits, an asynchronous CPU trace and local
-files. It supports on-axis constant-index projects. The separate [three-line
-comparison](../../docs/comparison.md) remains the way to view spectral files.
+files. Edit on-axis constant-index projects and open a separate read-only
+[imaging study](../../docs/imaging-study.md) for multi-field spectral projects.
+The offline [three-line comparison](../../docs/comparison.md) pairs the two
+built-in designs on the same scale.
 The toolkit and installers are still being evaluated. Keep the original
 design when experimenting.
+
+## Inspect fields and wavelengths
+
+Choose **File → Imaging study** or press Command/Control + Shift + I.
+Switch between **Crown** and **Achromat**. Hold Command/Control and
+use Left/Right to change field or Up/Down to change spectrum. In the
+study choose **Open** to inspect a version 1.1 project. **Back to lens**
+or Escape returns to your editable project, including unsaved changes.
+See the [walkthrough](../../docs/imaging-study.md) for the scale, units,
+sampling and interpretation of the two designs. On Linux,
+`python3 smoke-x11.py --study-only` exercises this route after building
+the debug workbench. The full walkthrough includes the same checks.
 
 ## Run from source
 

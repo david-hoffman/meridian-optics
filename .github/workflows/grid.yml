@@ -1,9 +1,9 @@
 name: Desktop grid
 on:
   push:
-    paths: ['prototypes/grid/**', 'prototypes/shared/**', '.github/workflows/grid.yml', 'rust-toolchain.toml']
+    paths: ['prototypes/grid/**', 'prototypes/shared/**', '.github/workflows/grid.yml', 'tools/ci-apt.sh', 'rust-toolchain.toml']
   pull_request:
-    paths: ['prototypes/grid/**', 'prototypes/shared/**', '.github/workflows/grid.yml', 'rust-toolchain.toml']
+    paths: ['prototypes/grid/**', 'prototypes/shared/**', '.github/workflows/grid.yml', 'tools/ci-apt.sh', 'rust-toolchain.toml']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -28,8 +28,8 @@ jobs:
       - name: Exercise the Linux grid at two display scales
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri libxkbcommon-x11-0 fonts-noto-cjk
+          bash ../../tools/ci-apt.sh update
+          bash ../../tools/ci-apt.sh install -y xvfb xauth xdotool xclip x11-xkb-utils dbus-x11 imagemagick libgl1-mesa-dri libxkbcommon-x11-0 fonts-noto-cjk
           cargo test --locked --offline -- local_face_covers_the_ime_sample --ignored
           SCALE=1 ./smoke-x11.sh
           SCALE=2 ./smoke-x11.sh

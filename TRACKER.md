@@ -61,6 +61,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U45 | M2 | Active | U13 | Rejected rays by keyboard | Reach the first, last and intermediate rejected rays, keeping the focused row visible as the list scrolls and results change. #83. |
 | U46 | M2 | Done | U09,U43 | Rapid prescription clicks | Double-click editing requires the same cell and revision. Insert then a quick radius click copies the value without entering an edit. #84. |
 | U47 | M2 | Active | U30 | Synthesized feedback | Verify error, Escape, focus and interruption with Orca and a private virtual audio sink. Physical listening stays under U23. #85. |
+| U48 | M2 | Active | U08 | Linux CI package sources | Limit grid, workbench and GPU jobs to signed Ubuntu packages and verify all three workflows after a runner feed failure. #90. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -72,8 +73,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I03 | M3 | Done | I01,I02,D05,I06,I07 | Polychromatic comparison | Both saved designs match an independent calculation over 12,816 records. See Comparison.html and docs/achromat.md for color, fields, fans and convergence. #13. |
 | I08 | M3 | Done | I03,U15 | Interruptible spectral analysis | 4,183 bundles matched scalar bits. All 947 injected stops retried successfully. See docs/imaging.md. #73. |
 | I09 | M3 | Done | I03,U12 | Spectral worker | 12,816 records matched direct analysis. Equal revisions, cancellation, stale jobs, retry and shutdown verified. See docs/worker.md. #76. |
-| I10 | M3 | Active | I08,I09,U18 | Native spectral study | Open 1.1 read-only, select field and line, inspect spots and return to the editable project without changing it. #78. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I10 | M3 | Done | I08,I09,U18 | Native spectral study | Inspect 1.1 fields, weighted spots, lines and diagnostics. Return to an unchanged editable lens. See docs/imaging-study.md. #78. |
+| I11 | M3 | Active | I10 | Paired spectral spots | Pin an immutable reference and compare compatible projects on shared axes. Check color displacement and failure states. #87. |
+| I12 | M3 | Active | I03,D10,D11 | Comparison inputs | Check sample grids, canonical unit conversions and exact ratios of weights before linking fields and wavelengths. #88. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |

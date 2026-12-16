@@ -4,13 +4,15 @@ use eframe::egui::{
     vec2,
 };
 
+const STUDY: egui::KeyboardShortcut =
+    egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::I);
 const NEW: egui::KeyboardShortcut = egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
 const NAVY: Color = Color::from_rgb(20, 41, 63);
 const MINT: Color = Color::from_rgb(101, 232, 209);
 const TEAL: Color = Color::from_rgb(8, 119, 109);
 const INK: Color = Color::from_rgb(23, 46, 67);
 
-fn pressed(ctx: &Context, wanted: Key, required: Modifiers) -> bool {
+pub(super) fn pressed(ctx: &Context, wanted: Key, required: Modifiers) -> bool {
     ctx.input(|i| {
         i.events.iter().any(|event| match event {
             egui::Event::Key {
@@ -44,7 +46,7 @@ fn beam_labels_stay_compact_and_never_round_positive_widths_to_zero() {
     assert_eq!(beam_label(f64::MAX), "Beam 1.798e308 m…");
 }
 
-fn card(ui: &Ui) -> egui::Frame {
+pub(super) fn card(ui: &Ui) -> egui::Frame {
     egui::Frame::new()
         .fill(ui.visuals().panel_fill)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
@@ -203,6 +205,8 @@ impl Bench {
             self.theme(ctx);
         } else if pressed(ctx, NEW.logical_key, NEW.modifiers) {
             self.ask(ctx, Action::New);
+        } else if pressed(ctx, STUDY.logical_key, STUDY.modifiers) && !Self::queued_edit(ctx) {
+            self.open_study(ctx);
         } else if hit(alt, Key::O) {
             self.ask(ctx, Action::Open(true));
         } else if hit(cmd, Key::O) {
@@ -336,6 +340,17 @@ impl Bench {
                             if ui.button("Open project…").clicked() {
                                 ui.close();
                                 self.ask(ctx, Action::Open(false));
+                            }
+                            if ui
+                                .add_enabled(
+                                    !self.table.editing() && !self.editor.has_draft(),
+                                    Button::new("Imaging study")
+                                        .shortcut_text(ctx.format_shortcut(&STUDY)),
+                                )
+                                .clicked()
+                            {
+                                ui.close();
+                                self.open_study(ctx);
                             }
                             if ui.button("Save as…").clicked() {
                                 ui.close();

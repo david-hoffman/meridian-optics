@@ -5,6 +5,10 @@ browser with JavaScript enabled. The page contains both CPU ray bundles and
 runs offline. All controls change the view of the saved measurements. The
 detector stays at z = 103.39 mm for both 100 mm designs.
 
+For a fresh CPU trace in the desktop application, open the
+[imaging study](imaging-study.md). The native study fits each design
+separately. This offline comparison can lock both views to one scale.
+
 ## Try three comparisons
 
 Use Tab to move between controls and the arrow keys to change a selection.

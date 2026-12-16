@@ -6,7 +6,7 @@ An open-source optical design workbench with a double-precision CPU engine and a
 
 Download either HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
-## Try the native singlet workbench
+## Try the native workbench
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
@@ -15,8 +15,10 @@ Edit the prescription, pin the original spot and choose **Best RMS**. Save to a 
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
 The workbench [checkpoints unsaved edits](docs/recovery.md), including
 pending cell and beam text, in a private local directory in plaintext.
-The provisional UI supports on-axis constant-index projects. Use the offline
-study for spectral designs. A packaged alpha is still in development.
+Use **File → Imaging study** to [inspect color correction](docs/imaging-study.md)
+without replacing the lens you are editing. The editor supports on-axis
+constant-index projects. Spectral projects open read-only. A packaged
+alpha is still in development.
 
 ```sh
 cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml

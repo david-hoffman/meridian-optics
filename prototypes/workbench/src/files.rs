@@ -45,7 +45,7 @@ impl Files {
             let (file, design) = ProjectFile::open(path, 1)?;
             if design.imaging().is_some() {
                 return Err(io::Error::other(
-                    "This workbench supports on-axis designs. Use the CLI for multi-field projects.",
+                    "Open multi-field projects with File → Imaging study → Open.",
                 ));
             }
             *active = Some(file);

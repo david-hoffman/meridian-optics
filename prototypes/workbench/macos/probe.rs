@@ -40,7 +40,9 @@ enum Step {
     Saved(&'static str),
     Reopened(&'static str),
     Starter,
-    FindInsert,
+    Find(&'static str),
+    Study(&'static [&'static str]),
+    BackAtLens,
     FocusGap,
     Pointer(bool),
     PasteLens,
@@ -90,7 +92,7 @@ const CONSTRUCT: &[Step] = &[
     RestoreSize,
     Command(Key::N, Modifiers::NONE),
     Starter,
-    FindInsert,
+    Find("+ Insert"),
     Pointer(true),
     Pointer(false),
     FocusGap,
@@ -99,6 +101,28 @@ const CONSTRUCT: &[Step] = &[
     PasteLens,
     Press(Key::Enter),
     Capture("constructed"),
+    // Exercise the read-only workspace with a real unsaved document.
+    // RMS readouts come from tools/achromat_reference.py at 32 × 16.
+    Command(Key::I, Modifiers::SHIFT),
+    Study(&[
+        "Crown singlet · 100 mm",
+        "20.856 µm",
+        "1536 of 1536 hits shown",
+    ]),
+    Find("Achromat"),
+    Pointer(true),
+    Pointer(false),
+    Study(&["Cemented achromat · 100 mm", "1.026 µm"]),
+    Command(Key::ArrowRight, Modifiers::NONE),
+    Command(Key::ArrowRight, Modifiers::NONE),
+    Study(&["58.092 µm", "1536 of 1536 hits shown"]),
+    Command(Key::ArrowDown, Modifiers::NONE),
+    Study(&["56.981 µm", "F  486.1327 nm", "512 of 512 hits shown"]),
+    Capture("study"),
+    Find("Back to lens"),
+    Pointer(true),
+    Pointer(false),
+    BackAtLens,
     Command(Key::S, Modifiers::ALT),
     Paste(BUILT),
     Submit(BUILT),
@@ -137,6 +161,7 @@ struct Probe {
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
     pointer: Option<egui::Pos2>,
+    lens: Option<Arc<super::Design>>,
     wide_size: Option<egui::Vec2>,
     received_focus: bool,
     wait_since: Option<Instant>,
@@ -249,7 +274,14 @@ impl eframe::App for Probe {
                     return; // rely on SpotWorker's repaint when its result is ready
                 }
                 if !self.requested_image {
-                    check_result(&self.bench, name);
+                    if *name == "study" {
+                        assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
+                    } else {
+                        check_result(&self.bench, name);
+                        if *name == "constructed" {
+                            self.lens = Some(self.bench.display.as_ref().unwrap().design.clone());
+                        }
+                    }
                     ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
                     self.requested_image = true;
                     ctx.request_repaint();
@@ -321,21 +353,35 @@ impl eframe::App for Probe {
                 let gap = super::prescription::detector_gap_id(&self.bench.editor);
                 assert!(ctx.memory(|m| m.has_focus(gap)));
             }
-            FindInsert => {
-                // Target the button without assuming a font, scale or screen origin.
-                self.pointer = Some(ctx.graphics(|g| {
-                    g.get(egui::LayerId::background())
-                        .unwrap()
-                        .all_entries()
-                        .find_map(|item| match &item.shape {
-                            egui::Shape::Text(t) if t.galley.text() == "+ Insert" => {
-                                let pos = t.pos + t.galley.size() * 0.5;
-                                item.clip_rect.contains(pos).then_some(pos)
-                            }
-                            _ => None,
-                        })
-                        .expect("Missing visible + Insert")
-                }));
+            Find(label) => {
+                self.pointer =
+                    Some(visible_text(ctx, label).unwrap_or_else(|| panic!("Missing {label}")));
+            }
+            Study(labels) => {
+                assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
+                // A switch of example starts a new asynchronous comparison.
+                if let Some(label) = labels.iter().find(|s| visible_text(ctx, s).is_none()) {
+                    let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                    assert!(
+                        elapsed < Duration::from_secs(5),
+                        "Missing study text {label}"
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                self.wait_since = None;
+                println!("Imaging study · {}", labels.join(" · "));
+            }
+            BackAtLens => {
+                let before = self.lens.take().unwrap();
+                let bench = &self.bench;
+                assert!(!bench.blocked() && bench.current() && bench.files.path().is_none());
+                assert!(!bench.editor.has_draft() && !bench.table.editing());
+                assert!(visible_text(ctx, "+ Insert").is_some());
+                assert_eq!(bench.editor.design().revision(), before.revision());
+                assert_eq!(bench.editor.design().to_json(), before.to_json());
+                check_result(bench, "constructed");
+                println!("Imaging study returned to unsaved lens");
             }
             PasteLens => {
                 let draft = self.bench.editor.draft().expect("No paste preview");
@@ -488,6 +534,21 @@ impl eframe::App for Probe {
     }
 }
 
+// Find the painted label without assuming a font, scale or screen origin.
+fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
+    ctx.graphics(|g| {
+        g.get(egui::LayerId::background())?
+            .all_entries()
+            .find_map(|item| match &item.shape {
+                egui::Shape::Text(t) if t.galley.text() == label => {
+                    let pos = t.pos + t.galley.size() * 0.5;
+                    item.clip_rect.contains(pos).then_some(pos)
+                }
+                _ => None,
+            })
+    })
+}
+
 fn check_result(bench: &Bench, name: &str) {
     let display = bench.display.as_ref().unwrap();
     let frame = &display.frame;
@@ -549,12 +610,20 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     assert!(count(header, [20, 41, 63]) > w * 5, "missing masthead");
     assert_eq!(
         count(lower, [23, 41, 58]) > w * 5,
-        matches!(name, "dark" | "narrow" | "constructed"),
+        matches!(name, "dark" | "narrow" | "constructed" | "study"),
         "incorrect panel theme in {name}"
     );
     if name != "narrow" {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
-        assert!(count(lower, [105, 242, 209]) > 10, "missing spot samples");
+        if name == "study" {
+            // The F legend alone covers less than 100 square points.
+            assert!(
+                count(lower, [85, 193, 255]) > (250. * scale * scale) as usize,
+                "missing F samples"
+            );
+        } else {
+            assert!(count(lower, [105, 242, 209]) > 10, "missing spot samples");
+        }
     }
     let mut rgb = Vec::with_capacity(w * h * 3);
     for p in &image.pixels {
@@ -614,6 +683,7 @@ pub fn run(
                 cancel_sheet,
                 check_gap,
                 pointer: None,
+                lens: None,
                 wide_size: None,
                 received_focus: false,
                 wait_since: None,

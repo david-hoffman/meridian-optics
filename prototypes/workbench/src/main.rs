@@ -10,6 +10,9 @@ mod plots;
 mod prescription;
 mod restore;
 mod shell;
+mod spectral_plot;
+mod study;
+mod study_job;
 #[path = "../../shared/system_fonts.rs"]
 mod system_fonts;
 
@@ -61,6 +64,7 @@ struct Bench {
     beam: Option<beam::Beam>,
     plots: Plots,
     worker: SpotWorker<Display>,
+    study: Option<study::Workspace>,
     display: Option<Display>,
     requested: u64,
     preview: Option<f64>,
@@ -112,6 +116,7 @@ impl Bench {
             beam: None,
             plots: Plots::default(),
             worker,
+            study: None,
             display: None,
             requested: 0,
             preview: None,
@@ -182,7 +187,8 @@ impl Bench {
     }
 
     fn blocked(&self) -> bool {
-        self.files.busy()
+        self.study.as_ref().is_some_and(|s| s.open)
+            || self.files.busy()
             || self.beam.is_some()
             || self.dialogs.pending()
             || self.confirm.is_some()
@@ -392,6 +398,22 @@ impl Bench {
         )
     }
 
+    fn observe_editor(&mut self, ctx: &Context) {
+        if let Some(r) = &mut self.recovery {
+            let dirty = self.editor.design().to_json() != self.saved
+                || (self.preview.is_none() && self.editor.has_draft())
+                || self.beam.is_some();
+            r.observe(
+                ctx,
+                &self.editor,
+                self.files.path(),
+                dirty,
+                self.preview.is_some(),
+                self.beam.as_ref().map(|b| b.text.as_str()),
+            );
+        }
+    }
+
     fn paint(&mut self, ctx: &Context) {
         self.collect();
         // Paint the disabled document before collecting the result. A key,
@@ -416,11 +438,31 @@ impl Bench {
         if let Some(r) = &mut self.recovery {
             r.collect_background(
                 self.confirm.is_none()
+                    && !self.study.as_ref().is_some_and(|s| s.open)
                     && self.beam.is_none()
                     && !self.files.busy()
                     && !self.dialogs.pending()
                     && self.preview.is_none(),
             );
+        }
+        if self.study.as_ref().is_some_and(|s| s.open) {
+            // A pending journal write still belongs to the editable project.
+            self.observe_editor(ctx);
+            if ctx.input(|i| i.viewport().close_requested()) {
+                if self.dialogs.pending() {
+                    ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                } else if self.dirty() {
+                    ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                    self.leave_study(ctx);
+                    self.ask(ctx, Action::Quit);
+                    return;
+                } else {
+                    self.quitting = true;
+                    return;
+                }
+            }
+            self.paint_study(ctx);
+            return;
         }
         // A cancelled drag may report drag_stopped in the very same frame.
         // Suppress all resulting edits through the matching pointer release.
@@ -453,6 +495,12 @@ impl Bench {
         let presented = self.presentation();
         let previewing = self.preview.is_some();
         self.shortcuts(ctx);
+        if self.study.as_ref().is_some_and(|s| s.open) {
+            // Deliver this frame's input to exactly one workspace.
+            ctx.request_discard("Switch to imaging study");
+            self.observe_editor(ctx);
+            return;
+        }
         self.panels(ctx);
         self.show_beam(ctx);
         if !held {
@@ -479,19 +527,7 @@ impl Bench {
                 );
             }
         }
-        if let Some(r) = &mut self.recovery {
-            let dirty = self.editor.design().to_json() != self.saved
-                || (self.preview.is_none() && self.editor.has_draft())
-                || self.beam.is_some();
-            r.observe(
-                ctx,
-                &self.editor,
-                self.files.path(),
-                dirty,
-                self.preview.is_some(),
-                self.beam.as_ref().map(|b| b.text.as_str()),
-            );
-        }
+        self.observe_editor(ctx);
         if self.beam.is_some() {
             return;
         }
@@ -513,7 +549,20 @@ impl Bench {
             ctx.request_repaint();
             return;
         }
+        self.poll_dialog(ctx);
+    }
+
+    fn poll_dialog(&mut self, ctx: &Context) {
         if let Some(choice) = self.dialogs.poll() {
+            if let Some(study) = &mut self.study
+                && study.open
+            {
+                if let DialogResult::Open(path) = choice {
+                    study.load(study_job::Source::File(path));
+                }
+                ctx.request_repaint();
+                return;
+            }
             match choice {
                 DialogResult::Open(path) => self.files.open(ctx, path),
                 DialogResult::SaveAs(path) => self.files.save_as(ctx, path, self.editor.design()),
@@ -967,6 +1016,188 @@ mod tests {
             paint(&mut b, &ctx, true, vec![enter(true), enter(false)]);
         }
         assert!(b.untitled == Untitled::Starter && !b.dirty());
+    }
+
+    fn study_key(b: &mut Bench, ctx: &Context, key: Key, modifiers: Modifiers) {
+        let events = [true, false].map(|pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        });
+        paint(b, ctx, true, events.into());
+    }
+
+    #[test]
+    fn study_preserves_saved_binding_pending_edit_and_history() {
+        let (mut b, ctx) = start();
+        let example =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/singlet.json");
+        b.files.open(&ctx, example.clone());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while b.files.busy() {
+            b.collect();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        let original = b.editor.design().to_json().to_owned();
+        let binding = b.files.path().unwrap().to_owned();
+        assert_eq!(
+            binding.canonicalize().unwrap(),
+            example.canonicalize().unwrap()
+        );
+        b.focus(FocusEdit::Commit(48.75));
+        paint(&mut b, &ctx, true, vec![]);
+        let edited = b.editor.design().to_json().to_owned();
+        assert_ne!(edited, original);
+        let cmd = Modifiers::COMMAND;
+        study_key(&mut b, &ctx, Key::I, cmd | Modifiers::SHIFT);
+        assert!(b.study.as_ref().is_some_and(|s| s.open));
+        for key in [Key::N, Key::Z] {
+            study_key(&mut b, &ctx, key, cmd);
+        }
+        study_key(&mut b, &ctx, Key::S, cmd | Modifiers::ALT);
+        assert!(!b.dialogs.pending() && b.confirm.is_none());
+        study_key(&mut b, &ctx, Key::O, cmd | Modifiers::ALT);
+        assert!(b.dialogs.pending());
+        paint(&mut b, &ctx, true, vec![Event::Paste("unfinished".into())]);
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        assert!(!b.dialogs.pending() && b.study.as_ref().unwrap().open);
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        assert!(!b.study.as_ref().unwrap().open);
+        assert_eq!(b.files.path(), Some(binding.as_path()));
+        assert_eq!(b.editor.design().to_json(), edited);
+        assert!(b.dirty() && b.editor.can_undo());
+        study_key(&mut b, &ctx, Key::Z, cmd);
+        assert_eq!(b.editor.design().to_json(), original);
+        assert!(!b.dirty());
+    }
+
+    #[test]
+    fn closing_a_study_preserves_the_unsaved_lens_and_prompts_before_quitting() {
+        let (mut b, ctx) = start();
+        b.focus(FocusEdit::Commit(48.75));
+        let edited = b.editor.design().to_json().to_owned();
+        study_key(&mut b, &ctx, Key::I, Modifiers::COMMAND | Modifiers::SHIFT);
+        assert!(b.study.as_ref().is_some_and(|s| s.open));
+        let mut raw = RawInput::default();
+        raw.viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .events
+            .push(egui::ViewportEvent::Close);
+        let out = ctx.run(raw, |ctx| b.paint(ctx));
+        assert!(
+            out.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .iter()
+                .any(|cmd| matches!(cmd, ViewportCommand::CancelClose))
+        );
+        assert!(!b.quitting && !b.study.as_ref().unwrap().open);
+        assert!(matches!(b.confirm, Some(Action::Quit)));
+        assert_eq!(b.editor.design().to_json(), edited);
+    }
+
+    #[test]
+    fn study_entry_cannot_swallow_or_abandon_a_pending_radius() {
+        let (mut b, ctx) = with_radius_selected();
+        let modifiers = Modifiers::COMMAND | Modifiers::SHIFT;
+        let enter = Event::Key {
+            key: Key::I,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![enter, Event::Paste("bad radius".into())],
+        );
+        assert!(b.study.is_none() && b.table.editing());
+        study_key(&mut b, &ctx, Key::I, modifiers);
+        assert!(b.study.is_none() && b.table.editing());
+    }
+    #[test]
+    fn a_study_drops_a_grabbed_but_unmoved_detector_handle() {
+        let (mut b, ctx) = start();
+        await_display(&mut b);
+        paint(&mut b, &ctx, true, vec![]);
+        let grip = |x, pressed| Event::PointerButton {
+            pos: pos2(x, 166.),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let moved = |x| Event::PointerMoved(pos2(x, 166.));
+        paint(&mut b, &ctx, true, vec![moved(1124.), grip(1124., true)]);
+        assert!(b.preview.is_none());
+        let stroke = |key, modifiers| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![stroke(Key::I, Modifiers::COMMAND | Modifiers::SHIFT)],
+        );
+        assert!(b.study.as_ref().is_some_and(|s| s.open));
+        paint(&mut b, &ctx, true, vec![moved(1144.), grip(1144., false)]);
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![stroke(Key::Escape, Modifiers::NONE)],
+        );
+        paint(&mut b, &ctx, true, vec![]);
+        assert!(!b.study.as_ref().unwrap().open);
+        assert_eq!(b.editor.design().revision(), 1);
+        assert!(!b.dirty() && !b.editor.can_undo());
+    }
+
+    #[test]
+    fn entering_a_study_cannot_release_a_click_into_the_editor() {
+        let (mut b, ctx) = start();
+        let frame = paint(&mut b, &ctx, true, vec![]);
+        let pos = frame
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == "+ Insert" => {
+                    Some(t.pos + 0.5 * t.galley.size())
+                }
+                _ => None,
+            })
+            .unwrap();
+        let mouse = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::PointerMoved(pos), mouse(true)],
+        );
+        let study = Event::Key {
+            key: Key::I,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND | Modifiers::SHIFT,
+        };
+        paint(&mut b, &ctx, true, vec![study, mouse(false)]);
+        assert!(b.study.as_ref().is_some_and(|s| s.open));
+        assert_eq!(b.editor.design().revision(), 1);
+        assert!(!b.dirty() && !b.editor.can_undo());
     }
 
     #[test]
