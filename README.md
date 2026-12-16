@@ -2,9 +2,9 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-**[Explore the roadmap and focus lab](Meridian.html)** · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
+**[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
-Download or open `Meridian.html` in a modern browser with JavaScript enabled. It is a standalone file with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
+Download either HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
 ## Focus a saved lens
 
@@ -17,7 +17,9 @@ cargo run --locked -- analyze focus-run/refocused.json --out check-focus
 
 The first run exports the original design, a refocused copy, first-order properties, spot statistics and ordered ray paths. The second verifies the new detector position. Choose fresh output directories. See the [file format and tutorial](docs/prescriptions.md) and [independent checks](docs/validation.md).
 
-## Compare two glasses across the field
+## Compare color correction across the field
+
+Open the [interactive study](Comparison.html) and [follow the guide](docs/comparison.md) to inspect spot diagrams and ray fans on a shared scale.
 
 The [100 mm comparison](docs/achromat.md) uses three wavelengths and four
 fields. At the same detector plane, adding a flint element reduces on-axis
@@ -45,7 +47,7 @@ This is experimental software. An integrated desktop editor, diffraction, optimi
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating the offline page.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating both offline pages with `make preview`.
 
 ```sh
 cargo run --locked

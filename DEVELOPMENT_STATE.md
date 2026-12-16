@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 M1 passed both target CI platforms. M2 desktop toolkit qualification is
-active alongside M3 comparison work. The [tracker](TRACKER.md) owns task state, and
+active, alongside independent M3 glass and field work. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
@@ -38,13 +38,15 @@ bounded path chunks and write the summary last. Interrupted exports may
 leave an incomplete directory. See [third-party notices](docs/third-party.md)
 for the audited headless graph.
 
-The file workflow uses constant indices and on-axis collimated input.
-An internal aperture tie can still depend on accumulated roundoff after
-refraction. The [oblique grazing tolerance](docs/batch.md) covers unresolved
-near-tangencies. No fabrication accuracy, end-user installation, real Mac
-desktop or device acceleration is certified. Keep CPU f64 scientific output.
-GPU benchmarking needs I03 workloads and real Vulkan and Metal devices
-before a routing decision under [the compute gates](docs/compute.md).
+Prescription 1.0 uses constant indices and on-axis collimated input.
+Version 1.1 supports the [spectral comparison](docs/imaging.md) of
+infinite objects with the stop at the first plane. The more general
+finite-object solver remains a library API. Internal aperture ties after
+refraction can depend on accumulated roundoff. See the [grazing
+tolerance](docs/batch.md). Geometric spots omit diffraction, reflection
+and absorption. No fabrication accuracy, end-user installation, physical
+Mac desktop or device acceleration is certified. Preserve CPU f64
+scientific output.
 
 ## Branches, issues and next steps
 
@@ -55,26 +57,46 @@ before a routing decision under [the compute gates](docs/compute.md).
   and [PR](https://github.com/david-hoffman/meridian-optics/actions/runs/49722660402)
   suites at `635d739`. The offline board passed Chromium checks in memory
   at 390 and 1366 px, covering Ready, search, both presets and arrow keys.
-* U01 and U06 (#5) use branch `development/desktop-grid` and [PR #14](https://github.com/david-hoffman/meridian-optics/pull/14). The isolated
-  [grid](prototypes/grid/README.md) passed four Rust tests, strict Clippy
-  and X11 smoke checks at 1× and 2×, including native clipboard, pointer,
-  draft recovery, accented text and focused-cell AT-SPI queries. The
-  accessibility client logged a cache warning. This synthetic grid has
-  no file or solver integration. Check the [current PRs](https://github.com/david-hoffman/meridian-optics/pulls)
-  and its desktop CI. Repeat on Wayland and macOS, verify candidate-list
-  input, speech and native dialogs before a toolkit decision. CI builds
-  alone cannot resolve those gates.
-* On `development/imaging`, I01 (#8) and I02 (#10) passed Linux tests
-  and independent review. [Two CC0 records](docs/glass.md) are pinned by
-  source revision and digest. The [field solver](docs/field.md) uses
-  paraxial seeds and a damped local iteration. It reports unresolved
-  aiming separately from physical vignetting. Six stationary-path reference
-  rays and a 54,000-target review sweep checked placement. These are library
-  APIs. Project integration is in progress.
-* I03 (#13) follows with saved crown and achromat comparisons through
-  one common detector. Check three colors at four fields, including
-  distortion and encircled energy. Then prepare G01 (#6) measurements.
-  Keep hardware routing disabled pending both device platforms.
+* [PR #14](https://github.com/david-hoffman/meridian-optics/pull/14)
+  merged as `ed5b7a1`. U06 and U07 passed 200-row native Linux grid
+  workflows on X11 at 1× and 2× and private Sway with live scaling,
+  including clipboard, pointer, draft recovery and focused-cell AT-SPI.
+  The accessibility client logged a cache warning. U08 resolved an
+  Ubuntu keyboard dependency. Retain libxkbcommon-x11-0 in packaging.
+  All eight push and PR jobs passed at `bb1af00`, including the
+  [desktop matrix](https://github.com/david-hoffman/meridian-optics/actions/runs/49723637126).
+  This [prototype](prototypes/grid/README.md) uses synthetic data.
+* I01–I03 on `development/imaging` (#8, #10, #13) passed independent
+  numerical review, Linux debug and release tests (83 Rust checks,
+  14 Python tests) and the notice audit. [Two CC0 glasses](docs/glass.md)
+  are pinned by revision and digest. Six stationary-path reference rays
+  and a 54,000-target sweep checked the [aiming solver](docs/field.md).
+  I06 (#16) covers exact cumulative weight thresholds. I07 (#17)
+  checks the reference image scale in immersion.
+* Run the [comparison](docs/comparison.md) and [convergence test](docs/achromat.md).
+  The independent calculation checked all 12,816 exported records. The
+  100 mm doublet reduces on-axis RMS radius from 20.86 to 1.03 µm at
+  the shared detector. At +6° R80 improves while R50 worsens. Both
+  designs' field RMS values changed by less than 0.002 µm after refining
+  the pupil from 32 × 16 to 128 × 64. Offline Linux Chromium passed all
+  32 field, line and diagram settings, zoom and sample paging from 320
+  to 1440 px. Test native Safari separately.
+
+## In progress and next actions
+
+1. U01 (#5) remains open. Test Mac frames with U10 (#19). Before
+   adoption verify physical keyboard, candidate-list IME, mixed-density
+   displays, screen-reader speech, dialogs and a loaded worker on both
+   platforms. Keep the toolkit out of the project and optics crates.
+2. Integrate and independently exercise U09 transactions (#18), U11
+   interrupted saves (#20) and U12 worker cancellation (#21). Then
+   connect U02–U04 and test the saved singlet workflow. M2 packaging
+   and the integrated M3 workspace and validation report remain open.
+3. G01 (#6) measures four f64 CPU variants on two workloads. Review
+   the raw data and reproducible benchmark before G02. No physical GPU
+   is exposed here. Require real Vulkan and Metal measurements under
+   [the compute gates](docs/compute.md). Software devices can test the
+   protocol only. Keep automatic routing disabled.
 
 ## Resume from a fresh checkout
 

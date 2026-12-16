@@ -2,7 +2,7 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**Current checkpoint** — M0 established the reference. M1 passed its [file workflow](docs/prescriptions.md) on Ubuntu and macOS CI. M2 is testing the [desktop grid](prototypes/grid/README.md). See [current evidence](DEVELOPMENT_STATE.md). M2 is the first desktop alpha, M3 the first imaging beta. M4–M6 build toward a supported 1.0. The GPU experiment can start after the M3 workloads exist. It does not block a CPU release. Research beyond 1.0 has no delivery commitment.
+**Current checkpoint** — M0 established the reference. M1 passed its [file workflow](docs/prescriptions.md) on Ubuntu and macOS CI. M2 is testing the [desktop grid](prototypes/grid/README.md). The [M3 optical comparison](docs/comparison.md) runs offline. The integrated workspace and independent release report are still open. G01 now measures the CPU baseline. See [current evidence](DEVELOPMENT_STATE.md). M2 is the first desktop alpha, M3 the first imaging beta. M4–M6 build toward a supported 1.0. Only measured device evidence can qualify GPU previews. CPU-only operation remains supported. Research beyond 1.0 has no delivery commitment.
 
 ## Milestones and exit tests
 

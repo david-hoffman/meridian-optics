@@ -17,14 +17,22 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
 | D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
-| U01 | M2 | Active | D01,U06 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
-| U02 | M2 | Open | U01,D02 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
-| U03 | M2 | Open | U02 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
+| U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
+| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
+| U09 | M2 | Active | D02 | Prescription transactions | Edit, paste mixed units, insert and reorder rows. Keep the last valid design and test undo, redo and discarded drafts. #18. |
+| U10 | M2 | Active | U06 | Native macOS frames | Capture the running grid, resize and exercise app-local events on macOS CI. Verify screenshots separately from physical input. #19. |
+| U11 | M2 | Active | D02 | Atomic project files | Test exclusive creation, interrupted writes, conflict detection, backups and recovery without replacing an unknown file. #20. |
+| U12 | M2 | Active | D06 | Latest analysis worker | Bound pending work, cancel obsolete traces and check revision and request identity before displaying a result. #21. |
+| U02 | M2 | Open | U01,D02,U09 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U03 | M2 | Open | U02,U11 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U04 | M2 | Open | U02,D06,U12 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
-| I03 | M3 | Active | I01,I02,D05 | Polychromatic comparison | Weight fields and wavelengths. Check singlet versus achromat axial color, ray fans, distortion, field curvature and encircled energy. #13. |
+| I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
+| I07 | M3 | Done | I02 | Immersed distortion | The ideal image height includes object and image indices. An immersed system checks the correction. #17. |
+| I03 | M3 | Done | I01,I02,D05,I06,I07 | Polychromatic comparison | Both saved designs match an independent calculation over 12,816 records. See Comparison.html and docs/achromat.md for color, fields, fans and convergence. #13. |
 | I04 | M3 | Open | I03,U05 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
@@ -36,7 +44,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
-| G01 | GPU | Open | I03 | CPU workload baseline | Record throughput, memory and p95 for scalar, multicore and vectorized paths with identical outputs. |
+| G01 | GPU | Active | I03 | CPU workload baseline | Record throughput, memory and p95 for scalar, multicore and vectorized paths with identical outputs. #6. |
 | G02 | GPU | Open | G01 | Device experiment | Run optional wgpu batches on real Vulkan and Metal. Check packing, chunking, accuracy and fallback on boundary cases. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
