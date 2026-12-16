@@ -40,7 +40,9 @@ remaining legacy windowing dependency and the options for its removal.
    [winit’s KWin integration](https://docs.rs/crate/winit/0.30.13/source/src/platform_impl/linux/wayland/types/kwin_blur.rs)
    references the generated types. The collector preserves the XML credits
    and LGPL text. The [Linux binary audit](kde-blur.md) found generated
-   symbols and a live manager bind. Review source and relinking duties. A notice
+   symbols and a live manager bind. A [private Linux build](kde-blur.md#u49--reproduce-the-private-linux-build)
+   omits the unused client. The default binary still includes it. Review
+   source and relinking duties before any distribution. A notice
    alone cannot resolve that question.
 2. **Apple SDK-derived bindings.** The [objc2 maintainers](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
    explicitly identify uncertainty around redistribution of derived SDK work.
