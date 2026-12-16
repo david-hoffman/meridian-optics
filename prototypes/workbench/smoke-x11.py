@@ -9,6 +9,7 @@ has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet or --beam-only for beam editing.
+Pass --study-only to inspect read-only imaging projects.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
@@ -662,6 +663,107 @@ def beam_pinyin(w):
     print('XIM cancellation and committed Unicode input survived exactly', flush=True)
 
 
+def study_session(w):
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Study test requires the disposable profile')
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    lens = Path.cwd() / 'Edited lens.json'
+    external = Path.cwd() / 'Read only imaging.json'
+    malformed = Path.cwd() / 'Invalid study.json'
+    model = json.loads((HERE.parents[1] / 'examples/crown.json').read_bytes())
+    model['name'] = 'Typed path study'
+    external.write_text(json.dumps(model))
+    malformed.write_bytes(b'{"schema":')
+
+    def snapshot(path):
+        return path.read_bytes(), path.stat().st_mtime_ns
+
+    w.path('ctrl+alt+s', lens)
+    wait_for(lens.is_file, 'Could not save the editable lens')
+    original = {path: snapshot(path) for path in (lens, external, malformed)}
+    w.click(*RADIUS_CELL)
+    w.expect('50')
+    w.key('Return')
+    w.paste('51.125')
+    w.key('Return')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Unsaved')
+
+    # Accessibility nodes can survive outside the viewport. Also require
+    # a visible dark chart with different pixels for each optical state.
+    charts = set()
+
+    def sample(name):
+        w.capture(name)
+        region = f'{w.shots / (name + ".png")}[360x350+445+284]'
+        mean, digest = command('identify', '-format', '%[fx:mean] %#', region).split()
+        return float(mean), digest
+
+    def study(name, *expected):
+        def changed():
+            mean, digest = sample(name)
+            if mean >= 0.45 or digest in charts:
+                return False
+            charts.add(digest)
+            return True
+
+        wait_for(changed, f'Missing or unchanged geometric spot in {name}')
+        verify_labels('Read-only', 'Back to lens', 'Geometric spot', *expected)
+
+    w.key('ctrl+shift+i')
+    study('study-crown', 'Crown singlet · 100 mm', '35.1026 µm', '20.856 µm')
+    w.key('ctrl+Right')  # +3°
+    study('study-crown-field', '27.557 µm', '1536 of 1536 hits shown')
+    w.key('ctrl+Down')  # F
+    study('study-crown-f', 'F  486.1327 nm', '50.235 µm', '512 of 512 hits shown')
+    w.click(348, 67)  # Achromat keeps the field and line selection.
+    study('study-achromat-f', 'Cemented achromat · 100 mm', 'F  486.1327 nm', '13.908 µm')
+    w.key('ctrl+Left', 'ctrl+Up')  # On axis and all wavelengths
+    study('study-achromat', '27.6723 µm', '1.026 µm', '1536 of 1536 hits shown')
+    command('xdotool', 'windowsize', '--sync', w.id, '770', '600')
+    light = w.capture('study-narrow', (770, 600))
+    w.key('ctrl+alt+d')
+    dark = w.capture('study-dark', (770, 600))
+    check(light - dark > 0.1, 'Dark mode did not update the study')
+    verify_labels('Read-only', 'Back to lens', 'Light', 'Geometric spot')
+    command('xdotool', 'mousemove', '--window', w.id, '360', '390')
+    command('xdotool', 'click', '--repeat', '3', '--delay', '50', '5')
+    w.park()
+    w.capture('study-scrolled', (770, 600))
+    w.key('ctrl+alt+d')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.path('ctrl+alt+o', external.name)
+    study('study-file', model['name'], '35.1026 µm', '27.557 µm')
+    wait_for(lambda: any(journal.glob('meridian-*.draft')),
+             'Study lost the recovery checkpoint of the unsaved lens')
+    w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
+    w.path('ctrl+alt+o', malformed)
+    check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')
+    verify_labels('Study unavailable', 'Retry', str(malformed))
+    w.path('ctrl+alt+o', lens)
+    check(sample('study-version')[0] > 0.85, 'Version 1.0 left a stale plot')
+    verify_labels('Study unavailable', 'Choose a version 1.1 imaging project. '
+                  'Open version 1.0 in the prescription editor.')
+    w.key('Escape')
+    w.capture('study-return')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Unsaved')
+    for path, state in original.items():
+        check(snapshot(path) == state, f'Study changed {path.name}')
+
+    # Only this explicit save should update the originally opened path.
+    expected = json.loads(original[lens][0])
+    expected['surfaces'][0]['shape']['radius'] = 51.125
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(lens.read_bytes()) == expected,
+             'Save did not preserve the edited prescription and original path')
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')),
+             'Lens save left a pending recovery checkpoint')
+    for path in (external, malformed):
+        check(snapshot(path) == original[path], f'Lens Save changed {path.name}')
+    print('Read-only study left the edited lens and both study files intact', flush=True)
+
+
 def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
@@ -674,6 +776,9 @@ def exercise(binary, shots, mode, ime):
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
+    if mode in ('all', 'study'):
+        with session(binary, shots) as window:
+            study_session(window)
     if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
     if mode in ('all', 'beam'):
@@ -690,6 +795,8 @@ def main():
                       help='Only exercise the interrupted grid session')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
                       help='Only build the singlet from a new one-plane project')
+    mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
+                      help='Only inspect read-only imaging projects alongside an edited lens')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')
@@ -700,7 +807,7 @@ def main():
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.ime:
-        if args.mode in ('recovery', 'blank'):
+        if args.mode in ('recovery', 'blank', 'study'):
             parser.error('--ime requires the beam workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

@@ -91,6 +91,25 @@ Use `worker.poll()` on repaint. Install the returned design and radii
 or error together if the ticket still matches `active`. Cancel outstanding
 work when switching workers. IDs are local to each worker and can coincide.
 
+### Native imaging study
+
+The [desktop study](imaging-study.md) constructs one loader and a separate
+comparison worker on first use. The loader receives an immutable example
+or a file path. It opens version 1.1 through the bounded storage reader
+off the UI thread, then drops that private file handle. Only the loader
+owns this comparison queue. It keeps one pending command. A new request
+replaces the old reply channel, even if both designs have revision 1.
+Each sender can publish one comparing event and one final outcome. The UI
+collects them without waiting. A superseded file read cannot publish an old
+error or chart. A blocked filesystem call may delay the next load.
+
+The CPU worker prepares plot limits and area sample indices with the
+comparison. A viewport change or spectrum selection uses these prepared
+layers. Charts share the full report by reference. Leaving the study
+drops the published result and signals cancellation. Shutdown joins
+the CPU worker on the loader thread. It never waits for a blocked reader
+on the UI thread. The on-axis worker continues independently.
+
 ## What a spot frame contains
 
 `frame.exits.pupil` supplies launch coordinates and incident area weights.

@@ -3,7 +3,9 @@
 Meridian reads both supported [prescription formats](prescriptions.md)
 directly. Opening, editing and saving a 1.0 project keeps it at 1.0. There
 is no automatic upgrade or downgrade. The CLI validates and analyzes both
-formats. The on-axis workbench accepts 1.0 projects. For 1.1, use the CLI.
+formats. The workbench edits 1.0 projects. For 1.1, choose
+[File → Imaging study](imaging-study.md) to inspect a read-only project
+or use the CLI for exports.
 
 | Operation | Result |
 | --- | --- |

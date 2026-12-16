@@ -72,8 +72,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I03 | M3 | Done | I01,I02,D05,I06,I07 | Polychromatic comparison | Both saved designs match an independent calculation over 12,816 records. See Comparison.html and docs/achromat.md for color, fields, fans and convergence. #13. |
 | I08 | M3 | Done | I03,U15 | Interruptible spectral analysis | 4,183 bundles matched scalar bits. All 947 injected stops retried successfully. See docs/imaging.md. #73. |
 | I09 | M3 | Done | I03,U12 | Spectral worker | 12,816 records matched direct analysis. Equal revisions, cancellation, stale jobs, retry and shutdown verified. See docs/worker.md. #76. |
-| I10 | M3 | Active | I08,I09,U18 | Native spectral study | Open 1.1 read-only, select field and line, inspect spots and return to the editable project without changing it. #78. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I10 | M3 | Done | I08,I09,U18 | Native spectral study | Inspect 1.1 fields, weighted spots, lines and diagnostics. Return to an unchanged editable lens. See docs/imaging-study.md. #78. |
+| I11 | M3 | Active | I10 | Paired spectral spots | Pin an immutable reference and compare compatible projects on shared axes. Check color displacement and failure states. #87. |
+| I12 | M3 | Active | I03,D10,D11 | Comparison inputs | Check sample grids, canonical unit conversions and exact ratios of weights before linking fields and wavelengths. #88. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I05 | M3 | Open | I04 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W01 | M4 | Open | I05 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |

@@ -2,30 +2,36 @@
 
 ## Current checkpoint
 
-M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
+M1 passed both target CI platforms. M2 is evaluating a [native singlet workbench](prototypes/workbench/README.md). M3 has a verified file-based comparison and a read-only native spectral study. G02 needs physical devices. The [tracker](TRACKER.md) owns task state, and
 [the roadmap](ROADMAP.md) defines exit tests. The target remains an
 offline MIT 1.0 release candidate through M6, with a separately measured
 GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #81](https://github.com/david-hoffman/meridian-optics/pull/81),
-  `48d9082`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #86](https://github.com/david-hoffman/meridian-optics/pull/86),
+  `eb7d2d0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
-* U43 (#71) and U46 (#84) on `development/compact-editor` cover short
-  windows, keyboard focus and rapid mouse clicks. Check the live PRs
-  before integration. For U44 (#82) and U45 (#83) use two plane
+* I10 (#78) on `development/native-study` adds a read-only
+  [spectral study](docs/imaging-study.md). Check the live PRs before
+  integration. The next M2 fixes are U44 (#82) and U45 (#83). Use two plane
   surfaces in air with clear semi-diameters 10 and 4 mm, launch
   z = −20 mm and 20 mm gaps. Of 2,048 rays, 736 clip at S2. Selecting
   a red segment must link S2 to the table. Keyboard navigation must
   reach all rejected rays through ID 2047, beyond the visible rows.
-* I10 (#78) is preparing a separate read-only view for spectral projects.
-  Exercise selection, cancellation, input races, file identity, Undo
-  and recovery with a dirty lens. Compare on-axis 20.856 and 1.026 µm
-  RMS in the two examples, then verify off-axis coordinates.
-  U47 (#85) tests synthesized Orca output in a private Linux audio session.
+  Keep invalid drafts intact when another surface is selected. Block
+  input to Trace details when a file dialog is active.
+* U47 (#85) tests synthesized Orca output in a private Linux audio session.
+  I11 (#87) will pin a study and link both plots at a common scale.
+  For I12 (#88) check compatibility with exact weight ratios and
+  the canonical saved decimals across units. Formatting binary64 with
+  the default Rust scientific formatter rounds some decimal ties
+  differently from the project serializer.
+  Use the [independent field checks](docs/achromat.md) to compare RMS,
+  energy radii, colors and centroid positions. Test incompatible projects,
+  linked field changes and unresolved samples before relying on the pair.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -461,7 +467,7 @@ scientific output.
    Continue U17 under #33 for generated bindings, Apple SDK terms and
    historical dispatch attribution before any binary distribution.
 
-26. U43 (#71) and U46 (#84) on `development/compact-editor` fit the
+26. U43 (#71) and U46 (#84) merged in [PR #86](https://github.com/david-hoffman/meridian-optics/pull/86) after six green checks. They fit the
    [two lens rows](docs/long-prescription.md#compact-windows) at
    770 × 600. Returning from Plots restores the precise cell selection.
    In independent negative controls the second radius region had zero
@@ -479,7 +485,43 @@ scientific output.
    Debian passed 80 ordinary workbench tests, a full X11 walkthrough
    including Insert, Copy and recovery, and six Linux control frames.
    Both workspace profiles passed 161 tests each. Four benchmark tests,
-   16 Python tests and both offline board sizes passed.
+   16 Python tests and both offline board sizes passed. The
+   [hosted Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/49745113575)
+   displayed both rows and the detector controls at 770 × 600. Reopening
+   the constructed lens reproduced 39.262813488 µm RMS.
+
+27. I10 (#78) on `development/native-study` adds
+   [File → Imaging study](docs/imaging-study.md). The editor remains
+   on version 1.0. One separate loader replaces pending study requests
+   and discards stale results even when revisions match. Version 1.1
+   studies are read-only. A blocked file read can delay another study.
+   The comparison worker uses all samples for numerical measurements,
+   full axis extents and RMS circles. The view draws up to 4,096
+   detector hits. Mark sizes are independent of weights. The common origin and scale persist
+   across lines within a field. Changing designs refits the scale.
+   The independent geometry check covered 160 renders, including dense,
+   clipped and reordered spectra. The largest observed discrepancies
+   were 0.000062 logical points for marks and 0.050 points for dashed
+   circle endpoints. The independent weighted centers, RMS and energy
+   radii agreed within 1.46 × 10⁻¹⁶ m on these fixtures. Scope is
+   geometric optics with the documented [sampling](docs/imaging.md).
+   Explicit regressions cover mixed document and study input, a grabbed
+   but unmoved detector, dirty close, version errors, Undo, path Escape,
+   superseded loads, failed reads and unresolved light. Title and error
+   strings are bounded before text shaping. At high spectral contrast
+   a rounded unity transmission with one lost line shows >99.99%.
+   Debian 13 passed 161 workspace tests per profile, four benchmark tests,
+   16 Python tests and both offline board sizes. The integrated debug
+   workbench passed 36 native X11 frame checks and seven Linux control
+   captures for the Mac probe. A 1,031-line test exposed clipped selector
+   text. A keyboard test found offscreen Tab focus after scrolling. Both
+   fixes passed at 510 × 570, and all 12 study frames and seven Linux
+   control captures were repeated. The final workbench passed 99 ordinary
+   tests per profile. Two optional timing and font checks were skipped.
+   The Mac harness
+   switches designs and verifies the +6° F radius of 56.981 µm before
+   returning to the unsaved lens, saving it and checking its reopened
+   inputs. Desktop paired plots, view persistence and report export stay open.
 
 ## Resume from a fresh checkout
 

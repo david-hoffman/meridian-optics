@@ -114,6 +114,9 @@ def main():
         if not args.manual_native:
             check_constructed(work)
             frames['constructed'] = capture(work, 'constructed')
+            frames['study'] = capture(work, 'study')
+            if 'Imaging study returned to unsaved lens' not in report.splitlines():
+                raise RuntimeError('Imaging study did not return to the constructed lens')
         if frames['initial'] == frames['best-rms']:
             raise RuntimeError('Best RMS did not change the rendered workbench')
         output = TARGET / ('linux-control' if args.linux_control else 'macos-smoke')
