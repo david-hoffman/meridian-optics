@@ -16,6 +16,42 @@ pub fn validate(file: &str) -> Result<(), String> {
 
 pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
     let project = load(file)?;
+    if let Some(imaging) = project.imaging() {
+        let report = project
+            .export_comparison(Path::new(dir), &AtomicBool::new(false))
+            .map_err(|e| format!("Cannot export to {dir}: {e}"))?;
+        println!(
+            "{} | CPU f64 | {} fields × {} lines | detector z {:.6} mm",
+            project.prescription().name,
+            imaging.fields.len(),
+            project.wavelengths().len(),
+            (project.rear_z_m() + project.gap_m()) * 1e3
+        );
+        if let Some(color) = report.axial_color_m {
+            println!(
+                "Axial color (shortest − longest BFL) {:+.9} mm",
+                color * 1e3
+            );
+        }
+        println!("Polychromatic RMS radius about centroid at the common detector");
+        for (field, result) in imaging.fields.iter().zip(&report.fields) {
+            let label = match result.combined.and_then(|a| a.spot.current) {
+                Some(spot) => format!("{:.6} µm", spot.rms_radius_m * 1e6),
+                None if result.unresolved_flux > 0.0 => "unresolved".to_owned(),
+                None => "no transmitted flux".to_owned(),
+            };
+            println!(
+                "{:+.3}°   {label}   {:.3}% transmitted",
+                field.angle_deg,
+                result.valid_flux * 100.
+            );
+        }
+        if let Some(rms) = report.rms_radius_m {
+            println!("Field-weighted RMS radius {:.6} µm", rms * 1e6);
+        }
+        println!("Results written to {dir}");
+        return Ok(());
+    }
     let report = project
         .export(Path::new(dir), &AtomicBool::new(false))
         .map_err(|e| format!("Cannot export to {dir}: {e}"))?;

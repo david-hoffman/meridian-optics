@@ -17,6 +17,19 @@ cargo run --locked -- analyze focus-run/refocused.json --out check-focus
 
 The first run exports the original design, a refocused copy, first-order properties, spot statistics and ordered ray paths. The second verifies the new detector position. Choose fresh output directories. See the [file format and tutorial](docs/prescriptions.md) and [independent checks](docs/validation.md).
 
+## Compare two glasses across the field
+
+The [100 mm comparison](docs/achromat.md) uses three wavelengths and four
+fields. At the same detector plane, adding a flint element reduces on-axis
+RMS radius from 20.86 to 1.03 µm. At 6° the radius enclosing half the
+geometric energy actually increases. Inspect both blur and contrast before
+drawing conclusions about resolution. Diffraction analysis is still planned.
+
+```sh
+cargo run --locked -- analyze examples/crown.json --out crown-run
+cargo run --locked -- analyze examples/achromat.json --out doublet-run
+```
+
 ## Try the offline experiment
 
 Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. A spherical lens brings rays near its rim to a focus slightly sooner than rays near the axis. Moving the detector about 0.53 mm toward the lens reduces the geometric RMS spot radius by about two thirds.
@@ -26,9 +39,9 @@ Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. 
 | Paraxial focus | 49.153 mm | 39.26 µm |
 | Minimum RMS | 48.625 mm | 13.11 µm |
 
-The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports arbitrary forward rays through centered spheres and planes with circular clear apertures and constant indices. The file workflow uses a collimated on-axis disk. The original CLI experiment uses 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
+The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports arbitrary forward rays through centered spheres and planes with circular clear apertures and wavelength-specific indices. The original file example uses a collimated on-axis disk. The original CLI experiment uses 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
 
-This is experimental software. An integrated desktop editor, dispersive imaging, diffraction, optimization and GPU execution remain in development or planned. Do not rely on this prototype for fabrication decisions.
+This is experimental software. An integrated desktop editor, diffraction, optimization and GPU execution remain in development or planned. Do not rely on this prototype for fabrication decisions.
 
 ## Build from source
 

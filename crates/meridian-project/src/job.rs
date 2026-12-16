@@ -56,6 +56,9 @@ impl Design {
         cancel: &AtomicBool,
         mut consume: impl FnMut(&mut [RayResult]) -> Result<(), JobError>,
     ) -> Result<Run, JobError> {
+        if self.imaging().is_some() {
+            return Err("use compare for a multi-field design".into());
+        }
         let check = || {
             if cancel.load(Ordering::Relaxed) {
                 Err(meridian_core::Cancelled)

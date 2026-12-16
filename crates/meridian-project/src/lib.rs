@@ -1,10 +1,13 @@
 //! Parse an editable prescription, then freeze its identity and SI tables together.
+pub mod comparison;
 mod export;
+mod imaging_export;
 pub mod job;
 pub mod schema;
+mod spectrum;
 
 use meridian_core::{Surface, System, spot::MAX_SAMPLES};
-use schema::{Medium, Prescription, Shape, Wavelength};
+use schema::{Imaging, Prescription, Shape, Wavelength};
 use std::{collections::HashSet, fmt};
 
 /// Bound the quadratic geometry check and deserialization of untrusted files.
@@ -60,6 +63,17 @@ fn check_shape(root: &serde_json::Value) -> Result<(), DesignError> {
                 return Err(invalid(&format!("wavelengths[{i}]"), "expected an object"));
             }
         }
+    }
+    if let Some(imaging) = root.get("imaging")
+        && (!imaging.is_object()
+            || !imaging["fields"]
+                .as_array()
+                .is_some_and(|f| f.iter().all(serde_json::Value::is_object)))
+    {
+        return Err(invalid(
+            "imaging.fields",
+            "expected a list of named field objects",
+        ));
     }
     if let Some(rows) = root["surfaces"].as_array() {
         for (i, s) in rows.iter().enumerate() {
@@ -148,7 +162,7 @@ pub struct Design {
     source: Prescription,
     encoded: String,
     revision: u64,
-    system: System,
+    systems: Vec<System>,
     stop: usize,
     wavelengths: Vec<Wavelength>,
     beam_diameter_m: f64,
@@ -167,9 +181,7 @@ impl Design {
         if p.schema.major != 1 {
             return Err(invalid("schema.major", "only version 1 is supported"));
         }
-        if p.schema.minor != 0 {
-            return Err(invalid("schema.minor", "only version 1.0 is supported"));
-        }
+
         for (key, value) in [("name", &p.name), ("source", &p.source)] {
             if value.trim().is_empty() {
                 return Err(invalid(key, "expected non-empty text"));
@@ -186,6 +198,7 @@ impl Design {
             ));
         }
         let wavelengths = spectrum(&p)?;
+        spectrum::validate(&p, &wavelengths)?;
         let scale = p.units.length.metres();
         let beam_diameter_m = p.object.beam_diameter * scale;
         let launch_z_m = p.object.launch_z * scale;
@@ -236,10 +249,7 @@ impl Design {
                     Some(r)
                 }
             };
-            let Medium::Constant { index } = s.medium;
-            if !positive(index) {
-                return Err(row(i, "medium.index", "expected a positive finite index"));
-            }
+            let index = spectrum::index(&s.medium, i, wavelengths[0].value, p.imaging.is_some())?;
             let surface = Surface {
                 vertex_z,
                 radius,
@@ -285,6 +295,13 @@ impl Design {
             .iter()
             .position(|s| s.id == p.stop)
             .ok_or_else(|| invalid("stop", "expected the ID of an optical interface"))?;
+        if p.imaging.is_some() && beam_diameter_m * 0.5 > system.surfaces()[stop].semi_diameter {
+            return Err(invalid(
+                "object.beam_diameter",
+                "illuminated disk exceeds the stop aperture",
+            ));
+        }
+        let systems = spectrum::tables(&p, &wavelengths, system)?;
         if !valid_id(&p.sensor.id) || ids.contains(&p.sensor.id) {
             return Err(invalid(
                 "sensor.id",
@@ -307,7 +324,7 @@ impl Design {
             source: p,
             encoded: encoded + "\n",
             revision,
-            system,
+            systems,
             stop,
             wavelengths,
             beam_diameter_m,
@@ -324,7 +341,18 @@ impl Design {
         &self.source
     }
     pub fn system(&self) -> &System {
-        &self.system
+        self.system_at(self.imaging().map_or(0, |imaging| imaging.reference_line))
+    }
+    pub fn imaging(&self) -> Option<&Imaging> {
+        self.source.imaging.as_ref()
+    }
+    /// Use a zero-based index in wavelengths(). Constant designs share one table.
+    pub fn system_at(&self, line: usize) -> &System {
+        assert!(
+            line < self.wavelengths.len(),
+            "spectral line outside this design"
+        );
+        &self.systems[if self.systems.len() == 1 { 0 } else { line }]
     }
     pub fn surface_id(&self, index: usize) -> &str {
         &self.source.surfaces[index].id
@@ -346,7 +374,7 @@ impl Design {
         self.gap_m
     }
     pub fn rear_z_m(&self) -> f64 {
-        self.system.surfaces().last().unwrap().vertex_z
+        self.system().surfaces().last().unwrap().vertex_z
     }
     pub fn clears_optics(&self, gap_m: f64) -> bool {
         let z = self.rear_z_m() + gap_m;

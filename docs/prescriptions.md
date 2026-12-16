@@ -25,6 +25,53 @@ the front radius to 8 mm. Validation identifies `row 1, shape.radius`.
 A sphere of this radius cannot cover a 10 mm semi-diameter. Increase the
 radius or reduce the aperture. No analysis is exported on validation failure.
 
+## Comparing fields and wavelengths in prescription 1.1
+
+```sh
+cargo run --locked -- analyze examples/crown.json --out crown-run
+cargo run --locked -- analyze examples/achromat.json --out doublet-run
+```
+
+Use [the two 100 mm examples](achromat.md) to compare geometric blur at a
+shared detector position. Both use [pinned glass records](glass.md) at 293 K
+and an incident air index of 1. Every v1.0 input below remains supported.
+For version 1.1, set `schema.minor` to 1 and make these changes together.
+
+* Use `object.kind` of `infinite_fields`. The specified beam diameter
+  illuminates a disk in the transverse projection of the named stop.
+  It cannot exceed the clear diameter of that stop. This quadrature is
+  uniform in stop area. It does not model pupil distortion in radiometry.
+* Set `imaging.fields` to an ordered array of objects with `angle_deg`
+  strictly between −90 and 90 and a positive `weight`. Light at a positive
+  field travels toward +y. `imaging.reference_line` is a zero-based
+  wavelength index for the [distortion reference](imaging.md).
+* A surface medium may use `kind` of `glass` with the exact `name` and
+  `source_sha256` of a record. Loading rejects unknown data, changed
+  hashes and wavelengths beyond the record's range. Each spectral line
+  has its own immutable index table. `constant` media remain available.
+* Limit a request to 4,096 field and wavelength combinations, 1,048,576
+  weighted rays total and 1,048,576 surface and wavelength pairs. Weights
+  must have finite positive sums with representable normalized contributions.
+
+A 1.1 analysis exports a complete `prescription.json`, a
+`meridian-imaging-1` summary and a detector table. The saved detector stays
+fixed. Diagnostic best gaps are reported separately for each field and line
+and for all wavelengths together. No per-line refocus is applied. Inspect
+`summary.json` for the wavelength-dependent matrix, axial color, field
+weights, throughput, signed distortion, enclosed energy, tangential and
+sagittal gaps and line-specific fans. The top-level RMS is the square root
+of the mean of each field's squared combined RMS, weighted by that field's
+weight times its transmitted fraction.
+
+`rays.csv` is ordered by zero-based field and line, then by ray ID.
+Rows of kind `area` sample the disk. One `chief` row and 21 `fan` rows
+carry zero weight. The fan follows stop y from −R to +R and reports
+signed detector departure from the same line's chief. Unavailable data
+stay empty. A failed [stop aim](field.md) has an `aim_` status distinct
+from clipping along a successfully aimed path. An unresolved area sample
+suppresses the affected combined metrics. Use the v1.0 workflow for full
+interaction paths of an on-axis, constant-index design.
+
 ## Prescription 1.0
 
 Every field of the example is required. Version 1.0 accepts only its known
@@ -46,7 +93,7 @@ and member order can change. Both source and formatted files must fit 8 MiB.
 | `sensor` | Unbounded plane with its own unique ID. The last gap is measured from the rear vertex. The sensor must clear every cap, including the unsampled rim. |
 | `analysis` | `equal_area`, one or more rings, at least three azimuths and at most 1,048,576 launches. |
 
-## Reading an export
+## Reading a 1.0 export
 
 Use a bundle only after a successful command and a complete, readable
 `summary.json`. Interruptions can leave a partial directory. Export writes

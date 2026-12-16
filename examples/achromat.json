@@ -1,0 +1,118 @@
+{
+  "schema": {
+    "major": 1,
+    "minor": 1
+  },
+  "name": "Cemented achromat · 100 mm",
+  "source": "Original Meridian comparison design, see docs/achromat.md",
+  "coordinates": "right_handed_positive_z",
+  "units": {
+    "length": "mm",
+    "wavelength": "nm"
+  },
+  "object": {
+    "kind": "infinite_fields",
+    "beam_diameter": 10,
+    "launch_z": -1
+  },
+  "wavelengths": [
+    {
+      "value": 486.1327,
+      "weight": 1
+    },
+    {
+      "value": 587.5618,
+      "weight": 2
+    },
+    {
+      "value": 656.2725,
+      "weight": 1
+    }
+  ],
+  "stop": "aperture",
+  "surfaces": [
+    {
+      "id": "aperture",
+      "shape": {
+        "kind": "plane"
+      },
+      "semi_diameter": 5,
+      "gap": 1,
+      "medium": {
+        "kind": "constant",
+        "index": 1
+      }
+    },
+    {
+      "id": "front",
+      "shape": {
+        "kind": "sphere",
+        "radius": 45.721293
+      },
+      "semi_diameter": 8,
+      "gap": 4,
+      "medium": {
+        "kind": "glass",
+        "name": "N-BK7",
+        "source_sha256": "87da400af68251beaeb605a85fb949483fa082c609a5b1d78b4823cb9f4f65b8"
+      }
+    },
+    {
+      "id": "cement",
+      "shape": {
+        "kind": "sphere",
+        "radius": -41.931312
+      },
+      "semi_diameter": 8,
+      "gap": 3,
+      "medium": {
+        "kind": "glass",
+        "name": "N-F2",
+        "source_sha256": "85c50ba2f37383a07a3e7dd85cea8c25ef9c7e090500e73ac8398315fe6ddd0a"
+      }
+    },
+    {
+      "id": "rear",
+      "shape": {
+        "kind": "sphere",
+        "radius": -544.625022
+      },
+      "semi_diameter": 8,
+      "gap": 95.39,
+      "medium": {
+        "kind": "constant",
+        "index": 1
+      }
+    }
+  ],
+  "sensor": {
+    "kind": "plane",
+    "id": "detector"
+  },
+  "analysis": {
+    "sampling": "equal_area",
+    "rings": 32,
+    "azimuths": 16
+  },
+  "imaging": {
+    "fields": [
+      {
+        "angle_deg": -3,
+        "weight": 1
+      },
+      {
+        "angle_deg": 0,
+        "weight": 2
+      },
+      {
+        "angle_deg": 3,
+        "weight": 1
+      },
+      {
+        "angle_deg": 6,
+        "weight": 1
+      }
+    ],
+    "reference_line": 1
+  }
+}
