@@ -71,3 +71,18 @@ the Apple link or dispatch behavior. Keep U17 open for source and
 notice review, native input, teardown, and SDK redistribution terms.
 Remove the private patch when the upstream stable dependencies no
 longer require the legacy dispatch crate.
+
+### First Apple Silicon link
+
+The [first hosted run](https://github.com/david-hoffman/meridian-optics/actions/runs/50594842096/job/156116476399)
+on `2b2edcd` matched 146 compiler inputs across seven binding crates
+and all seven expected private link archives. The old dispatch archive
+was absent. The dispatch2 archive contributed no separately attributed
+rows. Inlining can erase those labels.
+
+The callback probe then failed to link. Its `panic=abort` setting
+conflicted with the release libraries using the C-unwind ABI. A small
+separate Rust 1.90 C-unwind library reproduced the compiler rejection
+on Linux. Using `panic=unwind` for the probe preserved all release
+inputs and passed the local link control. The runner test now checks
+that setting. Check the hosted callback and rendered frames separately.

@@ -69,6 +69,8 @@ class PrivateFoundation(unittest.TestCase):
             if args[0] == 'rustc':
                 calls.append('compile')
                 self.assertEqual(cwd, project)
+                self.assertEqual([a for a in args if str(a).startswith('-Cpanic=')],
+                                 ['-Cpanic=unwind'])
                 self.assertEqual(args[args.index('--target') + 1], HOST)
                 self.assertEqual(args[args.index('--extern') + 1], f'objc2_foundation={lib}')
                 self.assertEqual(args[args.index('-L') + 1], f'dependency={lib.parent}')

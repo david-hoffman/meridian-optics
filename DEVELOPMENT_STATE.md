@@ -70,9 +70,11 @@ GPU decision. The Lab rows remain parked.
   `development/private-foundation` is testing a [private Foundation
   0.2.2 change](docs/dispatch-updates.md#u77--private-foundation-build).
   Offline Cargo graph comparisons kept the Linux packages and
-  removed only dispatch 0.2.0 on both Mac targets. Require pinned
-  inputs, native behavior and release linker evidence before drawing
-  any conclusion about the private build or distribution rights.
+  removed only dispatch 0.2.0 on both Mac targets. The first
+  [private Apple link](https://github.com/david-hoffman/meridian-optics/actions/runs/50594842096/job/156116476399)
+  matched seven archives and 146 compiler inputs. The separate probe
+  failed to build with panic=abort. Rerun with panic=unwind before
+  concluding anything about callbacks or the private UI. U17 stays open.
 * U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
   on `development/apple-release-inputs` checks the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
@@ -1188,7 +1190,11 @@ scientific output.
    control does not exercise Apple dispatch. Verify the private
    release records, callback, main-thread destruction, run-loop
    exit and all nine frames in the hosted Mac log before closing
-   U77. Keep distribution on hold.
+   U77. The first Mac run at `2b2edcd` confirmed the private
+   link but stopped before the thread checks. Rust 1.90 reproduced
+   the incompatible panic strategies with a C-unwind callback on
+   Linux. The corrected probe now matches the release dependencies.
+   The runner test rejected the old argument. Keep distribution on hold.
 
 ## Resume from a fresh checkout
 
