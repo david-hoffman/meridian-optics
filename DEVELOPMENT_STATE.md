@@ -9,30 +9,51 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* **Resume with #157, then #161 and #162.** For U72, verify the
+  six current checks including the Linux replay and Mac window
+  probes. The code and tests match the independently reviewed
+  `5651c78`. After the squash compare the merged tree with the
+  tested head. Bring main into `development/history-order` after
+  retargeting #161. Compare the child sources with `f12a2e3`.
+  Keep the signed diffraction checks and the U70 archive evidence.
+  Repeat queued Undo, accessible paste and Save in a private X11
+  session. Next check the exact radius decisions on #162 before
+  integrating the local conic profiles.
 * U69 (#143) in [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151)
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. Keep U17 open.
   Independent review and six checks passed on `14bc324`. The
   reviewed tree matches main at `ec316aa`.
-* **Check history and stale plots before new editor work.** U71 (#148)
+* **Check history and accessible paste before new editor work.** U71 (#148)
   reproduced on `31a7a90` with keyboard input under X11. Saving directly
   after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
   Undo presses can collapse to one. Wait for the displayed revision
   before saving. Compare disk, Undo, Redo and Copy across event orders.
-  U72 (#149) reproduced an incorrect row link after a cancelled retrace
-  and a detector drag surviving a result change. Check both directions
-  of linked selection, including compact mode. U73 (#150) checks an
-  accessibility focus change immediately before paste. See #157 and #161
-  for the reviewed fixes.
+  U73 (#150) reproduced an accessibility click on the rear name
+  directing the next paste to the front gap. Compare keyboard,
+  pointer and accessibility focus before combining the changes.
+  For U74 (#154) check a second Undo and Save after the first
+  Undo removes the selected surface.
+* U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
+  on `development/stale-plot-input` keeps
+  [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
+  available for inspection while disconnecting links to a changed
+  grid. Retry before using the old plot values for a new lens.
+  U75 (#155) in #167 distinguishes these values on the detector card
+  and in Details, including the compact layout.
+* W08 (#156) in #168 evaluates local sag and normals against W04 without
+  changing surfaces or file formats. Check the rim on both sides
+  of the domain and derive a separate numerical reference. W01
+  integration and W02 still require I05.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second KDE
   omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152),
-  `4efe6d4`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153),
+  `9ac4c11`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -175,12 +196,14 @@ GPU decision. The Lab rows remain parked.
 * U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
   on `development/apple-release-inputs` matched the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
-  for the same private link. Keep U17 open. The next integrations
-  address stale result links (#157) and rapid history edits (#161).
-* Recheck designs
-  sensitive to a ray on an aperture boundary (#162). Do not edit
-  using stale plot links (#157) or mistake them for the new trace
-  (#167). The latest development branch contains these fixes.
+  for the same private link. Keep U17 open. All six checks passed
+  on `df30977` after independent review. The tree matches main at
+  `9ac4c11`. The [fresh Apple job](https://github.com/david-hoffman/meridian-optics/actions/runs/50610920555/job/156166851150)
+  repeated all 146 input checks and the eight archive checks. The
+  normal build still linked six live rows from dispatch 0.2.0.
+  Next verify rapid history edits (#161).
+* Recheck designs sensitive to a ray on an aperture boundary (#162). The
+  latest development branch contains the correction.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -191,7 +214,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#153, #157, #161, #162,
+#157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1208,6 +1231,24 @@ scientific output.
    The [hosted Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
    on `9c90bee` matched 146 generated inputs and all eight archives,
    staged the same binary and verified five bundled frames.
+
+57. U72 passed independent review and four regressions that failed
+   on the earlier workbench. On Debian, 167 workbench tests passed
+   in both profiles. The separate million-ray refocus and clipping
+   check passed too. In a 1,048,576-ray X11 trial, cancel after
+   inserting a third row and select the first face in the previous
+   layout. The earlier build changed the grid to S1. The corrected
+   build changed the plotted selection, kept the S3 grid pixels
+   identical, blocked Best and completed Retry. All 64 X11 captures,
+   nine Linux control frames, workspace tests in both profiles, 55
+   Python checks and both board widths passed. Check macOS separately.
+   The Linux release replay also checked both cancellation outcomes.
+   At 65,536 rays the trace won the race. At 1,048,576 rays the
+   cancellation succeeded, Best stayed disabled and Retry completed.
+   In a separate [before and after replay](https://github.com/david-hoffman/meridian-optics/issues/149#issuecomment-7884684273),
+   clicking the previous front face changed 35,087 grid pixels on
+   the earlier build. On the corrected build the same click changed
+   1,438 layout pixels and zero of the 52,800 grid pixels.
 
 ## Resume from a fresh checkout
 
