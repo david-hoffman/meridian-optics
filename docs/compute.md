@@ -34,6 +34,10 @@ identifies the input, guard surface and CPU decision for individual
 retries. In two software Vulkan runs the scalar reference transmitted
 six rays and clipped six on the last face. The independent check
 places them about 20 to 37 nm from the aperture edge.
+The [fixed launch comparison](../prototypes/gpu/README.md#g07-fixed-launch-comparison)
+records the binary64 inputs and checks each CPU hit again with a
+common set of rays. This separates host sampling from tracing when
+the same ID produces slightly different coordinates.
 
 Keep automatic routing disabled. Repeat the full numerical sweep and
 matched CPU measurements on independently confirmed physical Metal and

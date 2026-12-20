@@ -203,6 +203,53 @@ the archived replay. Aggregate counts alone cannot establish which
 rays an earlier run deferred. Neither these data nor the live test
 qualify hardware timing or automatic routing.
 
+### G07 fixed launch comparison
+
+On Linux and macOS, the G06 CPU hits for launch 1036441 differed by four binary64
+steps in x and one in y. Both placed the ray about 20.04 nm outside S10.
+The old logs recorded an ID and hit position. They cannot tell us if
+the two CPU tracers received the same input bits.
+
+Run this comparison from `prototypes/gpu` with the locked cache and
+Python 3.9 or newer. It exercises the CPU even on a machine without an
+adapter. Use a fresh log for each host.
+
+```sh
+log=$(mktemp)
+cargo test --locked --offline -- --exact tests::replay_inputs --show-output > "$log" &&
+  python3 retry_inputs.py "$log"
+grep '^G07-angle 1036441 ' "$log"
+python3 -m unittest test_retry_inputs
+```
+
+For each of the 12 G06 IDs the tracer takes two inputs. The first
+comes from the host's full 1,024 × 1,024 pupil. The second comes from
+the [fixed Linux launches](g07-launches.txt), generated with
+`retry_reference.launch` and checked against the Rust generator.
+Each line contains the decimal ID followed by x, y, z in metres and
+the three unnormalised direction components. Every floating-point
+value is a 16-digit hexadecimal binary64 word, most significant bit
+first. The log also records all ten interfaces, outcomes and S10
+hit positions. `G07-angle` recomputes the cosine and raw x separately
+to aid diagnosis. The launch row contains the actual sampled x.
+
+The [checker](retry_inputs.py) requires exact prescription and fixed
+input bits. The nominal sample check allows 10⁻¹⁷ m per position
+component and 10⁻¹⁶ per direction component for platform rounding.
+Launch z, direction x and direction z must match exactly. For each
+recorded input the independent 70- and 100-digit calculations must
+agree within 10⁻⁶⁵ m. Both CPU results must have the predicted status
+and agree with their own reference within 10⁻¹⁶ m per coordinate.
+Identical inputs on one host must give identical hits. Use
+`python3 retry_inputs.py linux.log mac.log` to check two saved logs
+and list every S10 hit whose bits differ. Inspect the fixed rows
+separately from native differences. Differences within the physical
+tolerance still appear in the report.
+
+On Linux both sets of inputs matched exactly. The largest error was
+3.16 × 10⁻¹⁸ m. G07 is a CPU control and makes no assumption about
+which launches a different device will defer.
+
 ### Outstanding hardware evidence
 
 Repeat both device commands on physical Vulkan and Metal machines, then run

@@ -10,6 +10,77 @@ fn sample(x: f64) -> Ray {
     }
 }
 
+/// G07. Compare the host generator with fixed inputs independently of GPU guard decisions.
+#[test]
+fn replay_inputs() {
+    use meridian_core::{Backend, Cpu, Paths};
+
+    fn bits(x: f64) -> String {
+        format!("{:016x}", x.to_bits())
+    }
+    let case = Case::new(corpus::Scene::Train, 1024);
+    for (i, surface) in case.system.surfaces().iter().enumerate() {
+        println!(
+            "G07 surface {} {} {} {} {}",
+            i + 1,
+            bits(surface.vertex_z),
+            surface.radius.map_or_else(|| "plane".into(), bits),
+            bits(surface.semi_diameter),
+            bits(surface.n_after),
+        );
+    }
+    let rows = include_str!("../g07-launches.txt").lines();
+    assert_eq!(rows.clone().count(), 12);
+    for line in rows {
+        let mut fields = line.split_whitespace();
+        let index: usize = fields.next().unwrap().parse().unwrap();
+        let mut word = || f64::from_bits(u64::from_str_radix(fields.next().unwrap(), 16).unwrap());
+        let native = case.pupil.rays[index];
+        let fixed = Ray {
+            id: index as u64,
+            position: [word(), word(), word()],
+            direction: [word(), word(), word()],
+        };
+        assert_eq!(fields.next(), None);
+        assert_eq!(native.id, fixed.id);
+        // A separate evaluation for diagnosis, outside the production sampler.
+        let theta = std::f64::consts::TAU * (index % 1024) as f64 / 1024.0;
+        let rho = 0.005 * (((index / 1024) as f64 + 0.5) / 1024.0).sqrt();
+        let (_, cos) = theta.sin_cos();
+        println!(
+            "G07-angle {index} cos={} raw_x={} selected_x={}",
+            bits(cos),
+            bits(rho * cos),
+            bits(native.position[0]),
+        );
+        let pair = [native, fixed];
+        let results = Cpu
+            .trace_batch(&case.system, &pair, Paths::All, &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(results.len(), pair.len());
+        assert!(same_status(&results[0], &results[1]));
+        for ((kind, ray), result) in ["native", "fixed"].into_iter().zip(pair).zip(results) {
+            assert_eq!(result.id, ray.id);
+            let hit = result.path.last().unwrap();
+            assert_eq!(hit.surface, 9);
+            let outcome = match result.outcome {
+                Outcome::Transmitted { .. } => "transmitted",
+                Outcome::Failed {
+                    surface: 9,
+                    reason: Failure::Clipped,
+                } => "Clipped@S10",
+                other => panic!("unexpected result for launch {index}: {other:?}"),
+            };
+            println!(
+                "G07 {kind} {index} {} {} {outcome} {}",
+                ray.position.map(bits).join(" "),
+                ray.direction.map(bits).join(" "),
+                hit.position.map(bits).join(" "),
+            );
+        }
+    }
+}
+
 /// G06. A separate replay, with no timing or fixed device-specific retry count.
 #[test]
 #[ignore = "requires a Vulkan or Metal adapter, software allowed"]

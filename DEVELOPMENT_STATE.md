@@ -9,6 +9,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* G07 (#219) on `development/retry-inputs` compares
+  [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
+  Check the two CPU logs together. Report differences in input
+  and terminal bits separately from the coordinate tolerance.
+  Compare launch 1036441 and all 11 controls. Keep G02 open.
 * U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
@@ -366,16 +371,17 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #198 the reviewed trees matched main after each squash.
+Through #200 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
 W09 passed eight checks on `c48efd8` and merged at `128112c`.
 U89 passed six checks on `db3b3b7` and merged at `d84cd7f`.
 G06 passed six checks on `151b1f9` and merged at `8d990e7`.
 U90 passed six checks on `b4c5d03` and merged at `0f69240`.
-Start with #200 on `development/xfce-menu` at `8c509ff`,
-then check #202, #204, #206, #208, #210, #212, #214,
-#216 and #218. These branches build on each
+U91 passed six checks on `8c509ff` and merged at `f560eb1`.
+Start with #202 on `development/gtk-portal` at `399ae7a`,
+then check #204, #206, #208, #210, #212, #214,
+#216, #218 and `development/retry-inputs`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1730,6 +1736,20 @@ scientific output.
    The probe checks button and cell focus, including reverse
    traversal to the detector. It stops on ambiguous focus or
    after 32 unsuccessful steps. Keep U05 and U17 open.
+
+92. G07 uses fixed binary64 inputs from the G06 Python generator
+   on Linux. Independent builds at two optimization levels matched
+   all 72 launch fields, 40 surface fields and 36 archived hit
+   coordinates. The debug and optimized Linux comparisons agreed.
+   The largest difference from the independent 100-digit trace
+   was 3.16 × 10⁻¹⁸ m. Ten Rust tests passed on both llvmpipe and
+   SwiftShader. Each full sweep produced 12 CPU retries across
+   2,236,928 rays. All four no-adapter cases used the CPU.
+   Ten Python tests passed under 3.12 and 3.13. The checker
+   rejects missing, repeated, reordered and corrupted records.
+   A one-bit change in the mock hit survives the physical tolerance
+   and appears in the separate comparison. The old G06 logs
+   cannot recover the original inputs. Keep routing disabled.
 
 ## Resume from a fresh checkout
 
