@@ -10,7 +10,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -19,6 +19,14 @@ root = args.directory
 radius = ("Surface 1 · front · Stop · Radius mm.", "50. Press Enter to edit.")
 entry = "Row 1 · Clear semi-diameter entry 10 selected."
 best = "Detector gap 48.62540776710226 mm"
+
+
+def chart(role, glass, rms):
+    return (f"{role}. S2 {glass} · Crown singlet · 100 mm. Field 2, 0°. "
+            f"F 486.1327 nm. RMS radius {rms} µm. ±1250 µm on both axes. "
+            "512 marks from 512 detector hits.")
+
+
 route = {
     "keyboard": [
         ("Tab", *radius),
@@ -35,8 +43,16 @@ route = {
         ("Return", entry), ("Escape",), ("Return", entry), ("Escape",),
         ("ctrl+shift+f", best), ("ctrl+z",), ("ctrl+shift+f", best),
     ],
+    "charts": [
+        ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
+        ("ctrl+Down",), ("Tab",), ("Insert+KP_Home",),
+        *[("KP_Page_Up",)] * 8,
+        ("KP_Page_Up", chart("Reference", "N-BK7", "37.431")),
+        ("KP_Page_Up",),
+        ("KP_Page_Up", chart("Current", "N-F2", "782.604")),
+    ],
 }[args.route]
-steps = [("Tab",)] * 9 + route
+steps = route if args.route == "charts" else [("Tab",)] * 9 + route
 
 with wave.open(str(root / "monitor.wav")) as recording:
     if recording.getparams()[:3] != (1, 2, 22050):
@@ -89,7 +105,7 @@ if [s for s in spoken if s in messages] != messages:
 # Pair each target with the triggering key and the dispatcher begin and end or stop.
 text = start = None
 previous = 0
-for line in (root / "speech.txt").read_text().splitlines():
+for line_number, line in enumerate((root / "speech.txt").read_text().splitlines(), 1):
     try:
         stamp, event = line.split("] ", 1)
         stamp, micros = stamp[1:].split(" : ")
@@ -98,12 +114,16 @@ for line in (root / "speech.txt").read_text().splitlines():
     except (ValueError, OSError, OverflowError):
         sys.exit("Invalid dispatcher time")
     if t < previous:
-        sys.exit("Unordered dispatcher time")
+        sys.exit(f"Unordered dispatcher time at speech.txt line {line_number} "
+                 f"({previous - t:.6f} s backwards). Repeat the capture.")
     previous = t
     if "MSG before index marking: |" in line:
         if text is not None:
             sys.exit("Incomplete playback for " + text)
         message = " ".join(line.split("|")[1].split())
+        # Speech Dispatcher 0.12 substitutes Greek mu for the micro sign.
+        if args.route == "charts":
+            message = message.replace("μm", "µm")
         if message in messages:
             if not targets or targets[0][1] != message:
                 sys.exit("Unexpected dispatcher message or order")
@@ -128,7 +148,9 @@ for line in (root / "speech.txt").read_text().splitlines():
         active = sum(sum(x * x for x in signal[j:j+441]) > threshold
                      for j in range(0, len(signal) - 440, 441))
         print(f"{start:.2f}–{t:.2f} s  {state:7}  {active:3} active blocks  {text}")
-        if active < 30:
+        # The F-line names take about 21 s each at this fixture's rate.
+        # A few beats of output cannot account for either full name.
+        if active < (500 if args.route == "charts" else 30):
             sys.exit("Insufficient audio for " + text)
         text = start = None
 if targets or text is not None:
