@@ -76,7 +76,7 @@ class Package(NamedTuple):
         return data
 
 
-def parse(argv=None, *, clean=False, description=__doc__):
+def parse(argv=None, *, clean=False, description=__doc__, with_menu=False):
     parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     for old in (False, True):
         group = parser.add_mutually_exclusive_group(required=clean)
@@ -84,7 +84,11 @@ def parse(argv=None, *, clean=False, description=__doc__):
                            help='trusted stock workbench with the audited dependencies')
         group.add_argument('--previous-prepared' if old else '--prepared', type=Path, action='append',
                            help='private root from prepare_linux.py with its own release build')
+    if with_menu and not clean:
+        parser.add_argument('--xfce-menu', action='store_true',
+                            help='use the Xfce Applications menu on an isolated display')
     args = parser.parse_args(argv)
+    menu = vars(args).pop('xfce_menu', False)
     for key, paths in vars(args).items():
         if paths:
             if len(paths) != 1:
@@ -93,12 +97,14 @@ def parse(argv=None, *, clean=False, description=__doc__):
     if args.prepared:
         if args.previous:
             parser.error('Use --previous-prepared with --prepared')
-        return args.previous_prepared or args.prepared, args.prepared, True
-    if args.previous_prepared:
-        parser.error('--previous-prepared requires --prepared')
-    target = Path(os.environ.get('CARGO_TARGET_DIR', HERE / 'target'))
-    binary = args.binary or target / 'release/meridian-workbench'
-    return args.previous or binary, binary, False
+        inputs = args.previous_prepared or args.prepared, args.prepared, True
+    else:
+        if args.previous_prepared:
+            parser.error('--previous-prepared requires --prepared')
+        target = Path(os.environ.get('CARGO_TARGET_DIR', HERE / 'target'))
+        binary = args.binary or target / 'release/meridian-workbench'
+        inputs = args.previous or binary, binary, False
+    return (inputs, menu) if with_menu else inputs
 
 
 def require_release(binary):
@@ -260,9 +266,9 @@ def stop_application(pid):
         time.sleep(0.05)
 
 
-def desktop(root, phase, name):
+def registration(root, phase, name):
     """Runs only in the child on its private X server and D-Bus session."""
-    from gi.repository import Gio, GLib
+    from gi.repository import Gio
 
     root = Path(root)
     app = next((app for app in Gio.AppInfo.get_all() if app.get_id() == DESKTOP.name), None)
@@ -271,46 +277,61 @@ def desktop(root, phase, name):
         return
     check(app and app.should_show() and app.get_name() == name
           and Path(app.get_filename()) == root / DESKTOP, 'Incorrect desktop registration')
+    return app
+
+
+def desktop(root, phase, name):
+    from gi.repository import GLib
+
+    app = registration(root, phase, name)
+    if app is None:
+        return
     flags = GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD
     children = []
     app.launch_uris_as_manager([], None, flags, None, None,
                                lambda _, pid, data: children.append(pid), None)
     pid, = children
     try:
-        # GIO may initially return a launcher which execs the desktop program.
-        # Wait for this child's own window before checking the process image.
-        smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
-        window = smoke['Window'](SimpleNamespace(pid=pid), None)
-        proc = Path('/proc') / str(pid)
-        check((proc / 'exe').samefile(root / EXE) and proc.stat().st_uid == os.getuid() != 0,
-              'GIO launched a different executable or user')
-        if phase == 'fresh':
-            window.key('ctrl+shift+f')
-        else:
-            # Round-trip the older project's file in the upgrade and the newer
-            # file after rollback. Untouched sample data has a different gap.
-            prior = 'fresh' if phase == 'upgrade' else 'upgrade'
-            window.path('ctrl+alt+o', Path.cwd() / f'{prior} focus.json')
-        saved = Path.cwd() / f'{phase} focus.json'
-        window.path('ctrl+alt+s', saved)
-        deadline = time.monotonic() + 5
-        while not saved.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        model = json.loads(saved.read_bytes())
-        if phase != 'fresh':
-            check(model == json.loads(Path(f'{prior} focus.json').read_bytes()), 'Project changed')
-        gap = model['surfaces'][1]['gap']
-        check(isclose(gap, smoke['BEST'], abs_tol=1e-6, rel_tol=0), 'Unexpected best focus')
-        expected = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
-        expected['surfaces'][1]['gap'] = gap
-        check(model == expected, 'Saved prescription differs from the singlet beyond detector gap')
-        print(phase, 'GIO launch and keyboard save, detector gap', gap, 'mm', flush=True)
+        keyboard_trial(root, phase, pid, 'GIO')
     finally:
         # Only reap the disposable GIO child, after its document was checked.
         stop_application(pid)
 
 
-def exercise(tmp, previous, candidate):
+def keyboard_trial(root, phase, pid, launcher):
+    # GIO may initially return a launcher which execs the desktop program.
+    # Wait for this child's own window before checking the process image.
+    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
+    window = smoke['Window'](SimpleNamespace(pid=pid), None)
+    proc = Path('/proc') / str(pid)
+    check((proc / 'exe').samefile(Path(root) / EXE) and proc.stat().st_uid == os.getuid() != 0,
+          f'{launcher} launched a different executable or user')
+    if phase == 'fresh':
+        window.key('ctrl+shift+f')
+    else:
+        # Round-trip the older project's file in the upgrade and the newer
+        # file after rollback. Untouched sample data has a different gap.
+        prior = 'fresh' if phase == 'upgrade' else 'upgrade'
+        window.path('ctrl+alt+o', Path.cwd() / f'{prior} focus.json')
+    saved = Path.cwd() / f'{phase} focus.json'
+    window.path('ctrl+alt+s', saved)
+    deadline = time.monotonic() + 5
+    while not saved.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    model = json.loads(saved.read_bytes())
+    if phase != 'fresh':
+        check(model == json.loads(Path(f'{prior} focus.json').read_bytes()), 'Project changed')
+    gap = model['surfaces'][1]['gap']
+    check(isclose(gap, smoke['BEST'], abs_tol=1e-6, rel_tol=0), 'Unexpected best focus')
+    expected = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    expected['surfaces'][1]['gap'] = gap
+    check(model == expected, 'Saved prescription differs from the singlet beyond detector gap')
+    print(phase, launcher, 'launch and keyboard save, detector gap', gap, 'mm',
+          digest(saved.read_bytes()), flush=True)
+    return window
+
+
+def exercise(tmp, previous, candidate, *, menu=False):
     root = tmp / 'Installed optics'
     db = root / 'var/lib/dpkg'
     (db / 'info').mkdir(parents=True)
@@ -341,9 +362,15 @@ def exercise(tmp, previous, candidate):
         # Keep the display and socket names short regardless of the outer TMPDIR.
         with tempfile.TemporaryDirectory(prefix='meridian-x11-', dir='/tmp') as session:
             isolated = dict(env, TMPDIR=session, XDG_RUNTIME_DIR=session)
+            if menu:
+                isolated.update(HOME=session, XDG_CURRENT_DESKTOP='XFCE', XDG_MENU_PREFIX='xfce-',
+                                LANG='C.UTF-8', LC_ALL='C.UTF-8')
+                isolated.pop('SESSION_MANAGER', None)
+                target = [sys.executable, '-B', HERE / 'xfce_menu.py', root, phase, name]
+            else:
+                target = [sys.executable, '-c', command, Path(__file__).resolve(), root, phase, name]
             run_session(['xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp',
-                         'dbus-run-session', '--', sys.executable, '-c', command,
-                         Path(__file__).resolve(), root, phase, name], projects, isolated)
+                         'dbus-run-session', '--', *target], projects, isolated)
 
     saved = {}
     for phase, package in (
@@ -372,10 +399,12 @@ def exercise(tmp, previous, candidate):
 
 
 def main():
-    args = parse()
+    args, menu = parse(with_menu=True)
     check(os.getuid() != 0 and os.geteuid() == os.getuid(), 'Run as an ordinary user')
     required = ('dpkg', 'dpkg-deb', 'dpkg-query', 'dpkg-shlibdeps', 'desktop-file-validate',
                 'Xvfb', 'xvfb-run', 'xauth', 'xdotool', 'xclip', 'dbus-run-session')
+    if menu:
+        required += ('xfwm4', 'xfce4-panel', 'xfce4-popup-applicationsmenu', 'gdbus')
     missing = [tool for tool in required if not shutil.which(tool)]
     check(not missing, 'Missing pilot tools: ' + ', '.join(missing))
     check(find_spec('gi'), 'Use /usr/bin/python3 with python3-gi for GIO')
@@ -398,7 +427,7 @@ def main():
             os.environ[key] = str(tmp / key)
         previous = build(tmp, old, 1)
         candidate = build(tmp, new, 2)
-        exercise(tmp, previous, candidate)
+        exercise(tmp, previous, candidate, menu=menu)
 
 
 if __name__ == '__main__':

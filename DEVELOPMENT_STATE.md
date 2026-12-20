@@ -58,6 +58,19 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U91 (#199) in [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200)
+  on `development/xfce-menu` verifies [keyboard launch
+  through Science](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
+  for the two private U69 releases. Repeat the menu and GIO trials
+  separately. Keep clean desktop qualification (U05), file pickers
+  (U16) and redistribution (U17) open.
+  The repeat used `647ef9b` and the rebuilt `945dade` application.
+  The new executable reproduced the retained binary byte for byte.
+  All nine saves from Xfce, the GIO prefix and the offline container
+  matched. The 32 packaging controls passed under Python 3.12 and 3.13.
+  The [installed editor trial](https://github.com/david-hoffman/meridian-optics/issues/217#issuecomment-7887922214)
+  in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
+  extends the check to a newly constructed and reopened singlet.
 * U90 (#197) in [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198)
   on `development/compact-recovery` exercises
   [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
@@ -67,6 +80,8 @@ GPU decision. The Lab rows remain parked.
   The repeat at `a7c48c2` confirmed the previous-plot label
   with 13.108 µm RMS and restored the full paste after interruption.
   Both release executables had the same SHA-256.
+  Independent review and all six checks passed at `b4c5d03`.
+  The reviewed tree matches main at `0f69240`.
 * G06 (#195) in [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196)
   on `development/gpu-retry-evidence` checks [individual
   guarded launches](prototypes/gpu/README.md#g06-replay-of-guarded-launches).
@@ -207,8 +222,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196),
-  `8d990e7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198),
+  `0f69240`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -367,8 +382,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next launch from Science in #200, repeat the GIO trials
-  and confirm rollback and purge in the private environment.
+* Next check both real GTK dialogs in #202. Keep the normal
+  typed-path trial and the private portal replay separate.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -394,7 +409,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#198, #200, #202, #204, #206, #208, #210, #212, #214 and #216 in order.
+#200, #202, #204, #206, #208, #210, #212, #214, #216 and #218 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -418,6 +433,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Installed singlet | #218 `0e1473b` | Exercise the installed Debian editor without a toolchain, compare the spots and check preservation through removal. |
 | Mac composition | #216 `5224342` | Check both five-phase reports, the edited copy and reopen. Keep physical input open. |
 | Scale hover | #214 `9ae8d06` | Verify the cleared tooltip, both display orders, actual click target and saved lens. |
 | Stationary sag | #212 `171920e` | Require both signs, all 4,320 profiles and the original 5,484 cases on both platforms. |
@@ -1841,6 +1857,18 @@ scientific output.
    failed the focused-entry assertion. Independent review and 218
    enabled workbench tests passed in each profile. Two optional tests
    were skipped per profile.
+
+80. U91 exercised the [Xfce panel](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
+   as an ordinary user with a private display and package database.
+   The menu, GIO prefix and offline GIO container each reproduced
+   the same 48.62540776710226 mm project three times. Every purge
+   left the saved files intact. The Science control remained after
+   removal. Failure controls reject stale selections and verify
+   cleanup using the process handle for the private executable.
+   Independent review and 32 package controls passed on Python
+   3.12 and 3.13. This covers new panel sessions with the U69
+   binaries. A clean desktop, live menu refresh and physical
+   keyboard remain separate.
 
 ## Resume from a fresh checkout
 
