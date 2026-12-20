@@ -66,9 +66,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
 | U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
-| U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Linux passed five size and scale combinations. Verify the ninth integrated frame on the hosted Mac. See docs/long-prescription.md. #113. |
+| U53 | M2 | Done | U10,U36,U43 | Row 200 on macOS | Hosted Mac passed the ninth frame at 770 × 600, both gap references, undo, redo and Save As. See docs/long-prescription.md. #113. |
 | U54 | M2 | Done | U36,U46 | Surface name keyboard focus | Verified exact copies, draft focus and navigation through row 200 on X11 at three sizes. See docs/long-prescription.md. #114. |
-| U55 | M2 | Active | U33 | Linked Apple inputs | Portable tests passed. Verify the eight release archives and symbol counts on Apple Silicon. See docs/apple-bindings.md. #117. |
+| U55 | M2 | Done | U33 | Linked Apple inputs | Verified eight release archives on Apple Silicon. Six live dispatch 0.2.0 rows. Rights review pending. See docs/apple-bindings.md. #117. |
 | U56 | M2 | Done | U36,U46 | Rapid edits on a new surface | Checked ordered input, ambiguous clicks, signed radius, exact models and undo on X11. See docs/long-prescription.md. #118. |
 | U57 | M2 | Done | U07,U22,U24,U50 | Wayland composition | Fcitx cancellation, committed Unicode, clipboard and saved model verified on Sway at 1× and 2×. See docs/path-entry.md. #121. |
 | U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
@@ -112,7 +112,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
-| G05 | GPU | Active | G01,G04 | Hosted Metal parity | Both Vulkan software sweeps and fallback passed the new checker. Check all eight device rows or explicit no-adapter fallback on the hosted Mac. #108. |
+| G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
 | G02 | GPU | Blocked | G01,G04 | Device experiment | Software sweep passed in PR #31. Repeat on physical Vulkan and Metal hosts. No qualifying adapters available here. See prototypes/gpu. #6. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
