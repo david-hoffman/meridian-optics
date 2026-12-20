@@ -36,6 +36,27 @@ The previous ray selection clears because it no longer describes the
 same failure. If you are editing a cell, its draft keeps the table
 selection while the layout shows the failure from the last valid trace.
 
+## U62 · Browse all trace records
+
+Open **Plots** first in a compact window. In **Details**, choose
+**Detector (µm)**, **Rejected** or **Layout (mm)**. Tab into the list.
+The first focus outline lets you inspect a row before selecting it.
+Move with ↑, ↓, **Home**, **End**, **Page Up** and **Page Down**.
+The list scrolls to show the focused record. **Enter** or **Space**
+links it to the ray or surface in the main window.
+
+With the original singlet, use **End** and **Enter** in **Detector**.
+**Ray path** should show transmitted ray 2047. With the
+[200-surface example](long-prescription.md), repeat this in **Layout**.
+Close Details and choose **Lens** to inspect the selected rear surface.
+
+![Detector row 2047 and the linked ray in a compact window](screenshots/keyboard-detector.png)
+![Layout row S200 and the linked rear surface](screenshots/keyboard-layout.png)
+
+Tab and Shift+Tab move through neighbouring rows. To leave the list
+quickly, use **End** then **Tab**, or **Home** then **Shift+Tab**.
+The scroll area may take focus before the next control.
+
 ## Reading the geometry
 
 The [view model](../prototypes/workbench/src/optics.rs) uses double

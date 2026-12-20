@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133),
-  `a98efc7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134),
+  `76fb623`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -81,7 +81,9 @@ GPU decision. The Lab rows remain parked.
   on `development/diffraction-reference` verifies the
   [ideal circular pupil](docs/diffraction-reference.md). Keep W03
   open for a sampled pupil with traced phase and spectral weights.
-  W07 in #152 checks the sign and orientation with a tilted pupil.
+  All four jobs passed on `42004b4` after independent review.
+  Its tree matches main at `76fb623`. W07 in #152 checks the sign
+  and orientation with a tilted pupil.
 * U55 (#117) in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124)
   on `development/apple-link-map` checks the [private Mac link](docs/apple-bindings.md#hosted-apple-silicon-results).
   Cargo can copy or hard-link the application. Verify both files by
@@ -114,13 +116,19 @@ GPU decision. The Lab rows remain parked.
   The tree matches main at `a98efc7`. Keep U05 open for clean
   desktop installation.
   Keep the isolated U10 grid checks, real input and speech gates.
-* U61 (#131) is a priority editor defect in this checkout. Rapid input
-  can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
-  for the first radius. Verify previous projects against the intended
-  values. See #138 for the fix, and #147 for draft focus, file commands
-  and input method candidates. U62 (#132) tracks keyboard access
-  to the last detector and layout records. On the 200-surface lens,
-  End can leave surface 9 selected. Check #138 for both fixes.
+* [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138)
+  on `development/rapid-cell-entry` covers four editor checks.
+  U61 (#131) preserves [rapid input across cells](docs/long-prescription.md#u61--rapid-entry-across-cells).
+  Recheck projects entered with an earlier build. On `4ba8088`,
+  55, Tab, 6 and Enter could store 556 mm and leave the gap at 5 mm.
+  U62 (#132) adds [keyboard access](docs/linked-views.md#u62--browse-all-trace-records)
+  to all detector and surface records. U63 (#135) clears the previous
+  save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
+  snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
+  When testing this revision, check changes before opening a file,
+  pressing Escape outside the grid or composing text. Save a separate
+  copy and inspect the result. U66–U68 in #147 fix draft input,
+  cancellation and recovery while the input method is active.
 * On this branch verify earlier files after rapid Undo, Save or a
   change of focus by assistive technology (#161). Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
@@ -136,7 +144,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
+#138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192 and #194 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1007,6 +1015,30 @@ scientific output.
    diameter and 0.83778487 enclosed fraction at the first dark
    ring. At half the 500 cycles/mm cutoff, the overlap gives
    0.39100222. Contrast stays positive immediately below cutoff.
+
+50. U61–U64 passed independent review. For U61 the old input sequence
+   failed in eight of 16 frame partitions. All 16 passed after the fix.
+   Independent native Linux trials covered 21 scenarios and 34 saved
+   model checks. Undo and redo each step separately. A zero radius
+   followed immediately by Tab and 60 keeps the invalid zero draft.
+   Repeat a file or beam shortcut issued in the same frame as typing.
+   For U62, a 510 × 570 window reached ray 2047 and S200 from the
+   keyboard and allowed Tab to exit. Interior Tab still visits each row.
+   U63 preserved conflict, failure and recovery messages on editing.
+   The integrated workbench passed 146 tests in both profiles with two
+   optional tests skipped, the nine-frame Linux control and a 63-frame
+   X11 walkthrough. The focused rapid test also checked the intermediate
+   redo and absence of stale save text. A dialog disappeared mid-read
+   on Sway at 2×. After U64, five portable controls, 36 independent
+   checks, X11 Pinyin and Sway at both scales passed. AT-SPI can still
+   print cache warnings. Native Mac checks remain separate.
+   During integration the focused X11 test confirmed separate 55 mm
+   and 6 mm values, both intermediate history states and the invalid
+   draft. In a 510 × 570 window, activating the last list item with
+   the keyboard reached detector ray 2047, S200 on the long lens and
+   rejected ray 2047. Tab left each list, Shift+Tab returned and Home
+   reached its first entry. The five snapshot controls passed. Keep
+   the warning about files saved by versions that joined the digits.
 
 ## Resume from a fresh checkout
 

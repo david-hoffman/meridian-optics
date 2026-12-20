@@ -241,7 +241,8 @@ impl Table {
         )));
         // Orca caches removed entries as defunct. Use a fresh node per edit,
         // keeping the same ID through validation, IME and local undo.
-        self.draft_pass = ctx.cumulative_pass_nr();
+        // Several complete edits may arrive in a single egui pass.
+        self.draft_pass = Id::new((ctx.cumulative_pass_nr(), self.draft_pass)).value();
         let id = self.draft_id();
         ctx.data_mut(|data| {
             let key = Id::new("previous-prescription-draft");
@@ -289,6 +290,72 @@ impl Table {
         ctx.request_repaint();
     }
 
+    // Global shortcuts run before the table. Once typing has begun, take
+    // history commands in order here. A later dialog shortcut and its input
+    // must not move the pending text to a different field.
+    pub(super) fn ordered_input(&self, ctx: &Context) -> bool {
+        let Some(row) = self.selected_surface else {
+            return false;
+        };
+        let id = if self.editing() {
+            self.draft_id()
+        } else {
+            cell_id(row, self.col)
+        };
+        if !ctx.memory(|m| m.has_focus(id) || m.focused().is_none() && m.had_focus_last_frame(id)) {
+            return false;
+        }
+        let mut cancelled = false;
+        let started = ctx.input_mut(|i| {
+            let mut started = false;
+            for (n, event) in i.events.iter().enumerate() {
+                match event {
+                    Event::Text(_)
+                    | Event::Paste(_)
+                    | Event::Cut
+                    | Event::Ime(egui::ImeEvent::Commit(_))
+                    | Event::Key {
+                        key: Key::Enter | Key::F2,
+                        pressed: true,
+                        ..
+                    } => started = true,
+                    Event::Key {
+                        key: Key::Tab,
+                        pressed: true,
+                        ..
+                    } if self.editing() => started = true,
+                    Event::Key {
+                        key: Key::Escape,
+                        pressed: true,
+                        ..
+                    } if self.editing() || started => {
+                        cancelled = true;
+                        started = true;
+                    }
+                    Event::Key {
+                        key: Key::S | Key::O | Key::N | Key::I | Key::B,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command => {
+                        if started {
+                            i.events.truncate(n);
+                        }
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            started
+        });
+        // egui sees Escape and later Tab before the header is built. Do not
+        // let the latter give the header the grid's remaining keystrokes.
+        if cancelled {
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+        }
+        started
+    }
+
     // Consume only this grid's keys. The native TextEdit keeps its clipboard,
     // caret, selection, IME and local undo/redo until the transaction ends.
     fn input(
@@ -297,6 +364,7 @@ impl Table {
         editor: &mut Editor,
         events: &mut Vec<Event>,
         after_click: bool,
+        remaining: &mut std::vec::IntoIter<Event>,
     ) -> Option<Finish> {
         let selected = self.selected_surface?;
         if !after_click {
@@ -306,21 +374,43 @@ impl Table {
                     return None;
                 }
             } else if active != Some(cell_id(selected, self.col)) {
-                return None;
+                // egui handles Escape at the start of a pass, before earlier
+                // input which can itself have opened the draft being cancelled.
+                if active.is_some()
+                    || !ctx.memory(|m| m.had_focus_last_frame(cell_id(selected, self.col)))
+                    || !events.iter().any(|e| {
+                        matches!(
+                            e,
+                            Event::Key {
+                                key: Key::Escape,
+                                pressed: true,
+                                ..
+                            }
+                        )
+                    })
+                {
+                    return None;
+                }
             }
         }
-        let count = editor.design().prescription().surfaces.len();
+        let mut count = editor.design().prescription().surfaces.len();
         let mut finish = None;
         let mut handled = false;
-        events.retain(|event| {
+        // A shared iterator keeps repeated Tab transitions linear in the
+        // number of events, without copying paste payloads.
+        if remaining.len() == 0 {
+            *remaining = std::mem::take(events).into_iter();
+        }
+        let mut stream = std::mem::take(remaining);
+        for event in stream.by_ref() {
             let row = self.selected_surface.unwrap();
-            match event {
+            match &event {
                 Event::Paste(text) | Event::Text(text)
                     if text.len() > meridian_project::MAX_BYTES =>
                 {
-                    // Reject before handing a known oversized paste to the
-                    // text layout engine or replacing the recoverable draft.
+                    // Do not let a trailing Enter commit the previous value.
                     self.error = Some("Paste exceeds 8 MiB. Previous text retained.".into());
+                    break;
                 }
                 Event::Key {
                     key,
@@ -338,8 +428,35 @@ impl Table {
                         Key::Home => self.select(0, self.col),
                         Key::End => self.select(count - 1, self.col),
                         Key::Tab if self.advance(row, count, modifiers.shift) => (),
+                        Key::Tab | Key::Escape => {
+                            // The next keyboard target lies outside the grid.
+                            events.push(event);
+                            break;
+                        }
                         Key::Enter | Key::F2 if !repeat => self.start(ctx, editor, row),
-                        _ => return true,
+                        Key::Z | Key::Y if modifiers.command && !modifiers.alt => {
+                            let id = editor.design().surface_id(row).to_owned();
+                            let changed = if *key == Key::Y || modifiers.shift {
+                                editor.redo()
+                            } else {
+                                editor.undo()
+                            };
+                            if let Err(e) = changed {
+                                self.error = Some(e.to_string());
+                                break;
+                            }
+                            let surfaces = &editor.design().prescription().surfaces;
+                            count = surfaces.len();
+                            let Some(index) = surfaces.iter().position(|s| s.id == id) else {
+                                self.select(row.min(count - 1), self.col);
+                                break;
+                            };
+                            self.select(index, self.col);
+                        }
+                        _ => {
+                            events.push(event);
+                            continue;
+                        }
                     }
                 }
                 Event::Copy if !self.editing() => {
@@ -349,31 +466,57 @@ impl Table {
                     if !self.editing() && !value.is_empty() =>
                 {
                     self.start(ctx, editor, row);
-                    return true;
+                    events.push(event);
+                    continue;
                 }
                 Event::Ime(ime) => {
                     self.composing = matches!(ime, egui::ImeEvent::Preedit(s) if !s.is_empty());
-                    return true;
+                    events.push(event);
+                    continue;
                 }
                 Event::Key {
                     key,
                     pressed: true,
                     modifiers,
-                    repeat: false,
+                    repeat,
                     ..
-                } if self.editing() && !self.composing => {
+                } if self.editing() && !self.composing && (!repeat || *key == Key::Tab) => {
                     finish = Some(match key {
                         Key::Escape => Finish::Cancel,
                         Key::Enter => Finish::Apply,
                         Key::Tab => Finish::Advance(modifiers.shift),
-                        _ => return true,
+                        _ => {
+                            events.push(event);
+                            continue;
+                        }
                     });
+                    handled = true;
+                    break;
                 }
-                _ => return true,
+                _ => {
+                    events.push(event);
+                    continue;
+                }
             }
             handled = true;
-            false
-        });
+        }
+        if finish.is_some() {
+            if stream.as_slice().iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Key { pressed: true, .. }
+                        | Event::Copy
+                        | Event::Cut
+                        | Event::Paste(_)
+                        | Event::Text(_)
+                        | Event::Ime(_)
+                )
+            }) {
+                *remaining = stream;
+            } else {
+                events.extend(stream);
+            }
+        }
         if handled {
             ctx.memory_mut(|m| {
                 m.move_focus(egui::FocusDirection::None);
@@ -418,6 +561,7 @@ impl Table {
             )
         };
         let mut later = Vec::new();
+        let mut remaining = std::vec::IntoIter::default();
         let mut finish = None;
         let mut keep_focus = false;
         if enabled {
@@ -437,7 +581,7 @@ impl Table {
                     )
                 });
             }
-            finish = self.input(ui.ctx(), editor, &mut events, false);
+            finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
             keep_focus &= self.editing() && ui.memory(|m| m.has_focus(self.draft_id()));
             ui.input_mut(|i| i.events = events);
         }
@@ -478,7 +622,7 @@ impl Table {
                 // Only the actual hit may claim the tail. egui reports one
                 // click per pass, so do not guess between multiple releases.
                 if clicked && finish.is_none() && !later.is_empty() && !later.iter().any(release) {
-                    finish = self.input(ui.ctx(), editor, &mut later, true);
+                    finish = self.input(ui.ctx(), editor, &mut later, true, &mut remaining);
                     ui.input_mut(|i| i.events.append(&mut later));
                 }
                 // Earlier rows may already have painted the old selection. Publish
@@ -487,11 +631,47 @@ impl Table {
                     ui.ctx()
                         .request_discard("Synchronize the selected prescription cell");
                 }
-                let inline_error = tight && self.editing() && self.error.is_some();
-                if self.editing() {
-                    self.edit_bar(ui, editor, &mut finish, inline_error, keep_focus || clicked);
-                } else if self.error.is_none() {
-                    self.status(ui, editor);
+                // TextEdit consumes all of its input at once. Finish this
+                // draft before handing any later keys to the next cell.
+                let mut inline_error;
+                loop {
+                    inline_error = tight && self.editing() && self.error.is_some();
+                    if !self.editing() {
+                        if self.error.is_none() {
+                            self.status(ui, editor);
+                        }
+                        break;
+                    }
+                    if remaining.len() == 0 {
+                        self.edit_bar(ui, editor, &mut finish, inline_error, keep_focus || clicked);
+                        break;
+                    }
+                    // An intermediate editor must not advance the surrounding
+                    // layout or create extra clickable controls mid-packet.
+                    let mut slot = ui.new_child(egui::UiBuilder::new().id_salt(self.draft_id()));
+                    slot.set_clip_rect(Rect::NOTHING);
+                    self.edit_bar(
+                        &mut slot,
+                        editor,
+                        &mut finish,
+                        inline_error,
+                        keep_focus || clicked,
+                    );
+                    ui.ctx().request_discard("Show the final prescription edit");
+                    let Some(action) = finish.take() else {
+                        break;
+                    };
+                    let anchor = (self.selected_surface, self.col);
+                    self.finish(ui.ctx(), editor, action);
+                    if self.editing()
+                        || (matches!(action, Finish::Advance(_))
+                            && anchor == (self.selected_surface, self.col))
+                    {
+                        break;
+                    }
+                    let mut events = Vec::new();
+                    finish = self.input(ui.ctx(), editor, &mut events, false, &mut remaining);
+                    ui.input_mut(|i| i.events = events);
                 }
                 if let Some(error) = &self.error {
                     if !inline_error {
@@ -1332,7 +1512,12 @@ mod tests {
         p.frame(vec![oversized()]);
         assert!(!p.table.editing() && !p.editor.has_draft());
         p.frame(vec![Event::Paste("33 mm".into())]);
-        p.frame(vec![oversized()]);
+        p.frame(vec![
+            oversized(),
+            key(Key::Tab),
+            Event::Text("7".into()),
+            key(Key::Enter),
+        ]);
         assert_eq!(p.table.draft.as_deref(), Some("33 mm"));
         assert_eq!(p.editor.draft().unwrap().text, "33 mm");
         assert!(p.table.error.as_ref().unwrap().contains("8 MiB"));
@@ -1668,6 +1853,98 @@ mod tests {
             .memory_mut(|m| m.request_focus(Id::new("other-input")));
         p.frame(vec![Event::Paste("7".into())]);
         assert!(!p.table.editing());
+    }
+
+    #[test]
+    fn every_packet_split_keeps_radius_and_gap_transactions_separate() {
+        for split in 0..16 {
+            let mut p = Probe::new();
+            let mut packet = Vec::new();
+            for (i, event) in [
+                Event::Text("5".into()),
+                Event::Text("5".into()),
+                key(Key::Tab),
+                Event::Text("6".into()),
+                key(Key::Enter),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                packet.push(event);
+                if split & (1 << i) != 0 {
+                    p.frame(std::mem::take(&mut packet));
+                }
+            }
+            p.frame(packet);
+            assert_eq!(p.editor.design().revision(), 3, "split {split}");
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "55");
+            assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "6");
+            assert_eq!(p.table.column(), Column::Gap);
+            assert!(p.ctx.memory(|m| m.has_focus(cell_id(0, 1))));
+            assert!(p.editor.undo().unwrap());
+            assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "5");
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "55");
+            assert!(p.editor.undo().unwrap());
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "50");
+            assert!(!p.editor.can_undo());
+        }
+    }
+
+    #[test]
+    fn rejected_edits_stop_the_packet_without_replaying_the_tail() {
+        for bad in ["0", "51\t5\t1.51\t10\r\n-49\t0\tAir\t10"] {
+            let mut p = Probe::new();
+            p.frame(vec![
+                Event::Paste(bad.into()),
+                key(Key::Tab),
+                Event::Text("60".into()),
+                key(Key::Enter),
+            ]);
+            p.frame(vec![]);
+            let d = p.editor.draft().unwrap();
+            assert_eq!((d.row, d.column, d.text.as_str()), (0, Column::Radius, bad));
+            assert!(!d.diagnostics.is_empty());
+            assert_eq!(p.editor.design().revision(), 1);
+            assert!(!p.editor.can_undo());
+            p.frame(vec![command(Key::Z)]);
+            assert_eq!(p.editor.draft().unwrap().text, "50");
+        }
+    }
+
+    #[test]
+    fn successive_edits_keep_native_undo_copy_and_rectangular_paste() {
+        let mut p = Probe::new();
+        let pos = p.button("Surface 2 · rear").1;
+        p.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
+        let output = p.frame(vec![
+            primary(pos, false),
+            Event::Paste("-0.055 m".into()),
+            key(Key::Tab),
+            Event::Copy,
+            Event::Paste("42000 µm".into()),
+        ]);
+        assert_eq!(copied(&output), ["49.152542372881356"]);
+        let d = p.editor.draft().unwrap();
+        assert_eq!(
+            (d.row, d.column, d.text.as_str()),
+            (1, Column::Gap, "42000 µm")
+        );
+        p.frame(vec![command(Key::Z)]);
+        assert_eq!(p.editor.draft().unwrap().text, "49.152542372881356");
+        let mut reverse = key(Key::Tab);
+        if let Event::Key { modifiers, .. } = &mut reverse {
+            *modifiers = Modifiers::SHIFT;
+        }
+        p.frame(vec![
+            reverse,
+            Event::Paste("-56\t48".into()),
+            key(Key::Enter),
+        ]);
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-56");
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "48");
+        assert!(p.editor.undo().unwrap());
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-55");
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "49.152542372881356");
     }
 
     #[test]
