@@ -237,3 +237,45 @@ regression checks that every focused node is present during loading and
 first display. The editor rejects a paste exceeding the
 8 MiB limit before replacing the pending draft. The Linux
 process test does not cover power failure or native macOS input.
+
+## U103 · Restore the last gap on row 200
+
+Run the [native workbench check](../prototypes/workbench/macos/README.md)
+on a Mac with a graphical session. For the Linux control run these
+commands in an isolated environment with Xvfb and the workbench build
+dependencies. Fetch the locked dependencies first if the cache is empty.
+
+```sh
+cd prototypes/workbench
+xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp' \
+  dbus-run-session -- python3 -B macos/smoke.py --linux-control
+```
+
+After the ordinary walkthrough, two short-lived probe processes share
+a new private home under the temporary working directory. The program
+uses its normal platform recovery location. Only synthetic files enter
+this test. The driver checks these steps.
+
+1. Open the [200-row lens](long-prescription.md) and set the detector
+   gap to 48.93712567890123 mm. All 128 rays should arrive with an
+   RMS radius of 3.769 µm. Reject `0 mm` at the same cell.
+2. Wait for both the visible diagnostic and a private published record
+   with the expected source, canonical lens bytes, cell and rejected
+   text. An earlier record containing just the valid edit is insufficient.
+   Send SIGKILL only to this test child. Preserve the record.
+3. Start a fresh window and activate the painted **Open a copy**
+   button. Verify an unsaved copy with no path, the selected row, the
+   rejected draft, its diagnostic, the last valid gap and the recomputed
+   optical result. Escape cancels the draft.
+4. Save as `Recovered copy.json` using the typed path. Reopen the file
+   and quit. Require its bytes to match the committed design from the
+   checkpoint. Check the source and original journal are unchanged and
+   no second journal remains.
+
+The first Debian 13 rerun found that the editor could finish loading
+before the restored RMS label was visible. The probe now waits up to
+five seconds for the matching result and row to appear together.
+The full control and ten further interruption cycles passed.
+This probes the native window with
+app-local input and real file I/O. It does not simulate a power loss,
+exercise the system file chooser or test a schema change.

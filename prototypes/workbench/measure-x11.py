@@ -2,7 +2,8 @@
 """Measure visible workbench responses in private Linux X11 sessions.
 
 Build prototypes/workbench with cargo build --release --locked. Run this
-script with --quick for a short functional trial. No system display, existing
+script with --quick for a short functional trial or --during-trace for
+three palette changes and returns during inserts. No system display, existing
 project or user profile is used. See the foreground measurement notes for
 the sampling method, limitations and how to interpret the captured images.
 """
@@ -248,7 +249,119 @@ class Trial:
         self.actions.append(dict(name='theme', times_ms=times))
         print(f'Theme median {median(times):.2f} ms', flush=True)
 
-    def run(self, quick):
+    def during_trace(self, prior):
+        # Use a fresh open with an unchanged prescription. Insert shifts
+        # the result from 39.263 to 388.281 µm. Undo must restore it.
+        w = self.window
+        cpu, tracing = {}, {}
+        start_y = FOOTER[1] * FRAME[2] * 4
+
+        def switch():
+            return w.key('Control_L', 'Alt_L', 'd')
+
+        def insert():
+            return w.click(54, 161)
+
+        def undo():
+            return w.key('Control_L', 'z')
+
+        def metrics(data):
+            # Exclude the revision, which advances even on Undo.
+            line = FOOTER[2] * 4
+            return b''.join(data[i + 1000*4:i + line] for i in range(0, len(data), line))
+
+        initial = w.read(FOOTER)
+        require(footer(initial) == (self.ready, prior), 'Open has not settled')
+        # Observe Insert in each theme. The stable CPU and tracing labels
+        # must be distinct. Inspect the retained footer images with the run.
+        for palette in ('dark', 'light'):
+            switch()
+            sleep(0.48)
+            stable = w.read(FOOTER)
+            self.ready, previous = footer(stable)
+            cpu[palette] = self.ready
+            current = self.trace('calibrate-' + palette, previous, insert)
+            expected = metrics(w.read(FOOTER))
+            require(expected != metrics(stable), 'Insert did not change the displayed metrics')
+            busy = {left for _, left, right in self.actions[-1]['events']
+                    if left != self.ready and right == previous}
+            if not busy:
+                self.actions.append(dict(name='during-trace', state='no calibration interval'))
+                return
+            require(len(busy) == 1, 'Ambiguous tracing label')
+            tracing[palette] = busy.pop()
+            w.park()
+            sleep(0.32)
+            prior = self.trace('restore-' + palette, current, undo)
+            sleep(0.32)
+            require(metrics(w.read(FOOTER)) == metrics(stable), 'Undo changed initial metrics')
+        require(len(set(cpu.values()) | set(tracing.values())) == 4,
+                'The two palettes did not produce distinct status labels')
+
+        for index in range(3):
+            previous = {}
+            for palette in ('dark', 'light'):
+                switch()
+                sleep(0.32)
+                label, previous[palette] = footer(w.read(FOOTER))
+                require(label == cpu[palette], 'Unexpected status before Insert')
+            require(previous['light'] == prior, 'Unexpected revision before Insert')
+            record = dict(name='during-trace', trial=index, state='incomplete',
+                          previous=previous, cpu=cpu, tracing=tracing, observations=[])
+            self.actions.append(record)
+            frames = []
+            start = insert()
+            for step, palette in enumerate(('light', 'dark', 'light')):
+                if step:
+                    start = switch()
+                target = tracing[palette], previous[palette]
+                while True:
+                    data = w.read(FOOTER)
+                    key = footer(data)
+                    self.samples.setdefault(key, data)
+                    if key == target:
+                        frame = w.read(FRAME)
+                        # Check the palette independently of the status, in
+                        # the same XGetImage frame. This is the background
+                        # pixel (2,166) also monitored by the idle trial.
+                        offset = (166 * FRAME[2] + 2) * 4
+                        pixel = frame[offset:offset+3]
+                        correct = max(pixel) < 64 if palette == 'dark' else min(pixel) > 220
+                        if correct and footer(frame[start_y:]) == target:
+                            at = elapsed(start)
+                            frames.append(frame)
+                            record['observations'].append(dict(palette=palette, ms=at, footer=key))
+                            break
+                    if key[0] in cpu.values() and key[1] not in previous.values():
+                        record['state'] = 'result arrived before all three frames'
+                        self.capture('early-result')
+                        return
+                    require(elapsed(start) < 55000, f'No confirmed {palette} tracing frame')
+                    sleep(0.003)
+            # All timing and full-frame sampling precede PNG compression.
+            require(frames[0][start_y:] == frames[2][start_y:],
+                    'Return to light changed the tracing footer')
+            while True:
+                data = w.read(FOOTER)
+                label, current = footer(data)
+                if label == cpu['light'] and current != prior:
+                    require(metrics(data) == expected, 'Unexpected inserted metrics')
+                    break
+                require(elapsed(start) < 55000, 'Insert did not present a current result')
+                sleep(0.003)
+            self.samples[label, current] = data
+            for step, frame in enumerate(frames):
+                self.capture(f'busy-{index}-{step}', pixels=frame)
+            self.capture(f'current-{index}')
+            w.park()
+            sleep(0.32)
+            prior = self.trace(f'undo-busy-{index}', current, undo)
+            sleep(0.32)
+            require(metrics(w.read(FOOTER)) == metrics(initial), 'Undo failed to restore metrics')
+            record['state'] = 'verified'
+            self.capture(f'restored-{index}')
+
+    def run(self, quick, during=False):
         w = self.window
         prior = self.calibrate()
         w.key('Control_L', 'Alt_L', 'o')
@@ -259,6 +372,8 @@ class Trial:
         prior = self.trace('open', prior, lambda: w.key('Return'), check_row=False)
         sleep(0.70)
         self.capture('loaded')
+        if during:
+            return self.during_trace(prior)
         self.theme(2 if quick else 10)
         sleep(0.48)
         self.capture('warm')
@@ -326,7 +441,7 @@ def exercise(binary, folder, mode):
             window = Window(app)
             trial = Trial(window, output)
             try:
-                trial.run(mode == 'quick')
+                trial.run(mode == 'quick', mode == 'during')
                 require(app.poll() is None, 'Workbench exited unexpectedly')
                 write_json(output / 'memory.json', dict(peak_kib=peak_rss(app.pid)))
             except Exception:
@@ -347,7 +462,7 @@ def exercise(binary, folder, mode):
                     app.wait()
 
 
-def measure(binary, folder, n, quick):
+def measure(binary, folder, n, quick, during=False):
     folder.mkdir(mode=0o700)
     model = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_text(encoding='utf-8'))
     model['analysis'].update(rings=POPULATIONS[n], azimuths=POPULATIONS[n])
@@ -368,7 +483,7 @@ def measure(binary, folder, n, quick):
         auth.touch(mode=0o600, exist_ok=False)
         subprocess.run(['xvfb-run', '-a', '-f', auth, '-s', '-screen 0 1560x980x24 -nolisten tcp',
                         'dbus-run-session', '--', sys.executable, '-c', worker, SCRIPT,
-                        binary, folder, 'quick' if quick else 'full'],
+                        binary, folder, 'during' if during else 'quick' if quick else 'full'],
                        cwd=tmp, env=env, check=True)
 
     actions = json.loads((folder / 'timings.json').read_text(encoding='utf-8'))
@@ -380,6 +495,14 @@ def measure(binary, folder, n, quick):
     for name in ('open', 'insert', 'undo-insert', 'retry'):
         if name in by_name:
             result[name.replace('-', '_') + '_ms'] = by_name[name]['ms']
+    if during:
+        trials = [r for r in actions if r['name'] == 'during-trace']
+        require(trials, 'No attempt to observe a live trace')
+        result['state'] = trials[-1]['state']
+        result['verified_pairs_ms'] = [[o['ms'] for o in r['observations'][1:]]
+                                       for r in trials if r['state'] == 'verified']
+        print(json.dumps(result, indent=2), flush=True)
+        return result
     for name in ('theme', 'best', 'undo'):
         samples = (by_name['theme']['times_ms'] if name == 'theme' else
                    [by_name[f'{name}-{i}']['ms'] for i in range(1 if quick else 3)])
@@ -411,7 +534,13 @@ def main():
     parser.add_argument('--out', type=Path, help='new evidence directory, defaults to a fresh tempdir')
     parser.add_argument('--quick', action='store_true', help='two toggles and one Best/Undo pair')
     parser.add_argument('--rays', type=int, choices=POPULATIONS, help='one workload, defaults to both')
+    parser.add_argument('--during-trace', action='store_true',
+                        help='observe three theme round trips during million-ray traces')
     args = parser.parse_args()
+    if args.during_trace:
+        if args.quick or args.rays not in (None, 1048576):
+            parser.error('--during-trace requires the full 1048576-ray workload')
+        args.rays = 1048576
     if sys.platform != 'linux':
         parser.error('This optional X11 measurement requires Linux')
     for command in ('xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'dbus-run-session'):
@@ -444,7 +573,7 @@ def main():
     try:
         for n in ([args.rays] if args.rays else POPULATIONS):
             print(f'Measuring {n:,} rays', flush=True)
-            report['cases'].append(measure(binary, output / str(n), n, args.quick))
+            report['cases'].append(measure(binary, output / str(n), n, args.quick, args.during_trace))
     finally:
         report.update(cpu_after=load_counters(), finished_utc=datetime.now(timezone.utc).isoformat())
         write_json(output / 'summary.json', report)

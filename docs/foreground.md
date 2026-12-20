@@ -98,3 +98,56 @@ The targeted improvement is the time required to collect a finished view
 on the UI thread. In the [in-process test](dense-plots.md), that operation
 took 0.002 ms at the million-ray size. First paint took 28.979 ms. Pinned
 clipped resizing still took a median 25.071 ms and p95 33.735 ms.
+
+## U102 · Switch the palette while a new lens is tracing
+
+Run from the workbench directory with the same Linux dependencies and
+release build as above.
+
+```sh
+python3 -B measure-x11.py --during-trace
+```
+
+This mode uses the 1,048,576-ray project. It first measures Insert
+and Undo separately in dark and light mode. Each calibration must
+show the tracing label with the previous result. It records the
+rendered current and tracing labels for each palette and checks the
+result metrics change after Insert and return after Undo.
+
+The timed sequence starts with another **Insert**. Look for **Tracing**
+and the preceding result, then send **Ctrl+Alt+D** twice. Require a
+complete dark tracing frame before sending the second shortcut.
+In each frame check the light or dark background at (2, 166) separately
+from both footer regions. Time from shortcut dispatch through the
+first full XGetImage read that confirms all three observations.
+Encoding and writing PNGs occur later.
+
+For each of the three trials inspect `busy-N-0.png`, `busy-N-1.png`
+and `busy-N-2.png`. Lens revision should stay one ahead of plot
+revision. Check the previous 39.263 µm RMS radius with all 1,048,576
+rays, then 388.281 µm for the modified lens in `current-N.png` and
+39.263 µm after Undo in `restored-N.png`. The automated comparison
+uses the calibrated count and RMS pixels and requires the revision
+region to change. Read the numeric labels in the frames. If the
+machine is too fast to calibrate or the result arrives first, the
+summary reports the missing observation. Only three pairs with
+state `verified` demonstrate the whole sequence.
+
+On Debian 13 x86-64 with software OpenGL, the [summary](measurements/foreground/during.json)
+and [events](measurements/foreground/during-events.json) record three
+complete trials on the release-profile executable at `81e96dd`.
+
+| Lens revision | Previous plot | Dark, ms | Return to light, ms |
+| ---: | ---: | ---: | ---: |
+| 6 | 5 | 80.07 | 64.18 |
+| 8 | 7 | 67.60 | 60.56 |
+| 10 | 9 | 116.35 | 91.41 |
+
+Each return to light reproduced the entire initial tracing footer
+of that trial byte for byte. The machine was shared and X11 polling
+and frame transfer contribute to these times. The sampled stale
+counts in the summary cover the ordinary Open, calibration and Undo
+actions only. This small run measures a visible response while
+the screen says **Tracing**. It cannot establish the instant a
+worker finished, physical display latency, a percentile target
+or behavior under Wayland and macOS.

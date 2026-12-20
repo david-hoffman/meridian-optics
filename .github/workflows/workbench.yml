@@ -70,11 +70,12 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --offline --all-targets -- -D warnings
       - run: cargo test --locked --offline
-      - name: Check AT-SPI queries and Wayland frame evidence during redraws
+      - name: Check AT-SPI queries, X11 timing and Wayland frame evidence during redraws
         if: runner.os == 'Linux'
         run: |
           cargo test --locked --offline -p accesskit_atspi_common --lib
           python3 -B test_accessibility_snapshot.py -v
+          python3 -B test_measure_x11.py -v
           python3 -B test_wayland_move.py -v
       - run: cargo build --locked --offline
       - name: Match the Apple Silicon compiler inputs to the reviewed archives

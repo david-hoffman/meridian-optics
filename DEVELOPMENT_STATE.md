@@ -8,11 +8,11 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The most recent verified change is [U101](https://github.com/david-hoffman/meridian-optics/pull/233),
-merged as `c19501c`. Its tree matches the independently reviewed
-`8e780c1` after all six checks passed. W13 (#232) on
-`development/polynomial-contact` adds a reference for A4 and A6 surfaces.
-Confirm both hosts and the unresolved cases before closing the row.
+The most recent verified change is [W13](https://github.com/david-hoffman/meridian-optics/pull/236),
+merged as `477ee62`. Its tree matches the independently reviewed
+`81e96dd` after all eight checks passed. On `development/native-interruption`
+verify U102 (#234) and U103 (#237). Confirm both Mac recovery runs
+before closing U103.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -59,9 +59,13 @@ the selected rear radius improved from 4.442:1 to 5.879:1 in the light
 palette and from 4.358:1 to 5.768:1 over the error fill. X11 at 1× and
 2× gave the same results. Repeat the theme changes with keyboard
 navigation on physical desktops. Check row 200 during a scale change.
-In [U102](https://github.com/david-hoffman/meridian-optics/issues/234),
-measure the keyboard response during a million-ray trace. Require the
-requested palette and previous result in the same tracing frame.
+In [U102](docs/foreground.md#u102--switch-the-palette-while-a-new-lens-is-tracing)
+three million-ray inserts showed the requested palette and previous
+result in the same tracing frame. X11 took 60.56–116.35 ms across six
+shortcuts. This includes polling and frame transfer.
+[U103](docs/recovery.md#u103--restore-the-last-gap-on-row-200) restored
+the rejected 0 mm draft over the valid 48.93712567890123 mm gap in
+a new Linux process. The original file and journal were unchanged.
 
 ## Independent development while hardware is unavailable
 
@@ -80,7 +84,7 @@ requested palette and previous result in the same tracing frame.
   This stops at contact with the vertex sheet. W01–W03 stay open.
   [W13](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag)
   selected the first of three roots and matched an independent exact
-  calculation on all 741 resolved cases on Debian 13. Of the seven
+  calculation on all 741 resolved cases on Linux and macOS. Of the seven
   unresolved intervals, three contain incident hits and two contain
   tangencies. Never treat them as lost rays. In
   [W14](https://github.com/david-hoffman/meridian-optics/issues/235),
