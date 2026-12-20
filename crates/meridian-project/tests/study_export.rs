@@ -138,3 +138,41 @@ fn invalid_selection_cancel_and_collisions_cannot_publish_a_study() {
     assert_eq!(fs::read_to_string(file).unwrap(), "untouched");
     assert_eq!(dir.read_dir().unwrap().count(), 1);
 }
+
+#[test]
+fn glass_trial_exports_and_reopens_as_a_reproducible_pair() {
+    use meridian_core::glass::N_F2;
+    use meridian_project::saved_study::SavedStudy;
+
+    let scratch = Scratch::new();
+    let folder = scratch.0.join("trial");
+    let reference = snapshot(CROWN);
+    let trial = reference
+        .design()
+        .trial_glass("front", N_F2.name, N_F2.source_sha256, 8)
+        .unwrap();
+    let current = ImagingSnapshot::compute(Arc::new(trial), &RUN).unwrap();
+    assert_ne!(
+        current.report().rms_radius_m.unwrap(),
+        reference.report().rms_radius_m.unwrap()
+    );
+    current
+        .export_study(&folder, Some(&reference), 3, Some(0), &RUN)
+        .unwrap();
+    let record =
+        SavedStudy::parse(&fs::read_to_string(folder.join("study.json")).unwrap()).unwrap();
+    assert_eq!((record.field, record.line), (3, Some(0)));
+    for (role, design, expected) in [
+        ("current", record.current, &current),
+        ("reference", record.reference.unwrap(), &reference),
+    ] {
+        assert_eq!(design.to_json(), expected.design().to_json());
+        assert_eq!(
+            fs::read_to_string(folder.join(role).join("prescription.json")).unwrap(),
+            design.to_json()
+        );
+        let report = design.compare(&RUN).unwrap();
+        assert_eq!(report.rms_radius_m, expected.report().rms_radius_m);
+        assert_eq!(report.axial_color_m, expected.report().axial_color_m);
+    }
+}

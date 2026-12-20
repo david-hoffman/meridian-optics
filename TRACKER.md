@@ -111,8 +111,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I13 | M3 | Done | I03,I12 | Reproducible study export | Full role bundles, area metrics and a portable record reproduced 672 files across 96 moved studies. See docs/study-export.md. #93. |
 | I14 | M3 | Done | I11,I12,I13,U50 | Export from the workbench | Background export, desktop cancellation, retry and preservation of the editable lens passed. See docs/imaging-study.md. #94. |
 | I15 | M3 | Done | I11,I12,I13,I14 | Reopen an exported study | Restored moved pairs and singles from embedded prescriptions, with cancellation, corrupted file and re-export checks. See docs/imaging-study.md. #98. |
-| I17 | M3 | Active | I01,I03,I13 | Single glass substitution | Recompile a copy with one new glass record. Check digest, wavelength limits, original design and independent results. #165. |
-| I18 | M3 | Open | I11,I14,I15,I17 | Native glass comparison | Select an interface and glass, compare the trial, export and reopen without changing the editable project. #166. |
+| I17 | M3 | Done | I01,I03,I13 | Single glass substitution | Verified two fixed-detector substitutions against independent rays. Reject an incorrect digest or a line outside the new glass range. See docs/glass.md. #165. |
+| I18 | M3 | Active | I11,I14,I15,I17 | Native glass comparison | Select an interface and glass, compare the trial, export and reopen without changing the editable project. #166. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
