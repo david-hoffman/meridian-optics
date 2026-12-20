@@ -2,9 +2,9 @@
 """Measure visible workbench responses in private Linux X11 sessions.
 
 Build prototypes/workbench with cargo build --release --locked. Run this
-script with --quick for a short functional trial or --during-trace for
-three palette changes and returns during inserts. No system display, existing
-project or user profile is used. See the foreground measurement notes for
+script with --quick for a short functional trial, --during-trace for
+three palette round trips while inserting or --rapid-history for overlapping
+edits. No system display, existing project or user profile is used. See the foreground measurement notes for
 the sampling method, limitations and how to interpret the captured images.
 """
 
@@ -152,6 +152,12 @@ def footer(data):
     return fingerprint(0, 85), fingerprint(850, FOOTER[2])
 
 
+def crop(frame, rect):
+    x, y, width, height = rect
+    stride = FRAME[2] * 4
+    return b''.join(frame[i:i+width*4] for i in range(y*stride+x*4, (y+height)*stride+x*4, stride))
+
+
 class Trial:
     def __init__(self, window, output):
         self.window = window
@@ -250,8 +256,8 @@ class Trial:
         print(f'Theme median {median(times):.2f} ms', flush=True)
 
     def during_trace(self, prior):
-        # Use a fresh open with an unchanged prescription. Insert shifts
-        # the result from 39.263 to 388.281 µm. Undo must restore it.
+        # The first Insert follows the front surface. Later ones follow
+        # the selected rear surface. Calibrate the expected metrics anew.
         w = self.window
         cpu, tracing = {}, {}
         start_y = FOOTER[1] * FRAME[2] * 4
@@ -361,18 +367,108 @@ class Trial:
             record['state'] = 'verified'
             self.capture(f'restored-{index}')
 
-    def run(self, quick, during=False):
-        w = self.window
-        prior = self.calibrate()
-        w.key('Control_L', 'Alt_L', 'o')
+    def open_dense(self, name, prior):
+        self.window.key('Control_L', 'Alt_L', 'o')
         sleep(0.40)
         subprocess.run(['xdotool', 'type', '--delay', '6', 'dense.json'],
                        timeout=6, check=True)
         sleep(0.30)
-        prior = self.trace('open', prior, lambda: w.key('Return'), check_row=False)
+        prior = self.trace(name, prior, lambda: self.window.key('Return'), check_row=False)
         sleep(0.70)
+        return prior
+
+    def rapid_history(self, prior):
+        w = self.window
+        steps = [('insert', lambda: w.click(54, 161)),
+                 ('undo', lambda: w.key('Control_L', 'z')),
+                 ('redo', lambda: w.key('Control_L', 'Shift_L', 'z')),
+                 ('restore', lambda: w.key('Control_L', 'z'))]
+        start_y = FOOTER[1] * FRAME[2] * 4
+        initial = w.read(FOOTER)
+        controls = []
+        record = dict(name='rapid-history', state='incomplete', observations=[])
+        self.actions.append(record)
+        # First let every action reach the CPU footer.
+        for name, action in steps:
+            previous = prior
+            prior = self.trace('control-' + name, prior, action)
+            busy = {left for _, left, right in self.actions[-1]['events']
+                    if left != self.ready and right == previous}
+            if not busy:
+                record['state'] = 'no calibration interval'
+                return
+            require(len(busy) == 1, 'Ambiguous tracing label')
+            tracing = self.samples[busy.pop(), previous]
+            w.park()
+            sleep(0.32)
+            frame = w.read(FRAME)
+            controls.append((crop(frame, ROW), tracing, frame[start_y:]))
+            self.capture('control-' + name, pixels=frame)
+        # Insert selects the plane. Redo keeps the rear surface selected.
+        # Both Undos must restore the same selected row and metrics.
+        rows = [row for row, _, _ in controls]
+        require(rows[0] != rows[1] and rows[2] != rows[1] and rows[1] == rows[3],
+                'Unexpected control rows')
+        metrics = [crop(data, (990, 0, 290, 35)) for _, _, data in controls]
+        require(metrics[0] != metrics[1] and metrics[:2] == metrics[2:] and
+                metrics[1] == crop(initial, (990, 0, 290, 35)), 'Unexpected control metrics')
+        # Split in the blank space between the lens and plot revisions.
+        # Each target uses its own lens revision and the original plot.
+
+        def lens(data):
+            return crop(data, (0, 0, 342, 35))
+
+        def plot(data):
+            return crop(data, (342, 0, 938, 35))
+
+        require(len({lens(t) for _, t, _ in controls}) == 4, 'Repeated lens revision')
+        original = plot(controls[0][1])
+        final = w.read(FRAME)
+        prior = self.open_dense('reopen', prior)
+        require(w.read(FOOTER) == initial, 'Reopen did not restore the initial result')
+        frames = []
+        for (name, action), (expected, target, _) in zip(steps, controls):
+            start = action()
+            if name == 'insert':
+                w.park()
+            while True:
+                frame = w.read(FRAME)
+                data = frame[start_y:]
+                _, right = footer(data)
+                if right != prior:
+                    record['state'] = 'result arrived during history'
+                    self.capture('early-result', pixels=frame)
+                    return
+                if lens(data) == lens(target) and crop(frame, ROW) == expected:
+                    require(plot(data) == original, 'Displayed plot revision or metrics changed')
+                    frames.append(frame)
+                    record['observations'].append(dict(action=name, ms=elapsed(start)))
+                    break
+                require(elapsed(start) < 55000, f'Timed out waiting for {name}')
+                sleep(0.003)
+        while True:
+            data = w.read(FOOTER)
+            if footer(data)[0] == self.ready:
+                require(data == final[start_y:], 'Final revision or result differs from control')
+                break
+            require(elapsed(start) < 55000, 'Final Undo did not complete')
+            sleep(0.003)
+        sleep(0.50)
+        result = w.read(FRAME)
+        self.capture('restored-history', pixels=result)
+        for (name, _), frame in zip(steps, frames):
+            self.capture('pending-' + name, pixels=frame)
+        require(result == final, 'Restored frame differs from settled control')
+        record['state'] = 'verified'
+
+    def run(self, mode):
+        quick = mode == 'quick'
+        w = self.window
+        prior = self.open_dense('open', self.calibrate())
         self.capture('loaded')
-        if during:
+        if mode == 'history':
+            return self.rapid_history(prior)
+        if mode == 'during':
             return self.during_trace(prior)
         self.theme(2 if quick else 10)
         sleep(0.48)
@@ -441,7 +537,7 @@ def exercise(binary, folder, mode):
             window = Window(app)
             trial = Trial(window, output)
             try:
-                trial.run(mode == 'quick', mode == 'during')
+                trial.run(mode)
                 require(app.poll() is None, 'Workbench exited unexpectedly')
                 write_json(output / 'memory.json', dict(peak_kib=peak_rss(app.pid)))
             except Exception:
@@ -462,7 +558,8 @@ def exercise(binary, folder, mode):
                     app.wait()
 
 
-def measure(binary, folder, n, quick, during=False):
+def measure(binary, folder, n, mode):
+    quick = mode == 'quick'
     folder.mkdir(mode=0o700)
     model = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_text(encoding='utf-8'))
     model['analysis'].update(rings=POPULATIONS[n], azimuths=POPULATIONS[n])
@@ -483,7 +580,7 @@ def measure(binary, folder, n, quick, during=False):
         auth.touch(mode=0o600, exist_ok=False)
         subprocess.run(['xvfb-run', '-a', '-f', auth, '-s', '-screen 0 1560x980x24 -nolisten tcp',
                         'dbus-run-session', '--', sys.executable, '-c', worker, SCRIPT,
-                        binary, folder, 'during' if during else 'quick' if quick else 'full'],
+                        binary, folder, mode],
                        cwd=tmp, env=env, check=True)
 
     actions = json.loads((folder / 'timings.json').read_text(encoding='utf-8'))
@@ -495,7 +592,11 @@ def measure(binary, folder, n, quick, during=False):
     for name in ('open', 'insert', 'undo-insert', 'retry'):
         if name in by_name:
             result[name.replace('-', '_') + '_ms'] = by_name[name]['ms']
-    if during:
+    if mode == 'history':
+        result.update(by_name['rapid-history'])
+        print(json.dumps(result, indent=2), flush=True)
+        return result
+    if mode == 'during':
         trials = [r for r in actions if r['name'] == 'during-trace']
         require(trials, 'No attempt to observe a live trace')
         result['state'] = trials[-1]['state']
@@ -532,14 +633,19 @@ def main():
     parser.add_argument('--binary', type=Path, default=target / 'release/meridian-workbench',
                         help='built executable, defaults to the release profile')
     parser.add_argument('--out', type=Path, help='new evidence directory, defaults to a fresh tempdir')
-    parser.add_argument('--quick', action='store_true', help='two toggles and one Best/Undo pair')
     parser.add_argument('--rays', type=int, choices=POPULATIONS, help='one workload, defaults to both')
-    parser.add_argument('--during-trace', action='store_true',
-                        help='observe three theme round trips during million-ray traces')
+    modes = parser.add_mutually_exclusive_group()
+    parser.set_defaults(mode='full')
+    modes.add_argument('--quick', dest='mode', action='store_const', const='quick',
+                       help='two toggles and one Best/Undo pair')
+    modes.add_argument('--during-trace', dest='mode', action='store_const', const='during',
+                       help='observe three theme round trips during million-ray traces')
+    modes.add_argument('--rapid-history', dest='mode', action='store_const', const='history',
+                       help='repeat Insert, Undo, Redo and Undo while tracing')
     args = parser.parse_args()
-    if args.during_trace:
-        if args.quick or args.rays not in (None, 1048576):
-            parser.error('--during-trace requires the full 1048576-ray workload')
+    if args.mode in ('during', 'history'):
+        if args.rays not in (None, 1048576):
+            parser.error('The tracing experiment requires the full 1048576-ray workload')
         args.rays = 1048576
     if sys.platform != 'linux':
         parser.error('This optional X11 measurement requires Linux')
@@ -563,7 +669,8 @@ def main():
     with binary.open('rb') as source:
         for block in iter(lambda: source.read(1024 * 1024), b''):
             digest.update(block)
-    report = dict(started_utc=datetime.now(timezone.utc).isoformat(), quick=args.quick,
+    report = dict(started_utc=datetime.now(timezone.utc).isoformat(), quick=args.mode == 'quick',
+                  mode=args.mode,
                   binary_sha256=digest.hexdigest(), machine=platform.machine(),
                   kernel=platform.release(), python=platform.python_version(),
                   cpu_before=load_counters(), cases=[])
@@ -573,7 +680,7 @@ def main():
     try:
         for n in ([args.rays] if args.rays else POPULATIONS):
             print(f'Measuring {n:,} rays', flush=True)
-            report['cases'].append(measure(binary, output / str(n), n, args.quick, args.during_trace))
+            report['cases'].append(measure(binary, output / str(n), n, args.mode))
     finally:
         report.update(cpu_after=load_counters(), finished_utc=datetime.now(timezone.utc).isoformat())
         write_json(output / 'summary.json', report)

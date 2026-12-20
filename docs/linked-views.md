@@ -261,7 +261,9 @@ check the underlying plot and sample colors.
 On Debian 13 the control passed at 1× and 2× with 1,280 × 820 logical
 points and at 1× with a 1,024 × 642 window. The short run requested
 the smaller initial window in the temporary probe. Events are local
-to the window. Physical input remains a separate check.
+to the window. Both [Mac builds](https://github.com/david-hoffman/meridian-optics/actions/runs/50656614283/job/156309848128)
+at 1,024 × 642 confirmed all three rows in their captured images and
+selected ray 2047 on S1. Physical input remains a separate check.
 
 ## U106 · Preview a detector move, cancel and commit
 
@@ -293,7 +295,9 @@ micrometres must match the native result within 10⁻⁶ µm.
 
 These are the Linux control observations. At 1,280 × 820, 1× and 2×
 gave the same values. A shorter layout changes the physical distance
-per logical point. Use the observed gap for validation on other hosts.
+per logical point. Use the observed gap for validation on other hosts. The stock and
+private Mac runs linked above matched the 642-point column at all five
+steps. Both verified the unrounded radii against the meridional traces.
 
 | State | 820 high, gap (mm) | RMS (µm) | 642 high, gap (mm) | RMS (µm) |
 | --- | ---: | ---: | ---: | ---: |
@@ -309,3 +313,7 @@ The [worker test](../crates/meridian-project/src/worker.rs)
 separately injects an old success and error after a newer completion
 at the same revision. Only the latest request may be returned.
 A physical pointing device and display timing still need desktop tests.
+
+For the complementary [million-ray history test](foreground.md#u107--undo-and-redo-during-tracing)
+compare the visible revision pair, grid and final frame during
+Insert, Undo, Redo and a final Undo.

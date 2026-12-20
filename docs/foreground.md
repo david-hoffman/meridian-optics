@@ -151,3 +151,56 @@ actions only. This small run measures a visible response while
 the screen says **Tracing**. It cannot establish the instant a
 worker finished, physical display latency, a percentile target
 or behavior under Wayland and macOS.
+
+## U107 · Undo and redo during tracing
+
+From the workbench directory run the same release build in an
+isolated X11 session.
+
+```sh
+python3 -B measure-x11.py --rapid-history
+python3 -B test_rapid_history.py
+```
+
+Open the 1,048,576-ray singlet, click **Insert**, then press **Ctrl+Z**,
+**Ctrl+Shift+Z** and **Ctrl+Z**. First wait for each result. Reopen the
+original and repeat, sending each subsequent key as soon as the changed
+grid and the expected lens revision appear with the previous plot.
+Check the two sequences in the `1048576` evidence directory.
+
+| Action | Lens revision | Selected row | Pending plot revision | Settled RMS, µm |
+| --- | ---: | --- | ---: | ---: |
+| Insert | 2 | 2, new plane | 1 | 95.249 |
+| Undo | 3 | 2, rear | 1 | 39.263 |
+| Redo | 4 | 3, rear | 1 | 95.249 |
+| Final Undo | 5 | 2, rear | 1 | 39.263 |
+
+This Insert follows the **front** surface. In U102 the timed insertions
+follow the **rear** surface after calibration changed the selection.
+Expect different RMS radii. In U107 inspect each `pending-*.png` beside
+its `control-*.png`. Verify that every pending frame says **Tracing**
+and still shows the original 1,048,576 rays at 39.263 µm.
+
+The runner compares row two with the corresponding settled control.
+On this 1,280 × 820 viewport x = 342 separates the two revision labels.
+Compare the left portion of the full footer with that step's tracing
+control and the right portion with the first tracing control. After
+the final Undo require the entire current footer and, after a half
+second, the entire frame to match the settled result. The PNGs
+`control-restore.png` and `restored-history.png` should be identical.
+Missing a calibration interval or receiving a result too soon leaves
+the run unverified. Inspect `cases[0].state` in `summary.json`.
+Only `verified` confirms all four overlaps. The program can exit
+successfully with a record explaining a missing observation.
+
+On Debian 13 x86-64 with software OpenGL, three runs with the same
+release binary built at `f2062b2` produced identical PNGs for all
+nine matched views across runs. The [example summary](measurements/foreground/history.json)
+and [events](measurements/foreground/history-events.json) show 76.92,
+61.96, 63.55 and 76.15 ms from each input to its first matching
+pending frame. These observations include window capture and polling.
+The sampled stale counts apply to the settled controls and file
+opens. A transition can occur between samples. The separate
+[late-result test](linked-views.md#u106--preview-a-detector-move-cancel-and-commit)
+checks delivery order directly. Repeat with physical input and
+on macOS before qualifying either desktop.

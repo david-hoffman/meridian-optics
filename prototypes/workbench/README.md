@@ -232,3 +232,6 @@ used private X11 and Wayland sessions with the GTK portal. Further checks
 include speech, candidate input, physical monitor changes, native macOS
 dialogs and installation on clean machines. The optional
 [foreground runner](../../docs/foreground.md) measures dense workloads on Linux.
+Run `python3 -B measure-x11.py --rapid-history` to compare
+[Undo and Redo during tracing](../../docs/foreground.md#u107--undo-and-redo-during-tracing)
+with a control that waits for each result.

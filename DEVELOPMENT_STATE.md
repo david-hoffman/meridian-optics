@@ -8,18 +8,13 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The latest verified changes are [W14 and W15](https://github.com/david-hoffman/meridian-optics/pull/242),
-merged as `57e8a75`. The merged tree matches the independently reviewed
-`065b93f` after all eight checks passed. Verify U104 (#240), U105 (#241)
-and U106 (#243) on `development/save-and-ray-checks`. Check both
-schemas on both hosts and the detector and ray reports in both Mac runs.
-At 1,024 × 642 the [first U105 capture](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
-failed on macOS and Linux because the path covered the spot. Review
-the three pairs of text pixel counts per capture on the corrected head.
-A separate Mac failure exposed [U108](docs/recovery.md#u108--keep-crash-tests-independent-of-file-locks)
-in the parallel recovery suite. With child launches isolated, 100 of
-100 Linux runs passed all 26 recovery and storage tests. Verify both
-process exits and concurrent renames on both hosts before merging #244.
+[U104–U106 and U108](https://github.com/david-hoffman/meridian-optics/pull/244)
+merged as `7fbc740` with the same tree as the independently reviewed
+`e3b7015`. All six checks passed. [U107](docs/foreground.md#u107--undo-and-redo-during-tracing)
+adds an X11 rapid-edit control on `development/rapid-history`. Verify
+the seven offline regression cases on Linux and the other desktop
+checks before merging. The next independent numerical check is
+[W16](https://github.com/david-hoffman/meridian-optics/issues/245).
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -48,8 +43,8 @@ Inspect live pull requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [Linux recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, mixed-unit paste, invalid draft correction and Undo. Check interrupted saves, crash recovery and migration on both targets. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The worker checks revisions and cancellation. | Check failed-ray selection, detector scrubbing and cancellation during edits. Deliver a stale result last and verify the current lens and plot selection. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, mixed-unit paste, invalid draft correction and Undo. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
+| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The worker checks revisions and cancellation. | Repeat rapid edits in a Mac window. Confirm old results cannot replace the latest trace or retarget a selected ray. Check physical detector moves and cancellation. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the
@@ -75,11 +70,16 @@ the rejected 0 mm draft over the valid 48.93712567890123 mm gap in
 fresh Linux and Mac processes. Both Mac builds preserved the original
 file and journal and reopened the exact edited copy.
 
-The Debian 13 [replacement test](docs/storage.md#u104--exit-just-before-replacing-the-project)
-retained both original formats and their backups after exiting
-before rename. The [linked view checks](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
+The [replacement test](docs/storage.md#u104--exit-just-before-replacing-the-project)
+retained both original formats and their backups on Linux and macOS
+after exiting before rename. [U108](docs/recovery.md#u108--keep-crash-tests-independent-of-file-locks)
+isolates crash-test launches from parallel file lock checks. The [linked view checks](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
 selected ray 2047 on S1 and cancelled, committed and undid a detector
-move. All five RMS readings matched the independent calculation.
+move. [Both Mac builds](https://github.com/david-hoffman/meridian-optics/actions/runs/50656614283/job/156309848128)
+passed at 1,024 × 642. All five RMS readings matched the independent
+calculation. During rapid Insert, Undo, Redo and Undo, Linux X11 showed
+lens revisions 2 through 5 with plot revision 1. The final image
+matched a settled sequence byte for byte in three million-ray trials.
 
 ## Independent development while hardware is unavailable
 

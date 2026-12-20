@@ -1,0 +1,62 @@
+{
+  "started_utc": "2026-12-20T17:25:48.743979+00:00",
+  "quick": false,
+  "binary_sha256": "aaaea24c4dbc5512bce75c5b0b2498c92210d3c969f87ed20eed4ec5e4dd1296",
+  "machine": "x86_64",
+  "kernel": "6.18.64",
+  "python": "3.12.14",
+  "cpu_before": {
+    "usage_usec": 25855997112,
+    "user_usec": 22291269502,
+    "system_usec": 3564727609,
+    "nice_usec": 153975,
+    "nr_periods": 214810,
+    "nr_throttled": 15116,
+    "throttled_usec": 851578965,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "cases": [
+    {
+      "peak_kib": 575020,
+      "rays": 1048576,
+      "actions_with_stale_samples": 0,
+      "longest_observed_stale_ms": 0,
+      "open_ms": 1238.61,
+      "name": "rapid-history",
+      "state": "verified",
+      "observations": [
+        {
+          "action": "insert",
+          "ms": 76.92
+        },
+        {
+          "action": "undo",
+          "ms": 61.96
+        },
+        {
+          "action": "redo",
+          "ms": 63.55
+        },
+        {
+          "action": "restore",
+          "ms": 76.15
+        }
+      ]
+    }
+  ],
+  "cpu.max": "400000 100000",
+  "memory.max": "17179869184",
+  "cpu_after": {
+    "usage_usec": 25885464310,
+    "user_usec": 22316389926,
+    "system_usec": 3569074383,
+    "nice_usec": 153975,
+    "nr_periods": 214937,
+    "nr_throttled": 15120,
+    "throttled_usec": 851719225,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "finished_utc": "2026-12-20T17:26:01.400771+00:00"
+}

@@ -109,7 +109,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U90 | M2 | Done | U25,U67 | Compact draft recovery | Restored a rejected paste after interruption in Plots. Checked focus, diagnostic, repair and Undo. See docs/recovery.md. #197. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
 | U93 | M2 | Done | U53,U71 | AppKit history shortcuts | Standard and private Apple Silicon probes verified Command-Z and Shift-Command-Z through the saved gap on row 200. #203. |
@@ -123,10 +123,11 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U101 | M2 | Done | U52,U100 | Selected value contrast | X11 at 1× and 2× measured 5.879:1 on the light rear radius and 5.768:1 with the error outline. Both themes kept focus. See docs/long-prescription.md. #230. |
 | U102 | M2 | Done | U26,U34,U101 | Keyboard during tracing | X11 showed both palette changes during each of three million-ray inserts. Previous metrics and Undo verified. See docs/foreground.md. #234. |
 | U103 | M2 | Done | U25,U100 | Recover a rejected gap | Linux and both Mac probes restored the row 200 draft, saved the exact design and preserved the original file and journal. See docs/recovery.md. #237. |
-| U104 | M2 | Active | U11 | Interrupted project replacement | Stop a child before publication. Reopen, retry and verify source, backups and stage for both schemas on Linux and macOS. #240. |
-| U105 | M2 | Active | U13,U62 | Select a rejected ray | Verify ray 2047 activates the failing surface and the visible path matches the analytic coordinates in both native windows. #241. |
-| U106 | M2 | Active | U13,U15,U34 | Detector drag | Check preview, Escape, release and Undo against the displayed hits and a 70-digit calculation on both hosts. #243. |
-| U108 | M2 | Active | U25 | Recovery test isolation | Keep child process launches separate from concurrent lock tests. Verify both interruption scenarios under high parallelism. #247. |
+| U104 | M2 | Done | U11 | Interrupted project replacement | Linux and macOS kept the original and backups for both formats after an abrupt exit. A distinct retry succeeded. #240. |
+| U105 | M2 | Done | U13,U62 | Select a rejected ray | Linux and both Mac builds selected ray 2047 on S1 and verified both coordinate rows in the captured window. #241. |
+| U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
+| U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
+| U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
