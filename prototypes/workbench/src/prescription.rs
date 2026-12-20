@@ -26,12 +26,15 @@ const HELP: [&str; 5] = [
 #[derive(Default)]
 pub struct Table {
     pub selected_surface: Option<usize>,
+    // The pass and revision at which a transferred cell reached Save.
+    pub(super) history_save: Option<(u64, u64)>,
     previous: Option<(usize, String)>,
     last_cell_click: Option<(Id, f64)>,
     col: usize,
     reveal: bool,
     offset: f32,
     viewport: Option<(Id, f32)>,
+    drawn: Option<(Id, std::ops::Range<usize>)>,
     draft: Option<String>,
     draft_pass: u64,
     // A candidate is display-only. The recoverable draft and TextEdit's
@@ -118,6 +121,28 @@ impl Table {
 
     pub fn editing(&self) -> bool {
         self.draft.is_some()
+    }
+
+    // Process early navigation, Copy and history keys with the same selection,
+    // precision and surface identity as an ordinary grid event. Unfocused
+    // cells leave the event for the shell or the active control.
+    pub(super) fn cell_command(
+        &mut self,
+        ctx: &Context,
+        editor: &mut Editor,
+        event: &Event,
+    ) -> bool {
+        let mut events = vec![event.clone()];
+        self.input(ctx, editor, &mut events, false, &mut Default::default());
+        if !events.is_empty() {
+            return false;
+        }
+        // A later arrow can choose the previous index after a row move.
+        // sync_selection must follow this selection, not the earlier ID.
+        self.previous = self
+            .selected_surface
+            .map(|row| (row, editor.design().surface_id(row).into()));
+        true
     }
 
     pub fn discard(&mut self, editor: &mut Editor) {
@@ -312,21 +337,68 @@ impl Table {
         ctx.request_repaint();
     }
 
+    // Before the toolbar runs, distinguish an accessible grid transfer
+    // from a request to activate another control. Only the previous pass's
+    // visible rows could have been targeted. Confirm the hit again in row().
+    fn leading_transfer(&self, ctx: &Context) -> Option<accesskit::NodeId> {
+        let (scope, rows) = self.drawn.as_ref()?;
+        ctx.input(|i| {
+            let first = i.events.iter().find(|e| {
+                !matches!(
+                    e,
+                    Event::PointerMoved(_)
+                        | Event::MouseMoved(_)
+                        | Event::Key { pressed: false, .. }
+                )
+            })?;
+            let Event::AccessKitActionRequest(request) = first else {
+                return None;
+            };
+            if !i.focused
+                || !matches!(
+                    request.action,
+                    accesskit::Action::Focus | accesskit::Action::Click
+                )
+            {
+                return None;
+            }
+            let target = |id: Id| accesskit::NodeId(id.value()) == request.target;
+            rows.clone()
+                .any(|row| {
+                    (request.action == accesskit::Action::Click && target(scope.with(("row", row))))
+                        || (0..Column::ALL.len()).any(|col| target(cell_id(row, col)))
+                })
+                .then_some(request.target)
+        })
+    }
+
     // Global shortcuts run before the table. Once typing has begun, take
     // history commands in order here. A later dialog shortcut and its input
     // must not move the pending text to a different field.
     pub(super) fn ordered_input(&self, ctx: &Context) -> bool {
-        let Some(row) = self.selected_surface else {
-            return false;
-        };
-        let id = if self.editing() {
-            self.draft_id()
+        let transfer = if self.editing() {
+            None
         } else {
-            cell_id(row, self.col)
+            self.leading_transfer(ctx)
         };
-        if !ctx.memory(|m| m.has_focus(id) || m.focused().is_none() && m.had_focus_last_frame(id)) {
-            return false;
-        }
+        let owner = if let Some(target) = transfer {
+            target
+        } else {
+            let Some(row) = self.selected_surface else {
+                return false;
+            };
+            let id = if self.editing() {
+                self.draft_id()
+            } else {
+                cell_id(row, self.col)
+            };
+            if !ctx
+                .memory(|m| m.has_focus(id) || m.focused().is_none() && m.had_focus_last_frame(id))
+            {
+                return false;
+            }
+            accesskit::NodeId(id.value())
+        };
         let mut cancelled = false;
         let started = ctx.input_mut(|i| {
             let mut started = false;
@@ -336,7 +408,7 @@ impl Table {
                     // edit, keep the request for the toolbar guard and discard
                     // the activation's keystrokes instead.
                     Event::AccessKitActionRequest(request)
-                        if request.target != accesskit::NodeId(id.value())
+                        if request.target != owner
                             && matches!(
                                 request.action,
                                 accesskit::Action::Focus | accesskit::Action::Click
@@ -347,6 +419,7 @@ impl Table {
                         }
                         break;
                     }
+                    Event::Copy if transfer.is_some() => started = true,
                     _ if self.editing() && draft_key(event) => started = true,
                     Event::Text(_)
                     | Event::Paste(_)
@@ -401,11 +474,11 @@ impl Table {
         ctx: &Context,
         editor: &mut Editor,
         events: &mut Vec<Event>,
-        after_click: bool,
+        after_transfer: bool,
         remaining: &mut std::vec::IntoIter<Event>,
     ) -> Option<Finish> {
         let selected = self.selected_surface?;
-        if !after_click {
+        if !after_transfer {
             let target = if self.editing() {
                 self.draft_id()
             } else {
@@ -450,7 +523,39 @@ impl Table {
         }
         let mut stream = std::mem::take(remaining);
         let mut ime_key = false;
+        let mut lost_cell = false;
+        let mut transferred_history = false;
         for event in stream.by_ref() {
+            if transferred_history
+                && !self.editing()
+                && let Event::Key {
+                    key: Key::S,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = &event
+                && modifiers.command
+            {
+                if modifiers.matches_exact(egui::Modifiers::COMMAND) {
+                    self.history_save =
+                        Some((ctx.cumulative_pass_nr(), editor.design().revision()));
+                }
+                break;
+            }
+            // History can delete the cell targeted earlier in this packet.
+            // Keep consecutive Undo/Redo, but never copy or edit its neighbour.
+            if lost_cell {
+                match &event {
+                    Event::Key {
+                        key: Key::Z | Key::Y,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command && !modifiers.alt => {}
+                    Event::Key { pressed: false, .. } | Event::Copy => continue,
+                    _ => break,
+                }
+            }
             let event = match event {
                 Event::Ime(ImeEvent::Enabled) => continue,
                 Event::Ime(ImeEvent::Disabled) => {
@@ -538,13 +643,15 @@ impl Table {
                                 self.error = Some(e.to_string());
                                 break;
                             }
+                            transferred_history = after_transfer;
                             let surfaces = &editor.design().prescription().surfaces;
                             count = surfaces.len();
-                            let Some(index) = surfaces.iter().position(|s| s.id == id) else {
+                            if let Some(index) = surfaces.iter().position(|s| s.id == id) {
+                                self.select(index, self.col);
+                            } else {
                                 self.select(row.min(count - 1), self.col);
-                                break;
-                            };
-                            self.select(index, self.col);
+                                lost_cell = true;
+                            }
                         }
                         _ => {
                             events.push(event);
@@ -636,7 +743,7 @@ impl Table {
     pub fn show(&mut self, ui: &mut Ui, editor: &mut Editor) {
         self.sync_selection(editor);
         let enabled = ui.is_enabled() && (!editor.has_draft() || self.editing());
-        // Hold later events until egui has resolved the click. In particular,
+        // Hold later events until egui resolves the new target. In particular,
         // Enter would otherwise synthesize a click on the old focused cell.
         let release = |e: &Event| {
             matches!(
@@ -648,13 +755,18 @@ impl Table {
                 }
             )
         };
+        let activation = |e: &Event| {
+            matches!(e, Event::AccessKitActionRequest(request)
+                if matches!(request.action, accesskit::Action::Focus | accesskit::Action::Click))
+        };
         let mut later = Vec::new();
         let mut remaining = std::vec::IntoIter::default();
         let mut finish = None;
         let mut keep_focus = false;
         if enabled {
             let mut events = ui.input_mut(|i| std::mem::take(&mut i.events));
-            let boundary = events.iter().position(release).filter(|&i| {
+            let transfer = |e: &Event| release(e) || !self.editing() && activation(e);
+            let boundary = events.iter().position(transfer).filter(|&i| {
                 events[i + 1..].iter().any(release)
                     || !self.editing()
                     || ui
@@ -728,9 +840,13 @@ impl Table {
                 let selected = (self.selected_surface, self.col);
                 let grid_clicked = self.grid(ui, editor, height);
                 let clicked = enabled && (grid_clicked || edit_clicked);
-                // Only the actual hit may claim the tail. egui reports one
-                // click per pass, so do not guess between multiple releases.
-                if clicked && finish.is_none() && !later.is_empty() && !later.iter().any(release) {
+                // Only the resolved control may claim a tail. Multiple
+                // transfers in one pass do not identify a unique destination.
+                if clicked
+                    && finish.is_none()
+                    && !later.is_empty()
+                    && !later.iter().any(|e| release(e) || activation(e))
+                {
                     finish = self.input(ui.ctx(), editor, &mut later, true, &mut remaining);
                     ui.input_mut(|i| i.events.append(&mut later));
                 }
@@ -935,6 +1051,7 @@ impl Table {
             }
             self.offset = scroll
                 .show_rows(ui, ROW, count, |ui, rows| {
+                    self.drawn = Some((ui.id(), rows.clone()));
                     for row in rows {
                         let (r, _) = ui.allocate_exact_size(vec2(width, ROW), Sense::hover());
                         clicked |= self.row(ui, editor, r, row);
@@ -1015,8 +1132,12 @@ impl Table {
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &caption)
         });
+        let accessible_click = |id| {
+            ui.input(|i| i.focused && i.has_accesskit_action_request(id, accesskit::Action::Click))
+        };
         let mut clicked = response.clicked_by(egui::PointerButton::Primary);
         if response.clicked() {
+            clicked |= accessible_click(response.id);
             self.last_cell_click = None;
             if self.editing() {
                 self.resume_edit();
@@ -1090,6 +1211,9 @@ impl Table {
             {
                 self.select(row, col);
                 response.request_focus();
+                // Accept a handoff only on the requested cell as it is
+                // drawn. A stale or off-screen target cannot claim keys.
+                clicked |= response.has_focus() && (focus || accessible_click(id));
                 // egui's double/triple-click count spans unrelated widgets.
                 if primary {
                     let target = id.with(editor.design().revision());
@@ -2275,6 +2399,153 @@ mod tests {
         assert!(p.editor.undo().unwrap());
         assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-55");
         assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "49.152542372881356");
+    }
+
+    fn focus_cell(row: usize, col: usize) -> Event {
+        Event::AccessKitActionRequest(accesskit::ActionRequest {
+            action: accesskit::Action::Focus,
+            target: accesskit::NodeId(cell_id(row, col).value()),
+            data: None,
+        })
+    }
+
+    #[test]
+    fn accessible_focus_routes_paste_to_the_new_cell_at_every_frame_split() {
+        for split in 0..4 {
+            let mut p = Probe::new();
+            let mut packet = Vec::new();
+            let sequence = [
+                focus_cell(1, 0),
+                Event::Paste("-57".into()),
+                key(Key::Enter),
+            ];
+            for (i, event) in sequence.into_iter().enumerate() {
+                packet.push(event);
+                if split & (1 << i) != 0 {
+                    p.frame(std::mem::take(&mut packet));
+                }
+            }
+            p.frame(packet);
+            assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "50", "{split}");
+            assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-57", "{split}");
+            assert_eq!(p.editor.design().revision(), 2);
+            assert!(!p.editor.has_draft());
+            assert_eq!(p.table.selected_surface, Some(1));
+            assert!(p.ctx.memory(|m| m.has_focus(cell_id(1, 0))));
+            p.frame(vec![command(Key::Z)]);
+            assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-50");
+            assert!(!p.editor.can_undo());
+        }
+    }
+
+    #[test]
+    fn accessible_focus_routes_copy_in_event_order() {
+        let mut p = Probe::new();
+        let out = p.frame(vec![Event::Copy, focus_cell(1, 0), Event::Copy]);
+        assert_eq!(copied(&out), ["50", "-50"]);
+        let out = p.frame(vec![focus_cell(1, 0), Event::Copy]);
+        assert_eq!(copied(&out), ["-50"]);
+        assert!(!p.editor.has_draft());
+        assert!(!p.editor.can_undo());
+    }
+
+    #[test]
+    fn ambiguous_or_absent_accessible_targets_cannot_receive_paste() {
+        for target in [None, Some((0, 0)), Some((0, 1))] {
+            let mut p = Probe::new();
+            let mut events = vec![focus_cell(99, 0)];
+            if let Some((row, col)) = target {
+                events = vec![focus_cell(1, 0), focus_cell(row, col)];
+            }
+            events.extend([Event::Paste("-57".into()), key(Key::Enter)]);
+            p.frame(events);
+            p.frame(vec![]);
+            assert!(!p.editor.has_draft());
+            assert_eq!(p.editor.design().revision(), 1);
+            assert!(!p.editor.can_undo());
+        }
+    }
+
+    #[test]
+    fn accessible_input_precedes_history_and_dialog_shortcuts() {
+        for (prior, input, shortcut) in [
+            (true, vec![Event::Paste("-57".into())], Key::Z),
+            (true, vec![Event::Paste("-57".into())], Key::S),
+            (false, vec![Event::Paste("-57".into())], Key::S),
+            (
+                true,
+                vec![key(Key::Minus), Event::Text("-57".into())],
+                Key::S,
+            ),
+            (true, vec![Event::Copy], Key::S),
+        ] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let mut b = crate::Bench::new(&ctx).unwrap();
+            let mut paint = |events| {
+                let raw = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run(raw, |ctx| b.paint(ctx))
+            };
+            paint(vec![]);
+            if prior {
+                paint(vec![focus_cell(0, 0)]);
+            }
+            let mut last = command(shortcut);
+            if let Event::Key { modifiers, .. } = &mut last {
+                modifiers.alt = shortcut == Key::S;
+            }
+            let copy = matches!(input[0], Event::Copy);
+            let mut packet = vec![focus_cell(1, 0)];
+            packet.extend(input);
+            if !copy {
+                packet.push(key(Key::Enter));
+            }
+            packet.push(last);
+            let out = paint(packet);
+            paint(vec![]);
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+            let undo = shortcut == Key::Z;
+            let expected = if undo || copy { "-50" } else { "-57" };
+            assert_eq!(b.editor.text(1, Column::Radius).unwrap(), expected);
+            assert_eq!(b.editor.can_redo(), undo);
+            assert_eq!(b.editor.can_undo(), !undo && !copy);
+            if copy {
+                assert_eq!(copied(&out), ["-50"]);
+            }
+            assert!(!b.editor.has_draft() && !b.dialogs.pending());
+        }
+    }
+
+    #[test]
+    fn accessible_name_click_transfers_the_column_but_focus_alone_does_not() {
+        for action in [accesskit::Action::Click, accesskit::Action::Focus] {
+            let mut p = Probe::new();
+            p.frame(vec![key(Key::ArrowRight)]);
+            let target = p.button("Surface 2 · rear").0;
+            p.frame(vec![
+                Event::AccessKitActionRequest(accesskit::ActionRequest {
+                    action,
+                    target,
+                    data: None,
+                }),
+                Event::Paste("45".into()),
+                key(Key::Enter),
+            ]);
+            let clicked = action == accesskit::Action::Click;
+            assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "5");
+            assert_eq!(
+                p.editor.text(1, Column::Gap).unwrap(),
+                if clicked { "45" } else { "49.152542372881356" }
+            );
+            assert_eq!(p.table.selected_surface, Some(usize::from(clicked)));
+            assert_eq!(p.table.column(), Column::Gap);
+            assert_eq!(p.editor.can_undo(), clicked);
+            assert!(!p.editor.has_draft());
+        }
     }
 
     #[test]

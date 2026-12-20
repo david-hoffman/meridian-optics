@@ -4,6 +4,12 @@ use eframe::egui::{
     vec2,
 };
 
+pub(super) enum HistoryInput {
+    Continue,
+    Grid { conflict: bool },
+    Redraw,
+}
+
 const STUDY: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::I);
 const NEW: egui::KeyboardShortcut = egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
@@ -208,8 +214,180 @@ impl Bench {
         }
     }
 
+    fn surface_ids(&self) -> impl Iterator<Item = &str> {
+        self.editor
+            .design()
+            .prescription()
+            .surfaces
+            .iter()
+            .map(|s| s.id.as_str())
+    }
+
+    // consume_key removes every matching press, and checking Save first
+    // can write the model from before a queued Undo. Deliver each leading
+    // history or Copy command once, leaving later input to its own control.
+    pub(super) fn history_commands(&mut self, ctx: &Context, queued_save: bool) -> HistoryInput {
+        use egui::Event;
+        if self.blocked()
+            || self.preview.is_some()
+            || self.table.editing()
+            || self.editor.has_draft()
+        {
+            return HistoryInput::Continue;
+        }
+        let history = |event: &Event| match event {
+            Event::Key {
+                key: key @ (Key::Z | Key::Y),
+                pressed: true,
+                modifiers,
+                ..
+            } if modifiers.command && !modifiers.alt => Some(*key == Key::Y || modifiers.shift),
+            _ => None,
+        };
+        let transfer = |event: &Event| {
+            matches!(
+                event,
+                Event::PointerButton { pressed: false, .. } | Event::AccessKitActionRequest(_)
+            )
+        };
+        let Some(mut events) = ctx.input_mut(|i| {
+            (i.focused
+                && i.events
+                    .iter()
+                    .any(|e| history(e).is_some() || matches!(e, Event::Copy)))
+            .then(|| std::mem::take(&mut i.events))
+        }) else {
+            return HistoryInput::Continue;
+        };
+        let rows = events
+            .iter()
+            .any(transfer)
+            .then(|| self.surface_ids().map(str::to_owned).collect::<Vec<_>>());
+        let mut leading = true;
+        let mut lost_cell = false;
+        events.retain(|event| {
+            if !leading {
+                return true;
+            }
+            if let Some(redo) = history(event) {
+                let anchor = self
+                    .table
+                    .selected_surface
+                    .and_then(|row| self.surface_ids().nth(row))
+                    .map(str::to_owned);
+                if self.table.cell_command(ctx, &mut self.editor, event) {
+                    lost_cell |= anchor.is_some_and(|id| !self.surface_ids().any(|s| s == id));
+                } else {
+                    self.history(redo);
+                }
+                return false;
+            }
+            match event {
+                Event::Copy => {
+                    return !lost_cell && !self.table.cell_command(ctx, &mut self.editor, event);
+                }
+                Event::Key {
+                    key:
+                        Key::ArrowUp
+                        | Key::ArrowDown
+                        | Key::ArrowLeft
+                        | Key::ArrowRight
+                        | Key::Home
+                        | Key::End
+                        | Key::Tab,
+                    pressed: true,
+                    ..
+                } => {
+                    if self.table.cell_command(ctx, &mut self.editor, event) {
+                        return false;
+                    }
+                    // An unclaimed Tab moves focus to a different control.
+                    leading = !matches!(event, Event::Key { key: Key::Tab, .. });
+                }
+                Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => {
+                    use egui::Key::*;
+                    // A non-editing shortcut such as Select All in a bare
+                    // cell cannot fence off Undo and let Save overtake it.
+                    leading = !(matches!(key, Enter | F2 | Escape | Space)
+                        || modifiers.command && matches!(key, D | N | I | O | S | B | P | F));
+                }
+                Event::Cut
+                | Event::Paste(_)
+                | Event::Text(_)
+                | Event::Ime(egui::ImeEvent::Commit(_) | egui::ImeEvent::Preedit(_)) => {
+                    leading = false
+                }
+                _ if transfer(event) => leading = false,
+                _ => {}
+            }
+            true
+        });
+        // Coordinates refer to the old order. A replacement edit also
+        // cannot safely fall through to a removed cell's neighbour.
+        let orphan_edit = lost_cell
+            && events.iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Paste(_)
+                        | Event::Text(_)
+                        | Event::Cut
+                        | Event::Ime(egui::ImeEvent::Commit(_))
+                        | Event::Key {
+                            key: Key::Enter | Key::F2,
+                            pressed: true,
+                            ..
+                        }
+                )
+            });
+        if orphan_edit
+            || rows.is_some_and(|old| old.iter().map(String::as_str).ne(self.surface_ids()))
+        {
+            return HistoryInput::Redraw;
+        }
+        // A later shortcut cannot jump ahead of a history key belonging
+        // to the next control (e.g. after a click).
+        // When a Save is pending, compare it directly to unresolved
+        // history. Another command (even Select All) cannot let Save
+        // overtake Undo or identify the intended document.
+        let mut grid_first = false;
+        let mut conflict = false;
+        for event in &events {
+            if let Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = event
+                && modifiers.command
+            {
+                if *key == Key::S {
+                    break;
+                }
+                if history(event).is_some() {
+                    grid_first = true;
+                } else {
+                    conflict = true;
+                }
+                if !queued_save {
+                    break;
+                }
+            }
+        }
+        ctx.input_mut(|i| i.events = events);
+        if grid_first {
+            HistoryInput::Grid { conflict }
+        } else {
+            HistoryInput::Continue
+        }
+    }
+
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
-        if self.blocked() || self.preview.is_some() {
+        if self.blocked() || self.preview.is_some() || !ctx.input(|i| i.focused) {
             return;
         }
         let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
@@ -238,10 +416,6 @@ impl Bench {
                 self.begin_beam(ctx);
             } else if pressed(ctx, Key::P, shift) && !Self::queued_edit(ctx) {
                 self.set_paraxial();
-            } else if hit(shift, Key::Z) || hit(cmd, Key::Y) {
-                self.history(true);
-            } else if hit(cmd, Key::Z) {
-                self.history(false);
             } else if hit(shift, Key::F)
                 && !Self::queued_edit(ctx)
                 && let Some(gap) = self.best()
@@ -501,7 +675,13 @@ impl Bench {
                         .on_hover_text(alert);
                 }
                 if !self.notice.is_empty() || self.failed.is_some() {
-                    let message = self.failed.as_deref().unwrap_or(&self.notice).to_owned();
+                    let message = match &self.failed {
+                        Some(reason) if self.error && !self.notice.is_empty() => {
+                            format!("{}  ·  {reason}", self.notice)
+                        }
+                        Some(reason) => reason.clone(),
+                        None => self.notice.clone(),
+                    };
                     ui.horizontal(|ui| {
                         let color = if self.error || self.failed.is_some() {
                             warning

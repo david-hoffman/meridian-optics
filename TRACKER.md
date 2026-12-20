@@ -17,6 +17,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | D09 | M1 | Done | D08 | Cross-platform pupil generation | Shared compensated radius at 635d739 passes Ubuntu and macOS CI, including the original singlet export and strict rim tests. #12. |
 | D10 | M1 | Done | D05 | Centroid with dominant weights | Retain faint rays in detector moments at high contrast. Signed cancellation and constant-axis checks in docs/spot.md. #74. |
 | D11 | M1 | Done | D05 | Underflow in best focus | Unresolved products report Numerical. Sparse tiny RMS agrees within one binary64 step on 24 cases. See docs/spot.md. #75. |
+| D12 | M1 | Active | D08,D09 | Radius rounding at midpoints | A boundary error can admit a ray one radius step outside. Verify exact ties, neighbors and scaled plane and sphere decisions. #160. |
 | D06 | M1 | Done | D04,D05,D09 | Reproduction command | PR #11 passed both OSes at 635d739. The CLI analyzes and reopens a singlet, preserves full bundles and rejects a bad radius. #4. |
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
@@ -84,12 +85,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U68 | M2 | Done | U22,U61 | Keep composition provisional | Wayland at both scales kept Pinyin candidates out of recovery until accepted. Tested cancellation and local undo. See docs/ime.md. #142. |
 | U69 | M2 | Done | U60,U65 | Private Linux package notices | Prefix and clean Debian installs verified both release notice files through rollback. Purge preserved projects. See docs/debian-pilot.md. #143. |
 | U70 | M2 | Done | U51,U55 | Release compiler inputs | Apple Silicon verified 146 generated inputs and eight archives on one release link and matched the staged binary. See docs/apple-bindings.md. #146. |
-| U71 | M2 | Active | U66 | History before Save | Two Undos can collapse and Save can write the pre-Undo lens. Compare queued and paced input, clipboard and saved model. #148. |
+| U71 | M2 | Done | U66 | History before Save | Queued Copy, Undo, Redo and Save preserve event order. Eight independent Linux sessions verified clipboard, history and disk. #148. |
 | U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
-| U73 | M2 | Active | U67 | Accessible focus before paste | Check a row change immediately before paste and Enter on an unedited cell. Compare results across redraws. #150. |
-| U74 | M2 | Active | U66 | History after row removal | Check repeated Undo and subsequent Save when the first Undo removes the focused cell. #154. |
+| U73 | M2 | Done | U67 | Accessible focus before paste | Verify the target before paste. Tested all four frame splits, real AT-SPI actions, cell focus, saved values and Undo. #150. |
+| U74 | M2 | Done | U71,U73 | History after row removal | Undo can remove a focused row and continue. Verified named Save at 55 and 50 mm. An ambiguous target requires a repeat. #154. |
 | U75 | M2 | Active | U72 | Identify the plotted trace | Distinguish the displayed result and the edited prescription in the detector, layout and Details after cancellation. #155. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U76 | M2 | Active | U54,U74 | Keyboard focus after Insert | The new plane can be outlined with no focused cell. Verify editing and keyboard navigation after row commands. #158. |
+| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Test a pinned private build without dispatch 0.2.0. Verify unchanged bindings, native behavior, target graphs and link evidence. #159. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |

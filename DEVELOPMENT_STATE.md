@@ -9,37 +9,36 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* **Resume with #157, then #161 and #162.** For U72, verify the
-  six current checks including the Linux replay and Mac window
-  probes. The code and tests match the independently reviewed
-  `5651c78`. After the squash compare the merged tree with the
-  tested head. Bring main into `development/history-order` after
-  retargeting #161. Compare the child sources with `f12a2e3`.
-  Keep the signed diffraction checks and the U70 archive evidence.
-  Repeat queued Undo, accessible paste and Save in a private X11
-  session. Next check the exact radius decisions on #162 before
-  integrating the local conic profiles.
 * U69 (#143) in [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151)
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. Keep U17 open.
   Independent review and six checks passed on `14bc324`. The
   reviewed tree matches main at `ec316aa`.
-* **Check history and accessible paste before new editor work.** U71 (#148)
-  reproduced on `31a7a90` with keyboard input under X11. Saving directly
-  after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
-  Undo presses can collapse to one. Wait for the displayed revision
-  before saving. Compare disk, Undo, Redo and Copy across event orders.
-  U73 (#150) reproduced an accessibility click on the rear name
-  directing the next paste to the front gap. Compare keyboard,
-  pointer and accessibility focus before combining the changes.
-  For U74 (#154) check a second Undo and Save after the first
-  Undo removes the selected surface.
+* **D12 (#160) takes priority before W08.** At (0.01875,
+  0.025000000000000005) m the compensated radius can select
+  0.03125 m when the nearest float is one step higher. This can
+  change a boundary decision. Verify a correction against exact
+  integer midpoint squares, both tie directions, subnormal radii
+  and traced examples. Preserve D08 and D09 regression controls.
+
+* **Check earlier saved values.** U71 (#148) in [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161)
+  on `development/history-order`
+  fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
+  On `31a7a90`, a rapid Save could retain 6 mm after Undo restored
+  the 5 mm front gap. U73 (#150) fixes [paste after an accessibility
+  action](docs/long-prescription.md#select-a-cell-through-accessibility)
+  that could set the front gap instead of the rear. U74 (#154)
+  covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
+  U76 (#158) in #167 checks the focused control and the blue outline
+  after Insert. Click the highlighted cell to give it keyboard focus.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
   available for inspection while disconnecting links to a changed
   grid. Retry before using the old plot values for a new lens.
+  All six checks passed on `c9c3276` after independent review.
+  The tree matches main at `c9f2452`.
   U75 (#155) in #167 distinguishes these values on the detector card
   and in Details, including the compact layout.
 * W08 (#156) in #168 evaluates local sag and normals against W04 without
@@ -52,8 +51,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153),
-  `9ac4c11`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157),
+  `c9f2452`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -201,7 +200,8 @@ GPU decision. The Lab rows remain parked.
   `9ac4c11`. The [fresh Apple job](https://github.com/david-hoffman/meridian-optics/actions/runs/50610920555/job/156166851150)
   repeated all 146 input checks and the eight archive checks. The
   normal build still linked six live rows from dispatch 0.2.0.
-  Next verify rapid history edits (#161).
+  U77 (#159) in #169 tests a private Foundation build
+  without dispatch 0.2.0. Check the native link independently.
 * Recheck designs sensitive to a ray on an aperture boundary (#162). The
   latest development branch contains the correction.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
@@ -214,7 +214,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#157, #161, #162,
+#161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1249,6 +1249,40 @@ scientific output.
    clicking the previous front face changed 35,087 grid pixels on
    the earlier build. On the corrected build the same click changed
    1,438 layout pixels and zero of the 52,800 grid pixels.
+
+58. U71 and U73 at `4741dcc` passed 183 workbench checks in both
+   profiles and independent review. On Debian, eight isolated X11
+   sessions checked 68 combinations of accessible state and file
+   contents. Copy before Undo gave the full 6.123456789012345 mm
+   value and Copy afterward gave 5. Either Redo shortcut restored
+   the full value. The selection survived Save even when keyboard
+   focus moved to the frame. Real AT-SPI activation and focus
+   produced a 45 mm rear gap and a −57 mm rear radius in separate
+   trials. Both restored the original model through Undo and Save.
+   Native input can span redraws. Only the in-memory tests force
+   all four event splits. Sway at 1× and 2× and X11 Pinyin passed.
+   VoiceOver, listening tests and physical devices remain open.
+
+59. U74 passed 187 workbench tests in each profile, strict Clippy,
+   66 native X11 captures, the nine-frame Linux control and
+   independent review. The workspace checks passed, including 55
+   Python tests, 13,006 ray records and both board sizes. Two X11
+   trials changed the front radius to 55 mm and inserted a plane.
+   With AT-SPI focus on that plane, one and two Undo commands
+   followed by Save wrote the complete expected two-surface designs
+   at 55 and 50 mm respectively. For ambiguous actions the editor
+   asks for Save again, including during a trace failure. After
+   clicking Insert, select the highlighted cell before typing.
+   Selection alone did not give it native keyboard focus.
+   The Linux integration replay repeated the rapid input and
+   accessibility workflows against the optimized build. The
+   [direct comparison](https://github.com/david-hoffman/meridian-optics/issues/148#issuecomment-7884793400)
+   showed that the earlier build saved the previous 6 mm gap.
+   The corrected build matched the separate 5 mm Undo file byte
+   for byte while Copy retained the original 6 mm. Both [row removal
+   trials](https://github.com/david-hoffman/meridian-optics/issues/154#issuecomment-7884839703)
+   confirmed focus on the added plane before Undo and compared the
+   entire two-surface design on disk after Save.
 
 ## Resume from a fresh checkout
 

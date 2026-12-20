@@ -11,7 +11,7 @@ Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
-Pass --rapid-only for queued multi-cell editing and history checks.
+Pass --rapid-only for queued multi-cell editing, history and optional AT-SPI actions.
 Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
@@ -430,6 +430,64 @@ def wait_for(probe, reason):
     raise RuntimeError(reason)
 
 
+def activate_and_paste(action):
+    # The service and X11 can deliver these commands on separate frames.
+    # The Rust tests also deliver Focus, Paste and Enter in the same frame.
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi
+
+    name = 'Surface 2 · rear' if action == 'name' else 'Surface 2 · rear · Radius mm'
+
+    def find(node):
+        if node is None:
+            return None
+        if node.get_name() == name:
+            return node
+        for i in range(node.get_child_count()):
+            found = find(node.get_child_at_index(i))
+            if found is not None:
+                return found
+        return None
+
+    Atspi.init()
+    node = wait_for(lambda: find(Atspi.get_desktop(0)), f'No accessible {name}')
+    if action == 'name':
+        check(Atspi.Action.get_action_name(node, 0) == 'click', 'Expected a surface button')
+        check(Atspi.Action.do_action(node, 0), 'Could not activate the rear name')
+    else:
+        check(Atspi.Component.grab_focus(node), 'Could not focus the rear radius')
+    command('xdotool', 'key', '--delay', '0', 'ctrl+v', 'Return')
+
+
+def accessible_entry(w):
+    original = (HERE.parents[1] / 'examples/singlet.json').read_bytes()
+    for action, front, before, after, column in [
+            ('name', (258, 230), '5', '45', 'Gap'),
+            ('focus', RADIUS_CELL, '50', '-57', 'Radius')]:
+        w.click(*front)
+        w.expect(before)
+        w.clipboard(after)
+        command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'activate_and_paste', action, timeout=15)
+        w.capture('atspi-' + action)
+        verify_labels('Unsaved', cell=(f'Surface 2 · rear · {column} mm',
+                                        f'{after}. Press Enter to edit'))
+        destination = Path.cwd() / f'Accessible {action}.json'
+        w.path('ctrl+alt+s', destination)
+        wait_for(destination.is_file, 'Could not save ' + action)
+        expected = json.loads(original)
+        rear = expected['surfaces'][1]
+        if action == 'name':
+            rear['gap'] = 45
+        else:
+            rear['shape']['radius'] = -57
+        check(json.loads(destination.read_bytes()) == expected, f'Incorrect {column} after paste')
+        w.key('ctrl+z')
+        w.key('ctrl+s')
+        wait_for(lambda: json.loads(destination.read_bytes()) == json.loads(original),
+                 f'Undo and Save after {action} did not restore the entire prescription')
+
+
 def rapid_entry(w):
     # Queue keys only for our disposable app, as if it were redrawing
     # slowly. Never signal a PID discovered through a window search.
@@ -459,6 +517,7 @@ def rapid_entry(w):
         front['gap'] = gap
         actual = json.loads(destination.read_bytes())
         check(actual == expected, f'{name} changed the prescription, saw {actual["surfaces"]!r}')
+        return destination
 
     w.click(*RADIUS_CELL)
     w.expect('50')
@@ -466,13 +525,30 @@ def rapid_entry(w):
     w.capture('rapid-pair')
     saved('pair', 55, 6)
     w.key('ctrl+z')
-    saved('undo gap', 55, 5)
+    one_edit = saved('undo gap', 55, 5)
     w.key('ctrl+z')
     saved('undo radius', 50, 5)
     w.key('ctrl+shift+z')
     saved('redo radius', 55, 5)
     w.key('ctrl+shift+z')
-    saved('redo gap', 55, 6)
+    named = saved('redo gap', 55, 6)
+
+    # A named Save must observe the preceding Undo. Copy must still see
+    # the selected gap as it was before Undo, even with all keys queued.
+    w.click(258, 230)
+    w.expect('6')
+    w.clipboard('waiting for Copy')
+    queue('ctrl+c', 'ctrl+z', 'ctrl+s')
+    wait_for(lambda: named.read_bytes() == one_edit.read_bytes(),
+             'Undo then Save did not persist the 55 mm radius and 5 mm gap')
+    wait_for(lambda: command('xclip', '-selection', 'clipboard', '-o', timeout=2) == '6',
+             'Copy before Undo missed the 6 mm gap')
+    verify_labels('Project saved', absent=('Unsaved',))
+    w.key('ctrl+shift+z')
+    queue('ctrl+z', 'ctrl+z')
+    saved('two undos', 50, 5)
+    queue('ctrl+shift+z', 'ctrl+shift+z')
+    saved('two redos', 55, 6)
 
     w.click(*RADIUS_CELL)
     w.expect('55')
@@ -1195,6 +1271,9 @@ def exercise(binary, shots, mode, ime):
     if mode in ('all', 'rapid'):
         with session(binary, shots) as window:
             rapid_entry(window)
+        if AT_SPI_PYTHON:
+            with session(binary, shots) as window:
+                accessible_entry(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)

@@ -271,3 +271,77 @@ File with a rejected zero. The Rust tests control the order of text,
 clipboard, history, pointer and accessibility events in a single redraw.
 Independent Linux desktop trials compared the full saved prescription
 and undo history. See also [composing a value](ime.md#u68--compose-a-prescription-value).
+
+## U71 and U73 · Undo before saving
+
+If you entered a design in an earlier build, check its saved values
+before using the results. Two quick Undo commands could reverse just
+one edit. Save immediately after Undo could write the previous
+prescription. A paste following an accessibility action on a row
+name could reach the row you were leaving.
+
+Open a disposable copy of the singlet. Set the front radius to
+**55 mm** and the front gap to **6 mm**, then save. With the gap
+selected, press Copy, Undo and Save in quick succession. The clipboard
+should contain `6`. Reopen the saved copy to verify a **55 mm** radius
+and **5 mm** gap. To check the history without reopening, press Redo.
+Two Undo commands should now give **50 mm** and **5 mm**. Two Redo
+commands restore **55 mm** and **6 mm**.
+
+The editor takes each leading Undo, Redo, navigation and Copy command
+in order. A command reads the selection and prescription at that
+point. A draft retains its text history. Save starts a file operation
+and temporarily disables editing. Wait for **Project saved** before
+continuing. If a row is removed or moved, choose the intended cell
+again before typing or pasting.
+
+### Select a cell through accessibility
+
+On the original singlet, select the front gap and activate the
+**rear** surface name. Paste `45` and press Enter. Only the detector
+gap should become 45 mm. Undo should restore its full value. Then
+focus the rear radius directly, paste `-57` and press Enter. Check
+that the front radius stays at 50 mm.
+
+![Rear gap set to 45 mm through AT-SPI with the front gap still at 5 mm](screenshots/accessible-gap.png)
+
+Activating a surface name preserves the selected column. Merely
+focusing the name leaves the grid selection alone. The grid waits for
+the intended control to accept the action before giving it the next
+keystrokes. An ambiguous transfer or a missing target cannot claim a
+paste. Finish any existing draft before moving to another cell.
+If a new edit and Save As arrive together, finish the edit and repeat
+Save As.
+
+On Linux use the [X11 prerequisites](../prototypes/workbench/README.md)
+and run these commands from `prototypes/workbench` after building.
+
+```sh
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --rapid-only
+cargo test --locked --offline history_packets
+cargo test --locked --offline accessible_
+```
+
+The X11 test pauses only its own disposable process to queue history
+commands, checks the clipboard and compares saved files. The separate
+AT-SPI test activates the rear name and requests cell focus through
+the accessibility service. It compares each saved prescription and
+the result after Undo and Save. The service and keyboard may deliver
+input on separate frames. The Rust tests also force a single redraw
+and check all four ways of grouping focus, paste and Enter. Neither
+check evaluates the intelligibility of screen reader speech.
+
+## U74 · Undo when a row disappears
+
+In a named copy of the singlet, change the front radius to **55 mm**.
+Insert a plane and select that new row. Two quick Undo commands and
+Save should remove the plane and restore the original **50 mm** radius
+on disk. A single Undo before Save should keep the **55 mm** radius.
+Copy or paste addressed to a removed cell cannot reach its neighbour.
+
+After a focus change, the grid confirms that it reached Save and
+identifies the design revision before the file worker starts. If the
+target is ambiguous or a new dialog is required, look for **Project
+not saved**. Check which cell is selected, finish any pending edit
+and repeat Save. A concurrent trace error stays visible alongside
+the warning.
