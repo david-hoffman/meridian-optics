@@ -1,4 +1,4 @@
-"""W08. Compare the Rust profile probe with an independent SI reference."""
+"""W08 and W09. Compare the Rust profile probe with an independent SI reference."""
 
 import argparse
 from collections import Counter
@@ -81,6 +81,8 @@ def check(case, line, counts, peaks):
     # step can exceed 1 pm for the very large extrapolated profiles.
     if sag_error > max(case.scale*1e-12, 32*math.ulp(ref[0])) or normal_error > 1e-12:
         raise ValueError(f'expected {ref}, got {point}')
+    if case.family == 'opposed' and sag_error > 4*math.ulp(ref[0]):
+        raise ValueError(f'opposing sag terms lost precision: expected {ref[0]}, got {point[0]}')
     # Protect tiny results where a simple absolute tolerance admits zero.
     strict = case.family in ('range', 'flat', 'sum', *LIMITS)
     if strict:
@@ -121,8 +123,9 @@ def run(binary):
     inputs = [*cases(), *endpoints()]
     request = ''.join(encode(c)+'\n' for c in inputs)
     output = subprocess.check_output(command, cwd=ROOT, input=request, encoding='ascii').splitlines()
-    if len(inputs) != 5448 or len(inputs) != len(output):
-        raise ValueError(f'expected 5448 cases, got {len(inputs)} requests and {len(output)} responses')
+    if (len(inputs) != 5484 or sum(c.family == 'opposed' for c in inputs) != 36
+            or len(inputs) != len(output)):
+        raise ValueError(f'expected 5484 cases, got {len(inputs)} requests and {len(output)} responses')
     counts, peaks = Counter(), Counter()
     for i, (case, line) in enumerate(zip(inputs, output), 1):
         try:
@@ -132,7 +135,7 @@ def run(binary):
     for group, limit in LIMITS.items():
         if counts[group] > limit:
             raise ValueError(f'too many unresolved {group} cases ({counts[group]})')
-    print(f'W08 checked {len(inputs)} cases including {counts["legacy"]} bitwise legacy controls')
+    print(f'W08/W09 checked {len(inputs)} cases including {counts["legacy"]} bitwise legacy controls')
     print(f'{counts["Ok"]+counts["legacy underflow"]} finite points, {counts["OutsideDomain"]} outside, '
           f'{counts["InvalidInput"]} invalid, {counts["Numerical"]} range failures, '
           f'{sum(counts[key] for key in LIMITS)} unresolved cancellations')
