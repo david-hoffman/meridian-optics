@@ -15,6 +15,7 @@ use std::{
 const COPY: &str = "Bench 01.json";
 const LONG: &str = "Long singlet.json";
 const EDITED: &str = "Long copy.json";
+const COMPOSED: &str = "Lens光学.json";
 const BUILT: &str = "Constructed singlet.json";
 const LENS: &str = "Lens study";
 const GLASS: &str = "Glass pair";
@@ -31,9 +32,47 @@ pub enum GapCheck {
     Restored = 3,
 }
 
+#[derive(Clone, Copy, Debug)]
+#[repr(i32)]
+pub enum Composition {
+    First = 0,
+    Cancel = 1,
+    Second = 2,
+    Commit = 3,
+}
+
+impl Composition {
+    fn label(self) -> &'static str {
+        match self {
+            Self::First => "ni hao",
+            Self::Cancel => "cancel",
+            Self::Second => "guang xue",
+            Self::Commit => "commit",
+        }
+    }
+
+    fn events(self) -> Vec<egui::ImeEvent> {
+        use egui::ImeEvent::*;
+        match self {
+            Self::First | Self::Second => vec![Enabled, Preedit(self.label().into())],
+            Self::Cancel => vec![Disabled],
+            // winit clears preedit before commit. egui-winit emits Disabled
+            // both for the empty preedit and immediately after the commit.
+            Self::Commit => vec![Disabled, Commit("光学".into()), Disabled],
+        }
+    }
+}
+
+const INPUT: &str = if cfg!(target_os = "macos") {
+    "AppKit"
+} else {
+    "Linux control"
+};
+
 #[derive(Clone, Copy)]
 enum Step {
     Accessibility(GapCheck),
+    Compose(Composition),
     Capture(&'static str),
     Command(Key, Modifiers),
     Resize,
@@ -321,6 +360,19 @@ const CONSTRUCT: &[Step] = &[
     Paste(EDITED),
     Submit(EDITED),
     Saved(EDITED),
+    Command(Key::S, Modifiers::ALT),
+    Paste("Lens"),
+    Compose(Composition::First),
+    Compose(Composition::Cancel),
+    Compose(Composition::Second),
+    Compose(Composition::Commit),
+    Paste(".json"),
+    Submit(COMPOSED),
+    Saved(COMPOSED),
+    Command(Key::O, Modifiers::ALT),
+    Paste(COMPOSED),
+    Submit(COMPOSED),
+    Reopened(COMPOSED),
 ];
 
 // The temporary library calls this before the application dispatches any
@@ -350,6 +402,8 @@ struct Probe {
     check_gap: fn(GapCheck, bool) -> i32,
     history: fn(bool),
     history_events: usize,
+    compose: fn(Composition),
+    ime_events: usize,
     pointer: Option<egui::Pos2>,
     lens: Option<Arc<super::Design>>,
     wide_size: Option<egui::Vec2>,
@@ -367,6 +421,29 @@ impl eframe::App for Probe {
         // Model an active editor without asking the OS to focus this window.
         raw.focused = true;
         raw.modifiers = Modifiers::NONE;
+        if let Some(Compose(phase)) = self.steps.get(self.step) {
+            assert!(self.bench.dialogs.pending());
+            let expected = phase.events();
+            if self.wait_since.is_none() {
+                raw.events.clear();
+                self.wait_since = Some(Instant::now());
+                if cfg!(target_os = "macos") {
+                    (self.compose)(*phase);
+                    return;
+                }
+                // The Linux control starts at the egui boundary.
+                raw.events.extend(expected.iter().cloned().map(Event::Ime));
+            }
+            raw.events.retain(|event| {
+                let Event::Ime(ime) = event else {
+                    return false;
+                };
+                assert_eq!(expected.get(self.ime_events), Some(ime), "{phase:?}");
+                self.ime_events += 1;
+                true
+            });
+            return;
+        }
         if let Some(step @ (Undo | Redo)) = self.steps.get(self.step) {
             let redo = matches!(step, Redo);
             if self.wait_since.is_none() {
@@ -653,6 +730,34 @@ impl eframe::App for Probe {
                 }
                 check_rear_gap(ctx, &self.bench, *revision, false);
             }
+            Compose(phase) => {
+                assert!(self.bench.dialogs.pending() && !self.bench.files.busy());
+                if self.ime_events != phase.events().len() {
+                    assert!(
+                        self.wait_since.unwrap().elapsed() < Duration::from_secs(5),
+                        "Timed out waiting for {phase:?} after {} events",
+                        self.ime_events
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                let path = if matches!(phase, Composition::Commit) {
+                    "Lens光学"
+                } else {
+                    "Lens"
+                };
+                assert!(visible_text(ctx, path).is_some(), "Expected path {path}");
+                for label in ["ni hao", "guang xue"] {
+                    assert_eq!(
+                        visible_text(ctx, &format!("Composing  {label}")).is_some(),
+                        phase.label() == label,
+                        "{phase:?}: unexpected composition display for {label}"
+                    );
+                }
+                println!("Path {INPUT} {} verified", phase.label());
+                self.ime_events = 0;
+                self.wait_since = None;
+            }
             Undo | Redo => {
                 if self.history_events != 2 {
                     assert!(
@@ -668,13 +773,8 @@ impl eframe::App for Probe {
                     self.bench.editor.design().revision(),
                     if redo { 4 } else { 3 }
                 );
-                let source = if cfg!(target_os = "macos") {
-                    "AppKit"
-                } else {
-                    "Linux control"
-                };
                 let command = if redo { "Shift-Command-Z" } else { "Command-Z" };
-                println!("Row 200 {source} {command} down and up verified");
+                println!("Row 200 {INPUT} {command} down and up verified");
                 self.history_events = 0;
                 self.wait_since = None;
             }
@@ -765,6 +865,17 @@ impl eframe::App for Probe {
                 if *name == EDITED {
                     assert!(saved && self.bench.editor.can_undo());
                     assert_eq!(self.bench.editor.design().revision(), 4);
+                }
+                if *name == COMPOSED {
+                    assert_eq!(self.bench.editor.can_undo(), saved);
+                    assert_eq!(
+                        self.bench.editor.design().revision(),
+                        if saved { 4 } else { 1 }
+                    );
+                    assert_eq!(text, fs::read_to_string(EDITED).unwrap());
+                    if !saved {
+                        println!("Path {INPUT} reopen verified");
+                    }
                 }
                 if *name == BUILT {
                     assert_eq!(self.bench.editor.can_undo(), saved);
@@ -1036,6 +1147,7 @@ pub fn run(
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
     history: fn(bool),
+    compose: fn(Composition),
 ) -> eframe::Result {
     let option = std::env::args_os().nth(1);
     let manual =
@@ -1085,6 +1197,8 @@ pub fn run(
                 check_gap,
                 history,
                 history_events: 0,
+                compose,
+                ime_events: 0,
                 pointer: None,
                 lens: None,
                 wide_size: None,

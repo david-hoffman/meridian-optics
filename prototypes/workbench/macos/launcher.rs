@@ -53,6 +53,23 @@ fn history(redo: bool) {
     }
 }
 
+fn compose(phase: meridian_workbench::probe::Composition) {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn meridian_compose(phase: i32) -> i32;
+        }
+        // SAFETY: Only the phase number crosses the boundary. The helper
+        // checks the main thread and finds the disposable window itself.
+        assert_eq!(unsafe { meridian_compose(phase as i32) }, 1);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = phase;
+        unreachable!("AppKit probe requested outside macOS");
+    }
+}
+
 fn main() -> eframe::Result {
-    meridian_workbench::probe::run(cancel_sheet, check_gap, history)
+    meridian_workbench::probe::run(cancel_sheet, check_gap, history, compose)
 }

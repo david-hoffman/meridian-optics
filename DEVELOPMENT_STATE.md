@@ -58,6 +58,15 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
+  on `development/appkit-composition` checks
+  [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
+  Require both Apple Silicon runs to show the five phases in
+  order. Real input sources and candidate placement remain open.
+  Both [initial Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
+  at `5224342` verified marked text, cancellation, a new
+  composition, commit and reopen. The two Linux controls
+  matched that sequence and verified all eleven frames.
 * U97 (#213) in [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214)
   on `development/scale-hover` clears a
   [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
@@ -68,6 +77,8 @@ GPU decision. The Lab rows remain parked.
   saved identical copies. All eight X11 window captures with
   1,048,576 rays matched U88 pixel for pixel, including
   selection of ray 4110, the compact counts and Unpin.
+  Independent review and all six checks passed at `15d6db8`.
+  The reviewed tree matches main at `a64b6b5`.
 * W10 (#211) in [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212)
   on `development/stationary-sag` tests [stationary
   sag](docs/conics.md#w10--stationary-sag) after rounding the
@@ -317,8 +328,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212),
-  `d6735ed`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214),
+  `a64b6b5`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -477,8 +488,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify both AppKit composition runs in #216. Check
-  the saved files and both five-phase reports.
+* Next check the offline editor in #218. Retain the earlier
+  focus-only mode and verify both package trials.
 * G07 (#219) passed all six checks on `2d394c2` in #220.
   Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
   matched their archived 46 lines exactly. W11 (#221) in
@@ -494,11 +505,9 @@ GPU decision. The Lab rows remain parked.
   edited 200-row files. All six checks passed at `af0d8ef`.
   [Both Mac probes](https://github.com/david-hoffman/meridian-optics/issues/225#issuecomment-7889004902)
   verified the saved bytes under both filenames. Repeat after #224.
-* All six checks passed on the initial hover fix in #214 at
-  `9ae8d06` and the Mac text client check in #216 at `5224342`.
-  Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
-  verified the five phases, Unicode Save As and reopen. Mark
-  U98 Done when integrating #216 and repeat both checks.
+* F05 (#227) will separate current actions from the older trial
+  records after #226. Retain all saved-value warnings and
+  check the archived records against the previous main revision.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -514,7 +523,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#214, #216, #218, #220 and #222 in order.
+#216, #218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2064,6 +2073,19 @@ scientific output.
    used a separate virtual pointer. Both workbench profiles passed
    220 tests with two opt-in tests skipped. The Linux control
    checked eleven frames, three exports and five RMS radii.
+
+88. U98 extends the 200-row check after Undo, Redo and Save As.
+   The smoke window marks ni hao, clears it, marks guang xue
+   and commits 光学. Require the prefix and painted composition
+   label at each step. Only a separate Return may save the
+   composed filename. Compare the file against the edited copy
+   and reopen it. The previous probe failed the new report check.
+   Both Linux controls verified eleven frames, five plotted RMS
+   radii and all five composition phases at the egui boundary.
+   Python 3.12 and 3.13 rejected 17 altered results each. The
+   review identified that an empty preedit would skip the Mac
+   unmark callback. The helper now requests unmark directly.
+   Do not infer a physical keyboard or input method result.
 
 ## Resume from a fresh checkout
 

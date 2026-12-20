@@ -151,6 +151,15 @@ def check_export(work):
     print('Verified three study exports and five plotted RMS radii from detector hits')
 
 
+def check_composition(work, report, backend):
+    phases = [f'Path {backend} {step} verified'
+              for step in ('ni hao', 'cancel', 'guang xue', 'commit', 'reopen')]
+    if [line for line in report.splitlines() if line.startswith('Path ')] != phases:
+        raise RuntimeError('Missing, duplicated or out-of-order path composition')
+    if (work / 'Lens光学.json').read_bytes() != (work / 'Long copy.json').read_bytes():
+        raise RuntimeError('Composed filename did not preserve the edited lens')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -213,6 +222,7 @@ def main():
             copy = json.loads((work / 'Long copy.json').read_bytes())
             if copy != json.loads(long['fixture'](long['EDITED'])):
                 raise RuntimeError('Expected exactly the rear gap to change in the copy')
+            check_composition(work, report, backend)
             frames['row-200'] = capture(work, 'row-200')
             if frames['row-200'] == frames['narrow']:
                 raise RuntimeError('Compact frame did not change for the long lens')
