@@ -13,6 +13,7 @@ import platform
 import runpy
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -165,8 +166,38 @@ def check_composition(work, report, backend):
               for step in ('ni hao', 'cancel', 'guang xue', 'commit', 'reopen')]
     if [line for line in report.splitlines() if line.startswith('Path ')] != phases:
         raise RuntimeError('Missing, duplicated or out-of-order path composition')
-    if (work / 'Lens光学.json').read_bytes() != (work / 'Long copy.json').read_bytes():
-        raise RuntimeError('Composed filename did not preserve the edited lens')
+
+
+def check_project_path_copies(work):
+    reference = work / 'Long copy.json'
+    copies = (work / 'Lens光学.json', work / 'Set 2' / 'Lens光学.json')
+    identities = set()
+    for path in (reference, *copies):
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeError(f'Expected a regular, non-symlink project path file: {path}')
+        identity = (info.st_dev, info.st_ino)
+        if identity in identities:
+            raise RuntimeError('Project path copies must be distinct files')
+        identities.add(identity)
+    expected = reference.read_bytes()
+    if any(path.read_bytes() != expected for path in copies):
+        raise RuntimeError('Project path copy bytes differ from Long copy.json')
+
+
+def check_project_path_report(report, backend):
+    phases = ('source shown', 'source resumed', 'collision rejected',
+              'copy shown', 'copy resumed')
+    statuses = {'Linux control': ('local',), 'AppKit': ('focused', 'not-key')}[backend]
+    lines = [line for line in report.splitlines() if line.startswith('U122 ')]
+    if len(lines) != len(phases):
+        raise RuntimeError('Missing or duplicate U122 project path steps')
+    for line, phase in zip(lines, phases):
+        prefix = f'U122 {backend} {phase}'
+        valid = (prefix,) if phase == 'collision rejected' else tuple(
+            f'{prefix} {status}' for status in statuses)
+        if line not in valid:
+            raise RuntimeError('Wrong backend, stale or out-of-order U122 project path result')
 
 
 def check_detector(report, meridian):
@@ -322,6 +353,7 @@ def main():
                   flush=True)
         else:
             command.append('--construct')
+            (work / 'Set 2').mkdir(mode=0o700)
             long = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))
             front = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_bytes())
             front['surfaces'][0]['semi_diameter'] = 4
@@ -364,12 +396,14 @@ def main():
                 raise RuntimeError('Expected exactly the rear gap to change in the copy')
             long['verify_edited_bytes'](saved)
             check_composition(work, report, backend)
+            check_project_path_copies(work)
+            check_project_path_report(report, backend)
             if clip.read_bytes() != original_clip:
                 raise RuntimeError('Inspecting a clipped ray changed the lens')
             frames['rejected-path'] = capture(work, 'rejected-path')
             check_recovery(command[0], work, long)
             check_history(command[0], work, backend)
-            print('U100 verified the original and both canonical row 200 copies')
+            print('U100 verified the original and three canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')
             if frames['row-200'] == frames['narrow']:
                 raise RuntimeError('Compact frame did not change for the long lens')

@@ -36,19 +36,43 @@ fn check_gap(phase: meridian_workbench::probe::GapCheck, report: bool) -> i32 {
     }
 }
 
-fn history(redo: bool) {
+fn shortcut(kind: meridian_workbench::probe::Shortcut) {
     #[cfg(target_os = "macos")]
     {
         unsafe extern "C" {
-            fn meridian_history(redo: i32) -> i32;
+            fn meridian_shortcut(kind: i32) -> i32;
         }
         // SAFETY: Only an integer flag crosses the boundary. AppKit verifies
         // the thread and sends events only to the disposable view.
-        assert_eq!(unsafe { meridian_history(redo.into()) }, 1);
+        assert_eq!(unsafe { meridian_shortcut(kind as i32) }, 1);
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = redo;
+        let _ = kind;
+        unreachable!("AppKit probe requested outside macOS");
+    }
+}
+
+fn check_location(path: &std::path::Path, shown: bool, report: bool) -> i32 {
+    #[cfg(target_os = "macos")]
+    {
+        use std::ffi::CString;
+        unsafe extern "C" {
+            fn meridian_check_location(
+                path: *const std::ffi::c_char,
+                shown: i32,
+                report: i32,
+            ) -> i32;
+        }
+        let path = CString::new(path.to_str().expect("location path must be UTF-8"))
+            .expect("path cannot contain NUL");
+        // SAFETY: The UTF-8 path remains alive for the synchronous call; only
+        // its pointer and two flags cross the boundary. The helper checks its thread.
+        unsafe { meridian_check_location(path.as_ptr(), shown.into(), report.into()) }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (path, shown, report);
         unreachable!("AppKit probe requested outside macOS");
     }
 }
@@ -71,5 +95,5 @@ fn compose(phase: meridian_workbench::probe::Composition) {
 }
 
 fn main() -> eframe::Result {
-    meridian_workbench::probe::run(cancel_sheet, check_gap, history, compose)
+    meridian_workbench::probe::run(cancel_sheet, check_gap, shortcut, compose, check_location)
 }

@@ -22,6 +22,7 @@ const RECOVERED: &str = "Recovered copy.json";
 const CLIPPED: &str = "Front clip.json";
 const EDITED: &str = "Long copy.json";
 const COMPOSED: &str = "Lens光学.json";
+const SECOND: &str = "Set 2/Lens光学.json";
 const BUILT: &str = "Constructed singlet.json";
 const LENS: &str = "Lens study";
 const GLASS: &str = "Glass pair";
@@ -75,6 +76,14 @@ const INPUT: &str = if cfg!(target_os = "macos") {
     "Linux control"
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Shortcut {
+    Undo = 0,
+    Redo = 1,
+    Location = 2,
+}
+
 #[derive(Clone, Copy)]
 enum Step {
     Accessibility(GapCheck),
@@ -101,8 +110,10 @@ enum Step {
     PasteGap(&'static str),
     SelectedRow(usize),
     RearGap(u64),
-    Undo,
-    Redo,
+    Send(Shortcut),
+    LocationShown(&'static str),
+    LocationClosed(&'static str),
+    Collision,
     HistoryStart,
     Pending(u64),
     HistoryEnd,
@@ -152,11 +163,11 @@ const RAPID_HISTORY: &[Step] = &[
     Pointer(true),
     Pointer(false),
     Pending(2),
-    Undo,
+    Send(Shortcut::Undo),
     Pending(3),
-    Redo,
+    Send(Shortcut::Redo),
     Pending(4),
-    Undo,
+    Send(Shortcut::Undo),
     Pending(5),
     HistoryEnd,
 ];
@@ -433,9 +444,9 @@ const EDIT_LONG: &[Step] = &[
     PasteGap("48.93712567890123 mm"),
     Press(Key::Enter),
     RearGap(2),
-    Undo,
+    Send(Shortcut::Undo),
     RearGap(3),
-    Redo,
+    Send(Shortcut::Redo),
     Capture("row-200"),
     Command(Key::S, Modifiers::ALT),
     Paste(EDITED),
@@ -455,6 +466,29 @@ const EDIT_LONG: &[Step] = &[
     Submit(COMPOSED),
     Reopened(COMPOSED),
     RestoreSize,
+    // Start from the same detector cell used for the full-precision edit.
+    Find("air002"),
+    Pointer(true),
+    Pointer(false),
+    SelectedRow(1),
+    Press(Key::End),
+    Press(Key::ArrowRight),
+    Send(Shortcut::Location),
+    LocationShown(COMPOSED),
+    Press(Key::Escape),
+    LocationClosed(COMPOSED),
+    Command(Key::S, Modifiers::ALT),
+    Paste(SECOND),
+    Submit(SECOND),
+    Saved(SECOND),
+    Command(Key::S, Modifiers::ALT),
+    Paste(COMPOSED),
+    Submit(COMPOSED),
+    Collision,
+    Send(Shortcut::Location),
+    LocationShown(SECOND),
+    Press(Key::Escape),
+    LocationClosed(SECOND),
     Command(Key::O, Modifiers::ALT),
     Paste(CLIPPED),
     Submit(CLIPPED),
@@ -537,9 +571,10 @@ struct Probe {
     picker: Dialogs,
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
-    history: fn(bool),
-    history_events: usize,
+    shortcut: fn(Shortcut),
+    shortcut_events: usize,
     compose: fn(Composition),
+    check_location: fn(&Path, bool, bool) -> i32,
     ime_events: usize,
     pointer: Option<egui::Pos2>,
     lens: Option<Arc<super::Design>>,
@@ -617,27 +652,30 @@ impl eframe::App for Probe {
             });
             return;
         }
-        if let Some(step @ (Undo | Redo)) = self.steps.get(self.step) {
-            let redo = matches!(step, Redo);
+        if let Some(Send(shortcut)) = self.steps.get(self.step) {
+            let location = *shortcut == Shortcut::Location;
+            let expected = if location { Key::P } else { Key::Z };
+            let shift = *shortcut == Shortcut::Redo;
             if self.wait_since.is_none() {
                 raw.events.clear();
                 self.wait_since = Some(Instant::now());
                 if cfg!(target_os = "macos") {
-                    (self.history)(redo);
+                    (self.shortcut)(*shortcut);
                     return;
                 }
-                // Linux control only. Exercise the same validation and document
-                // history without pretending to test AppKit translation.
+                // Linux supplies events at the egui boundary. Only the
+                // AppKit control exercises winit's translation.
                 for pressed in [true, false] {
                     raw.events.push(Event::Key {
-                        key: Key::Z,
-                        physical_key: Some(Key::Z),
+                        key: expected,
+                        physical_key: Some(expected),
                         pressed,
                         repeat: false,
                         modifiers: Modifiers {
                             mac_cmd: true,
                             command: true,
-                            shift: redo,
+                            shift,
+                            alt: location,
                             ..Modifiers::NONE
                         },
                     });
@@ -654,14 +692,12 @@ impl eframe::App for Probe {
                 else {
                     return false;
                 };
-                assert_eq!((*key, *physical_key), (Key::Z, Some(Key::Z)));
-                assert!(
-                    modifiers.command && modifiers.mac_cmd && !modifiers.alt && !modifiers.ctrl
-                );
-                assert_eq!(modifiers.shift, redo);
-                assert!(!repeat && self.history_events < 2);
-                assert_eq!(*pressed, self.history_events == 0);
-                self.history_events += 1;
+                assert_eq!((*key, *physical_key), (expected, Some(expected)));
+                assert!(modifiers.command && modifiers.mac_cmd && !modifiers.ctrl);
+                assert_eq!((modifiers.shift, modifiers.alt), (shift, location));
+                assert!(!repeat && self.shortcut_events < 2);
+                assert_eq!(*pressed, self.shortcut_events == 0);
+                self.shortcut_events += 1;
                 true
             });
             return;
@@ -766,7 +802,19 @@ impl eframe::App for Probe {
         self.bench.update(ctx, frame);
         TYPED_SUBMIT.set(None);
         // Keep clipboard and external commands local even on unexpected input.
-        ctx.output_mut(|out| out.commands.clear());
+        ctx.output_mut(|out| {
+            if matches!(
+                self.steps.get(self.step),
+                Some(Send(Shortcut::Location) | LocationShown(_) | LocationClosed(_))
+            ) {
+                assert!(
+                    !out.commands
+                        .iter()
+                        .any(|c| matches!(c, egui::OutputCommand::CopyText(_)))
+                );
+            }
+            out.commands.clear();
+        });
         if std::mem::replace(&mut self.handled, true) {
             return; // another layout pass in this native frame
         }
@@ -1068,19 +1116,24 @@ impl eframe::App for Probe {
                 self.ime_events = 0;
                 self.wait_since = None;
             }
-            Undo | Redo => {
-                if self.history_events != 2 {
+            Send(shortcut) => {
+                if self.shortcut_events != 2 {
                     assert!(
                         self.wait_since.unwrap().elapsed() < Duration::from_secs(5),
-                        "Timed out waiting for history shortcut after {} events",
-                        self.history_events
+                        "Timed out waiting for {shortcut:?} after {} events",
+                        self.shortcut_events
                     );
                     ctx.request_repaint_after(Duration::from_millis(40));
                     return;
                 }
-                let redo = matches!(step, Redo);
+                let redo = *shortcut == Shortcut::Redo;
                 let command = if redo { "Shift-Command-Z" } else { "Command-Z" };
-                if let Some(Pending(revision)) = self.steps.get(self.step + 1) {
+                if *shortcut == Shortcut::Location {
+                    assert!(
+                        self.bench.dialogs.pending(),
+                        "Location shortcut did not open the dialog"
+                    );
+                } else if let Some(Pending(revision)) = self.steps.get(self.step + 1) {
                     assert_eq!(self.bench.editor.design().revision(), *revision);
                     println!("U112 {INPUT} {command} down and up");
                 } else {
@@ -1090,7 +1143,81 @@ impl eframe::App for Probe {
                     );
                     println!("Row 200 {INPUT} {command} down and up verified");
                 }
-                self.history_events = 0;
+                self.shortcut_events = 0;
+                self.wait_since = None;
+            }
+            Collision => {
+                if self.bench.files.busy() {
+                    return;
+                }
+                assert!(self.bench.error && !self.bench.dialogs.pending());
+                assert_eq!(self.bench.file_announcement, Some("Save As failed"));
+                assert!(
+                    self.bench
+                        .files
+                        .report()
+                        .unwrap()
+                        .ends_with("Save As · exists")
+                );
+                println!("U122 {INPUT} collision rejected");
+            }
+            LocationShown(name) | LocationClosed(name) => {
+                let shown = matches!(step, LocationShown(_));
+                let b = &self.bench;
+                let path = fs::canonicalize(name).unwrap();
+                let copy = *name == SECOND;
+                assert!(b.files.path() == Some(path.as_path()));
+                assert!(b.current() && !b.dirty() && !b.files.busy());
+                assert_eq!(b.dialogs.pending(), shown);
+                assert_eq!(b.error, copy);
+                assert_eq!(b.files.report().is_some(), copy);
+                assert_eq!(b.table.selected_surface, Some(199));
+                assert!(!b.editor.can_undo() && !b.editor.can_redo());
+                let frame = &b.display.as_ref().unwrap().frame;
+                assert_eq!(frame.report.spot.transmitted, 128);
+                assert!(
+                    (frame.report.spot.current.unwrap().rms_radius_m * 1e6 - 3.768847229154).abs()
+                        < 1e-11
+                );
+
+                // The native tree follows the most recently published pass.
+                // Allow it to catch up on both opening and dismissal.
+                let expired = self.wait_since.get_or_insert_with(Instant::now).elapsed()
+                    > Duration::from_secs(5);
+                let gap = super::prescription::detector_gap_id(&b.editor);
+                let ready = if shown {
+                    visible_text(ctx, "Current project path").is_some()
+                        && visible_text(ctx, path.to_str().unwrap()).is_some()
+                        && visible_text(ctx, "Close").is_some()
+                } else {
+                    ctx.memory(|m| m.has_focus(gap))
+                        && visible_text(ctx, "200").is_some()
+                        && visible_text(ctx, "Current project path").is_none()
+                };
+                let status = if !ready {
+                    0
+                } else if cfg!(target_os = "macos") {
+                    (self.check_location)(&path, shown, expired)
+                } else {
+                    3
+                };
+                if status == 0 {
+                    assert!(
+                        !expired,
+                        "Timed out verifying project path, shown={shown}, local={ready}"
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                let focus = match status {
+                    1 => "focused",
+                    2 => "not-key",
+                    3 if !cfg!(target_os = "macos") => "local",
+                    _ => panic!("AppKit project path check failed ({status})"),
+                };
+                let file = if copy { "copy" } else { "source" };
+                let state = if shown { "shown" } else { "resumed" };
+                println!("U122 {INPUT} {file} {state} {focus}");
                 self.wait_since = None;
             }
             HistoryStart => {
@@ -1721,8 +1848,9 @@ fn walkthrough(manual: bool, construct: bool) -> Vec<Step> {
 pub fn run(
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
-    history: fn(bool),
+    shortcut: fn(Shortcut),
     compose: fn(Composition),
+    check_location: fn(&Path, bool, bool) -> i32,
 ) -> eframe::Result {
     let option = std::env::args_os().nth(1);
     let (steps, recovery) = match option.as_ref().and_then(|arg| arg.to_str()) {
@@ -1771,8 +1899,9 @@ pub fn run(
                 picker: Dialogs::default(),
                 cancel_sheet,
                 check_gap,
-                history,
-                history_events: 0,
+                shortcut,
+                check_location,
+                shortcut_events: 0,
                 compose,
                 ime_events: 0,
                 pointer: None,

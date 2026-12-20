@@ -160,7 +160,8 @@ revision 3 and 2.463 µm RMS. Redo must reach revision 4 and
 3.769 µm RMS before Save As. The Linux control supplies the event
 pair at the egui boundary and prints `Row 200 Linux control`.
 
-Other keystrokes and paste still start inside the process at egui.
+Apart from the history and project path shortcuts and the text
+composition callbacks below, keystrokes and paste start at egui.
 First-responder and menu routing, physical keyboards, non-US
 layouts, system clipboard delivery, input source selection and moving
 between physical displays need separate checks.
@@ -198,6 +199,31 @@ exercise the app’s text client without opening a candidate window
 or changing the user’s input source. Check real candidate selection
 and placement separately under U01.
 
+## U122 · Distinguish two project folders
+
+The extended probe selects the rear gap on row 200 of the reopened
+`Lens光学.json`. It sends **Command+Option+P** to the smoke window’s
+content view. The press and release must reach egui as logical and
+physical P with Command and Option. The painted path and the native
+Close button’s accessibility help must match the full file path.
+Escape must remove the path from the accessibility tree and return
+to the same cell with **48.93712567890123 mm**.
+
+Next the probe saves `Set 2/Lens光学.json`, tries to save over the
+first file and requires the existing-file error. Repeating the
+shortcut must identify the copy in **Set 2** and preserve the error.
+Both files and `Long copy.json` must have distinct file identities
+and identical bytes. All 128 rays must still reach the detector at
+3.768847229154 µm RMS. The dialog must never request a clipboard copy.
+
+In `probe.txt`, look for five `U122 AppKit` lines in order. They cover
+opening and closing the first path, rejecting the collision, then
+opening and closing the second path. A **focused** result requires
+both native focus queries to identify Close or the gap cell. With
+**not-key** the window is inactive and native focus remains unverified.
+The Linux control reports **local** for the egui checks. Use a physical
+Mac to check keyboard routing and VoiceOver speech separately.
+
 ## U23 native accessibility
 
 After the five frames, the Mac probe reads `accessibilityChildren` on its own content view. The first read can return a placeholder while AccessKit requests a tree from egui. The probe waits up to five seconds per phase. It requires eight native cell roles and checks the rear gap title, help and full value of 49.152542372881356 mm.
@@ -232,8 +258,8 @@ The probe has four minutes after building. Check `target/macos-manual/probe.txt`
 
 The automatic probe checks every picker handoff before forwarding it
 to a file worker. A typed Enter must match the exact fixture for that
-step. The automated run uses `Bench 01.json`, `Constructed singlet.json`,
-`Pinned pair/study.json`, `Long singlet.json` and `Long copy.json`.
+step. Examples include `Bench 01.json`, `Constructed singlet.json`,
+`Pinned pair/study.json`, `Long singlet.json` and `Set 2/Lens光学.json`.
 A temporary test library inserts the guard at the production dispatch
 point and rejects a missing or ambiguous insertion site. The installed
 application contains no probe code. Private Linux tests with a synthetic

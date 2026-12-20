@@ -4,7 +4,8 @@ from io import StringIO
 import runpy
 import unittest
 
-from smoke import ROOT, check_detector, check_history_report
+from smoke import (ROOT, check_detector, check_history_report,
+                   check_project_path_copies, check_project_path_report)
 
 
 MERIDIAN = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))['meridian']
@@ -73,6 +74,65 @@ Workbench probe complete"""
         for before, after in changes:
             with self.subTest(before=before), self.assertRaises(RuntimeError):
                 check_history_report(self.report.replace(before, after), 'Linux control')
+
+
+class ProjectPathReport(unittest.TestCase):
+    def report(self, backend, statuses=('local', 'local', 'local', 'local')):
+        return '\n'.join([
+            f'U122 {backend} source shown {statuses[0]}',
+            f'U122 {backend} source resumed {statuses[1]}',
+            f'U122 {backend} collision rejected',
+            f'U122 {backend} copy shown {statuses[2]}',
+            f'U122 {backend} copy resumed {statuses[3]}',
+        ])
+
+    def test_report_accepts_local_and_independent_appkit_statuses(self):
+        check_project_path_report(self.report('Linux control'), 'Linux control')
+        check_project_path_report(self.report(
+            'AppKit', ('focused', 'not-key', 'not-key', 'focused')), 'AppKit')
+
+    def test_report_rejects_wrong_backend_missing_duplicate_stale_and_order(self):
+        valid = self.report('Linux control').splitlines()
+        cases = [
+            ('\n'.join(valid), 'AppKit'),
+            ('\n'.join(valid[:-1]), 'Linux control'),
+            ('\n'.join(valid + [valid[-1]]), 'Linux control'),
+            ('\n'.join(valid[:1] + ['U122 Linux control source resumed focused'] + valid[2:]),
+             'Linux control'),
+            ('\n'.join([valid[1], valid[0], *valid[2:]]), 'Linux control'),
+            ('\n'.join(valid).replace('collision rejected', 'collision accepted'), 'Linux control'),
+            (self.report('AppKit', ('local', 'focused', 'focused', 'not-key')), 'AppKit'),
+        ]
+        for report, backend in cases:
+            with self.subTest(report=report, backend=backend), self.assertRaises(RuntimeError):
+                check_project_path_report(report, backend)
+
+    def test_copy_files_are_regular_distinct_and_byte_exact(self):
+        import os
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            (work / 'Set 2').mkdir()
+            reference = work / 'Long copy.json'
+            first = work / 'Lens光学.json'
+            second = work / 'Set 2' / 'Lens光学.json'
+            for path in (reference, first, second):
+                path.write_bytes(b'{"gap": 48.93712567890123}')
+            check_project_path_copies(work)
+
+            second.write_bytes(b'{"gap": 48.93712567890124}')
+            with self.assertRaisesRegex(RuntimeError, 'bytes differ'):
+                check_project_path_copies(work)
+            second.unlink()
+            os.link(reference, second)
+            with self.assertRaisesRegex(RuntimeError, 'distinct files'):
+                check_project_path_copies(work)
+            second.unlink()
+            second.symlink_to(first)
+            with self.assertRaisesRegex(RuntimeError, 'regular, non-symlink'):
+                check_project_path_copies(work)
 
 
 if __name__ == '__main__':
