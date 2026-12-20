@@ -204,3 +204,38 @@ opens. A transition can occur between samples. The separate
 [late-result test](linked-views.md#u106--preview-a-detector-move-cancel-and-commit)
 checks delivery order directly. Repeat with physical input and
 on macOS before qualifying either desktop.
+
+## U112 · Keep the previous ray during history
+
+Run the [native walkthrough](../prototypes/workbench/macos/README.md)
+from the workbench directory. On macOS use `python3 -B macos/smoke.py`.
+On an isolated Linux display append `--linux-control`. Run
+`python3 -B macos/test_detector.py -v` to check the report parser.
+
+The walkthrough starts a separate process with a 2,048-ray singlet.
+The probe selects the first plotted ray by ID, clicks **Insert** in egui
+and follows the four steps in the U107 table. On Mac the shortcuts go
+through the window’s AppKit content view. Linux supplies the same key
+pairs to egui. The probe holds each prepared result before publication.
+The worker must notice cancellation to move from revisions 2 through 4
+to the next request. The hold exists only in the test build and times
+out after eight seconds.
+
+For each pending revision, check the selected row and surface ID,
+the original plot and the painted text for **Tracing · previous plots**,
+both revision numbers, the selected ray, 2,048 rays and 39.263 µm RMS.
+After observing lens 5 with plot 1, the probe releases result 5. Require
+the original prescription, a clean document with Redo available, row 2
+selected and the old ray selection cleared. Recompute RMS radius about
+the centroid from all plotted samples and check the final line.
+
+```text
+U112 settled lens=5 plot=5 rays=2048 rms_um=39.263
+```
+
+The Linux control passed at 1,280 × 820 and in three trials with a
+1,024 × 642 viewport. Two disposable builds failed as expected when
+Redo lost the ray selection or the worker published revision 3 early.
+This check inspects egui paint commands and state. Use U107 for pixels
+and timing with an unmodified worker. Physical input, picking a ray
+with a mouse and desktop latency require separate checks.

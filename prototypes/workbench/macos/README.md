@@ -134,6 +134,14 @@ to open a copy, cancel the rejected draft, save and reopen the lens.
 Check for `U103 verified` in the command output. Only the original
 walkthrough writes the twelve archived frames.
 
+## U112 · History while tracing
+
+The automatic walkthrough runs [a separate history process](../../../docs/foreground.md#u112--keep-the-previous-ray-during-history)
+after recovery. Look for four `U112 lens=` lines with plot 1, separated
+by Command-Z, Shift-Command-Z and Command-Z. The last line must report
+lens 5 and plot 5. The `--rapid-history` argument belongs to the test
+binary. Only that process holds prepared results. It adds no screenshots.
+
 ## U93 · AppKit history shortcuts
 
 For the last row, the Mac probe sends **Command-Z** and then
