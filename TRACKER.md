@@ -98,7 +98,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
-| W06 | M4 | Active | W05 | Circular pupil diffraction | Compare monochromatic Airy intensity, encircled energy and incoherent MTF against independent integrals and check convergence. #129. |
+| W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |

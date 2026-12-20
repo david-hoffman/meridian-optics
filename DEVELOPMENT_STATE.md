@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130),
-  `0a980c6`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133),
+  `a98efc7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -77,8 +77,11 @@ GPU decision. The Lab rows remain parked.
   on `development/planar-phase` verifies [signed phase and disk modes](docs/wavefront-reference.md).
   All four checks passed after independent review at `6b10a3e`.
   Its tree matches main at `8418a0f`. Keep W02 open for the traced pupil.
-* W06 (#129) in #134 verifies the ideal circular pupil. It requires
-  a separate integrated check before W03 can use its reference.
+* W06 (#129) in [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134)
+  on `development/diffraction-reference` verifies the
+  [ideal circular pupil](docs/diffraction-reference.md). Keep W03
+  open for a sampled pupil with traced phase and spectral weights.
+  W07 in #152 checks the sign and orientation with a tilted pupil.
 * U55 (#117) in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124)
   on `development/apple-link-map` checks the [private Mac link](docs/apple-bindings.md#hosted-apple-silicon-results).
   Cargo can copy or hard-link the application. Verify both files by
@@ -107,7 +110,9 @@ GPU decision. The Lab rows remain parked.
 * U60 (#127) in [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133)
   on `development/debian-runtime` verified the [offline installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
   with Wayland EGL and D-Bus in the pilot runtime dependencies.
-  Keep U05 open for clean desktop installation.
+  All six jobs passed at `8607277` after independent review.
+  The tree matches main at `a98efc7`. Keep U05 open for clean
+  desktop installation.
   Keep the isolated U10 grid checks, real input and speech gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
@@ -131,9 +136,8 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190 and #192 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192 and #194 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -987,6 +991,22 @@ scientific output.
    temporary storage during unpacking. After clearing build caches
    the same test with 3.3 GiB free verified all three saved hashes
    and preservation of an unrelated file. The prefix pilot passed.
+
+49. W06 passed all five focused tests on Python 3.12.14 and 3.13.5.
+   Both produced the same JSON. A separate 160-digit disk-moment
+   calculation checked 1,025 radii, and an overlap series checked
+   1,081 frequencies. The maximum absolute discrepancies were below
+   1.4 × 10⁻¹⁵ for the signed amplitude, peak-relative intensity,
+   encircled fraction and MTF. The tests detected 16 independent
+   deliberate errors. The first dark radius is 2.4393398 µm with
+   83.77849% of energy inside. These are ideal paraxial values for
+   the specified 10 mm disk, 50 mm image distance, 500 nm vacuum
+   wavelength and index 1.25.
+   Independent integration over a Cartesian disk and a radial
+   integral at 86 digits confirmed the 2.05798794 µm half-maximum
+   diameter and 0.83778487 enclosed fraction at the first dark
+   ring. At half the 500 cycles/mm cutoff, the overlap gives
+   0.39100222. Contrast stays positive immediately below cutoff.
 
 ## Resume from a fresh checkout
 
