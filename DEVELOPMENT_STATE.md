@@ -15,13 +15,14 @@ GPU decision. The Lab rows remain parked.
   with separate notices for each executable. Keep U17 open.
   Independent review and six checks passed on `14bc324`. The
   reviewed tree matches main at `ec316aa`.
-* **D12 (#160) takes priority before W08.** At (0.01875,
-  0.025000000000000005) m the compensated radius can select
-  0.03125 m when the nearest float is one step higher. This can
-  change a boundary decision. Verify a correction against exact
-  integer midpoint squares, both tie directions, subnormal radii
-  and traced examples. Preserve D08 and D09 regression controls.
-
+* **Recheck designs that depend on a ray exactly at a rim.**
+  D12 (#160) in [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162)
+  on `development/radius-midpoint` corrected the [CPU
+  radius](docs/radius.md). At (0.01875, 0.025000000000000005) m the
+  old calculation returned 0.03125 m. The correct value is one
+  binary64 step higher. An axial ray formerly admitted through a
+  plane at this aperture must be clipped. Preserve the exact
+  interval checks when integrating W08.
 * **Check earlier saved values.** U71 (#148) in [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161)
   on `development/history-order`
   fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
@@ -32,6 +33,8 @@ GPU decision. The Lab rows remain parked.
   covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
   U76 (#158) in #167 checks the focused control and the blue outline
   after Insert. Click the highlighted cell to give it keyboard focus.
+  Independent review and all six checks passed at `d412053`.
+  The reviewed tree matches main at `a76d3f0`.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
@@ -51,8 +54,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157),
-  `c9f2452`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161),
+  `a76d3f0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -202,8 +205,8 @@ GPU decision. The Lab rows remain parked.
   normal build still linked six live rows from dispatch 0.2.0.
   U77 (#159) in #169 tests a private Foundation build
   without dispatch 0.2.0. Check the native link independently.
-* Recheck designs sensitive to a ray on an aperture boundary (#162). The
-  latest development branch contains the correction.
+* Next verify the plotted revision and row focus in #167. Check
+  the independent local profile fixtures in #168 before using W08.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -214,8 +217,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
+#162, #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196 and #198 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -239,6 +241,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Compact recovery | #198 `a7c48c2` | Repeat the two interruptions with AT-SPI. Verify the focus, draft error, copied text, checkpoint and full saved models. |
 | Display changes | #194 `0f61a75` | Require both buffer submissions while moving between virtual outputs during provisional input. Test cancellation and commit in both directions. |
 | GPU evidence | #196 `4712249` | Verify 12 launch IDs, six transmissions and six clips against the independent decimal trace. Check Metal and Vulkan separately. Routing stays off. |
 
@@ -1283,6 +1286,21 @@ scientific output.
    trials](https://github.com/david-hoffman/meridian-optics/issues/154#issuecomment-7884839703)
    confirmed focus on the added plane before Undo and compared the
    entire two-surface design on disk after Save.
+
+60. D12 reproduced a transmitted ray in place of Clipped and a
+   subnormal radius one step too large. Two independent reviews
+   checked the normal-range error bound and integer fallback.
+   All 251,745 interval checks passed under Python 3.12 and 3.13.
+   A separate review checked 101,768 cases and both directions of
+   the six plane and sphere decisions. The 182 workspace tests
+   passed in each profile. Four CPU variants agreed on all eight
+   G01 workloads. All eight GPU tests and the software Vulkan
+   sweep passed with 12 CPU retries among 2,236,928 launches, zero
+   status mismatches and a maximum coordinate difference of
+   0.009523108 µm. Do not infer hardware performance from these
+   results. W08 still needs its own independent checks.
+   A separate integer-ratio comparison covered 185,469 additional
+   inputs including 10,226 ties. No radius mismatches were found.
 
 ## Resume from a fresh checkout
 
