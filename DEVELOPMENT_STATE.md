@@ -325,7 +325,8 @@ matched a settled sequence byte for byte in three million-ray trials.
   calculation minimized centered variances for 12,288 area samples.
 * [I23](docs/study-export.md#i23--confirm-the-exported-folder)
   merged in [#290](https://github.com/david-hoffman/meridian-optics/pull/290)
-  as `26988fa` with the same tree as reviewed `ebec001`. Six checks passed.
+  as `26988fa` with the same tree as reviewed `ebec001`. All six PR checks
+  and four post-merge checks passed.
   Both platforms detected all five directory sync failures for a pair
   and four for a single. The X11 app retained the destination and
   retried after errors before and after publishing study.json. Both
@@ -364,8 +365,12 @@ matched a settled sequence byte for byte in three million-ray trials.
   aims have no length. A near-transverse segment lost 6.14 µm when
   inferred from rounded z coordinates. Using the intersection
   parameter matched a 75-digit calculation. Verify both CI platforms.
-  For W02, define an explicit pupil, phase reference and wavelength
-  before combining these paths. Never assign zero phase to a loss.
+  [Paired G01 runs](docs/benchmarks.md#w17--ordinary-trace-cost)
+  retained exact output parity. The million-ray scalar singlet ran
+  1.5–3.9% slower by median trace time. Recheck on dedicated hardware.
+  [W18](https://github.com/david-hoffman/meridian-optics/issues/291)
+  should verify signed phase for collimated light at an explicit plane,
+  including the tilted launch and image medium. Keep losses unphased.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
