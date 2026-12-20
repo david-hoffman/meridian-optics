@@ -281,3 +281,36 @@ both restored the rejected draft, verified the copy and preserved the
 input and journal. This probes the native window with app-local input
 and real file I/O. It does not simulate a power loss,
 exercise the system file chooser or test a schema change.
+
+## U108 · Keep crash tests independent of file locks
+
+A [Mac check](https://github.com/david-hoffman/meridian-optics/actions/runs/50655900796/job/156307652915)
+on `f2062b2` found zero recoverable entries after the writer closed.
+On Linux, parallel recovery and storage tests also intermittently
+returned `WouldBlock` when restoring or discarding a draft. The files
+were in different temporary directories.
+
+A child process can briefly hold another thread's open file description
+before exec closes it. An advisory lock can therefore outlive the last
+close in the parent. To isolate this effect, both process-exit tests
+take exclusive access to a test-only lock. Other recovery and storage
+tests share access and still run in parallel, including the rename
+stress test, concurrent saves and simultaneous writers. The application
+continues to skip locked drafts. No retry or sleep was added to the
+tests or the application.
+
+Run this from the repository root. Both child exits must execute and
+all 26 tests must pass on every iteration.
+
+```sh
+for run in $(seq 1 100); do
+    cargo test --release --locked -p meridian-project --lib -- \
+        --test-threads=20 recovery::tests:: storage::tests:: || exit 1
+done
+```
+
+On Debian 13 the release test binary failed in 17 of 50 runs before
+isolation. The diagnostic control excluding both process-exit tests
+passed 50 of 50. With isolation, all 100 runs passed with both child
+exits enabled. This implicates subprocess interference. The failing
+Mac log did not identify the process holding the descriptor.

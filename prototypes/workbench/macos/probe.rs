@@ -15,6 +15,7 @@ use std::{
 const COPY: &str = "Bench 01.json";
 const LONG: &str = "Long singlet.json";
 const RECOVERED: &str = "Recovered copy.json";
+const CLIPPED: &str = "Front clip.json";
 const EDITED: &str = "Long copy.json";
 const COMPOSED: &str = "Lens光学.json";
 const BUILT: &str = "Constructed singlet.json";
@@ -102,6 +103,13 @@ enum Step {
     AwaitInterruption,
     OpenCopy,
     RecoveredDraft,
+    Detail(&'static str),
+    BrowsingLast,
+    DetectorHandle,
+    MoveDetector(f32),
+    PreviewGap,
+    CommittedGap,
+    OriginalGap { after_undo: bool },
     Choose(Key),
     Verified(Key),
 }
@@ -333,6 +341,23 @@ const CONSTRUCT: &[Step] = &[
     Paste(BUILT),
     Submit(BUILT),
     Reopened(BUILT),
+    DetectorHandle,
+    Pointer(true),
+    MoveDetector(-2.),
+    MoveDetector(-3.),
+    PreviewGap,
+    Press(Key::Escape),
+    Pointer(false),
+    OriginalGap { after_undo: false },
+    DetectorHandle,
+    Pointer(true),
+    MoveDetector(-1.),
+    MoveDetector(-2.),
+    PreviewGap,
+    Pointer(false),
+    CommittedGap,
+    Command(Key::Z, Modifiers::NONE),
+    OriginalGap { after_undo: true },
 ];
 
 const OPEN_LONG: &[Step] = &[
@@ -383,6 +408,27 @@ const EDIT_LONG: &[Step] = &[
     Paste(COMPOSED),
     Submit(COMPOSED),
     Reopened(COMPOSED),
+    RestoreSize,
+    Command(Key::O, Modifiers::ALT),
+    Paste(CLIPPED),
+    Submit(CLIPPED),
+    Reopened(CLIPPED),
+    Find("rear"),
+    Pointer(true),
+    Pointer(false),
+    SelectedRow(1),
+    Find("736 rejected"),
+    Pointer(true),
+    Pointer(false),
+    Detail("Ray ID    Surface    Status"),
+    Press(Key::End),
+    BrowsingLast,
+    Press(Key::Enter),
+    Detail("Ray path"),
+    Pointer(true),
+    Pointer(false),
+    Detail(REJECTED_TITLE),
+    Capture("rejected-path"),
 ];
 
 const CHECKPOINT: &[Step] = &[
@@ -443,6 +489,7 @@ struct Probe {
     ime_events: usize,
     pointer: Option<egui::Pos2>,
     lens: Option<Arc<super::Design>>,
+    preview: Option<Arc<super::Design>>,
     wide_size: Option<egui::Vec2>,
     received_focus: bool,
     wait_since: Option<Instant>,
@@ -566,6 +613,12 @@ impl eframe::App for Probe {
                 raw.events.push(Event::Paste((*name).into()));
                 return;
             }
+            Some(MoveDetector(dx)) => {
+                let pos = self.pointer.as_mut().unwrap();
+                pos.x += dx;
+                raw.events.push(Event::PointerMoved(*pos));
+                return;
+            }
             Some(Pointer(pressed)) => {
                 let pos = self.pointer.expect("Missing pointer target");
                 raw.events.push(Event::PointerMoved(pos));
@@ -659,6 +712,8 @@ impl eframe::App for Probe {
                         assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
                     } else if *name == "row-200" {
                         check_rear_gap(ctx, &self.bench, 4, false);
+                    } else if *name == "rejected-path" {
+                        check_rejected(&self.bench);
                     } else {
                         check_result(&self.bench, name);
                         if *name == "constructed" {
@@ -769,6 +824,99 @@ impl eframe::App for Probe {
             SelectedRow(index) => {
                 assert_eq!(self.bench.table.selected_surface, Some(*index));
                 assert!(!self.bench.table.editing() && !self.bench.dirty());
+            }
+            DetectorHandle => {
+                assert!(self.bench.current() && !self.bench.dirty());
+                // Find the painted grip, including a grip still hovered
+                // after Escape. Do not assume a fixed viewport height.
+                self.pointer = Some(ctx.graphics(|g| {
+                    let layer = g.get(egui::LayerId::background()).unwrap();
+                    let mut grips = layer.all_entries().filter_map(|item| match &item.shape {
+                        egui::Shape::Circle(c)
+                            if matches!(c.radius, 5. | 7.) && item.clip_rect.contains(c.center) =>
+                        {
+                            Some(c.center)
+                        }
+                        _ => None,
+                    });
+                    let grip = grips.next().expect("Missing detector handle");
+                    assert!(grips.next().is_none(), "Ambiguous detector handle");
+                    grip
+                }));
+            }
+            MoveDetector(_) => {
+                let b = &self.bench;
+                assert!(b.plots.dragging_detector());
+                let gap = b.preview.unwrap();
+                assert!(gap < b.editor.design().gap_m() * 1e3);
+                assert!(visible_text(ctx, &format!("{gap:.6} mm")).is_some());
+            }
+            PreviewGap | CommittedGap | OriginalGap { .. } => {
+                let b = &self.bench;
+                let pending = matches!(step, PreviewGap);
+                let status = if pending { "Preview" } else { "CPU  ·  f64" };
+                if !b.current() || visible_text(ctx, status).is_none() {
+                    let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                    assert!(
+                        elapsed < Duration::from_secs(5),
+                        "Step {} timed out waiting for {status} revision {}",
+                        self.step,
+                        b.requested
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                self.wait_since = None;
+                let rms = check_detector_frame(ctx, b, pending);
+                let shown = b.display.as_ref().unwrap();
+                let editor = &b.editor;
+                let design = editor.design();
+                let phase = if pending {
+                    assert_eq!(design.to_json(), &b.saved);
+                    assert_ne!(shown.design.to_json(), &b.saved);
+                    assert!(shown.frame.reprojected);
+                    assert!((b.preview.unwrap() - shown.design.gap_m() * 1e3).abs() < 1e-12);
+                    self.preview = Some(shown.design.clone());
+                    "preview"
+                } else {
+                    assert_eq!(design.to_json(), shown.design.to_json());
+                    if let OriginalGap { after_undo } = step {
+                        self.preview = None;
+                        assert_eq!(design.to_json(), &b.saved);
+                        assert!(!b.dirty() && !editor.can_undo());
+                        assert_eq!(editor.can_redo(), *after_undo);
+                        if *after_undo { "undo" } else { "escape" }
+                    } else {
+                        let prior = self.preview.take().expect("No preview to commit");
+                        assert_eq!(design.to_json(), prior.to_json());
+                        assert!(b.dirty() && editor.can_undo() && !editor.can_redo());
+                        "commit"
+                    }
+                };
+                println!("U106 {phase} {:.15} {rms:.12}", shown.design.gap_m() * 1e3);
+            }
+            Detail(label) => {
+                let button = detail_text(ctx, label);
+                if button.is_none() || self.pointer != button {
+                    let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                    assert!(elapsed < Duration::from_secs(5), "Missing detail {label}");
+                    self.pointer = button;
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                self.wait_since = None;
+            }
+            BrowsingLast => {
+                let label = format!("{:<8} S{:<8} clipped", 2047, 1);
+                if detail_text(ctx, &label).is_none() {
+                    let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                    assert!(elapsed < Duration::from_secs(5), "Missing last failure");
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                self.wait_since = None;
+                assert!(self.bench.plots.selected_ray.is_none());
+                assert_eq!(self.bench.table.selected_surface, Some(1));
             }
             RearGap(revision) => {
                 if !self.bench.current() {
@@ -944,7 +1092,7 @@ impl eframe::App for Probe {
                 assert_eq!(path, fs::canonicalize(name).unwrap());
                 let text = fs::read_to_string(path).unwrap();
                 let expected = self.bench.editor.design().to_json();
-                if *name == LONG {
+                if matches!(*name, LONG | CLIPPED) {
                     // The generator uses its own whitespace and number formatting.
                     assert_eq!(super::Design::load(&text, 1).unwrap().to_json(), expected);
                 } else {
@@ -1050,18 +1198,102 @@ fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
     let layer = ctx
         .memory(|m| m.top_modal_layer())
         .unwrap_or_else(egui::LayerId::background);
+    painted_rect(ctx, layer, label).map(|rect| rect.center())
+}
+
+fn detail_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
+    detail_rect(ctx, label).map(|rect| rect.center())
+}
+
+fn detail_rect(ctx: &Context, label: &str) -> Option<egui::Rect> {
+    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("Trace details"));
+    painted_rect(ctx, layer, label)
+}
+
+fn painted_rect(ctx: &Context, layer: egui::LayerId, label: &str) -> Option<egui::Rect> {
     ctx.graphics(|g| {
         g.get(layer)?
             .all_entries()
             .find_map(|item| match &item.shape {
                 egui::Shape::Text(t) if t.galley.text() == label => {
                     // Right-aligned readouts anchor t.pos at the right edge.
-                    let pos = t.visual_bounding_rect().center();
-                    item.clip_rect.contains(pos).then_some(pos)
+                    let rect = t.visual_bounding_rect();
+                    item.clip_rect.contains(rect.center()).then_some(rect)
                 }
                 _ => None,
             })
     })
+}
+
+// All 2,048 detector samples in this fixture have equal area and weight.
+fn check_detector_frame(ctx: &Context, b: &Bench, pending: bool) -> f64 {
+    let shown = b.display.as_ref().unwrap();
+    assert_eq!(b.plots.dragging_detector(), pending);
+    assert_eq!(b.preview.is_some(), pending);
+    assert_eq!(b.editor.has_draft(), pending);
+    assert_eq!(shown.views.revision, b.requested);
+    assert_eq!(shown.frame.report.revision, b.requested);
+    assert_eq!(shown.frame.report.spot.transmitted, 2048);
+    let spots = &shown.views.spots;
+    assert_eq!(spots.len(), 2048);
+    let mean =
+        |f: fn(&super::optics::Spot) -> f64| spots.iter().map(f).sum::<f64>() / spots.len() as f64;
+    let x = mean(|s| s.xy_um[0]);
+    let y = mean(|s| s.xy_um[1]);
+    let sum = spots
+        .iter()
+        .map(|s| (s.xy_um[0] - x).powi(2) + (s.xy_um[1] - y).powi(2))
+        .sum::<f64>();
+    let rms = (sum / spots.len() as f64).sqrt();
+    let spot = shown.frame.report.spot.current.unwrap();
+    assert!((rms - spot.rms_radius_m * 1e6).abs() < 1e-9);
+    assert!(visible_text(ctx, &format!("RMS {rms:.3} µm")).is_some());
+    assert_eq!(spot.gap_m, shown.design.gap_m());
+    rms
+}
+
+const REJECTED_TITLE: &str = "Ray 2047   ·   failed at S1   ·   Projected layout coordinates";
+
+fn check_rejected(bench: &Bench) {
+    let display = bench.display.as_ref().unwrap();
+    assert!(bench.current() && !bench.dirty() && bench.editor.design().revision() == 1);
+    assert_eq!(display.views.spots.len(), 1312);
+    assert_eq!(display.views.failed.len(), 736);
+    assert_eq!(display.views.failed[0].id, 1312);
+    assert_eq!(bench.plots.selected_ray, Some(2047));
+    assert_eq!(bench.plots.selected_surface, Some(0));
+    assert_eq!(bench.table.selected_surface, Some(0));
+}
+
+// The details window can hide the entire spot at 1024 × 642. Look for
+// light glyphs in each half of each expected dark-theme text row.
+fn check_path_image(ctx: &Context, image: &egui::ColorImage) {
+    let scale = ctx.pixels_per_point();
+    // Ring 127 and azimuth 15, independently of the tracer (millimetres).
+    let r = 5. * (127.5_f64 / 128.).sqrt();
+    let y = r * (std::f64::consts::TAU * 15. / 16.).sin();
+    let z = 50. - (50. * 50. - r * r).sqrt();
+    let rows = [("Launch", -1.), ("S1", z)]
+        .map(|(name, axial)| format!("{name:<10} {axial:>13.6}  {y:>13.6}"));
+    for label in [REJECTED_TITLE, &rows[0], &rows[1]] {
+        let rect = detail_rect(ctx, label).expect("missing path text");
+        assert!(ctx.content_rect().contains_rect(rect), "clipped {label}");
+        let mut ink = [0; 2];
+        for y in (rect.top() * scale).ceil() as usize..(rect.bottom() * scale) as usize {
+            for x in (rect.left() * scale).ceil() as usize..(rect.right() * scale) as usize {
+                let pixel = image[(x, y)];
+                if pixel.r() > 140 && pixel.g() > 140 && pixel.b() > 140 {
+                    ink[usize::from(x as f32 >= rect.center().x * scale)] += 1;
+                }
+            }
+        }
+        assert!(
+            ink.iter().all(|&n| n > 10),
+            "missing glyphs {ink:?} for {label}"
+        );
+        println!("U105 path pixels {ink:?} {label}");
+    }
+    println!("U105 ray 2047 selected S1 at z={z:.6} mm y={y:.6} mm");
 }
 
 // docs/long-prescription.md derives both radii independently of this worker.
@@ -1185,10 +1417,13 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
                 | "paired-study"
                 | "lens-study"
                 | "glass-trial"
+                | "rejected-path"
         ),
         "incorrect panel theme in {name}"
     );
-    if !compact {
+    if name == "rejected-path" {
+        check_path_image(ctx, image);
+    } else if !compact {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
         if name == "lens-study" {
             assert!(
@@ -1327,6 +1562,7 @@ pub fn run(
                 ime_events: 0,
                 pointer: None,
                 lens: None,
+                preview: None,
                 wide_size: None,
                 received_focus: false,
                 wait_since: None,

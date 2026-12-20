@@ -70,3 +70,30 @@ sessions. A separate Linux review killed a process before rename and
 observed 95,348 complete reads during 50 replacements. This tests process
 interruption and atomic visibility on that filesystem. It cannot certify
 physical power loss.
+
+## U104 · Exit just before replacing the project
+
+Use a private directory. From the repository root run
+
+```sh
+cargo test --offline --locked --release -p meridian-project --lib \
+  storage::tests::abrupt_replace_exit_keeps_both_schemas_and_allows_retry -- --exact
+```
+
+The test writes the supplied singlet and achromat separately with CRLF
+line endings. A child opens the selected project and adds 0.25 mm to
+the last gap. After the normal file and backup sync operations, the
+existing pre-publication hook exits with code 73. The child skips Rust
+destructors before the final verification and rename.
+
+Check the same original inode and the unchanged bytes in the original
+and backup. The unpublished sibling has mode 0600 and contains the
+first edit. Opening the selected JSON again must return the original.
+Retry with a **different** change of 0.5 mm. Reopening must now show
+that second edit. Both backup files must contain the original bytes.
+The abandoned stage must still contain only the first edit. A successful
+retry also checks that the previous process released the lock.
+
+Both schema versions passed on Debian 13. This covers one interruption
+point on a local filesystem. It cannot establish power-loss durability
+or replay of in-flight filesystem operations.

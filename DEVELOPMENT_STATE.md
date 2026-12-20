@@ -8,12 +8,18 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The most recent verified change is [U102 and U103](https://github.com/david-hoffman/meridian-optics/pull/239),
-merged as `637b0c5`. Its tree matches the independently reviewed
-`96c76b5` after all six checks passed. Verify W14 (#235) and W15 (#238)
-on `development/clear-apertures` on both hosts. The next desktop
-checks are U104 (#240) for interrupted replacement and U105 (#241)
-for selecting a rejected ray in a native Mac window.
+The latest verified changes are [W14 and W15](https://github.com/david-hoffman/meridian-optics/pull/242),
+merged as `57e8a75`. The merged tree matches the independently reviewed
+`065b93f` after all eight checks passed. Verify U104 (#240), U105 (#241)
+and U106 (#243) on `development/save-and-ray-checks`. Check both
+schemas on both hosts and the detector and ray reports in both Mac runs.
+At 1,024 × 642 the [first U105 capture](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
+failed on macOS and Linux because the path covered the spot. Review
+the three pairs of text pixel counts per capture on the corrected head.
+A separate Mac failure exposed [U108](docs/recovery.md#u108--keep-crash-tests-independent-of-file-locks)
+in the parallel recovery suite. With child launches isolated, 100 of
+100 Linux runs passed all 26 recovery and storage tests. Verify both
+process exits and concurrent renames on both hosts before merging #244.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -69,6 +75,12 @@ the rejected 0 mm draft over the valid 48.93712567890123 mm gap in
 fresh Linux and Mac processes. Both Mac builds preserved the original
 file and journal and reopened the exact edited copy.
 
+The Debian 13 [replacement test](docs/storage.md#u104--exit-just-before-replacing-the-project)
+retained both original formats and their backups after exiting
+before rename. The [linked view checks](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
+selected ray 2047 on S1 and cancelled, committed and undid a detector
+move. All five RMS readings matched the independent calculation.
+
 ## Independent development while hardware is unavailable
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
@@ -90,7 +102,7 @@ file and journal and reopened the exact edited copy.
   unresolved intervals, three contain incident hits and two contain
   tangencies. Never treat them as lost rays.
   [W14](docs/conics.md#w14--test-the-aperture-at-the-contact) matched
-  3,623 exact conic cases on Debian 13. [W15](docs/conics.md#w15--clip-the-first-polynomial-contact)
+  3,623 exact conic cases on Linux and macOS. [W15](docs/conics.md#w15--clip-the-first-polynomial-contact)
   matched all 245 boundary cases and the 741 resolved W13 segments,
   retaining the same seven unresolved intervals. A clipped first hit
   stops the ray even if a later hit falls within the clear radius.

@@ -645,6 +645,7 @@ mod tests {
 
     #[test]
     fn untitled_survives_drop_and_invalid_text_stays_separate() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let mut journal = f.0.journal();
         let mut editor = Editor::new(Design::load(MODEL, 5).unwrap());
@@ -673,6 +674,7 @@ mod tests {
 
     #[test]
     fn journal_preserves_raw_path_bytes_even_when_the_source_is_unavailable() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         // The journal records a Unix path as bytes. A mounted filesystem
         // may reject that name (EILSEQ on the macOS runner).
         let f = Fixture::new();
@@ -694,6 +696,7 @@ mod tests {
 
     #[test]
     fn named_session_detects_stale_source_and_never_writes_it() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         check_named_source(OsString::from("lens-光学.json"));
         #[cfg(target_os = "linux")]
         check_named_source(OsString::from_vec(b"lens-\xff.json".to_vec()));
@@ -725,6 +728,7 @@ mod tests {
 
     #[test]
     fn two_sessions_same_source_and_repeated_replacement() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let viewer = Store::at(&f.0.root).unwrap();
         let source = f.0.root.join("lens.json");
@@ -760,6 +764,7 @@ mod tests {
 
     #[test]
     fn interrupted_or_corrupt_update_keeps_previous_checkpoint() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let mut session = f.0.journal();
         let a = Design::load(MODEL, 0).unwrap();
@@ -784,6 +789,7 @@ mod tests {
 
     #[test]
     fn malformed_or_oversize_records_do_not_hide_valid_sessions() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let a = Design::load(MODEL, 0).unwrap();
         f.0.journal().checkpoint(&a, None, None).unwrap();
@@ -821,6 +827,7 @@ mod tests {
 
     #[test]
     fn boundaries_and_unsupported_versions() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let a = Design::load(MODEL, 0).unwrap();
         let mut draft = DraftText {
             row: 0,
@@ -847,6 +854,7 @@ mod tests {
 
     #[test]
     fn private_modes_and_stale_actions_cannot_remove_substituted_files() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let design = Design::load(MODEL, 1).unwrap();
         let mut active = f.0.journal();
@@ -890,6 +898,7 @@ mod tests {
 
     #[test]
     fn abrupt_exit_while_writing_exposes_only_the_previous_checkpoint() {
+        let _files = crate::FILE_TESTS.write().unwrap();
         // Re-enter this test in a child. Exit before rename without running Drop.
         const DIR: &str = "MERIDIAN_RECOVERY_CRASH_TEST_DIR";
         if let Some(path) = std::env::var_os(DIR) {
@@ -932,6 +941,7 @@ mod tests {
 
     #[test]
     fn scanning_during_rename_keeps_active_document_hidden() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let a = Design::load(MODEL, 0).unwrap();
         let b = Design::load(MULTI, 0).unwrap();
@@ -958,6 +968,7 @@ mod tests {
 
     #[test]
     fn beam_journal_restores_only_the_verbatim_incident_field() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let design = Design::load(MODEL, 4).unwrap();
         let source = f.0.root.join("original.json");
@@ -984,6 +995,7 @@ mod tests {
 
     #[test]
     fn beam_and_grid_replacements_keep_their_own_format() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let f = Fixture::new();
         let d = Design::load(MODEL, 0).unwrap();
         let mut journal = f.0.journal();
@@ -1028,6 +1040,7 @@ mod tests {
 
     #[test]
     fn checksummed_beam_records_reject_inconsistent_metadata_and_payloads() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let d = Design::load(MODEL, 0).unwrap();
         let multi = Design::load(MULTI, 1).unwrap();
         let record = |version, model: &Design, fields, text: &[u8]| {

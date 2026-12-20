@@ -150,6 +150,7 @@ jobs:
           rustfmt --edition 2024 --check macos/probe.rs macos/launcher.rs
           python3 macos/smoke.py
           test -s target/macos-smoke/row-200.png
+          test -s target/macos-smoke/rejected-path.png
           test -s target/macos-smoke/lens-study.png
           test -s target/macos-smoke/glass-trial.png
       - name: Exercise a private package installation and removal on Linux
@@ -161,6 +162,7 @@ jobs:
           /usr/bin/python3 -B pilot-deb.py --binary target/debug/meridian-workbench
       - name: Check macOS staging, replacement and dependency rules
         run: |
+          python3 -B macos/test_detector.py -v
           python3 -B macos/test_local_app.py -v
           python3 -B macos/test_switch_app.py -v
       - name: Prepare Linux and both Mac graphs for the offline pilots
