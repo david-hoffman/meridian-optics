@@ -15,5 +15,11 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
       - run: rustup override set 1.90.0
+      - name: Lint Python tooling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/meridian-lint"
+          . "$RUNNER_TEMP/meridian-lint/bin/activate"
+          python3 -m pip install --only-binary=:all: -r tools/requirements-lint.txt
+          make lint-python
       - run: make check
       - run: cargo test --workspace --release --locked

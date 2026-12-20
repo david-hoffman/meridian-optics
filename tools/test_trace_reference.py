@@ -39,7 +39,7 @@ class IndependentTraces(unittest.TestCase):
 
     def test_schema_order_weights_and_missingness(self):
         self.assertEqual(self.columns, COLUMNS)
-        expected = [(c, f, l) for c in ('crown', 'achromat') for f in range(4) for l in range(3)]
+        expected = [(c, f, line) for c in ('crown', 'achromat') for f in range(4) for line in range(3)]
         expected.extend((c, 0, 0) for c in ('blocked', 'vignetted', 'mixed', 'tir', 'singular'))
         self.assertEqual(list(self.groups), expected)
         self.assertEqual(sum(map(len, self.groups.values())), 13006)

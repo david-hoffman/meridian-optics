@@ -8,7 +8,6 @@ Run against a release build. Use --caret blink for an earlier blinking build.
 import argparse
 import ctypes
 import hashlib
-import json
 import os
 from pathlib import Path
 import platform
