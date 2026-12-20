@@ -16,7 +16,7 @@ MAC = prep.APP / 'macos'
 PROBE = Path(__file__).with_name('foundation_probe.rs').resolve()
 PASSED = b'U77 Foundation main/worker reentry, bound drop and run-loop stop passed\n'
 FRAMES = ('initial', 'best-rms', 'undo', 'dark', 'narrow', 'row-200',
-          'constructed', 'study', 'paired-study')
+          'constructed', 'study', 'paired-study', 'lens-study', 'glass-trial')
 
 
 def digest(path):

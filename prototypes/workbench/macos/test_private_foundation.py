@@ -131,7 +131,7 @@ class PrivateFoundation(unittest.TestCase):
     def test_release_probe_then_separate_native_smoke(self):
         self.trial()
         self.assertEqual({p.stem for p in self.evidence.iterdir()}, set(pilot.FRAMES))
-        self.assertIn('U77 verified 9 native frames', self.log.getvalue())
+        self.assertIn('U77 verified 11 native frames', self.log.getvalue())
 
     def test_control_never_claims_apple_execution(self):
         self.trial(control=True)

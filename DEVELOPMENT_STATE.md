@@ -42,7 +42,13 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U81 (#174) on `development/study-this-lens` adds
+* U82 (#176) on `development/study-window-checks` extends the
+  [native window test](prototypes/workbench/macos/README.md#u82--verify-three-study-exports)
+  to the edited lens and single-glass trial. Verify eleven frames in
+  both hosted Mac builds. The private Foundation branch still needs
+  redistribution review. No pilot is a release.
+* U81 (#174) in [PR #177](https://github.com/david-hoffman/meridian-optics/pull/177)
+  on `development/study-this-lens` adds
   [Study this lens](docs/imaging-study.md#study-this-lens) to the
   File menu. Check the source under the study toolbar. A committed
   edit can be studied and exported without saving the source.
@@ -129,7 +135,7 @@ GPU decision. The Lab rows remain parked.
   comparison](docs/trace-evidence.md). [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
   merged as `66afe85` after review and six successful checks on
   `35ae892`. The trees match. Preserve the 13,006 targets and
-  45,062 hits for I05. Integrate #110 against the new main.
+  45,062 hits for I05.
 * G05 (#108) on `development/metal-sweep` passed the hosted Mac check
   in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112).
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
@@ -159,7 +165,9 @@ GPU decision. The Lab rows remain parked.
   selected for the private workbench against [compiler
   inputs](docs/apple-bindings.md#verify-the-native-compiler-inputs).
   The hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
-  verified all 146 generated inputs on `b1eb357`.
+  verified all 146 generated inputs on `b1eb357`. The integrated
+  head `bbfed73` passed independent review and all six checks.
+  It merged as `d703708` with a matching tree. Check #112 next.
   Preserve all three U17 holds pending distribution review. U55 (#117)
   on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link)
   in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124).
@@ -209,10 +217,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #109 is
-#110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #110 is
+#112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175 and `development/study-this-lens`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177 and `development/study-window-checks`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1281,9 +1289,22 @@ scientific output.
    Both workbench profiles passed 212 tests with two optional skips.
    The Linux control passed nine frames. The workspace passed 205
    Rust tests in each profile and 57 Python tests. Both board sizes
-   passed. Next extend the app-local Mac checks to the edited lens
-   and glass trial in U82 (#176). Physical input and
-   clean installation remain open.
+   passed. The complete X11 replay passed 78 captures. All six
+   checks passed for #177 at `d008046`. Physical input and clean
+   installation remain open.
+70. U82 passed independent review. On Linux the standard and private
+   Foundation controls each produced eleven frames. A separate
+   1024 × 642 run showed both F plots and readouts. The exports
+   included the single 1.1 copy, the original comparison and the
+   on-axis glass trial. The first check incorrectly assumed field
+   zero was on axis. It failed against the rendered field label.
+   The source starts at −3° and places 0° second. Match its
+   zero-based index 1 in the exported glass pair.
+   All five recomputed RMS radii agreed. In disposable copies the
+   verifier rejected eight changes to selection, roles, geometry,
+   a detector hit and missing or duplicated records. All 40 Apple
+   preparation, compiler-input, link and package checks passed on
+   Linux. Inspect both hosted builds before closing U82.
 
 ## Resume from a fresh checkout
 
