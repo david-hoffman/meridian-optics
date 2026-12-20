@@ -80,6 +80,10 @@ class LocalApp(unittest.TestCase):
                 verify(bundle, source, info, resources, release_hash='0' * 64)
             with self.assertRaises(FileExistsError):
                 stage(bundle, source, '0.1.0', '11.0', resources)
+            alias = base / 'Alias.app'
+            alias.symlink_to(bundle, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                verify(alias, source, info, resources, release_hash=digest)
             contents = bundle / 'Contents'
             self.assertEqual(plistlib.loads((contents / 'Info.plist').read_bytes()), info)
             self.assertEqual(info['CFBundleExecutable'], source.name)
@@ -92,6 +96,13 @@ class LocalApp(unittest.TestCase):
                 with self.subTest(member=member), self.assertRaises(ValueError):
                     verify(bundle, source, info, resources)
                 file.write_bytes(original)
+            license_file = contents / 'Resources/LICENSE'
+            license_file.unlink()
+            license_file.mkdir()
+            with self.assertRaises(ValueError):
+                verify(bundle, source, info, resources)
+            license_file.rmdir()
+            license_file.write_bytes(resources['LICENSE'])
             (contents / 'MacOS/test').unlink()
             (contents / 'MacOS/test').symlink_to(source)
             with self.assertRaises(ValueError):

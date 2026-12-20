@@ -1,4 +1,4 @@
-"""U77. Exercise a private Apple Silicon build. Never package or install it."""
+"""Exercise a disposable Apple Silicon release and a separate debug window. Never distribute."""
 
 import argparse
 from hashlib import sha256
@@ -7,9 +7,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 import apple_notices
 import link_map
+import local_app
 
 
 prep = link_map.inputs.prep
@@ -62,6 +64,17 @@ def exercise(directory, root):
         raise ValueError('Incomplete Foundation callback checks')
     verify(paths)
     print(PASSED.decode().strip(), flush=True)
+    # U87 uses the private manifest and U83 notice bytes. The stock resources
+    # describe a different dependency graph and cannot accompany this binary.
+    manifest = prep.checked(prep.read(root / prep.APP / 'Cargo.toml'),
+                            prep.MANIFEST_SHA256, 'private manifest')
+    version = tomllib.loads(manifest.decode())['package']['version']
+    files = {'LICENSE': prep.checked(prep.read(root / 'LICENSE'), prep.BUILD_FILES['LICENSE'],
+                                     'private license'),
+             'THIRD-PARTY-NOTICES.txt': data}
+    local_app.launch_release(directory, binary, version, files, expected)
+    verify(paths)
+    print(f'U87 private launch, quit and payload verified  {expected}', flush=True)
     return paths
 
 

@@ -73,7 +73,9 @@ It prepends the executable SHA-256 to the reviewed body, creates
 `PRIVATE-NOTICES.txt` exclusively in the disposable build directory
 and rechecks both files through callback and window testing. The log
 reports both notice digests. The combined digest depends on the
-executable. A Linux control cannot establish a native executable match.
+executable. The [U87 launch](dispatch-updates.md#u87--private-release-launch)
+checks those exact bytes in the temporary application before launch and
+after quit. A Linux control cannot establish a native executable match.
 
 The [Apple Silicon run at `884741a`](https://github.com/david-hoffman/meridian-optics/actions/runs/50599138874/job/156129869859)
 matched the body above. The executable-bound file had SHA-256

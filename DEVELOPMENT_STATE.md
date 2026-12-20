@@ -58,11 +58,19 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U87 (#187) in [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188)
+  on `development/private-apple-launch` stages the
+  [private release](docs/dispatch-updates.md#u87--private-release-launch)
+  with the U83 notices. Verify the new Apple Silicon log for the
+  exact U77 release digest, normal quit, unchanged payload and all
+  eleven separate debug frames. Keep U17 and U05 open.
 * U86 (#184) in [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186)
   on `development/separate-clip-counts` shows [offscreen
   counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
   for the displayed and pinned traces separately. Rerun the release
   X11 test with `--dense-pair-only` and AT-SPI.
+  Independent review and all six checks passed at `be9bad6`.
+  The reviewed tree matches main at `b08986a`.
 * U85 (#183) in [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185)
   on `development/paired-spot-projection` prepares two
   [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
@@ -144,8 +152,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185),
-  `b1ae729`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186),
+  `b08986a`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -304,8 +312,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify the private release launch in #188 against
-  the exact binary and notices before and after quitting.
+* Next compare all eight detector views for #190. Check
+  that clipping the RMS circle preserves interior pixels.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -326,7 +334,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#186, #188, #190, #192, #194, #196, #198, #200, #202, #204, #206 and #208 in order.
+#188, #190, #192, #194, #196, #198, #200, #202, #204, #206, #208 and #210 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -350,6 +358,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Linux recovery | #210 `0ab3d80` | Verify both reader directions against the same two older builds and repeat ordinary recovery. |
 | Local Mac replacement | #208 `0ab0ac2` | Check both pilots and the original, private and restored launches. Keep cross-version upgrades open. |
 | Orca speech | #206 `472fa86` | Use flat review to read both F-line names. Check the private playback and both editor routes. |
 | Mac shortcuts | #204 `99fb91b` | Check both Command-Z pairs in the AppKit probes and the full gap and RMS on row 200. Keep physical input open. |
@@ -1674,6 +1683,27 @@ scientific output.
    All eight captured frames matched the instrumented window pixel
    for pixel. Both optional tests also passed on Linux.
    Keep U04 open for the complete editor workflow.
+
+74. U87 reproduced the missing launch in the private runner. The
+   portable tests initially failed seven checks. They now exercise
+   payload substitution, manifest and license changes, a failed
+   quit and an unexpected resource. A bundle symlink and a directory
+   in place of a license also fail. Independent review confirmed
+   the handoff from the link and notice checks. On Debian the seven
+   packaging suites passed 47 tests. The private Linux control verified
+   eleven frames, three exports and five RMS radii. It skips the
+   native release launch. On the [original Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/50602810124/job/156141353393)
+   at `e77fb9b`, both instances initialized their own recovery
+   stores and quit. The private launch digest matched its linked
+   executable. Both debug runs verified eleven frames, three
+   exports and five RMS radii. Recheck both release identities
+   and the notice binding after integration.
+
+   The [later replacement rehearsal](https://github.com/david-hoffman/meridian-optics/issues/207#issuecomment-7886985162)
+   at `0ab0ac2` passed three additional launches. The [Linux
+   recovery trials](https://github.com/david-hoffman/meridian-optics/issues/209#issuecomment-7887040560)
+   compared four saved copies across two build pairs. Keep
+   same-version results separate from migration checks.
 
 ## Resume from a fresh checkout
 

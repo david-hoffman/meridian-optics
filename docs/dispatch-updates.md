@@ -66,7 +66,8 @@ build exercises the prepared sources with the existing native window
 checks, including the 200-row lens, saved files and paired study.
 The [U83 notice check](workbench-licenses.md#u83--private-apple-silicon-notices)
 binds the notice text to the private release executable before the
-callback run. Only the rendered frames and CI log remain afterward.
+callback run. The [private release launch](#u87--private-release-launch)
+uses those same bytes. Only the rendered frames and CI log remain afterward.
 
 The Linux control runs the same source preparation and window checks
 on a private X11 display with `--linux-control`. It cannot exercise
@@ -98,3 +99,32 @@ The private executable had SHA-256
 `d444e8f53ce7c76d1cb1717dfc55082aef7dab88dc8dd5ddb1d91dc3cf7d7ae0`.
 This concludes the U77 experiment. Keep the stock graph unchanged and
 the redistribution review open under U17.
+
+## U87 · Private release launch
+
+The callback probe exercises the linked Foundation library. The eleven
+rendered frames come from a debug build. To check startup of the release
+itself, run the U77 commands above from a graphical Apple Silicon session.
+The stock local application check and this private check each use a fresh
+directory and a separate home.
+
+After the callback returns, the runner reads the version from the verified
+private manifest. It checks the prepared project license and stages a
+temporary application containing the linked release, its property list,
+`LICENSE` and the U83 file as `THIRD-PARTY-NOTICES.txt`. The
+[local pilot](macos-local-install.md) inspects the Mach-O architecture,
+loader and direct dependencies, verifies the exact inventory and bytes
+against the release digest and resources, and lints the property list.
+
+LaunchServices must return the requested application and executable.
+The new instance must initialize its recovery store and quit normally.
+The pilot checks the inventory, executable digest and resource bytes again
+after exit. Match the digest in the U87 log line to the private release
+link, then check for the separate U77 frame result. A failed quit or a
+changed file stops the run before any frame evidence is published.
+
+The Linux control skips release staging and launch. Portable tests run
+the real staging and inventory code with fixtures for Mach-O inspection,
+property list lint and LaunchServices. A successful launch does not
+establish clean installation, physical input, signing or redistribution
+rights. All U17 holds remain in effect.
