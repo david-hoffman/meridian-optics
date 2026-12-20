@@ -8,6 +8,63 @@ See the [queued-writer investigation](accessibility-lock.md) for the
 reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
 occurred with and without the stall.
 
+## U117 · Hear whether a paste changed the lens
+
+Start at the rear radius and paste two tab-separated entries, `-8.125 mm`
+and `42.8e+ µm`. The second entry has an unfinished exponent. Press
+Enter. Focus stays in the radius field where the paste began. Its
+description identifies the bad gap and the outcome of the whole edit.
+
+> row 2, Gap — expected a finite length in m, mm or µm. No cells changed.
+
+Use Orca's **Where Am I** command (keypad Enter on the desktop layout)
+to repeat both entries and the error. Escape returns to the original
+−50 mm radius. A separate [recovery test](recovery.md#u115--correct-a-rejected-paste-in-a-recovered-copy)
+checks the focused description after reopening. Replacing both entries
+clears the old diagnostic before Enter. The test then applies the pair
+and saves a separate copy.
+
+Follow the [isolated Debian setup](#repeat-on-an-isolated-linux-machine)
+and include `xclip` for the private X11 clipboard. Run the capture first.
+Set `paste_dir` to the directory it prints before running the check.
+
+```sh
+bash smoke-orca.sh paste target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py paste "$paste_dir"
+```
+
+The old build supplied just the gap diagnostic. With the revised
+description, Orca 48.1 requested the complete message automatically
+and repeated it on demand. The checker requires the basic Where Am I
+handler, both messages and the return to −50 mm, with completed
+playback before the next key. Speech Dispatcher substitutes Greek μ
+for the micro sign in the units. This measures activity at a private
+virtual output. Listener comprehension and VoiceOver remain open.
+
+### Correct several errors without leaving the field
+
+In the rear radius, try `0` and press Enter. Use Ctrl+A to replace it
+with each pair below, pressing Enter after each paste. Separate the
+values with a tab. Stay in the same field throughout.
+
+| Radius | Gap | What Orca sent to Speech Dispatcher |
+| --- | --- | --- |
+| `0` | untouched | “row 2, Radius — use Plane for a flat surface” |
+| `-8.125 mm` | `42.8e+ µm` | The gap error above, including “No cells changed.” |
+| `-7 mm` | `123x` | The same complete error again |
+| `-51 mm` | `48 mm` | “−51. Press Enter to edit.” |
+
+In this separate Orca trial, Ctrl+Z brought back the −50 mm announcement.
+The automated X11 replay below checks the focused field through AT-SPI.
+Each replacement clears the old message before submission. The corrected
+pair gives 78.481 µm RMS and one Undo restores the original pair and
+39.263 µm RMS. Run from `prototypes/workbench` after a release build.
+
+```sh
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --rapid-only \
+  --binary target/release/meridian-workbench
+```
+
 ## U84 · Imaging study chart names
 
 On Linux the two original image names distinguished role, scale and

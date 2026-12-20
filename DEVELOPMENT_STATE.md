@@ -67,7 +67,10 @@ angle and decimal projections matched at both sample counts.
 
 [U114](docs/build-singlet.md#u114--check-the-prediction-before-moving-the-detector)
 and [U115](docs/recovery.md#u115--correct-a-rejected-paste-in-a-recovered-copy)
-address the other two suggestions from the Codex screenshot review.
+merged in [#264](https://github.com/david-hoffman/meridian-optics/pull/264)
+as `4f4bcb3`, matching the reviewed `5afef87` tree. All six checks passed.
+The [screenshots](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7893082277)
+show the old and updated workflow.
 On Linux X11 the 510 × 570 and 1,280 × 820 windows showed the predicted
 minimum before refocusing and identified the unapplied paste. Keyboard
 and pointer focus both gave 13.108 µm. Recovery kept the last valid lens
@@ -81,9 +84,35 @@ Check [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
 for designer feedback. Keep U111 open until the designer has reviewed
 the changes.
 
-**Next for U01 and U04** — Select a failed ray by pointer, edit the
-lens while tracing and verify that a new result cannot retarget the
-old selection. Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
+[U116](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder)
+identifies the clipped surface in the displayed layout and ray path
+when the grid order has changed. On Linux X11 with 1,048,576 rays,
+moving `rear` up put it in row 1. After Cancel the old plot
+still showed ray 728320 at S2 rear. Retry cleared the ray, a new click
+selected S1 and Undo restored the original order. Both orders passed
+670,720 rays at 2,827.650 µm RMS. A separate calculation confirmed
+the clipping heights and spot radii at both sample counts.
+
+[U117](docs/screen-reader.md#u117--hear-whether-a-paste-changed-the-lens)
+adds the outcome of a rejected paste to the focused field description.
+The old Linux build announced the gap error alone. The release build
+with this change completed the diagnostic and **No cells changed** on
+Enter and on keypad Enter. Both playbacks had 227 active 20 ms blocks
+in the final private Orca trial. Escape restored the original radius.
+After recovery, AT-SPI reported the full error in the focused field.
+Pasting both corrected values cleared the description before Enter.
+In one continuous edit Orca reported an invalid radius, twice reported
+the same gap error for different bad pastes, then announced −51 mm
+after correction and −50 mm after Undo. The [X11 replay](docs/screen-reader.md#correct-several-errors-without-leaving-the-field)
+also checked the gap and RMS after correction and Undo.
+No recordings or private speech tools are part of the repository.
+
+**Next for U23** — Save the corrected pair, reopen the file and check
+whether a keyboard user can read back both values with their units
+without hearing a stale validation error.
+Keep independent Orca and VoiceOver navigation open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
+
+**Next for U01 and U04** — Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
 with a physical keyboard and a dense trace on Mac. Keep app-local input
 and controlled delays separate from desktop timing. Inspect live pull
 requests, issues and CI before starting another branch.
@@ -115,7 +144,7 @@ requests, issues and CI before starting another branch.
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
 | U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, mixed-unit paste, invalid draft correction and Undo. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The native probe checks the previous plot during four edits. | Combine failed-ray picking and edits. Check physical detector moves, cancellation and dense traces. |
+| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The native probe checks the previous plot during four edits. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the
@@ -156,8 +185,8 @@ matched a settled sequence byte for byte in three million-ray trials.
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
   exports and [independent replay](docs/trace-evidence.md) of 13,006
-  records with 45,062 surface hits. A private Debian installation at
-  `786e5a9` passed the study, lens study and glass trial walkthroughs
+  records with 45,062 surface hits. A [repeat private Debian installation](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7893083113)
+  at `5afef87` passed the study, lens study and glass trial walkthroughs
   before rollback and removal. See the [installed study trial](docs/installed-singlet.md#i04--reopen-a-study-after-installation).
   Repeat on clean installed desktops before closing I04 and I05. Keep blocked,
   unresolved and physically lost rays distinct.

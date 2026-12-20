@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus|charts) ;; *) echo "usage: $0 keyboard|focus|charts executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts|paste) ;; *) echo "usage: $0 keyboard|focus|charts|paste executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -122,6 +122,15 @@ if test "$MODE" = keyboard; then
     key .65 Right
     key 10 Down
     key 10 ctrl+shift+f
+elif test "$MODE" = paste; then
+    # In this private display, reject a two-cell edit from the rear radius.
+    # Compare automatic speech with Orca's Where Am I command on the entry.
+    key 7 Down
+    printf -- '-8.125 mm\t42.8e+ µm' | xclip -selection clipboard -in
+    key 9 ctrl+v
+    key 13 Return
+    key 16 KP_Enter
+    key 8 Escape
 elif test "$MODE" = focus; then
     key .7 Right
     key .7 Right

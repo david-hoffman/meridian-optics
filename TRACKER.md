@@ -137,6 +137,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
 | U114 | M2 | Done | U75 | Predicted best radius | The predicted 13.108 µm at 48.625408 mm matched both keyboard and pointer focus. Undo restored the singlet. See docs/build-singlet.md. #260. |
 | U115 | M2 | Done | U90 | Rejected paste explanation | Both sizes identified the rejected pair. Escape preserved focus. A separate correction saved both fields without changing the source. See docs/recovery.md. #261. |
+| U116 | M2 | Done | U105,U112 | Reorder a clipped surface | The previous plot names S2 rear after Move up. Retry clears the ray. A fresh pick finds S1. See docs/linked-views.md. #265. |
+| U117 | M2 | Done | U115 | Focused paste diagnostic | Orca announced the gap error and No cells changed on submission and readback. Escape restored the radius. See docs/screen-reader.md. #266. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

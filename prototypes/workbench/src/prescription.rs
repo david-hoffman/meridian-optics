@@ -1461,18 +1461,12 @@ impl Table {
         if composing && self.preedit.is_empty() {
             ui.ctx().request_repaint();
         }
-        ui.ctx().accesskit_node_builder(id, |node| {
-            node.set_label(label);
-            if let Some(err) = &self.error {
-                node.set_invalid(accesskit::Invalid::True);
-                node.set_description(err.clone());
-            }
-        });
         let mut changed = response.changed();
+        let rejected_paste = multiline && !changed && self.error.is_some() && has_grid(text);
         ui.horizontal(|ui| {
             // The highlighted diagnostic belongs to one cell, but a grid
             // paste is atomic. Keep its outcome beside Apply and Cancel.
-            if multiline && !changed && self.error.is_some() && has_grid(text) {
+            if rejected_paste {
                 ui.label(RichText::new("No cells changed").strong());
             }
             if !multiline {
@@ -1525,6 +1519,20 @@ impl Table {
         } else if changed {
             self.error = None;
         }
+        ui.ctx().accesskit_node_builder(id, |node| {
+            node.set_label(label);
+            node.clear_invalid();
+            node.clear_description();
+            if let Some(err) = &self.error {
+                node.set_invalid(accesskit::Invalid::True);
+                let description = if rejected_paste {
+                    format!("{err}. No cells changed.")
+                } else {
+                    err.clone()
+                };
+                node.set_description(description);
+            }
+        });
     }
 }
 
@@ -2036,6 +2044,18 @@ mod tests {
         let mut p = Probe::new();
         let original = p.editor.design().to_json().to_owned();
         let bad = "51\t5\t1.51\t10\r\n-49\t0\tAir\t10";
+        let error = "row 2, Gap — expected a positive length";
+        let description = |out: &egui::FullOutput| {
+            let update = out.platform_output.accesskit_update.as_ref().unwrap();
+            let (_, node) = update
+                .nodes
+                .iter()
+                .find(|(id, _)| *id == update.focus)
+                .expect("focused AccessKit node");
+            assert_eq!(node.role(), accesskit::Role::MultilineTextInput);
+            assert_eq!(node.label(), Some("Row 1   ·   Radius"));
+            node.description().map(str::to_owned)
+        };
         p.frame(vec![Event::Paste(bad.into())]);
         let has_notice = |out: &egui::FullOutput| {
             out.shapes.iter().any(|s| {
@@ -2046,9 +2066,19 @@ mod tests {
         };
         assert!(!has_notice(&p.frame(vec![])));
         p.frame(vec![key(Key::Enter)]);
-        assert!(has_notice(&p.frame(vec![])));
+        let rejected = p.frame(vec![]);
+        assert!(has_notice(&rejected));
+        assert_eq!(
+            description(&rejected),
+            Some(format!("{error}. No cells changed."))
+        );
         p.size = vec2(400., 246.);
-        assert!(has_notice(&p.frame(vec![])));
+        let compact = p.frame(vec![]);
+        assert!(has_notice(&compact));
+        assert_eq!(
+            description(&compact),
+            Some(format!("{error}. No cells changed."))
+        );
         let draft = p.editor.draft().unwrap();
         assert_eq!(draft.text, bad);
         assert_eq!(draft.diagnostics[0].row, Some(1));
@@ -2058,7 +2088,9 @@ mod tests {
         p.frame(vec![key(Key::Escape)]);
         assert!(!p.table.editing());
         p.frame(vec![Event::Paste(bad.replace("-49\t0", "-49\t42"))]);
-        assert!(!has_notice(&p.frame(vec![])));
+        let corrected = p.frame(vec![]);
+        assert!(!has_notice(&corrected));
+        assert_eq!(description(&corrected), None);
         p.frame(vec![key(Key::Enter)]);
         assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "42");
         assert!(p.editor.undo().unwrap());

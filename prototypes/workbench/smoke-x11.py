@@ -676,6 +676,45 @@ def rapid_entry(w):
     print('Rapid entry preserved cell boundaries, history and invalid draft', flush=True)
 
 
+# Focus belongs to the first pasted cell even when the second value fails.
+PASTE_FIELD = 'Row 2   ·   Radius'
+PASTE_ERROR = 'row 2, Gap — expected a finite length in m, mm or µm'
+REJECTED_ENTRY = (PASTE_FIELD, f'{PASTE_ERROR}. No cells changed.')
+
+
+def repeated_errors(w):
+    # Keep one edit open. A new paste must clear the previous description
+    # even when both pairs eventually produce the same gap diagnostic.
+    w.click(180, 270)
+    w.expect('-50')
+    w.key('0', 'Return')
+    invalid_radius = 'row 2, Radius — use Plane for a flat surface'
+    verify_labels(invalid_radius, entry=(PASTE_FIELD, invalid_radius),
+                  absent=('No cells changed',))
+    for text in ('-8.125 mm\t42.8e+ µm', '-7 mm\t123x'):
+        w.key('ctrl+a')
+        w.paste(text)
+        w.key('ctrl+a')
+        w.expect(text)
+        verify_labels('Draft  ·  previous plots', entry=(PASTE_FIELD, ''),
+                      absent=(invalid_radius, PASTE_ERROR, 'No cells changed'))
+        w.key('Return')
+        verify_labels(PASTE_ERROR, 'No cells changed', entry=REJECTED_ENTRY)
+    w.key('ctrl+a')
+    w.paste('-51 mm\t48 mm')
+    w.key('Return')
+    w.click(180, 270)
+    w.expect('-51')
+    w.gap('48')
+    verify_labels('RMS 78.481 µm', absent=(PASTE_ERROR, 'No cells changed'))
+    w.key('ctrl+z')
+    w.gap(INITIAL)
+    w.click(180, 270)
+    w.expect('-50')
+    verify_labels('RMS 39.263 µm', absent=(invalid_radius, PASTE_ERROR, 'No cells changed'))
+    print('Single-cell error, repeated paste failures, correction and Undo passed', flush=True)
+
+
 def hide_rejected_paste(w, checkpoint, raw):
     # The last valid focus and the unapplied paste belong to the same
     # checkpoint. Switching views must not replace either of them.
@@ -693,8 +732,7 @@ def hide_rejected_paste(w, checkpoint, raw):
         if visit == 'inspect':
             w.click(300, 69)  # Lens
             w.capture('compact-return-to-draft', size)
-            error = 'row 2, Gap — expected a finite length in m, mm or µm'
-            verify_labels(error, 'Unsaved', entry=('Row 2   ·   Radius', error))
+            verify_labels(PASTE_ERROR, 'Unsaved', entry=REJECTED_ENTRY)
             w.key('ctrl+a')
             w.expect(raw)
 
@@ -784,12 +822,11 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
               'Restored copy must be untitled')
         w.capture(prefix + 'recovery-restored-draft')
         if reader is None:
-            error = 'row 2, Gap — expected a finite length in m, mm or µm'
-            verify_labels('No cells changed', error, 'RMS 13.108 µm')
+            verify_labels('No cells changed', PASTE_ERROR, 'RMS 13.108 µm', entry=REJECTED_ENTRY)
             if compact:
                 command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
                 w.capture('recovered-paste-small', (510, 570))
-                verify_labels('No cells changed', error)
+                verify_labels('No cells changed', PASTE_ERROR, entry=REJECTED_ENTRY)
                 command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
         # The reopened editor should already have keyboard focus.
         w.key('ctrl+a')
@@ -816,9 +853,11 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
         with launch(binary) as w:
             w.click(415, 455)
             w.capture('recovered-paste-before-correction')
-            verify_labels('No cells changed')
+            verify_labels('No cells changed', entry=REJECTED_ENTRY)
             w.key('ctrl+a')
             w.paste('-51 mm\t48 mm')
+            verify_labels('Draft  ·  previous plots', entry=(PASTE_FIELD, ''),
+                          absent=('No cells changed', PASTE_ERROR))
             w.key('Return')
             w.click(180, 270)
             w.expect('-51')
@@ -1907,6 +1946,7 @@ def exercise(binary, shots, mode, ime, peer=''):
         if AT_SPI_PYTHON:
             with session(binary, shots) as window:
                 accessible_entry(window)
+                repeated_errors(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
