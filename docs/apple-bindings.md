@@ -78,6 +78,81 @@ at `b1eb357` verified all 146 generated rustc inputs in seven crates.
 The same job verified eight workbench frames and the private application
 launch. The Intel target currently has a prediction only.
 
+## U55 · Interpret the private release link
+
+On an Apple Silicon Mac with Xcode and a graphical login, follow the
+[local application pilot](../prototypes/workbench/macos/local_app.py).
+From `prototypes/workbench` run the following commands.
+
+```sh
+cargo fetch --locked --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin
+python3 -B macos/test_local_app.py -v
+python3 -B macos/local_app.py
+```
+
+The pilot runs one locked offline `cargo rustc --release` for the application.
+A unique Apple linker map path forces a new final link. Cargo can reuse
+cached dependencies. The [check](../prototypes/workbench/macos/link_map.py) matches
+Cargo's package IDs and artifact paths, rustc's driver arguments, the mapped
+arm64 output and the executable used to stage the bundle. It checks reported
+members of the eight reviewed archives against `ar -t`. Only the summary,
+tool versions and SHA-256 digests go to the log. The raw command and map
+contain private paths and are removed with the disposable application.
+
+A [hosted Apple Silicon trial](https://github.com/david-hoffman/meridian-optics/actions/runs/49765744702/job/153311594963)
+reached the ninth workbench frame, then failed the release output
+check. The test required two filenames to identify the same inode.
+[Cargo 1.90](https://github.com/rust-lang/cargo/blob/rust-1.90.0/crates/cargo-util/src/paths.rs#L642-L671)
+normally copies the executable on macOS to avoid a Gatekeeper race.
+It can fall back to a hard link on EAGAIN. The pilot checks both
+regular files and compares every byte. The reported binary SHA-256
+comes from that same comparison. A different map, duplicate output,
+unexpected filename, symlink or changed byte still fails verification.
+The native run must also confirm the linker tables and tool versions.
+
+* `input=yes` means the archive appeared as a driver argument. `unknown`
+  means that attribution could not be made.
+* `objects` counts object rows for that archive. `live` and `dead` count
+  rows attributed to those objects in the symbols and dead-stripped
+  tables. An object may have both. Entries include data and labels.
+* A zero count cannot establish absence. Optimizations, generics and
+  inlining can move work to other objects. Archive attribution cannot
+  identify the generated source lines present in the executable.
+
+The parser requires the reviewed Cargo release layout and Apple map
+tables, including dead-strip records. An unfamiliar layout needs review.
+Linux fixtures exercise the parser only.
+
+### Hosted Apple Silicon results
+
+The [16 December 2026 build](https://github.com/david-hoffman/meridian-optics/actions/runs/49768918517/job/153322365265)
+of `e988ffc` passed with Rust and Cargo 1.90.0, Xcode 26.6, clang 21.0.0,
+SDK 26.5 and ld 1267.0. The pilot found all eight release archives on
+the driver command. LaunchServices started a fresh private instance,
+which initialized its recovery store and quit. The map attributes six
+live rows to **dispatch 0.2.0**. Its missing original MIT attribution
+remains a distribution issue. The similarly named dispatch2 is a
+different dependency.
+
+| Release archive | Objects | Live rows | Dead rows |
+|---|---:|---:|---:|
+| dispatch 0.2.0 | 1 | 6 | 63 |
+| dispatch2 0.3.1 | 0 | 0 | 0 |
+| objc2-app-kit 0.2.2 | 16 | 652 | 5,325 |
+| objc2-app-kit 0.3.2 | 10 | 265 | 3,115 |
+| objc2-core-foundation 0.3.2 | 0 | 0 | 0 |
+| objc2-core-graphics 0.3.2 | 0 | 0 | 0 |
+| objc2-foundation 0.2.2 | 13 | 139 | 3,607 |
+| objc2-foundation 0.3.2 | 11 | 105 | 3,075 |
+
+The log contains each archive digest. It reports SHA-256
+`bde7d11c9da5749f16bcff54cb0a7d57aeb8dae5250355ab6ce98ce6083111c5`
+for the binary and
+`6e14cbbd80b51cf0daf5aa3edcb2077fdca2a41283bfa4c7cd3cb7aa214a45b0`
+for the private map. These identify this run only. The U51 compiler
+records came from a separate development build. Keep all U17
+distribution questions open.
+
 ## Public terms to match to the release
 
 Apple’s [terms index](https://developer.apple.com/support/terms/) links the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf), EA2002 dated 06/08/2026, PDF SHA-256 `5e6bd16bcba3dd591bde1c57f7c6f19f08a194c84cdc54485c4660f90e2a26ec`. Sections 1 and 2.2 define SDK contents including headers and APIs and describe testing and development. Section 2.4 expressly addresses distribution of compliant macOS applications and libraries outside the Store and separately requires the developer program agreement for Store distribution. Sections 2.5–2.7 address copies, notices, redistribution and derivative works of Apple Software, including exceptions. Those provisions leave the treatment of these generated bindings for release review.

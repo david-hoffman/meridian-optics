@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120),
-  `f703be2`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122),
+  `8418a0f`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -75,9 +75,15 @@ GPU decision. The Lab rows remain parked.
   at `4dc7cb9` passed all four jobs and matches main at `f703be2`.
 * W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
   on `development/planar-phase` verifies [signed phase and disk modes](docs/wavefront-reference.md).
-  Require the integrated Linux and Mac jobs. Next recheck #124.
-  Keep the reference and future traced pupil work separate.
-* U55 (#117) checks the pilot link in #124. U54 (#114) and U56
+  All four checks passed after independent review at `6b10a3e`.
+  Its tree matches main at `8418a0f`. Keep W02 open for the traced pupil.
+* U55 (#117) in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124)
+  on `development/apple-link-map` checks the [private Mac link](docs/apple-bindings.md#hosted-apple-silicon-results).
+  Cargo can copy or hard-link the application. Verify both files by
+  content. Recheck the eight release archive rows on the new head.
+  See #153 for the subsequent binding of the staged application to
+  the same link evidence. All U17 holds remain open.
+* U54 (#114) and U56
   (#118) in #126 address surface-name focus and text delivered in
   the same frame as a pointer release.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
@@ -100,7 +106,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#122, #124, #126, #128, #130, #133,
+#124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185 and #186 in order.
 Check live PR heads for additions and read the newest
@@ -881,6 +887,19 @@ scientific output.
    signed rim values. Centered RMS for the two shifts was
    0.357448812681634 and 0.358870792282508 waves. The largest
    64-panel discrepancy was 1.28403 × 10⁻¹³ waves.
+
+44. U55 passed ten private application tests and the six compiler
+   input tests on Debian 13. Independent review included a synthetic
+   arm64 Mach-O link with one live and one dead symbol attributed to
+   the older dispatch archive. Ambiguous inputs, changed paths,
+   malformed maps and duplicate keys failed. Linker commands and
+   unredacted maps stay in a temporary directory. The hosted job at
+   `e988ffc` then passed after replacing the hard-link assumption
+   with a regular-file and byte comparison. All eight archives were
+   present. The linker credited six live rows to dispatch 0.2.0.
+   Unattributed code can be present even with zero rows. Independent
+   review checked path and archive identity and distinct dispatch
+   versions. Recheck the integrated Apple job before merging.
 
 ## Resume from a fresh checkout
 
