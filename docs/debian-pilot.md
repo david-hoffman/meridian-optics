@@ -130,6 +130,11 @@ build from `55f4eb7` and use the one from `4ba8088` as the candidate.
 From `prototypes/workbench`, run the portable controls and then the
 [opt-in trial](../prototypes/workbench/clean_debian.py).
 
+Allow space for both the host archives and the temporary container
+filesystem. During an integration replay with cached dependencies,
+less than 1 GiB free led to an unpacking failure. The same two debug
+builds passed with 3.3 GiB free. A cold cache may need more space.
+
 ```sh
 python3 -B test_clean_debian.py -v
 python3 -B clean_debian.py --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
