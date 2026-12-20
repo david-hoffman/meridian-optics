@@ -49,7 +49,8 @@ remaining legacy windowing dependency and the options for its removal.
    Check the applicable Xcode agreement against the intended signed app,
    including its actual contents. The file retains [the historical MIT
    notice](https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt)
-   and the newer upstream guidance.
+   and the newer upstream guidance. The [generated source inventory](apple-bindings.md#u51--predict-generated-source-inputs)
+   covers both Apple target graphs and includes a native Apple Silicon check.
 3. **Dispatch attribution.** The [dispatch 0.2.0 archive](https://docs.rs/crate/dispatch/0.2.0/source/Cargo.toml.orig)
    declares MIT and names Steven Sheldon. It omits a separate license file.
    The notice file identifies the Cargo author and labels the shared MIT

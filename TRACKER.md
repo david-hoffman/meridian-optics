@@ -64,7 +64,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U48 | M2 | Done | U08 | Linux CI package sources | Ubuntu 24.04 grid, workbench and GPU jobs passed with distribution sources only on PR #89. #90. |
 | U49 | M2 | Done | U42 | Linux build without the blur client | Isolated offline build passed X11, native Sway, protocol, source and notice checks. The distribution hold remains. See docs/kde-blur.md. #91. |
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
-| U51 | M2 | Active | U06 | Audit Apple bindings | Match target features and selected generated modules with the source files rustc uses on hosted macOS. #104. |
+| U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |

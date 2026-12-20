@@ -18,6 +18,66 @@ Checked each framework revision’s [generated submodule](https://github.com/mad
 
 Separately, **dispatch 0.2.0** is the MIT-declared [rust-dispatch release](https://github.com/SSheldon/rust-dispatch/tree/82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748). Its archive lacks original MIT text and a copyright line. [Issue 18](https://github.com/SSheldon/rust-dispatch/issues/18) contains a request for clarification and no authoritative answer. Retain the documented fallback and pending status in `docs/dispatch.md`. Cargo authorship and another project’s notice cannot establish the missing attribution.
 
+## U51 · Predict generated source inputs
+
+The [reviewed inventory](../prototypes/workbench/apple-bindings.json) lists
+**146 of 1,009** generated paths for each of `aarch64-apple-darwin` and
+`x86_64-apple-darwin`. Both sets match. From
+`prototypes/workbench`, use Python 3.11 or newer and Rust 1.90.0.
+
+```sh
+cargo fetch --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+python3 -B apple_bindings.py --check
+python3 -B test_apple_bindings.py -v
+python3 -B test_verify_apple_inputs.py -v
+```
+
+Only the fetch needs network access. Omit `--check` to generate a new
+candidate inventory for review after a dependency change.
+
+The [predictor](../prototypes/workbench/apple_bindings.py) reuses the notice
+collector’s manifest, lock and crates.io archive checks. It resolves the
+normal and build features separately for each target with locked, offline
+Cargo. Each record includes crate, version, archive SHA-256, features,
+packaged file count and selected paths relative to the crate root.
+Each of six framework archives has a `src/generated/mod.rs` root and a flat
+block of child modules gated by same-name Cargo features. All 1,002 child
+declarations match individual files. The two targets each select 139 children
+and seven roots, including Dispatch's single module.
+
+The prediction covers only `src/generated/` in the seven audited archives.
+It excludes other bindings, runtime crates and source outside those trees.
+Item-level conditions, macro expansion, inlining and linker removal can
+change what appears in an executable. These counts establish neither
+embedded SDK content nor redistribution clearance.
+
+
+### Verify the native compiler inputs
+
+On Apple Silicon, run the following commands from the same directory.
+
+```sh
+cargo build --locked --offline
+python3 -B verify_apple_inputs.py --target aarch64-apple-darwin
+```
+
+The [verification script](../prototypes/workbench/verify_apple_inputs.py)
+runs the native build with Cargo JSON messages. It matches the workbench
+executable, package IDs, features and the exact library artifacts in
+that build. From each library it selects the matching rustc dependency
+record (`.d`). The recorded generated paths must equal the prediction.
+The source bytes must match the registry archive with the locked
+checksum. Unrelated older builds in the target directory are ignored.
+
+The parser targets the recorded Cargo and rustc versions. A new compiler
+format, duplicate inputs, missing files or ambiguous paths require
+review. Local Linux tests exercised dependency files in a directory
+with spaces, stale artifacts, mismatched sources and optional environment
+entries. On 16 December 2026 the [Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651798/job/153287743118)
+at `b1eb357` verified all 146 generated rustc inputs in seven crates.
+The same job verified eight workbench frames and the private application
+launch. The Intel target currently has a prediction only.
+
 ## Public terms to match to the release
 
 Apple’s [terms index](https://developer.apple.com/support/terms/) links the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf), EA2002 dated 06/08/2026, PDF SHA-256 `5e6bd16bcba3dd591bde1c57f7c6f19f08a194c84cdc54485c4660f90e2a26ec`. Sections 1 and 2.2 define SDK contents including headers and APIs and describe testing and development. Section 2.4 expressly addresses distribution of compliant macOS applications and libraries outside the Store and separately requires the developer program agreement for Store distribution. Sections 2.5–2.7 address copies, notices, redistribution and derivative works of Apple Software, including exceptions. Those provisions leave the treatment of these generated bindings for release review.

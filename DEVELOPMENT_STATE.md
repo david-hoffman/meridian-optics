@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107),
-  `639fe9d`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109),
+  `66afe85`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -41,8 +41,14 @@ GPU decision. The Lab rows remain parked.
 * I16 (#99) on `development/trace-evidence` archives [the ray
   comparison](docs/trace-evidence.md). Inspect the signed differences
   and missing observations by sample and surface. Keep I05 open.
-  Check the integrated head of #109 separately before merging it.
-  The integration preserves the reviewed archive and all its sources.
+  PR #109 merged after review and six successful checks on
+  `35ae892`. Its tree matches main at `66afe85`.
+* U51 (#104) in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
+  on `development/apple-inputs` verified the [selected generated
+  files](docs/apple-bindings.md#verify-the-native-compiler-inputs)
+  in the native Apple Silicon build. Require a fresh run after
+  integration. Keep Intel, linker and redistribution checks separate.
+  For G05 (#108) check the hosted Metal workflow in #112 next.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -62,10 +68,10 @@ GPU decision. The Lab rows remain parked.
 ## Related development branches
 
 I13 through I16 extend the comparison to export, reopening and independent
-ray evidence. Subsequent changes are staged in #109,
+ray evidence. Subsequent changes are staged in
 #110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170 and #171 in order. Check live PR heads for additions and read the newest
+#167, #168, #169, #170, #171, #173, #175 and #177 in order. Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
@@ -729,6 +735,27 @@ scientific output.
    benchmark checks, 34 Python tests and a clean archive replay.
    The path probe is skipped during normal workspace test discovery.
    The replay runs it explicitly with all seven input files.
+
+38. U51 recorded both Apple target graphs from the locked archives.
+   The 1,002 generated children and seven module roots resolve to 146
+   predicted files on each target. An independent Cargo graph check
+   confirmed the features. Linux tests exercised actual compiler
+   dependency records and malformed variants. A deliberate false gate
+   separated from a declaration by a comment or blank line exposed an
+   assumption in the predictor. Both cases now require review. Native
+   compiler verification does not establish linker retention or resolve
+   licensing. The Intel graph has no native run. All ten inventory and
+   dependency-record tests, 18 other workbench audit and local package
+   tests, make check and the locked release tests passed on Linux.
+   The hosted [Apple Silicon build](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651798/job/153287743118)
+   on `b1eb357` verified all 146 generated source files in seven
+   crates and eight native frames. The merge from main preserves
+   the reviewed audit and workflow. The tracker and roadmap record
+   the original native result. Linux repeated both graph predictions,
+   28 audit and application checks, 126 workbench tests, eight window
+   frames, 34 Python tests and 178 workspace tests per Rust profile.
+   Desktop and mobile board checks passed. Require new hosted checks
+   on the integration commit.
 
 ## Resume from a fresh checkout
 
