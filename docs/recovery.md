@@ -32,7 +32,10 @@ the latest state, starting after two seconds and backing off to at most
 30 seconds. If recovery storage cannot start, save manually. A successful
 save, reverting to the saved state or deliberately discarding changes
 retires this session's checkpoint. A restored document starts its own
-session. The singlet workbench cannot open multi-field checkpoints.
+session. If [folder sync fails after replacement](storage.md#u123--when-a-save-needs-confirmation),
+Undo to the previously saved lens still needs a checkpoint. The file
+on disk may now contain your later edit. The singlet workbench cannot
+open multi-field checkpoints.
 
 ## U90 · Inspect plots with an unfinished edit
 

@@ -379,6 +379,12 @@ impl Bench {
                     "Recovery copy saved"
                 }
                 Err(e) => {
+                    if self.files.replacement_unconfirmed() {
+                        // The old baseline no longer names the on-disk project.
+                        // Keep Undo, the close guard and recovery dirty until
+                        // a successful Save or Open establishes a new one.
+                        self.saved.clear();
+                    }
                     self.message(e, true);
                     self.files.failure_announcement()
                 }
@@ -1486,6 +1492,45 @@ mod tests {
                 std::fs::read(&second).unwrap()
             );
             std::fs::remove_dir_all(root).unwrap();
+        }
+
+        #[test]
+        fn only_a_replaced_project_invalidates_the_saved_baseline_on_sync_error() {
+            for replaced in [false, true] {
+                let (mut b, ctx) = with_radius_selected();
+                ctx.enable_accesskit();
+                let original = b.saved.clone();
+                change_radius(&mut b, &ctx, "55");
+                b.files.simulate_save_sync_error(&ctx, replaced);
+                await_file(&mut b);
+                assert!(b.error && b.dirty() && !b.save_confirmation);
+                let status = if replaced {
+                    "Save unconfirmed"
+                } else {
+                    "Save failed"
+                };
+                check_file_status(&mut b, &ctx, Some(status));
+                paint(&mut b, &ctx, true, undo().to_vec());
+                assert_eq!(b.editor.design().to_json(), original);
+                assert_eq!(b.dirty(), replaced);
+                if replaced {
+                    // Even a later, unrelated error must not restore the
+                    // stale baseline. A confirmed Save As may set a new one.
+                    b.files.simulate_save_sync_error(&ctx, false);
+                    await_file(&mut b);
+                    assert!(b.dirty());
+                    b.ask(&ctx, Action::Quit);
+                    assert!(matches!(b.confirm, Some(Action::Quit)) && !b.quitting);
+                    b.confirm = None;
+                    let path = std::env::temp_dir()
+                        .join(format!("meridian-confirm-save-{}.json", std::process::id()));
+                    b.files.save_as(&ctx, path.clone(), b.editor.design());
+                    await_file(&mut b);
+                    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+                    std::fs::remove_file(path).unwrap();
+                    assert!(b.save_confirmation && !b.dirty());
+                }
+            }
         }
 
         #[test]
