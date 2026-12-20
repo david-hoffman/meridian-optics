@@ -142,6 +142,15 @@ identical application sources, glass records and examples.
 | Bound the advertised version 1 blur manager | Yes | No |
 | Native Wayland, X11 and AccessKit markers | Present | Present |
 
+A second clean build used application revision `077e777`. After the
+selection and speech changes, 103 regular release tests and the X11
+walkthrough with 38 captures passed. The new private executable had
+SHA-256 `6b7090df7983f2c4d2aad9122d248b7085367561541e632d20d3e7550b61ab8e`.
+The inventory hash and active package counts stayed the same. The
+artifact check found Wayland, X11 and AccessKit and no blur markers.
+The side-by-side Sway and registry tests below cover the earlier
+matched pair only.
+
 The checker looks for a matching Cargo executable and dependency files,
 then examines the unstripped ELF and demangled symbols. It rejected a
 stock executable, stripped copy, wrong architecture, missing accessibility
