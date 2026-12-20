@@ -849,3 +849,9 @@ angle. Seven W15 intervals remain unresolved. W01 still needs a
 production decision for ambiguous events, including a diagnostic that
 identifies the ray and surface. Product tracing and project files
 continue to support planes and spheres.
+
+On `f333c25`, [Linux](https://github.com/david-hoffman/meridian-optics/actions/runs/50658886775/job/156316995703)
+and [macOS](https://github.com/david-hoffman/meridian-optics/actions/runs/50658886775/job/156316995299)
+passed all five Rust controls in debug and release and the independent
+Python checks. All 61 clear heights focused at 25 mm with an optical
+path of 32.25 mm. The same seven polynomial intervals remained unresolved.
