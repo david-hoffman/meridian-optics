@@ -63,8 +63,8 @@ The Linux study walkthrough also checks the re-export after reopening.
   comparing 2 × 4 × 3 groups of 512 area samples, one chief and
   21 fan samples. Compare every key in order, weight, outcome,
   failed surface and signed target, detector and fan coordinates.
-* For the [32 metrics rows](../tools/pair_metrics.py), use only
-  the reference area hits. Within each field compute a separate
+* For spot sizes in the [32 metrics rows](../tools/pair_metrics.py),
+  use only reference area hits. Within each field compute a separate
   centroid for each line and a joint centroid for the combined
   spectrum. Use F, d and C weights 1, 2 and 1. Compute RMS about
   the corresponding centroid. The line shift is its centroid y
@@ -73,17 +73,47 @@ The Linux study walkthrough also checks the re-export after reopening.
   variances with weights 1, 2, 1 and 1 before taking the square root.
 * Compare the CSV and JSON values with these results within
   10⁻¹² m absolute error. Require full transmission and zero
-  unresolved flux. Directional focus and distortion are checked
-  for agreement between reports only. Detector coordinates alone
-  do not establish the ray slopes or ideal image height.
+  unresolved flux. A single plane of detector coordinates cannot
+  establish the ray slopes or ideal image height. Use I22 below
+  to check the remaining columns.
 
 On Debian 13 the X11 export, re-export and Linux control of the
 Mac probe gave a maximum ray difference of 2.602 × 10⁻¹⁷ m and
-a maximum metric length difference of 2.429 × 10⁻¹⁷ m. Flattening
+a maximum spot metric difference of 2.429 × 10⁻¹⁷ m. Flattening
 the spectral weights changes the on-axis Crown RMS from 20.855576
 to 24.002713 µm. The verifier rejected that change even with +6° F
 on screen. The full seven-case archive and physical path checks
 still run separately.
+
+## I22 · Check projected focus and distortion
+
+The same command checks the digest of the [independent tracer](../tools/achromat_reference.py)
+against the v1 manifest and traces both designs again. Use 32 rings
+and 16 azimuths, excluding the chief and fan from spot statistics.
+The field weights, spectral weights and glass table are unchanged.
+
+* Project each bundle to z = 102.39, 103.39 and 104.39 mm. Recenter
+  at each plane and fit a quadratic to each variance. The y minimum
+  gives tangential focus, the x minimum gives sagittal focus and
+  the minimum of their sum gives best radial focus. Evaluate RMS
+  again there. Report gaps from the rear vertex, at 5 mm for Crown
+  and 8 mm for Achromat. Check distances to 10⁻¹² m.
+* Use the signed ideal height h = EFL(d) tan θ for all three lines
+  and their mixture. Compute EFL from the lens. The rounded 100 mm
+  in the example title lacks the necessary precision.
+  Compare 100(y/h − 1) within 10⁻⁹ percentage points. The field
+  summary uses the d-line chief ray. The individual and combined
+  metrics use their respective centroids at the fixed detector.
+  For θ = 0, require null in the summary and an empty CSV cell.
+
+At +6° on the Achromat d line the tangential and sagittal gaps are
+93.330754 and 94.423729 mm. Chief distortion is −0.012499% and
+centroid distortion is −0.135448%. Interchanging the axes or using
+the chief value for the centroid now fails even if both files agree.
+The [installed Debian pair](debian-pilot.md#i21--reopen-a-spectral-pair-after-rollback)
+gave maximum differences of 6.939 × 10⁻¹⁷ m across the expanded
+length checks and 2.503 × 10⁻¹³ percentage points for distortion.
+These bounds describe the two examples at this sampling.
 
 ## Read a record
 

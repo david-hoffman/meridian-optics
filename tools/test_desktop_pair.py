@@ -122,6 +122,70 @@ class DesktopPair(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, column):
                     verify_pair(self.folder)
 
+    def change_result(self, index, line, change):
+        """Apply the same mistake to a single table row and its JSON counterpart."""
+        path = self.folder / "current/summary.json"
+        report = json.loads((self.export / "current/summary.json").read_bytes())
+        field = report["fields"][index]
+        result = field["combined"] if line is None else field["lines"][line]["metrics"]
+        fields, data = rows(self.export / "metrics.csv")
+        selected = ("current", str(index), "" if line is None else str(line))
+        row = next(r for r in data if (r["role"], r["field"], r["line"]) == selected)
+        replacements = change(field, result)
+        result.update(replacements)
+        row.update(replacements)
+        write_rows(self.folder / "metrics.csv", fields, data)
+        path.write_text(json.dumps(report), encoding="utf-8")
+
+    def test_rejects_coherent_focus_axis_swap(self):
+        def swap(field, result):
+            return dict(tangential_gap_m=result["sagittal_gap_m"],
+                        sagittal_gap_m=result["tangential_gap_m"])
+
+        for line in (None, 1):
+            with self.subTest(line=line):
+                self.change_result(3, line, swap)
+                with self.assertRaisesRegex(ValueError, "tangential_gap_m"):
+                    verify_pair(self.folder)
+
+    def test_rejects_chief_distortion_in_both_centroid_reports(self):
+        for index, line in ((2, None), (3, 1)):
+            with self.subTest(index=index, line=line):
+                self.change_result(index, line, lambda f, r: dict(distortion_percent=f["distortion_percent"]))
+                with self.assertRaisesRegex(ValueError, "centroid distortion_percent"):
+                    verify_pair(self.folder)
+
+    def test_rejects_centroid_in_place_of_chief_distortion(self):
+        def substitute(report):
+            field = report["fields"][0]
+            field["distortion_percent"] = field["combined"]["distortion_percent"]
+
+        mutate_json(self.folder / "current/summary.json", substitute)
+        with self.assertRaisesRegex(ValueError, "chief distortion_percent"):
+            verify_pair(self.folder)
+
+    def test_rejects_zero_in_place_of_absent_distortion(self):
+        self.change_result(1, None, lambda f, r: dict(distortion_percent=0.0))
+        with self.assertRaisesRegex(ValueError, "distortion_percent"):
+            verify_pair(self.folder)
+
+    def test_rejects_wrong_ideal_height_and_best_focus_in_an_unselected_field(self):
+        path = self.folder / "current/summary.json"
+        original = path.read_bytes()
+        for name in ("ideal_y_m", "best gap_m", "best rms_radius_m"):
+            with self.subTest(name=name):
+                report = json.loads(original)
+                field = report["fields"][2]
+                if name == "ideal_y_m":
+                    field["ideal_y_m"] *= -1
+                elif name == "best gap_m":
+                    field["combined"]["best"]["gap_m"] += 1e-3
+                else:
+                    field["lines"][2]["metrics"]["best"]["rms_radius_m"] += 1e-6
+                path.write_text(json.dumps(report), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, name):
+                    verify_pair(self.folder)
+
     def test_rejects_summary_centroid_offset_and_combined_metric_mismatch(self):
         path = self.folder / "reference/summary.json"
         original = path.read_bytes()

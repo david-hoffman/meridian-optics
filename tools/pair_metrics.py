@@ -3,7 +3,7 @@ from collections import defaultdict
 import csv
 from io import StringIO
 import json
-from math import fsum, hypot, isfinite, sqrt
+from math import fsum, hypot, isfinite, radians, sqrt, tan
 from pathlib import Path
 
 FIELDS = ((-3, 1), (0, 2), (3, 1), (6, 1))
@@ -67,7 +67,7 @@ def _spot(points):
     return cx, cy, rms, radii[(total-1)//2], radii[(4*total-1)//5]
 
 
-def _check(folder, groups):
+def _check(folder, groups, projected):
     with (folder / "metrics.csv").open(encoding="ascii", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
         _require(reader.fieldnames == HEADER.split(","), "table header")
@@ -75,14 +75,25 @@ def _check(folder, groups):
     _require(len(rows) == 32 and all(None not in r and None not in r.values() for r in rows),
              "table dimensions")
     errors = []
+    distortion_errors = []
 
     def length(quantity, actual, expected):
         error = abs(_number(actual) - expected)
         _require(error <= 1e-12, f"{label} {quantity}, discrepancy {error:g} m")
         errors.append(error)
 
+    def distortion(source, actual, expected):
+        name = f"{label} {source} distortion_percent"
+        if expected is None:
+            _require(actual is None, name)
+            return
+        error = abs(_number(actual) - expected)
+        _require(error <= 1e-9, f"{name}, discrepancy {error:g} percentage points")
+        distortion_errors.append(error)
+
     for role, case, title, rear in ROLES:
         label = role
+        lens = projected["singlet" if case == "crown" else "achromat"]
         report = json.loads((folder / role / "summary.json").read_bytes(),
                             object_pairs_hook=_unique, parse_float=_real, parse_constant=_real)
         _require(report["format"] == "meridian-imaging-1" and report["project"] == title
@@ -99,8 +110,13 @@ def _check(folder, groups):
         for i, (angle, weight) in enumerate(FIELDS):
             label = f"{role} field {i}"
             field = report["fields"][i]
+            trace = lens["fields"][i]
+            _require((trace["angle_deg"], trace["weight"]) == (angle, weight), label)
             _require((_number(field["angle_deg"]), _number(field["weight"])) == (angle, weight)
                      and len(field["lines"]) == 3, label)
+            ideal = lens["lines"]["d"]["efl_mm"] * tan(radians(angle)) * 1e-3
+            length("ideal_y_m", field["ideal_y_m"], ideal)
+            distortion("d-line chief", field["distortion_percent"], trace["distortion_pct"])
             lines = [groups[case, i, j] for j in range(3)]
             combined = _spot([p for line in lines for p in line])
             variance.append(weight*combined[2]**2)
@@ -116,8 +132,10 @@ def _check(folder, groups):
                     _require(row["spectrum"] == "all" and row["line"] == row["wavelength_m"]
                              == row["line_weight"] == row["delta_y_m"] == "", label)
                     stats, result, n, expected = field, field["combined"], 1536, combined
+                    projection = trace["polychromatic"]
                 else:
                     stats = field["lines"][j]
+                    projection = trace["lines"][("F", "d", "C")[j]]
                     _require(row["spectrum"] == "line" and row["line"] == str(j)
                              and (cell("wavelength_m"), cell("line_weight")) == LINES[j]
                              and stats["status_counts"] == {"transmitted": 512}
@@ -139,22 +157,30 @@ def _check(folder, groups):
                 for key, value, target in zip(keys, values, expected):
                     length("metrics.csv " + key, cell(key), target)
                     length("summary.json " + key, value, target)
-                # Detector hits alone cannot establish directional focus or ideal image height.
-                for key in ("tangential_gap_m", "sagittal_gap_m"):
-                    _require(cell(key) == _number(result[key]), label)
+                # All focal gaps are measured from that design's rear vertex.
+                for axis in ("tangential", "sagittal"):
+                    key = axis + "_gap_m"
+                    target = projection[axis + "_gap_mm"] * 1e-3
+                    length("metrics.csv " + key, cell(key), target)
+                    length("summary.json " + key, result[key], target)
+                    _require(cell(key) == result[key], f"{label} inconsistent {key}")
+                best = result["best"]
+                length("best gap_m", best["gap_m"], projection["best_gap_mm"] * 1e-3)
+                length("best rms_radius_m", best["rms_radius_m"], projection["best_rms_um"] * 1e-6)
                 key = "distortion_percent"
-                if angle:
-                    _require(cell(key) == _number(result[key]), label)
-                else:
-                    _require(row[key] == "" and result[key] is None, label)
+                target = projection["centroid_distortion_pct"]
+                measured = cell(key) if row[key] else None
+                distortion("metrics.csv centroid", measured, target)
+                distortion("summary.json centroid", result[key], target)
+                _require(measured == result[key], f"{label} inconsistent {key}")
         label = role
         length("overall RMS", report["rms_radius_m"], sqrt(fsum(variance)/sum(w for a, w in FIELDS)))
-    return max(errors)
+    return max(errors), max(distortion_errors)
 
 
-def verify_metrics(folder: Path, reference: bytes) -> float:
-    """Return the maximum absolute length residual in metres, using full v1 reference.csv bytes."""
+def verify_metrics(folder: Path, reference: bytes, projected: dict) -> tuple[float, float]:
+    """Return maximum absolute differences in metres and percentage points."""
     try:
-        return _check(folder, _area(reference))
+        return _check(folder, _area(reference), projected)
     except (csv.Error, OSError, KeyError, IndexError, TypeError, ArithmeticError) as error:
         raise ValueError("Malformed pair metrics or reference") from error

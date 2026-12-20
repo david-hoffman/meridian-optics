@@ -451,7 +451,8 @@ def payload(tmp, sources, *, mode='focus'):
         if mode == 'pair':
             for name in ('examples/crown.json', 'examples/achromat.json', 'data/glass/records.csv',
                          'data/validation/v1/manifest.json', 'data/validation/v1/reference.csv.gz',
-                         'tools/desktop_pair.py', 'tools/trace_differences.py', 'tools/pair_metrics.py'):
+                         'tools/achromat_reference.py', 'tools/desktop_pair.py',
+                         'tools/trace_differences.py', 'tools/pair_metrics.py'):
                 add(name, (HERE.parents[1] / name).read_bytes())
         for script in ('clean_debian.py', 'pilot-deb.py', 'smoke-x11.py'):
             add('prototypes/workbench/' + script, (HERE / script).read_bytes())

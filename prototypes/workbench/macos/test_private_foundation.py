@@ -25,6 +25,7 @@ SUCCESS = b'U77 Foundation main/worker reentry, bound drop and run-loop stop pas
 REFERENCE = 'data/validation/v1/reference.csv.gz'
 PAIR_INPUTS = {
     'tools/desktop_pair.py': b'# desktop pair\n',
+    'tools/achromat_reference.py': b'# independent tracer\n',
     'tools/trace_differences.py': b'# trace differences\n',
     'tools/pair_metrics.py': b'# pair metrics\n',
     'data/validation/v1/manifest.json': b'{"case":"pair"}\n',

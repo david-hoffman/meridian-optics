@@ -84,7 +84,8 @@ def render(root, target, control):
     # separate debug build, after the private release launch.
     for name in (MAC / 'smoke.py', MAC / 'probe.rs', MAC / 'launcher.rs', MAC / 'panels.m',
                  'prototypes/grid/macos/smoke.py', 'tools/long_prescription.py',
-                 'tools/desktop_pair.py', 'tools/trace_differences.py', 'tools/pair_metrics.py',
+                 'tools/achromat_reference.py', 'tools/desktop_pair.py',
+                 'tools/trace_differences.py', 'tools/pair_metrics.py',
                  'data/validation/v1/manifest.json', 'data/validation/v1/reference.csv.gz'):
         data = prep.read(prep.ROOT / name)
         dest = root / name

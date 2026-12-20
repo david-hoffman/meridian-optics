@@ -182,7 +182,7 @@ python3 -B clean_debian.py --pair-rollback \
 
 Choose just one mode per run. The pair mode uses the existing focus
 files and adds the Crown and Achromat examples, glass table, v1 manifest,
-compressed reference and three [verification scripts](trace-evidence.md#i20--check-the-desktop-comparison)
+compressed reference and four [verification scripts](trace-evidence.md#i20--check-the-desktop-comparison)
 to the offline test container. The application packages are unchanged.
 AT-SPI observes keyboard focus, roles and measurements.
 

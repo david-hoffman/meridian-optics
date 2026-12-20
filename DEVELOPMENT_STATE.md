@@ -289,24 +289,32 @@ matched a settled sequence byte for byte in three million-ray trials.
   matched the independent trace within 10⁻¹² m.
 * [I20](docs/trace-evidence.md#i20--check-the-desktop-comparison)
   merged in [#283](https://github.com/david-hoffman/meridian-optics/pull/283)
-  as `a507543`, matching the reviewed `c07c8de` tree. Six checks passed.
+  as `a507543`, matching the reviewed `c07c8de` tree. Six PR checks and
+  four post-merge checks passed.
   Both [Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/50690262406/job/156415670147)
   and the X11 export and re-export checked 12,816 rays and 32 metric
   rows for Crown and Achromat. The old scripts accepted a duplicate
   ray, an incorrect d-line coordinate and uniform spectral weights.
   Both updated scripts rejected each mutation.
 * [I21](docs/debian-pilot.md#i21--reopen-a-spectral-pair-after-rollback)
-  on `development/installed-pair-rollback` ([#284](https://github.com/david-hoffman/meridian-optics/issues/284))
-  reproduced all eight files in two offline Debian 13 trials. The
-  upgraded app and the earlier version reopened only study.json at
-  +6° F and displayed 89.363 and 56.981 µm. Each restored the saved
-  editor at 13.108 µm. The earlier I19 single-study workflow passed
-  again. Check physical input and a clean Mac installation separately.
-  [I22](https://github.com/david-hoffman/meridian-optics/issues/285)
-  should use the independent tracer to detect swapped focus axes and
-  conflated chief and centroid distortion even when both reports agree.
-  Keep I04 and I05 open. Distinguish blocked, unresolved and physically
-  lost rays.
+  merged in [#286](https://github.com/david-hoffman/meridian-optics/pull/286)
+  as `f54ddc7` with the same tree as reviewed `62e5c3d`. Six checks passed.
+  Two offline Debian 13 trials reproduced all eight files. The upgraded
+  app and the earlier version reopened only study.json at +6° F and
+  displayed 89.363 and 56.981 µm. Each restored the saved editor at
+  13.108 µm. I19 passed again. Check physical input and a clean Mac
+  installation separately.
+* [I22](docs/trace-evidence.md#i22--check-projected-focus-and-distortion)
+  on `development/desktop-focus-distortion` ([#285](https://github.com/david-hoffman/meridian-optics/issues/285))
+  rejects swapped focus axes and chief distortion in place of centroid
+  distortion even when CSV and JSON agree. Both installed Linux versions
+  agreed with the v1 tracer to 6.939 × 10⁻¹⁷ m and 2.503 × 10⁻¹³
+  percentage points. A separate 56-digit calculation minimized the
+  centered variances of 12,288 area rays using their exit slopes.
+  Verify both Mac probes in CI. [I23](https://github.com/david-hoffman/meridian-optics/issues/287)
+  should surface directory sync failures before confirming a study
+  export. Keep I04 and I05 open. Distinguish blocked, unresolved and
+  physically lost rays.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
