@@ -134,6 +134,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Active | U25,U41 | Designer feedback | Review focus, plot revisions and recovered edits in #254. Link changes and check them with the designer. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |
+| U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
+| U114 | M2 | Open | U75 | Predicted best radius | Show current and predicted spot radii before moving the detector. Test stale or unavailable minima and Undo. #260. |
+| U115 | M2 | Open | U90 | Rejected paste explanation | Make clear that neither recovered value was applied. Check cancellation and correction in both layouts. #261. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
