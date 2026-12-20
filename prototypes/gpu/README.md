@@ -203,6 +203,77 @@ the archived replay. Aggregate counts alone cannot establish which
 rays an earlier run deferred. Neither these data nor the live test
 qualify hardware timing or automatic routing.
 
+### G07 fixed launch comparison
+
+On Linux and macOS, the G06 CPU hits for launch 1036441 differed by four binary64
+steps in x and one in y. Both placed the ray about 20.04 nm outside S10.
+The old logs recorded an ID and hit position. They cannot tell us if
+the two CPU tracers received the same input bits.
+
+Run this comparison from `prototypes/gpu` with the locked cache and
+Python 3.9 or newer. It exercises the CPU even on a machine without an
+adapter. Use a fresh log for each host.
+
+```sh
+log=$(mktemp)
+cargo test --locked --offline -- --exact tests::replay_inputs --show-output > "$log" &&
+  python3 retry_inputs.py "$log"
+grep '^G07-angle 1036441 ' "$log"
+python3 -m unittest test_retry_inputs
+```
+
+For each of the 12 G06 IDs the tracer takes two inputs. The first
+comes from the host's full 1,024 × 1,024 pupil. The second comes from
+the [fixed Linux launches](g07-launches.txt), generated with
+`retry_reference.launch` and checked against the Rust generator.
+Each line contains the decimal ID followed by x, y, z in metres and
+the three unnormalised direction components. Every floating-point
+value is a 16-digit hexadecimal binary64 word, most significant bit
+first. The log also records all ten interfaces, outcomes and S10
+hit positions. `G07-angle` recomputes the cosine and raw x separately
+to aid diagnosis. The launch row contains the actual sampled x.
+
+The [checker](retry_inputs.py) requires exact prescription and fixed
+input bits. The nominal sample check allows 10⁻¹⁷ m per position
+component and 10⁻¹⁶ per direction component for platform rounding.
+Launch z, direction x and direction z must match exactly. For each
+recorded input the independent 70- and 100-digit calculations must
+agree within 10⁻⁶⁵ m. Both CPU results must have the predicted status
+and agree with their own reference within 10⁻¹⁶ m per coordinate.
+Identical inputs on one host must give identical hits. Use
+`python3 retry_inputs.py linux.log mac.log` to check two saved logs
+and list every S10 hit whose bits differ. Inspect the fixed rows
+separately from native differences. Differences within the physical
+tolerance still appear in the report.
+
+#### What changed at launch 1036441
+
+Recheck the saved [Linux](g07-linux.txt) and [macOS](g07-macos.txt)
+records offline with `python3 retry_inputs.py g07-linux.txt g07-macos.txt`.
+They contain the tagged rows from the
+[Linux](https://github.com/david-hoffman/meridian-optics/actions/runs/50635773336/job/156244550233)
+and [Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/50635773336/job/156244550659)
+jobs at `e1d9de1`, with the CI timestamps removed.
+
+Only one of the 72 native launch components differed. All 40 surface
+fields matched. Here are the differing words for that sample.
+
+| Quantity | Linux | macOS | Linux minus Mac in binary64 steps |
+| --- | --- | --- | ---: |
+| Separately evaluated cosine | `3fe2e780e3e8ea17` | `3fe2e780e3e8ea16` | 1 |
+| Native launch x (m) | `3f680faeabbae12b` | `3f680faeabbae129` | 2 |
+| Native S10 x (m) | `3f5d1996fab979ce` | `3f5d1996fab979ca` | 4 |
+| Native S10 y (m) | `3f6d5c56ca6f0706` | `3f6d5c56ca6f0705` | 1 |
+
+Using the fixed launch on the Mac reproduced the Linux hit exactly.
+All 36 fixed hit components matched across hosts. The largest error
+against the independent trace over both sets was 3.16 × 10⁻¹⁸ m.
+Both native launches clipped at S10, 20.039876 nm outside the aperture.
+For this pair the difference arose before tracing. The separately
+evaluated cosine is consistent with the x offset. It cannot identify
+the math library operation used by an earlier build. Other hosts
+may differ, including in which launches a GPU defers.
+
 ### Outstanding hardware evidence
 
 Repeat both device commands on physical Vulkan and Metal machines, then run

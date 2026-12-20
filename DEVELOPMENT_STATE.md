@@ -58,6 +58,18 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* G07 (#219) in [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220)
+  on `development/retry-inputs` compares
+  [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
+  At `e1d9de1` the [two CPU logs](prototypes/gpu/README.md#what-changed-at-launch-1036441)
+  differed only at launch 1036441. With the same inputs every
+  terminal bit matched. Repeat the comparison on the new head
+  independently of the live sweep. Keep G02 open.
+  Both prior logs matched the [second hosted run](https://github.com/david-hoffman/meridian-optics/actions/runs/50637464738)
+  at `f1876ed` byte for byte. The repeated Mesa and SwiftShader
+  Vulkan sweeps each checked 2,236,928 rays and deferred twelve.
+  The CPU transmitted six and clipped six. All four no-adapter
+  controls used CPU f64. No physical device was qualified.
 * U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
@@ -70,6 +82,8 @@ GPU decision. The Lab rows remain parked.
   The constructed lens survived rollback and removal with SHA-256
   `139cbd2d01cbdc52fae52eba8ed7be33313df5f7d8c6a8783c7e53b724e872bb`.
   All 35 packaging checks passed on Python 3.12 and 3.13.
+  Independent review and all six checks passed at `6875746`.
+  The reviewed tree matches main at `9f7dc73`.
 * U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
   on `development/appkit-composition` checks
   [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
@@ -344,8 +358,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216),
-  `5c2cf26`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218),
+  `9f7dc73`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -504,11 +518,9 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next compare both G07 host logs in #220. Separate the
-  fixed launch comparison from the GPU sweep and CPU fallback.
-* G07 (#219) passed all six checks on `2d394c2` in #220.
-  Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
-  matched their archived 46 lines exactly. W11 (#221) in
+* Next check the three W11 split budgets in #222, the
+  radius probe and all native and GPU checks.
+* W11 (#221) in
   [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
   passed all eight checks at `f1876ed`. Both systems reproduced
   [the three budgets](https://github.com/david-hoffman/meridian-optics/issues/221#issuecomment-7888599933)
@@ -539,7 +551,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#218, #220 and #222 in order.
+#220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2118,6 +2130,26 @@ scientific output.
    The probe checks button and cell focus, including reverse
    traversal to the detector. It stops on ambiguous focus or
    after 32 unsuccessful steps. Keep U05 and U17 open.
+
+90. G07 uses fixed binary64 inputs from the G06 Python generator
+   on Linux. Independent builds at two optimization levels matched
+   all 72 launch fields, 40 surface fields and 36 archived hit
+   coordinates. The debug and optimized Linux comparisons agreed.
+   The largest difference from the independent 100-digit trace
+   was 3.16 × 10⁻¹⁸ m. Ten Rust tests passed on both llvmpipe and
+   SwiftShader. Each full sweep produced 12 CPU retries across
+   2,236,928 rays. All four no-adapter cases used the CPU.
+   Ten Python tests passed under 3.12 and 3.13. The checker
+   rejects missing, repeated, reordered and corrupted records.
+   A one-bit change in the mock hit survives the physical tolerance
+   and appears in the separate comparison. The old G06 logs
+   cannot recover the original inputs. Keep routing disabled.
+   All six hosted checks passed at `e1d9de1`. The native launch
+   on macOS had x two binary64 steps below Linux for ID 1036441.
+   With the same Linux launch the Mac result was bitwise equal.
+   Independent review confirmed the archived inputs, matching
+   fixed hits and +20.039876 nm margin. The eleventh Python test
+   checks the two saved logs separately from live device behavior.
 
 ## Resume from a fresh checkout
 

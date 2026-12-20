@@ -69,10 +69,10 @@ def unit(v):
     return tuple(x / length for x in v)
 
 
-def trace(index, surfaces, precision):
+def trace(index, surfaces, precision, *, inputs=None):
     with localcontext() as ctx:
         ctx.prec = precision
-        p, direction = launch(index)
+        p, direction = launch(index) if inputs is None else inputs
         d, incident = unit(direction), D(1)
         for number, (z, r, aperture, after) in enumerate(surfaces, 1):
             if r is None:

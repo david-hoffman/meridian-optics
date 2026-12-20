@@ -63,9 +63,9 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --offline --all-targets -- -D warnings
 
-      - name: Check sweeps, fallback and the archived aperture retries
+      - name: Check sweeps, fallback and both aperture replays
         run: |
-          python3 -m unittest -v test_check_sweep test_retry_reference
+          python3 -m unittest -v test_check_sweep test_retry_reference test_retry_inputs
           python3 retry_reference.py
 
       - name: Test macOS and check every Metal case when available
@@ -73,7 +73,8 @@ jobs:
         run: |
           # The executable checks unrounded results. Keep its exit status.
           set -eo pipefail
-          cargo test --locked --offline
+          cargo test --locked --offline -- --show-output | tee "$RUNNER_TEMP/cpu.log"
+          python3 retry_inputs.py "$RUNNER_TEMP/cpu.log"
           cargo run --quiet --locked --offline -- --software --sweep 2>&1 | tee "$RUNNER_TEMP/metal.log"
           python3 check_sweep.py Metal "$RUNNER_TEMP/metal.log"
           if grep -q '^adapter=' "$RUNNER_TEMP/metal.log"; then
@@ -100,6 +101,7 @@ jobs:
           XDG_RUNTIME_DIR=$(mktemp -d)
           set -eo pipefail
           cargo test --locked --offline -- --include-ignored --show-output | tee "$RUNNER_TEMP/retries.log"
+          python3 retry_inputs.py "$RUNNER_TEMP/retries.log"
           grep -q '^G06 checked=' "$RUNNER_TEMP/retries.log"
           cargo run --locked --offline -- --software --require-device | tee "$RUNNER_TEMP/probe.log"
           grep -Fq 'native_candidate=false' "$RUNNER_TEMP/probe.log"
