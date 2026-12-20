@@ -20,7 +20,7 @@ def read_tasks(source):
         if not line.startswith("|") or line.startswith(("| ID |", "| ---")):
             continue
         key, track, state, deps, title, check = (s.strip() for s in line.split("|")[1:-1])
-        if not re.fullmatch("[A-Z][0-9]{2}", key) or key in tasks:
+        if not re.fullmatch("[A-Z][1-9]?[0-9]{2}", key) or key in tasks:
             raise ValueError(f"Invalid or duplicate ID: {key}")
         if track not in STAGES or state not in ("Done", "Active", "Blocked", "Open", "Parked"):
             raise ValueError(f"Unknown track or state for {key}")

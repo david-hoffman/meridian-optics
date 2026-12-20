@@ -58,6 +58,14 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* F04 (#223) in [PR #224](https://github.com/david-hoffman/meridian-optics/pull/224)
+  on `development/tracker-ids` preserves all earlier
+  task IDs and extends each series from 99 to 999. The previous
+  parser rejected U100 even when U99 was complete. Offline tests
+  with temporary U100 and U101 rows verified search, Ready and
+  prerequisite labels at 390 and 1366 px. All 160 existing rows,
+  nine stages and 129 CPU samples were unchanged. Rebuild with
+  `make preview` after updating the tracker.
 * W11 (#221) in [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
   on `development/asphere-clearance` checks
   [whole-aperture separation](docs/conics.md#w11--clearance-over-the-full-aperture).
@@ -68,6 +76,10 @@ GPU decision. The Lab rows remain parked.
   [the three budgets](https://github.com/david-hoffman/meridian-optics/issues/221#issuecomment-7888599933)
   for 1,190 exact minima. At 256 splits 130 pairs remained
   unresolved. No crossing or touch was admitted.
+  The [integrated Linux and macOS runs](https://github.com/david-hoffman/meridian-optics/actions/runs/50645731779)
+  repeated all 1,190 pairs and the 251,745 radius checks.
+  Independent review and all eight checks passed at `dd39303`.
+  The reviewed tree matches main at `288a606`.
 * G07 (#219) in [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220)
   on `development/retry-inputs` compares
   [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
@@ -372,8 +384,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220),
-  `b89db81`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222),
+  `288a606`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -532,21 +544,14 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next integrate [F04 in #224](https://github.com/david-hoffman/meridian-optics/pull/224)
-  before adding three-digit task IDs to the tracker. All four
-  checks passed on `4df6a97`. [U100 in #226](https://github.com/david-hoffman/meridian-optics/pull/226)
-  uses the new format for an offline check of the original and
-  edited 200-row files. All six checks passed at `af0d8ef`.
+* Next check both [U100 pilots](https://github.com/david-hoffman/meridian-optics/pull/226)
+  before integrating #226. Confirm the original, edited and
+  Unicode files in both native builds.
   [Both Mac probes](https://github.com/david-hoffman/meridian-optics/issues/225#issuecomment-7889004902)
-  verified the saved bytes under both filenames. Repeat after #224.
-* F05 (#227) will separate current actions from the older trial
-  records after #226. Retain all saved-value warnings and
-  check the archived records against the previous main revision.
-* All six checks passed on #200 at `945dade`. The [private Linux
-  trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
-  reopened the focused lens from `647ef9b` on that build and back
-  again on rollback. Repeat the Xfce and clean container trials
-  after changes to the package or runtime dependencies.
+  passed the first round at `af0d8ef`. Reserve F05 (#227) for
+  the current handoff and archive after #226. W12 (#228)
+  concerns only the mathematical intersection of a forward
+  segment and a pure conic. Keep the production tracer unchanged.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -555,14 +560,9 @@ GPU decision. The Lab rows remain parked.
 
 ## Related development branches
 
-I13 through I16 extend the comparison to export, reopening and independent
-ray evidence. Subsequent changes are staged in
-#222, #224 and #226 in order.
-Check live PR heads for additions and read the newest
-branch for its own evidence before working on later items. After each
-squash verify that main matches the parent, retarget the next PR and
-integrate main without rewriting history. Require independent review
-and CI for the current revision. The board covers this branch.
+After #222, check #224 and #226 in turn. After each squash,
+verify that the main tree matches the reviewed branch before
+retargeting the next PR. Require new checks for the merged base.
 
 ### Independent review before integration
 
