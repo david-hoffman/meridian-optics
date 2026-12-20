@@ -28,6 +28,14 @@ lint checks. Local Linux tests exercised both directions of partial
 staging. In six paired runs nextest reduced the median from 3.297 to
 2.947 seconds. Keep Cargo for doctests and shared-process races.
 
+[U110](docs/storage.md#u110--share-a-file-error) previews a file
+operation, category, app version and platform in the File menu.
+At 510 × 570 on Linux, opening the menu left the clipboard alone.
+Tab then Enter and a separate click copied only the preview. A
+successful Open cleared it. Repeat this on a Mac. Study exports,
+automatic recovery, trace failures and crashes have no such report.
+Keep local errors and journal contents out of support issues.
+
 **Next for U01 and U04** — Repeat the [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
 in a Mac window. With a controlled worker delay, verify the provisional
 grid, previous plot label and current ray selection through Undo and Redo.

@@ -99,3 +99,45 @@ Both schema versions passed on Debian 13 and in
 This covers one interruption
 point on a local filesystem. It cannot establish power-loss durability
 or replay of in-flight filesystem operations.
+
+## U110 · Share a file error
+
+After a failed Open, Save, Save As or recovery copy, open **File**.
+The bottom of the menu previews the entire support report. Review it
+and use **Copy file report** if you want it on the clipboard. Paste it
+in a support issue with a short description of what you were trying
+to do. Use synthetic examples. Keep your project, recovery journal,
+full error message and screenshots of private designs out of public
+issues.
+
+![The File menu shows the report for a missing synthetic project and the focused Copy file report button.](screenshots/file-report.png)
+
+Only the application version, platform, operation and fixed category
+are included. The worker sends local error text separately. Reports
+cannot contain arbitrary error text, file names, paths, draft values,
+prescriptions or panic payloads. The app keeps one report in memory.
+The next file operation replaces it on failure or clears it on success.
+Resetting the file session or closing the app also discards it. The
+system clipboard and any clipboard manager can retain an explicit copy.
+
+This covers the project file worker. Native dialog errors, automatic
+checkpoints, study exports, trace errors and application crashes are
+outside this report. A category such as `file-error` can have several
+causes. There is no automatic upload or persistent error log.
+
+From `prototypes/workbench`, run the following checks.
+
+```sh
+cargo test --locked --offline files::tests::
+cargo test --locked --offline file_report_requires_explicit_copy
+```
+
+For a desktop check, open a nonexistent synthetic path with
+**File → Open by path**. Put a marker on the clipboard, open **File**
+and confirm the marker remains. Inspect the preview, focus **Copy file
+report** with Tab and press Enter. Compare the copied text with the
+preview. Repeat by clicking the button. Then open a valid singlet
+and check that the old report is gone. Linux X11 at 510 × 570 passed
+both copy routes for a missing file. The worker tests also cover a
+bad prescription, a write collision, permission failure, interruption,
+a stopped worker and a successful retry.
