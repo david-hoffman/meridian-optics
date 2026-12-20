@@ -9,11 +9,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U99 (#217) on `development/installed-singlet` checks
+* U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
+  on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
-  Use `--build-singlet` for the extended U60 trial. Keep the
-  original focus workflow available for older versions. U05 still
-  needs the clean desktops and keyboard-only operation.
+  Use `--build-singlet` for the keyboard-only editor trial after
+  upgrade. Keep the original U60 focus workflow available for
+  older versions. U05 still needs clean Linux and Mac desktops.
 * U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
   on `development/appkit-composition` checks
   [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
@@ -365,15 +366,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #196 the reviewed trees matched main after each squash.
+Through #198 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
 W09 passed eight checks on `c48efd8` and merged at `128112c`.
 U89 passed six checks on `db3b3b7` and merged at `d84cd7f`.
 G06 passed six checks on `151b1f9` and merged at `8d990e7`.
-Start with #198 on `development/compact-recovery` at `b4c5d03`,
-then check #200, #202, #204, #206, #208, #210, #212, #214,
-#216 and `development/installed-singlet`. These branches build on each
+U90 passed six checks on `b4c5d03` and merged at `0f69240`.
+Start with #200 on `development/xfce-menu` at `8c509ff`,
+then check #202, #204, #206, #208, #210, #212, #214,
+#216 and #218. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1723,8 +1725,11 @@ scientific output.
    baseline alongside 13.108 µm at best focus with 2,048 hits.
    Undo restored the exact initial gap. Save As, a new project
    and Open preserved the design and cleared the pin. The file
-   digest survived rollback and purge. The trial uses a virtual
-   screen, pointer and keyboard. Keep U05 and U17 open.
+   digest survived rollback and purge. With the window focused
+   on Xvfb the full editor sequence also passed using only keys.
+   The probe checks button and cell focus, including reverse
+   traversal to the detector. It stops on ambiguous focus or
+   after 32 unsuccessful steps. Keep U05 and U17 open.
 
 ## Resume from a fresh checkout
 

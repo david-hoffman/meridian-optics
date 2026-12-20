@@ -110,12 +110,28 @@ cat /pilot/saved
 """
 
 
+def tab_to(window, snapshot, role, name, *, reverse=False):
+    """Use ordinary keyboard traversal. Accessibility only observes focus."""
+    for moves in range(33):
+        _, focused = snapshot()
+        targets = [(kind, label) for kind, entries in focused.items() for label, _ in entries]
+        check(len(targets) <= 1, f'Ambiguous focus before {name}: {targets}')
+        if targets == [(role, name)]:
+            print('Keyboard focus', role, name, flush=True)
+            return
+        if moves < 32:
+            window.key('shift+Tab' if reverse else 'Tab')
+    raise RuntimeError(f'Could not reach {role} {name} by keyboard')
+
+
 def installed_singlet(window):
     """Build a new design in the same installed app that saved the upgrade copy."""
     smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
     check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
     wait = smoke['await_label']
     labels = smoke['verify_labels']
+    snapshot = smoke['accessibility_snapshot']
+    gap = 'Surface 2 · s2 · Gap mm'
     rays = '2048 / 2048 rays'
     original, focused = 'RMS 39.263 µm', 'RMS 13.108 µm'
     path = Path.cwd() / 'installed singlet.json'
@@ -123,10 +139,12 @@ def installed_singlet(window):
     window.key('ctrl+n')
     wait('Afocal')
     labels('Afocal', 'RMS 3535.534 µm', rays)
-    window.click(*smoke['RADIUS_CELL'])
+    tab_to(window, snapshot, 'button', '+ Insert')
+    window.key('space')
+    labels(cell=('Surface 2 · s2 · Radius mm', 'Plane. Press Enter to edit'))
+    window.key('Home')
+    labels(cell=('Surface 1 · s1 · Stop · Radius mm', 'Plane. Press Enter to edit'))
     window.expect('Plane')
-    window.click(54, 161)  # Insert a second plane while still in air.
-    window.click(*smoke['RADIUS_CELL'])
     window.paste('50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10')
     window.key('Return')
     wait(original)
@@ -148,23 +166,28 @@ def installed_singlet(window):
     for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
         row['id'] = identifier
     check(json.loads(raw) == expected, 'Installed construction differs from the singlet')
-    window.click(1020, 446)  # Lock scale before adding the reference.
-    wait('Locked')
-    window.click(1152, 446)
+    tab_to(window, snapshot, 'button', 'Pin baseline')
+    window.key('space')
     wait('Unpin')
+    tab_to(window, snapshot, 'button', 'Lock scale')
+    window.key('space')
+    wait('Locked')
     window.key('ctrl+shift+f')
     wait(focused)
     labels('Unpin', 'Locked', 'Pinned 5 · 39.263 µm', focused, rays)
-    window.gap(smoke['BEST'])
+    tab_to(window, snapshot, 'cell', gap, reverse=True)
+    window.expect(smoke['BEST'])
     window.key('ctrl+z')
     wait(original)
-    window.gap(smoke['INITIAL'])
+    tab_to(window, snapshot, 'cell', gap)
+    window.expect(smoke['INITIAL'])
     window.key('ctrl+n')
     wait('Afocal')
     window.path('ctrl+alt+o', path)
     wait(path.name)
     labels('Saved', original, rays, 'Revision 1', absent=('Unpin', 'Afocal'))
-    window.gap(smoke['INITIAL'])
+    tab_to(window, snapshot, 'cell', gap)
+    window.expect(smoke['INITIAL'])
     check(path.read_bytes() == raw, 'Reopening changed the constructed singlet')
     print('Installed singlet constructed, compared, undone and reopened', flush=True)
 

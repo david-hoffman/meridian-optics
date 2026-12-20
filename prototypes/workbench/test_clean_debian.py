@@ -14,6 +14,21 @@ import clean_debian as pilot
 
 
 class CleanDebian(unittest.TestCase):
+    def test_keyboard_traversal_observes_role_and_focus(self):
+        keys = []
+        window = SimpleNamespace(key=keys.append)
+        target = ['Pin baseline', '']
+        frames = iter([{'cell': [target]}, {'button': []}, {'button': [target]}])
+        pilot.tab_to(window, lambda: ([], next(frames)), 'button', target[0], reverse=True)
+        self.assertEqual(keys, ['shift+Tab', 'shift+Tab'])
+        keys.clear()
+        with self.assertRaisesRegex(RuntimeError, 'Ambiguous focus'):
+            pilot.tab_to(window, lambda: ([], {'button': [target, target]}), 'button', target[0])
+        self.assertEqual(keys, [])
+        with self.assertRaisesRegex(RuntimeError, 'Could not reach'):
+            pilot.tab_to(window, lambda: ([target[0]], {'button': []}), 'button', target[0])
+        self.assertEqual(keys, ['Tab'] * 32)
+
     def test_installed_editor_is_opt_in(self):
         builds = ['--previous', 'old', '--binary', 'current']
         paths = (Path('old'), Path('current'), False)
