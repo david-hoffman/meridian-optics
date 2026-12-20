@@ -11,6 +11,7 @@ Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
+Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ray layers.
 Pass --rapid-only for queued multi-cell editing, history and optional AT-SPI actions.
 Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
@@ -1529,12 +1530,61 @@ def lens_study_session(w):
     print('Verified lens study export, reopen, history and stop rejection', flush=True)
 
 
+def dense_pair_session(w):
+    """Repeat the pre-U85 serial fixture on a private 1× X11 display."""
+    lens = Path.cwd() / 'Dense.json'
+    data = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    data['analysis'].update(rings=1024, azimuths=1024)
+    raw = json.dumps(data).encode()
+    lens.write_bytes(raw)
+    w.path('ctrl+alt+o', lens)
+    await_label(lens.name)
+    rays = '1048576 / 1048576 rays'
+    await_label(rays)
+    # Lock the narrow best-focus range before pinning the original trace.
+    w.key('ctrl+shift+f')
+    await_label('RMS 13.108 µm')
+    w.click(1020, 446)
+    await_label('Locked')
+    w.key('ctrl+z')
+    await_label('RMS 39.263 µm')
+    w.click(1152, 446)
+    await_label('Unpin')
+    w.click(278, 270)
+    w.expect(INITIAL)
+    w.key('Return')
+    w.paste('49.375')
+    w.key('Return')
+    w.expect('49.375')
+    await_label('RMS 54.237 µm')
+
+    # The original serial renderer counts offscreen hits on both layers.
+    for i, (width, height, outside) in enumerate([
+        (1280, 820, 834426), (1298, 820, 821842),
+        (1140, 780, 882782), (1280, 820, 834426),
+    ]):
+        command('xdotool', 'windowsize', '--sync', w.id, str(width), str(height))
+        label = f'{outside} outside view'
+        await_label(label)
+        verify_labels('Unpin', 'Locked', rays, 'Revision 4', 'Pinned 3 · 39.263 µm',
+                      'RMS 54.237 µm', 'Δ RMS  +14.974 µm', label)
+        w.capture(f'dense-pair-{i}', (width, height))
+    w.click(757, 618)
+    await_label('Ray 4110')
+    verify_labels('Ray 4110', 'x   -1.4672 µm', 'y   -0.1263 µm')
+    w.capture('dense-pair-pick')
+    check(lens.read_bytes() == raw, 'The original dense lens changed')
+
+
 def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
         command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
                 '--object-path', '/org/a11y/bus', '--method',
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
+    if mode == 'dense-pair':
+        with session(binary, shots) as window:
+            dense_pair_session(window)
     if mode == 'all':
         with session(binary, shots) as window:
             walkthrough(window)
@@ -1572,6 +1622,8 @@ def main():
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--dense-pair-only', dest='mode', action='store_const', const='dense-pair',
+                      help='Resize and pick a clipped million-ray pair in a release build')
     mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
                       help='Enter multiple cells rapidly and verify the saved history')
     mode.add_argument('--paths-only', dest='mode', action='store_const', const='paths',
@@ -1595,8 +1647,10 @@ def main():
         parser.error(f'Build the workbench first. Missing executable {binary}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
+    if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
+        parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
     if args.ime:
-        if args.mode in ('recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid'):
+        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:
