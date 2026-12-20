@@ -37,10 +37,10 @@ int meridian_compose(int phase) {
     }
 }
 
-// U93 starts at the probe's own NSView. Never post to a system or application
+// U93 and U122 start at the probe's own NSView. Never post to a system or application
 // queue, ask for focus or invoke menu actions. Let winit translate the keys.
-int meridian_history(int redo) {
-    if (![NSThread isMainThread]) return -1;
+int meridian_shortcut(int kind) {
+    if (![NSThread isMainThread] || kind < 0 || kind > 2) return -1;
     @autoreleasepool {
         NSWindow *target = nil;
         for (NSWindow *window in NSApp.windows) {
@@ -52,8 +52,16 @@ int meridian_history(int redo) {
         NSView *view = target.contentView;
         if (!view || view.window != target) return -3;
         NSEventModifierFlags flags = NSEventModifierFlagCommand;
-        if (redo) flags |= NSEventModifierFlagShift;
-        NSString *key = redo ? @"Z" : @"z";
+        NSString *key = @"z";
+        unsigned short code = 6;
+        if (kind == 1) {
+            flags |= NSEventModifierFlagShift;
+            key = @"Z";
+        } else if (kind == 2) {
+            flags |= NSEventModifierFlagOption;
+            key = @"p";
+            code = 35;
+        }
         NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
         NSEvent *(^event)(NSEventType, NSEventModifierFlags, unsigned short) =
             ^(NSEventType type, NSEventModifierFlags modifiers, unsigned short code) {
@@ -62,8 +70,8 @@ int meridian_history(int redo) {
                         context:nil characters:key charactersIgnoringModifiers:key
                         isARepeat:NO keyCode:code];
             };
-        NSEvent *down = event(NSEventTypeKeyDown, flags, 6); // ANSI Z
-        NSEvent *up = event(NSEventTypeKeyUp, flags, 6);
+        NSEvent *down = event(NSEventTypeKeyDown, flags, code);
+        NSEvent *up = event(NSEventTypeKeyUp, flags, code);
         NSEvent *clear = event(NSEventTypeFlagsChanged, 0, 0);
         if (!down || !up || !clear) return -4;
         // Leave the current eframe callback before entering the input handler.
@@ -74,6 +82,69 @@ int meridian_history(int redo) {
             [view flagsChanged:clear];
         });
         return 1;
+    }
+}
+
+// Inspect only the disposable smoke window's own accessibility subtree.
+// Return 0 while pending, 1 when the target is natively focused, and 2 when
+// checked but the smoke window is not the key window.
+int meridian_check_location(const char *path, int shown, int report) {
+    if (![NSThread isMainThread] || !path || (shown != 0 && shown != 1)) return -1;
+    @autoreleasepool {
+        NSString *expected = [[NSString alloc] initWithUTF8String:path];
+        if (!expected) return -2;
+        for (NSWindow *window in NSApp.windows) {
+            if (!window.isVisible || window.attachedSheet ||
+                ![window.title isEqualToString:@"Meridian Optics · Workbench smoke"]) continue;
+            NSView *view = window.contentView;
+            NSMutableArray *todo = [NSMutableArray array];
+            NSArray *roots = [view accessibilityChildren];
+            if (roots) [todo addObjectsFromArray:roots];
+            id<NSAccessibility> close = nil, gap = nil;
+            NSUInteger remaining = 4096, closes = 0;
+            BOOL pathElsewhere = NO;
+            while (todo.count) {
+                if (todo.count > remaining) return -3;
+                --remaining;
+                id<NSAccessibility> node = todo.lastObject;
+                [todo removeLastObject];
+                NSString *role = node.accessibilityRole;
+                NSString *title = node.accessibilityTitle;
+                NSString *help = node.accessibilityHelp;
+                if ([role isEqualToString:NSAccessibilityButtonRole] &&
+                    [title isEqualToString:@"Close"]) {
+                    ++closes;
+                    if (!close) close = node;
+                }
+                if ([role isEqualToString:NSAccessibilityCellRole] &&
+                    [title isEqualToString:@"Surface 200 · rear · Gap mm"]) {
+                    if (gap) return -4;
+                    gap = node;
+                }
+                // Values can also be numbers or other native objects.
+                if (!shown && ([expected isEqual:title] || [expected isEqual:help] ||
+                               [expected isEqual:node.accessibilityValue]))
+                    pathElsewhere = YES;
+                NSArray *children = node.accessibilityChildren;
+                if (children) [todo addObjectsFromArray:children];
+            }
+            if (report) fprintf(stderr, "Location shown=%d closes=%lu gap=%d key=%d\n",
+                                shown, (unsigned long)closes, gap != nil, window.isKeyWindow);
+            if (shown) {
+                if (closes == 0) return 0;
+                if (closes != 1 || !close ||
+                    ![close.accessibilityHelp isEqualToString:expected]) return -5;
+                if (!window.isKeyWindow) return 2;
+                return [close isAccessibilityFocused] &&
+                       [view accessibilityFocusedUIElement] == close;
+            }
+            if (closes || pathElsewhere || !gap) return 0;
+            if (![@"48.93712567890123" isEqual:gap.accessibilityValue]) return -6;
+            if (!window.isKeyWindow) return 2;
+            return [gap isAccessibilityFocused] &&
+                   [view accessibilityFocusedUIElement] == gap;
+        }
+        return 0;
     }
 }
 

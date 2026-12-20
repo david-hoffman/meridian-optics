@@ -143,6 +143,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U119 | M2 | Done | U69 | Private Linux source check | Rejected three changed files, reproduced the earlier executable and repeated both package trials. See docs/debian-pilot.md. #270. |
 | U120 | M2 | Done | U118 | Repeated save readback | Orca read the restored radius and save confirmation twice. All 25 messages passed with two controlled delays. See docs/screen-reader.md. #271. |
 | U121 | M2 | Done | U118 | Identify the open project | Show project path distinguished two same-named files after a failed Save As. Orca read both requested paths. See docs/path-entry.md. #272. |
+| U122 | M2 | Done | U121,U98,U93 | Mac project path | Probe checks the active Unicode path after a collision and return to row 200. See prototypes/workbench/macos/README.md. #274. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

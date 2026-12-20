@@ -54,6 +54,9 @@ it also checks the focused Close button’s description and the removal
 of the path on Escape. A pointer trial at 510 × 570 and 1,280 × 820
 also checked the File menu after a missing-folder error and a cancel.
 See the [Orca replay](screen-reader.md#u121--identify-the-destination-after-a-failed-save-as).
+The [Mac probe](../prototypes/workbench/macos/README.md#u122--distinguish-two-project-folders)
+uses two copies of `Lens光学.json` and checks the accessible path
+before returning to the detector gap on row 200.
 
 ## U50 verification
 

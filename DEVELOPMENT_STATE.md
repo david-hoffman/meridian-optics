@@ -150,6 +150,22 @@ and the previous error report survived. A reused Close button passed
 the AT-SPI inspection but Orca ignored its second focus event. A new
 identity on each opening restored [both spoken paths](docs/screen-reader.md#u121--identify-the-destination-after-a-failed-save-as).
 
+[U119–U121](https://github.com/david-hoffman/meridian-optics/pull/273)
+merged as `dd79ade` with the reviewed `59e11a5` tree. Six PR checks
+and four post-merge checks passed. The [upgraded Debian application](https://github.com/david-hoffman/meridian-optics/issues/272#issuecomment-7894518262)
+kept the correct path and gap through a collision. [Both builds](https://github.com/david-hoffman/meridian-optics/issues/272#issuecomment-7894687939)
+recovered each other’s interrupted edits using the same schema. The
+installed studies passed on virtual X11 through rollback and removal.
+
+[U122](prototypes/workbench/macos/README.md#u122--distinguish-two-project-folders)
+checks the shortcut, two Unicode paths, a rejected overwrite and the
+return to row 200. The Linux control passed twice. An independent
+81-digit vector trace gave 128 transmitted rays and 3.768847229153922 µm
+RMS at 48.93712567890123 mm. Record the stock and private Mac results
+in [#274](https://github.com/david-hoffman/meridian-optics/issues/274).
+Count only **focused** phases as native focus evidence. Physical keyboard
+routing and listener checks remain open.
+
 **Next for U23** — Check whether a listener can choose the right folder
 from the path alone, close the dialog and resume editing the same cell.
 Repeat with similar names, punctuation and non-ASCII characters.
