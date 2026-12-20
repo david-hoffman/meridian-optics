@@ -16,6 +16,7 @@ Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ra
 Pass --rapid-only for queued multi-cell editing, history and optional AT-SPI actions.
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --study-only to inspect, export and reopen imaging studies.
+Use --study-sync-failure role or record for a one-shot storage fault and retry.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
@@ -898,8 +899,17 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
 
 
 @contextmanager
-def session(binary, shots):
-    app = subprocess.Popen([binary])
+def session(binary, shots, *, sync_failure=None):
+    launch = [binary]
+    if sync_failure:
+        # Start only this disposable child under strace. Filter on the
+        # test-owned directory and detach at the failed call, before retry.
+        root = Path.cwd() / PAIR_FOLDER
+        target, nth = (root / 'current', 1) if sync_failure == 'role' else (root, 2)
+        launch = ['strace', '-D', '-f', '-yy', '-P', target, f'--syscall-limit={nth}',
+                  '-e', 'trace=fsync', '-e', f'inject=fsync:error=EIO:when={nth}',
+                  '-o', Path(shots) / 'sync.trace', binary]
+    app = subprocess.Popen(launch)
     try:
         window = Window(app, Path(shots))
         try:
@@ -1252,7 +1262,26 @@ def check_study_export(folder, paired):
               'Missing or duplicated current ray records')
 
 
-def study_session(w):
+PAIR_FOLDER = 'Étalon · λ'
+
+
+def retry_sync_error(w, destination):
+    w.submit_path(destination)
+    message = ('Could not export the study. Folder sync failed. Check the destination '
+               'before retrying. (Input/output error (os error 5))')
+    await_label(message)
+    verify_labels(message, 'Export imaging study', 'Export', entry=('New output folder', ''),
+                  absent=('Study exported', 'Done'))
+    check(not destination.exists(), 'Failed sync left the test bundle behind')
+    trace = (w.shots / 'sync.trace').read_text()
+    check(trace.count('INJECTED') == 1 and 'EIO' in trace, 'Expected one injected sync error')
+    w.capture('study-folder-error')
+    w.key('ctrl+a')
+    w.expect(str(destination))
+    w.key('Return')
+
+
+def study_session(w, *, sync_failure=None):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Study test requires the disposable profile')
     journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
@@ -1346,7 +1375,10 @@ def study_session(w):
     pair('study-pair-six-f', 3, 0, 200, 512, *six_f)
 
     def export(path, paired, prefix='study-export'):
-        w.submit_path(path)
+        if sync_failure and path == both:
+            retry_sync_error(w, path)
+        else:
+            w.submit_path(path)
         marker = path / 'study.json'
         wait_for(lambda: marker.is_file() and marker.stat().st_size, f'No export at {path}')
         w.capture(prefix + ('-pair' if paired else '-single'))
@@ -1354,7 +1386,7 @@ def study_session(w):
         check_study_export(path, paired)
         w.key('Escape' if paired else 'Return')  # Done receives focus on success.
 
-    both = Path.cwd() / 'Étalon · λ'
+    both = Path.cwd() / PAIR_FOLDER
     w.key('ctrl+shift+e')
     w.key('Return')  # An empty path cannot submit.
     w.capture('study-export-entry')
@@ -2006,9 +2038,10 @@ def exercise(binary, shots, mode, ime, peer=''):
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
-    if mode in ('all', 'study'):
-        with session(binary, shots) as window:
-            study_session(window)
+    if mode in ('all', 'study', 'role', 'record'):
+        fault = mode if mode in ('role', 'record') else None
+        with session(binary, shots, sync_failure=fault) as window:
+            study_session(window, sync_failure=fault)
     if mode in ('all', 'glass'):
         with session(binary, shots) as window:
             glass_trial_session(window)
@@ -2060,6 +2093,8 @@ def main():
                       help='Build the singlet from one plane and navigate the 200-row lens')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
                       help='Inspect, export and reopen imaging studies alongside an edited lens')
+    mode.add_argument('--study-sync-failure', dest='mode', choices=('role', 'record'),
+                      help='Inject one directory sync failure and retry the same study path')
     mode.add_argument('--glass-only', dest='mode', action='store_const', const='glass',
                       help='Cancel, compare, export and reopen a glass substitution')
     mode.add_argument('--lens-study-only', dest='mode', action='store_const', const='lens-study',
@@ -2079,6 +2114,10 @@ def main():
             parser.error(f'Missing recovery executable {peer}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
+    if args.mode in ('role', 'record'):
+        if not AT_SPI_PYTHON or args.ime:
+            parser.error('--study-sync-failure requires AT_SPI_PYTHON and a run without --ime')
+        required.append('strace')
     if args.mode in ('all', 'blank'):
         required.append('convert')
     if args.portal_root and args.mode != 'gtk-portal':

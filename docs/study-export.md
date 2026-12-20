@@ -146,3 +146,45 @@ gaps within 7 × 10⁻¹⁷ m and distortion within 2 × 10⁻¹³ percentage
 points. These are observed differences for those fixtures. The
 [reference comparison](achromat.md) and its sampling checks address
 the underlying optical model.
+
+## I23 · Confirm the exported folder
+
+Wait for **Study exported** before using the files. On Linux and
+macOS the exporter syncs the reports and metrics first, then their
+role folders and the export folder. It writes and syncs study.json,
+syncs the export folder again and finally syncs its parent. This
+requires a readable parent and a filesystem that supports directory
+sync. A relative name such as `Study` uses the working directory
+as its parent.
+
+If the dialog reports **Folder sync failed**, inspect the destination.
+The app tries to remove only the files and folders it created. If
+the destination is absent, press **Enter** to retry. If it remains,
+keep it for inspection and choose a fresh name. A late failure can
+occur after the completion record first appears. Cleanup may also
+fail on a damaged filesystem. Keep the parent stable throughout
+the operation. These checks cannot guarantee survival after power loss.
+
+The Rust tests above inject errors at all four directory syncs for a
+single and all five for a pair. They check cleanup, preservation of
+an unrelated file, a same-path retry and a replaced completion record.
+For the Linux desktop trial, use the [X11 prerequisites](../prototypes/workbench/README.md)
+plus strace with path filtering and `--syscall-limit` (tested with
+6.13). From `prototypes/workbench`, run
+
+```sh
+cargo build --release --locked --offline
+export AT_SPI_PYTHON=/usr/bin/python3
+python3 -B smoke-x11.py --binary target/release/meridian-workbench --study-sync-failure role
+python3 -B smoke-x11.py --binary target/release/meridian-workbench --study-sync-failure record
+```
+
+Each trial traces only its disposable workbench process tree in a
+private X session. The first fails the sync of `current/`. The second
+fails the second sync of the export folder, after writing study.json.
+The tracer detaches at that call. Look for one injected I/O error
+in `sync.trace` beside the captured frames. The test checks that
+the error dialog retains focus and the destination text, then
+resubmits the same path and completes the comparison walkthrough.
+Both Debian 13 trials restored the edited lens and checked the
+original and regenerated exports against the [independent tracer](trace-evidence.md#i22--check-projected-focus-and-distortion).

@@ -39,6 +39,18 @@ impl Folder {
     }
 }
 
+#[cfg(unix)]
+fn sync_folder(handle: &File) -> io::Result<()> {
+    #[cfg(test)]
+    tests::before_directory_sync()?;
+    handle.sync_all().map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("Folder sync failed. Check the destination before retrying. ({error})"),
+        )
+    })
+}
+
 impl Output {
     fn directory(&mut self, path: &Path) -> io::Result<()> {
         let mut builder = fs::DirBuilder::new();
@@ -83,6 +95,40 @@ impl Output {
             }
             file.sync_all()?;
         }
+        // Persist the names of the reports before writing the completion
+        // record. The export root was created first, so sync it last.
+        #[cfg(unix)]
+        for dir in self.dirs.iter().rev() {
+            sync_folder(&dir.handle)?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self, record: &File) -> io::Result<()> {
+        record.sync_all()?;
+        #[cfg(unix)]
+        {
+            let root = &self.dirs[0];
+            if !root.unchanged() {
+                return Err(io::Error::other("The export folder changed during export"));
+            }
+            // Persist study.json itself, then the new export folder name.
+            sync_folder(&root.handle)?;
+            let parent = root
+                .path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."));
+            sync_folder(&File::open(parent)?)?;
+            if !root.unchanged() || !original(&root.path.join("study.json"), record) {
+                return Err(io::Error::other(
+                    "The completion record changed during export",
+                ));
+            }
+        }
+        // Until the last sync succeeds, keep identity-checked cleanup armed.
+        self.files.clear();
+        self.dirs.clear();
         Ok(())
     }
 }
@@ -186,9 +232,7 @@ impl ImagingSnapshot {
         check()?;
         let mut record = output.file(destination.join("study.json"))?;
         record.write_all(&bytes)?;
-        record.sync_all()?;
-        output.files.clear();
-        output.dirs.clear();
+        output.finish(&record)?;
         Ok(())
     }
 }
@@ -199,6 +243,78 @@ mod tests {
     use crate::Design;
     use std::os::unix::fs::PermissionsExt;
     use std::sync::Arc;
+
+    // Inject one failure in the current export only. Other threads still
+    // sync their real directories, including concurrent workspace tests.
+    thread_local! {
+        static FAIL_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    pub(super) fn before_directory_sync() -> io::Result<()> {
+        let remaining = FAIL_AT.get();
+        FAIL_AT.set(remaining.saturating_sub(1));
+        if remaining == 1 {
+            return Err(io::Error::other("simulated directory writeback error"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn folder_sync_errors_abort_export_and_allow_retry() {
+        let parent =
+            std::env::temp_dir().join(format!("meridian-study-sync-{}", std::process::id()));
+        fs::create_dir(&parent).unwrap();
+        let destination = parent.join("Standalone · λ");
+        let other = parent.join("untouched");
+        fs::write(&other, "unrelated").unwrap();
+        let cancel = AtomicBool::new(false);
+        let load = |source| {
+            let design = Design::load(source, 1).unwrap();
+            ImagingSnapshot::compute(Arc::new(design), &cancel).unwrap()
+        };
+        let crown = load(include_str!("../../../../examples/crown.json"));
+        let achromat = load(include_str!("../../../../examples/achromat.json"));
+        for (reference, count) in [(None, 4), (Some(&crown), 5)] {
+            let export = || achromat.export_study(&destination, reference, 3, Some(0), &cancel);
+            // Role(s), destination before study.json, destination after
+            // study.json, parent of the new export directory.
+            for stage in 1..=count {
+                FAIL_AT.set(stage);
+                let err = export().unwrap_err();
+                assert!(
+                    err.to_string()
+                        .contains("simulated directory writeback error")
+                );
+                assert_eq!(FAIL_AT.get(), 0);
+                assert!(!destination.exists());
+                assert_eq!(fs::read_to_string(&other).unwrap(), "unrelated");
+            }
+            export().unwrap();
+            assert!(destination.join("study.json").is_file());
+            assert_eq!(destination.join("reference").is_dir(), reference.is_some());
+            fs::remove_dir_all(&destination).unwrap();
+        }
+        fs::remove_file(other).unwrap();
+        fs::remove_dir(parent).unwrap();
+    }
+
+    #[test]
+    fn completion_record_must_still_belong_to_the_export() {
+        let dir = std::env::temp_dir().join(format!("meridian-record-{}", std::process::id()));
+        let path = dir.join("study.json");
+        let moved = dir.join("moved");
+        let mut output = Output::default();
+        output.directory(&dir).unwrap();
+        let record = output.file(path.clone()).unwrap();
+        fs::rename(&path, &moved).unwrap();
+        fs::write(&path, "other").unwrap();
+        let error = output.finish(&record).unwrap_err();
+        assert!(error.to_string().contains("completion record changed"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "other");
+        fs::remove_file(path).unwrap();
+        fs::remove_file(moved).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn cancellation_after_rays_removes_the_incomplete_bundle() {
