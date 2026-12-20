@@ -64,7 +64,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U48 | M2 | Done | U08 | Linux CI package sources | Ubuntu 24.04 grid, workbench and GPU jobs passed with distribution sources only on PR #89. #90. |
 | U49 | M2 | Done | U42 | Linux build without the blur client | Isolated offline build passed X11, native Sway, protocol, source and notice checks. The distribution hold remains. See docs/kde-blur.md. #91. |
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
-| U51 | M2 | Active | U06 | Audit Apple bindings | Predicted 146 of 1,009 files for each Mac target. Verify compiler inputs on hosted Apple Silicon. See docs/apple-bindings.md. #104. |
+| U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -97,7 +97,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
-| G05 | GPU | Active | G01,G04 | Hosted Metal parity | Both Vulkan software sweeps and fallback passed the new checker. Check all eight device rows or explicit no-adapter fallback on the hosted Mac. #108. |
+| G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
 | G02 | GPU | Blocked | G01,G04 | Device experiment | Software sweep passed in PR #31. Repeat on physical Vulkan and Metal hosts. No qualifying adapters available here. See prototypes/gpu. #6. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |

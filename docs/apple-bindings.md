@@ -73,8 +73,10 @@ The parser targets the recorded Cargo and rustc versions. A new compiler
 format, duplicate inputs, missing files or ambiguous paths require
 review. Local Linux tests exercised dependency files in a directory
 with spaces, stale artifacts, mismatched sources and optional environment
-entries. The native check runs separately on macOS. The Intel target
-currently has a prediction only.
+entries. On 16 December 2026 the [Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651798/job/153287743118)
+at `b1eb357` verified all 146 generated rustc inputs in seven crates.
+The same job verified eight workbench frames and the private application
+launch. The Intel target currently has a prediction only.
 
 ## Public terms to match to the release
 
