@@ -130,6 +130,53 @@ diagram. Use **Retry** after repairing a file or choose another project.
 already in progress can delay the next load. Closing the window still
 checks the original lens for unsaved changes.
 
+## Try another glass
+
+1. Start with **Crown**, **0°**, **All**. Choose **Glass…** or press
+   **Ctrl + Shift + G**. The highlighted row reads **S2 N-BK7 → N-F2**.
+   S2 is the front refracting surface after the aperture. The new
+   glass fills the gap immediately following this surface.
+2. Press **Escape** to leave the result alone, or **Pin & compare**
+   to trace the copy. The selected field and wavelength carry over.
+   The original goes on the left once the new trace succeeds. A
+   different pinned reference stays in place until you choose **Unpin**.
+
+![Choose N-F2 after the front surface of the crown singlet](screenshots/glass-choice.png)
+
+3. Compare the two RMS radii. At the **same** detector the on-axis
+   polychromatic radius increases from **20.856 µm** to **714.137 µm**.
+   The substituted lens focuses closer to the rear surface. This
+   comparison includes defocus. The spoke pattern comes from sampling
+   the stop at 16 azimuths. The [fixed-detector reference](glass.md#fixed-detector-check)
+   also gives best gaps and the separate field-weighted result.
+4. Cycle the spectrum with **Ctrl + Down**. The N-F2 trial gives
+   **782.604 µm** at F, **700.93 µm** at d and **667.001 µm** at C.
+   A fourth press returns to **All**.
+5. [Export](#export-a-comparison) while both roles are displayed.
+   [Reopen](#reopen-a-study) the resulting `study.json`. Both projects
+   retain their original title. The headings identify the differing
+   glass and surface from the embedded prescriptions.
+
+![On-axis results for N-BK7 and N-F2 on a shared ±1250 µm scale](screenshots/glass-comparison.png)
+
+**Unpin** keeps the current design. To try the second glass in
+**Achromat**, select that example, open **Glass…** and choose the
+**S3** cement row with the pointer or **Down**. Press **Enter**.
+Both glass regions now use N-BK7, so the cement interface has no
+refractive power. Its aperture still applies. The on-axis RMS changes
+from **1.026 µm** to **783.004 µm**. Scroll for metrics in a short window.
+
+![The surface and both glass names fit even at 510 × 570](screenshots/glass-compact.png)
+
+The two [catalog records](glass.md) represent 293 K. The entire
+spectrum must fit the new glass range. For example, set the first
+wavelength in a separate copy of `examples/crown.json` to 350 nm.
+The original traces with N-BK7. Trying N-F2 leaves the original
+available. **Cancel** returns to it. The trial never writes to the
+source or changes the editable lens.
+
+![The failed N-F2 trial identifies the 350 nm line and its allowed range](screenshots/glass-unsupported.png)
+
 ## Export a comparison
 
 1. Pin **Crown**, choose **Achromat**, then select **6°** and **F**.

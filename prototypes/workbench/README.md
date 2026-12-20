@@ -12,7 +12,13 @@ design when experimenting.
 ## Inspect fields and wavelengths
 
 Choose **File → Imaging study** or press Command/Control + Shift + I.
-With **Crown** visible choose **Pin reference**, then **Achromat**.
+Choose **Glass…** (Command/Control + Shift + G) to [try a glass
+change](../../docs/imaging-study.md#try-another-glass) at one interface.
+**Pin & compare** keeps the original on the left after the trial succeeds.
+Run `python3 smoke-x11.py --glass-only` to exercise this route on Linux.
+
+To compare the two built-in examples, start with **Crown** and
+choose **Pin reference**, then **Achromat**.
 Both spots now share a scale. Command/Control + Shift + R toggles the
 pin. Hold Command/Control and
 use Left/Right to change field or Up/Down to change spectrum. In the

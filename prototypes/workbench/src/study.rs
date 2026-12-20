@@ -9,6 +9,9 @@ use eframe::egui::{self, Align, Color32, Context, Key, Layout, Modifiers, RichTe
 use meridian_project::comparison::{SamplingMismatch, check_sampling};
 use std::sync::Arc;
 
+#[path = "glass_trial.rs"]
+mod glass_trial;
+
 struct Reference {
     snapshot: Arc<Study>,
     // None until a second successful load. Never match two partial jobs.
@@ -22,6 +25,7 @@ const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
 pub(super) struct Workspace {
     pub open: bool,
     pub export: Option<crate::study_export::Export>,
+    trial: Option<glass_trial::Trial>,
     job: StudyJob,
     source: Source,
     result: Option<Arc<Study>>,
@@ -57,6 +61,7 @@ impl Bench {
             self.study = Some(Workspace {
                 open: false,
                 export: None,
+                trial: None,
                 job,
                 source: Source::Example(CROWN),
                 result: None,
@@ -83,6 +88,8 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         study.open = false;
         study.job.cancel();
+        study.trial = None;
+        study.source = Source::Example(CROWN);
         study.reference = None;
         study.result = None;
         if !self.show_plots {
@@ -93,7 +100,8 @@ impl Bench {
 
     pub(super) fn paint_study(&mut self, ctx: &Context) {
         let study = self.study.as_mut().unwrap();
-        let enabled = !self.dialogs.pending() && study.export.is_none();
+        let enabled = !self.dialogs.pending() && !study.modal_open();
+        let mut glass = false;
         let mut export = false;
         let command = Modifiers::COMMAND;
         let mut back = false;
@@ -106,6 +114,8 @@ impl Bench {
                 picker = Some(false);
             } else if pressed(ctx, Key::E, command | Modifiers::SHIFT) {
                 export = study.result.is_some();
+            } else if pressed(ctx, Key::G, command | Modifiers::SHIFT) {
+                glass = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
                 study.toggle_reference();
             } else if pressed(ctx, Key::D, command | Modifiers::ALT) {
@@ -208,11 +218,15 @@ impl Bench {
                                 study.load(Source::Example(text));
                             }
                         }
+                        let modifier = if ctx.os().is_mac() { "Command" } else { "Ctrl" };
+                        glass |= ui
+                            .add_enabled(study.result.is_some(), egui::Button::new("Glass…"))
+                            .on_hover_text(format!("Try a different glass in a copy ({modifier} + Shift + G)"))
+                            .clicked();
                         if let Some(result) = &study.result {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let detail = selection(ui, result, study.field, study.line);
                                 let angle = result.design().imaging().unwrap().fields[study.field].angle_deg;
-                                let modifier = if ctx.os().is_mac() { "Command" } else { "Ctrl" };
                                 ui.add(egui::Label::new(detail).truncate()).on_hover_text(format!(
                                     "Field angle {angle:?}°\n{modifier} + Left or Right changes field.\n{modifier} + Up or Down changes wavelength."
                                 ));
@@ -281,6 +295,14 @@ impl Bench {
                     }
                 });
             });
+        if study.trial.is_some() {
+            study.paint_trial(ctx);
+            return;
+        }
+        if glass && !export && !back && picker.is_none() && study.result.is_some() {
+            study.open_trial(ctx);
+            return;
+        }
         if let Some(dialog) = &mut study.export {
             if dialog.show(ctx) {
                 study.export = None;
@@ -334,6 +356,10 @@ impl Bench {
 }
 
 impl Workspace {
+    pub(super) fn modal_open(&self) -> bool {
+        self.export.is_some() || self.trial.is_some()
+    }
+
     fn toggle_reference(&mut self) {
         self.reset_scroll = [true; 2];
         self.reference = if self.reference.is_some() {
@@ -347,6 +373,7 @@ impl Workspace {
     }
 
     pub(super) fn load(&mut self, source: Source) {
+        self.trial = None;
         if let Some(reference) = &mut self.reference {
             reference.comparison = None;
         }
@@ -467,7 +494,13 @@ pub(super) fn display_text(value: &str, limit: usize) -> String {
     let mut text: String = chars
         .by_ref()
         .take(limit)
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| {
+            if c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect();
     if chars.next().is_some() {
         text.push('…');
@@ -497,6 +530,26 @@ fn metric(ui: &mut Ui, label: &str, v: Option<f64>, unit: &str) {
     });
 }
 
+// A saved trial retains the source title. Identify the actual installed
+// glass even when the original is no longer pinned or available.
+pub(super) fn glass_summary(design: &meridian_project::Design) -> String {
+    use meridian_project::schema::Medium;
+    let mut rows = design
+        .prescription()
+        .surfaces
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| match &s.medium {
+            Medium::Glass { name, .. } => Some(format!("S{} {name}", i + 1)),
+            _ => None,
+        });
+    let mut names = rows.by_ref().take(3).collect::<Vec<_>>();
+    if rows.next().is_some() {
+        names.push("…".into());
+    }
+    names.join(" · ")
+}
+
 fn render(
     ui: &mut Ui,
     s: &Study,
@@ -510,6 +563,35 @@ fn render(
     let design = s.design();
     let title = display_text(&design.prescription().name, 120);
     ui.horizontal(|ui| {
+        let materials = match source {
+            Source::Trial { surface, glass, .. } => {
+                format!("Trial · S{} {}", surface + 1, glass.name)
+            }
+            _ => glass_summary(design),
+        };
+        if !materials.is_empty() {
+            let max = ui.available_width() * 0.48;
+            let text = RichText::new(&materials).size(14.);
+            let size = egui::WidgetText::from(text.clone())
+                .into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Extend),
+                    max,
+                    egui::TextStyle::Body,
+                )
+                .size()
+                .x
+                .min(max);
+            ui.allocate_ui_with_layout(
+                vec2(size, 24.),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.add(egui::Label::new(text).truncate())
+                        .on_hover_text(materials);
+                },
+            );
+            ui.separator();
+        }
         let name = ui.add(egui::Label::new(RichText::new(title).size(20.).strong()).truncate());
         if let Source::File(path) = source {
             name.on_hover_text(path.display().to_string());
@@ -581,7 +663,7 @@ fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
         .size()
         .x;
     if width > ui.available_width() {
-        format!("Field {} · {tag}", field + 1)
+        format!("#{} · {tag}", field + 1)
     } else {
         label
     }
@@ -1017,4 +1099,224 @@ fn loading_shortcuts_cannot_change_a_new_result_before_its_first_paint() {
     assert_eq!((workspace.field, workspace.line), (1, None));
     frame(&mut bench);
     assert_eq!(bench.study.as_ref().unwrap().line, Some(2));
+}
+
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+    use egui::{Event, RawInput, accesskit::TreeUpdate};
+    use std::time::{Duration, Instant};
+
+    fn frame(b: &mut Bench, ctx: &Context, size: egui::Vec2, events: Vec<Event>) -> TreeUpdate {
+        ctx.run(
+            RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            },
+            |ctx| b.paint_study(ctx),
+        )
+        .platform_output
+        .accesskit_update
+        .unwrap()
+    }
+
+    fn key(key: Key, modifiers: Modifiers) -> Vec<Event> {
+        [true, false]
+            .map(|pressed| Event::Key {
+                key,
+                pressed,
+                physical_key: None,
+                modifiers,
+                repeat: false,
+            })
+            .into()
+    }
+
+    fn wait(b: &mut Bench, ctx: &Context) {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while b.study.as_ref().unwrap().job.phase().is_some() {
+            frame(b, ctx, vec2(510., 570.), vec![]);
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+    }
+
+    fn ready() -> (Bench, Context) {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let mut b = Bench::new(&ctx).unwrap();
+        b.open_study(&ctx);
+        wait(&mut b, &ctx);
+        (b, ctx)
+    }
+
+    fn button(tree: &TreeUpdate, label: &str) -> egui::Pos2 {
+        let r = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.label() == Some(label))
+            .unwrap_or_else(|| panic!("missing {label}"))
+            .1
+            .bounds()
+            .unwrap();
+        egui::pos2(((r.x0 + r.x1) / 2.) as f32, ((r.y0 + r.y1) / 2.) as f32)
+    }
+
+    #[test]
+    fn trial_preserves_selection_and_pins_the_original() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        let w = b.study.as_mut().unwrap();
+        w.field = 3;
+        w.line = Some(0);
+        let original = w.result.clone().unwrap();
+        let before = b.editor.design().to_json().to_owned();
+        let toolbar = frame(&mut b, &ctx, size, vec![]);
+        assert!(button(&toolbar, "Glass…").x < size.x);
+        frame(
+            &mut b,
+            &ctx,
+            size,
+            key(Key::G, Modifiers::COMMAND | Modifiers::SHIFT),
+        );
+        frame(&mut b, &ctx, size, vec![]);
+        frame(&mut b, &ctx, size, key(Key::Enter, Modifiers::NONE));
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        let pin = w.reference.as_ref().unwrap();
+        assert!(Arc::ptr_eq(&pin.snapshot, &original));
+        assert_eq!(pin.comparison, Some(Ok(())));
+        assert_eq!((w.field, w.line), (3, Some(0)));
+        let glass = &meridian_core::glass::N_F2;
+        let expected = original
+            .design()
+            .trial_glass("front", glass.name, glass.source_sha256, 2)
+            .unwrap();
+        let current = w.result.as_ref().unwrap().design();
+        assert_eq!(current.to_json(), expected.to_json());
+        assert_eq!(current.revision(), 2);
+        assert_eq!(b.editor.design().to_json(), before);
+    }
+
+    fn click(b: &mut Bench, ctx: &Context, size: egui::Vec2, label: &str) {
+        let pos = button(&frame(b, ctx, size, vec![]), label);
+        assert!(egui::Rect::from_min_size(egui::Pos2::ZERO, size).contains(pos));
+        for pressed in [true, false] {
+            frame(
+                b,
+                ctx,
+                size,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    }
+
+    #[test]
+    fn pointer_selects_one_cement_change_and_never_replaces_a_different_pin() {
+        let (mut b, ctx) = ready();
+        let size = vec2(1280., 820.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let w = b.study.as_mut().unwrap();
+        let original = w.result.clone().unwrap();
+        w.toggle_reference();
+        click(&mut b, &ctx, size, "Glass…");
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "S3   N-F2 → N-BK7   ·   cement");
+        click(&mut b, &ctx, size, "Compare");
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        let trial = w.result.clone().unwrap();
+        let to = &meridian_core::glass::N_BK7;
+        let expected = original
+            .design()
+            .trial_glass("cement", to.name, to.source_sha256, 2)
+            .unwrap();
+        assert_eq!(trial.design().to_json(), expected.to_json());
+        assert!(matches!(&w.source, Source::Trial { surface: 2, .. }));
+        click(&mut b, &ctx, size, "Glass…");
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "Close");
+        let w = b.study.as_ref().unwrap();
+        assert!(w.trial.is_none());
+        assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &trial));
+        assert!(Arc::ptr_eq(
+            &w.reference.as_ref().unwrap().snapshot,
+            &original
+        ));
+    }
+
+    #[test]
+    fn cancelling_a_busy_trial_keeps_the_source_and_blocks_other_shortcuts() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let original = b.study.as_ref().unwrap().result.clone().unwrap();
+        let cmd = Modifiers::COMMAND | Modifiers::SHIFT;
+        for (k, mods) in [
+            (Key::G, cmd),
+            (Key::R, cmd),
+            (Key::E, cmd),
+            (Key::ArrowDown, Modifiers::COMMAND),
+            (Key::ArrowDown, Modifiers::NONE),
+            (Key::Enter, Modifiers::NONE),
+        ] {
+            frame(&mut b, &ctx, size, key(k, mods));
+        }
+        assert!(b.study.as_ref().unwrap().job.phase().is_some());
+        frame(&mut b, &ctx, size, key(Key::Escape, Modifiers::NONE));
+        frame(&mut b, &ctx, size, vec![]);
+        let w = b.study.as_ref().unwrap();
+        assert!(w.open && !w.modal_open() && w.reference.is_none());
+        assert!(w.job.phase().is_none());
+        assert_eq!((w.field, w.line), (1, None));
+        assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
+    }
+
+    #[test]
+    fn unsupported_wavelength_can_retry_or_cancel_without_discarding_the_result() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        let invalid = CROWN.replace("486.1327", "350");
+        let design = meridian_project::Design::load(&invalid, 9).unwrap();
+        let snapshot =
+            meridian_project::worker::ImagingSnapshot::compute(Arc::new(design), &false.into())
+                .unwrap();
+        let original = Arc::new(Study::prepare(snapshot, &|| Ok(())).unwrap());
+        let w = b.study.as_mut().unwrap();
+        w.result = Some(original.clone());
+        w.source = Source::File("offline.json".into());
+        w.restored = true;
+        w.field = 3;
+        w.line = Some(0);
+        frame(
+            &mut b,
+            &ctx,
+            size,
+            key(Key::G, Modifiers::COMMAND | Modifiers::SHIFT),
+        );
+        frame(&mut b, &ctx, size, vec![]);
+        frame(&mut b, &ctx, size, key(Key::Enter, Modifiers::NONE));
+        wait(&mut b, &ctx);
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "Retry");
+        assert!(b.study.as_ref().unwrap().job.phase().is_some());
+        wait(&mut b, &ctx);
+        frame(&mut b, &ctx, size, key(Key::Escape, Modifiers::NONE));
+        let w = b.study.as_ref().unwrap();
+        assert!(w.open && w.restored && !w.modal_open() && w.reference.is_none());
+        assert_eq!((w.field, w.line), (3, Some(0)));
+        assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
+        assert!(matches!(w.source, Source::File(_)));
+    }
 }

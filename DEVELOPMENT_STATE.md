@@ -58,13 +58,27 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U80 (#172) is checking a conservative study copy under U03. Revisit
+  [the pupil conventions](docs/project-versions.md) before changing
+  schema. Reject overfill in the declared units and SI. An independent
+  test found a valid launch disk whose exit-pupil calculation overflowed
+  in 1.1. Require both traces and reject unresolved outcomes. Preserve
+  the source file and the cross-version save guards.
 * I17 (#165) in [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171)
   on `development/glass-trial` checks a
   [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
-  at the original detector. I18 (#166) should compare the copy in
-  the native study, label the changed interface in each role, export,
-  reopen and return to the untouched editable lens. Verify cancellation
-  and an unsupported line before closing the UI task.
+  at the original detector. I18 (#166) in [PR #173](https://github.com/david-hoffman/meridian-optics/pull/173)
+  on `development/native-glass`
+  adds the [native glass selector](docs/imaging-study.md#try-another-glass).
+  Test the saved pair by reopening study.json and checking the glass
+  in each role. A standalone trial retains its source project title.
+  Independent numerical review and all six checks passed on
+  `84a36e2` for I17. The reviewed tree matches main at `f93b16e`.
+  The [fixed-detector replay](https://github.com/david-hoffman/meridian-optics/issues/165#issuecomment-7885722382)
+  verified 144 distances against a separate Decimal calculation
+  and recomputed all field and line centroids and RMS radii from
+  24,576 exported area hits. Keep the detector fixed for this
+  comparison. The large differences include defocus.
 * W08 (#156) in [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168)
   on `development/conic-profile` verifies [local
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
@@ -83,8 +97,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #170](https://github.com/david-hoffman/meridian-optics/pull/170),
-  `92afb55`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171),
+  `f93b16e`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -243,8 +257,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify the glass trial, both study roles and reopening
-  in #173. Keep the lens editable when comparing glass choices.
+* Next verify both traces and the cross-version save guards
+  for the study copy in #175. Keep the earlier project intact.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -260,7 +274,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
+#173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1428,6 +1442,27 @@ scientific output.
    these values. The original examples and glass catalog are unchanged.
    The study selector follows in #173. Keep I05 open for the
    broader independent comparison.
+
+66. I18 passed independent UI review. A successful worker result
+   publishes the trial and pins the original together. Cancel or an
+   invalid wavelength retains the original. Under X11, the optimized
+   build reopened both embedded prescriptions, showing on-axis
+   F/d/C radii of 782.604, 700.93 and 667.001 µm for the N-F2
+   singlet. The second glass in the doublet changed at S3. Both
+   names remained visible at 510 × 570. The UV control preserved
+   the 350 nm input and the original 51.125 mm unsaved radius.
+   The range message now uses the entered units instead of a
+   second unit conversion. Both profiles passed 209 workbench
+   tests with two optional skips. The Linux Mac control passed
+   nine frames. Check hosted CI on the current head.
+   The Linux integration replay exported both glass trials and
+   opened each pair from its embedded inputs. For the doublet,
+   select +6° and F, replace the glass after S3, export, change
+   the selection and reopen. Expect 56.981 and 884.887 µm.
+   All four prescriptions and ray tables matched separate CLI
+   runs byte for byte, including 25,632 launches. Only the trial
+   revision in each summary changed from 1 to 2. Verify the
+   edited-lens transfer separately before U03.
 
 ## Resume from a fresh checkout
 

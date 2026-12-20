@@ -1265,6 +1265,137 @@ def study_session(w):
     print('Read-only study left the edited lens and all study files intact', flush=True)
 
 
+def glass_trial_session(w):
+    """Cancel and compare a catalog glass without touching the working lens."""
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Glass trial requires the disposable profile')
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    lens = Path.cwd() / 'Glass trial lens.json'
+    export = Path.cwd() / 'Glass trial export'
+    w.path('ctrl+alt+s', lens)
+    wait_for(lens.is_file, 'Could not save the glass trial lens')
+    w.click(*RADIUS_CELL)
+    w.key('Return')
+    w.paste('51.125')
+    w.key('Return')
+    w.expect('51.125')
+    saved = json.loads(lens.read_bytes())
+    title = 'Crown singlet · 100 mm'
+    reference, current = (f'S2 {material} · {title}' for material in ('N-BK7', 'N-F2'))
+
+    def await_label(label):
+        if AT_SPI_PYTHON:
+            wait_for(lambda: label in accessibility_snapshot()[0], f'Did not see {label!r}')
+        else:
+            time.sleep(0.5)
+
+    w.key('ctrl+shift+i')
+    await_label(title)
+
+    w.key('ctrl+shift+g')
+    verify_labels('Try another glass', 'Choose the glass immediately after one surface.',
+                  'S2   N-BK7 → N-F2   ·   front', 'Pin & compare', 'Cancel')
+    w.capture('glass-choice')
+    w.key('Escape')
+    verify_labels('Read-only', 'Crown singlet · 100 mm', 'Pin reference')
+
+    w.key('ctrl+shift+g')
+    verify_labels('Try another glass', 'S2   N-BK7 → N-F2   ·   front')
+    w.key('Return')
+    await_label(current)
+    w.capture('glass-comparison')
+    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    w.key('ctrl+shift+e')
+    verify_labels('Export imaging study', f'Reference   ·   {reference}',
+                  f'Current   ·   {current}')
+    w.submit_path(export)
+    wait_for(lambda: (export / 'study.json').is_file(), 'Glass trial export did not finish')
+    await_label('Study exported')
+    w.capture('glass-export')
+    verify_labels('Study exported', 'Done')
+    manifest = json.loads((export / 'study.json').read_bytes())
+    original = json.loads((HERE.parents[1] / 'examples/crown.json').read_bytes())
+    changed = json.loads((export / 'current/prescription.json').read_bytes())
+    baseline = json.loads((export / 'reference/prescription.json').read_bytes())
+    check(baseline == original, 'Pinned glass trial reference differs from Crown')
+    catalog = json.loads((HERE.parents[1] / 'examples/achromat.json').read_bytes())
+    expected = json.loads(json.dumps(original))
+    expected['surfaces'][1]['medium'] = catalog['surfaces'][2]['medium']
+    check(manifest['inputs']['reference'] == original, 'Wrong embedded original')
+    check(manifest['inputs']['current'] == expected, 'Wrong embedded trial')
+    check(changed == expected, 'Glass trial changed fields beyond the selected glass')
+    check(manifest['reference'] == 'reference/summary.json'
+          and manifest['current'] == 'current/summary.json', 'Glass trial export is not a pair')
+    w.key('Escape')
+    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    w.key('ctrl+shift+r')
+    verify_labels('Pin reference', 'Trial · S2 N-F2', '714.137 µm', absent=('Unpin',))
+    w.capture('glass-unpinned')
+    w.key('ctrl+shift+e')
+    verify_labels('Export imaging study', f'Current   ·   {current}',
+                  absent=(f'Reference   ·   {reference}',))
+    w.key('Escape')
+    w.path('ctrl+alt+o', export / 'study.json')
+    await_label('Recomputed from embedded prescriptions')
+    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    w.capture('glass-reopened')
+    # On-axis, fixed detector. The independent I17 trace gives the three
+    # trial RMS radii in F/d/C order, rounded only for the displayed labels.
+    for tag, rms in [('F  486.1327 nm', 782.603758452867), ('d  587.5618 nm', 700.929958566625),
+                     ('C  656.2725 nm', 667.000536909697)]:
+        w.key('ctrl+Down')
+        shown = f'{rms:.3f}'.rstrip('0').rstrip('.')
+        verify_labels(reference, current, tag, f'{shown} µm')
+    w.key('ctrl+Down')  # Back to the combined spectrum.
+    verify_labels('714.137 µm')
+    w.key('ctrl+shift+r')
+    w.click(350, 67)  # Achromat
+    await_label('Cemented achromat · 100 mm')
+    verify_labels('Cemented achromat · 100 mm', 'S2 N-BK7 · S3 N-F2')
+    w.click(451, 67)  # Glass…
+    verify_labels('Try another glass', 'S3   N-F2 → N-BK7   ·   cement')
+    w.capture('glass-achromat')
+    w.key('Down')
+    w.key('Return')
+    await_label('S3 N-BK7 · Cemented achromat · 100 mm')
+    verify_labels('S3 N-F2 · Cemented achromat · 100 mm',
+                  'S3 N-BK7 · Cemented achromat · 100 mm', '1.026 µm', '783.004 µm')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('glass-compact', (510, 570))
+    w.key('ctrl+shift+g')
+    verify_labels('Unpin the reference before comparing a new glass.')
+    w.key('Escape')
+    # A line supported by the original crown lies outside the N-F2 band.
+    w.key('ctrl+shift+r')
+    ultraviolet = Path.cwd() / 'UV trial.json'
+    uv = json.loads(json.dumps(original))
+    uv['name'] = 'Ultraviolet test'
+    uv['wavelengths'][0]['value'] = 350
+    raw = json.dumps(uv).encode()
+    ultraviolet.write_bytes(raw)
+    w.path('ctrl+alt+o', ultraviolet)
+    await_label(uv['name'])
+    w.key('ctrl+shift+g')
+    w.key('Return')
+    await_label('Retry')
+    verify_labels('Try another glass', 'Retry', 'Cancel',
+                  'Could not prepare the glass trial. S2 N-F2 supports 365–2500 nm. Line 1 is 350 nm.')
+    w.capture('glass-unsupported', (510, 570))
+    w.key('Escape')
+    verify_labels(uv['name'], 'S2 N-BK7', absent=('Unpin', 'Try another glass'))
+    check(ultraviolet.read_bytes() == raw, 'Failed trial changed the source')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.key('Escape')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Unsaved')
+    check(json.loads(lens.read_bytes()) == saved, 'Study changed the saved lens')
+    saved['surfaces'][0]['shape']['radius'] = 51.125
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(lens.read_bytes()) == saved, 'Save lost the edited lens')
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')), 'Glass trial left a draft')
+    print('Glass trial cancellation, comparison, export and reopen passed', flush=True)
+
+
 def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
@@ -1286,6 +1417,9 @@ def exercise(binary, shots, mode, ime):
     if mode in ('all', 'study'):
         with session(binary, shots) as window:
             study_session(window)
+    if mode in ('all', 'glass'):
+        with session(binary, shots) as window:
+            glass_trial_session(window)
     if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
     if mode in ('all', 'paths', 'beam'):
@@ -1312,6 +1446,8 @@ def main():
                       help='Build the singlet from one plane and navigate the 200-row lens')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
                       help='Inspect, export and reopen imaging studies alongside an edited lens')
+    mode.add_argument('--glass-only', dest='mode', action='store_const', const='glass',
+                      help='Cancel, compare, export and reopen a glass substitution')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')
@@ -1322,7 +1458,7 @@ def main():
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.ime:
-        if args.mode in ('recovery', 'blank', 'study', 'rapid'):
+        if args.mode in ('recovery', 'blank', 'study', 'glass', 'rapid'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

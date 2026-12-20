@@ -86,3 +86,12 @@ separate Rust 1.90 C-unwind library reproduced the compiler rejection
 on Linux. Using `panic=unwind` for the probe preserved all release
 inputs and passed the local link control. The runner test now checks
 that setting. Check the hosted callback and rendered frames separately.
+
+The [rerun on 62f325f](https://github.com/david-hoffman/meridian-optics/actions/runs/50595753555/job/156119310680)
+verified the same generated inputs and seven archive identities. It
+passed the main-thread and worker callbacks, reentry, bound object
+destruction and explicit run-loop stop. All nine native frames passed.
+The private executable had SHA-256
+`d444e8f53ce7c76d1cb1717dfc55082aef7dab88dc8dd5ddb1d91dc3cf7d7ae0`.
+This concludes the U77 experiment. Keep the stock graph unchanged and
+the redistribution review open under U17.
