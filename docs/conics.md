@@ -107,6 +107,98 @@ python3 -B tools/conic_reference.py
 python3 -B -m unittest discover -s tools -p test_conic_reference.py -v
 ```
 
-The standard-library reference uses 80-digit Decimal, an implicit polynomial bracket chosen for each worked ray, a separate explicit root evaluation, two symmetric sag derivatives at ±10⁻²² mm and tangential momentum continuity. It checks 61 pupil radii for exact focus. The seven tests verify the published JSON and cover binary64 refraction, both sphere sheets, the constant-residual miss, domain and rim behavior, SI conversion and the two entering roots. The axial and skew detector coordinates are pinned to an independent 102-digit direct-sag secant solve with radial and azimuthal tangent refraction. Its 31-significant-digit coordinates are compared within 10⁻³⁰ mm in the Decimal calculation only. Linux Python 3.12.14 and 3.13.5 passed and produced the same 28-significant-digit JSON. The near-zero detector residues in the exact case are Decimal roundoff. No Rust aspheric implementation or desktop behavior is claimed.
+The standard-library reference uses 80-digit Decimal, an implicit polynomial bracket chosen for each worked ray, a separate explicit root evaluation, two symmetric sag derivatives at ±10⁻²² mm and tangential momentum continuity. It checks 61 pupil radii for exact focus. The seven tests verify the published JSON and cover binary64 refraction, both sphere sheets, the constant-residual miss, domain and rim behavior, SI conversion and the two entering roots. The axial and skew detector coordinates are pinned to an independent 102-digit direct-sag secant solve with radial and azimuthal tangent refraction. Its 31-significant-digit coordinates are compared within 10⁻³⁰ mm in the Decimal calculation only. Linux Python 3.12.14 and 3.13.5 passed and produced the same 28-significant-digit JSON. The near-zero detector residues in the exact case are Decimal roundoff. The W04 examples are independent of the W08 point evaluator below.
 
 For the specified well-conditioned CPU examples use existing absolute tolerances of 10⁻¹² m per position component, 10⁻¹² per unit normal and direction component, and exact identity, order, status and first surface. Check near-axis results against the paraxial limit. Keep analytic topology checks separate from error budgets. These examples supply neither a global error bound near grazing rays nor a general-purpose polynomial root solver.
+
+## W08 · Local CPU profile
+
+Use [`meridian_core::conic::evaluate`](../crates/meridian-core/src/conic.rs)
+to sample one point in local coordinates. A positive radius places
+the curvature centre at positive z. The sag is relative to the vertex.
+For an example with a 50 mm paraboloid and 5 mm pupil height, the
+sag is 0.25 mm. The normal points toward the incident half-space.
+
+```rust
+let p = meridian_core::conic::evaluate(
+    Some(0.050), -1.0, &[], [0.003, 0.004],
+).unwrap();
+assert!((p.sag_m - 0.00025).abs() < 1e-18);
+assert!(p.normal[0] > 0. && p.normal[1] > 0. && p.normal[2] < 0.);
+```
+
+Use `None` for a plane base. Supply the coefficients in ascending
+order starting with A4 in m⁻³ and A6 in m⁻⁵. For example,
+use `None` and `&[1e5, -8e8]` on a plane base to model A4 = 10⁻⁴ mm⁻³
+and A6 = −8×10⁻⁷ mm⁻⁵. Supply explicit zeroes
+between orders. This function does no aperture, intersection, clearance
+or refraction calculation. Saved formats, the editor and the tracer
+still admit only spheres and planes.
+
+### Arithmetic and range
+
+The [radial coordinate](radius.md) h is rounded once. Use u = h²
+in the sag, domain and radial polynomial. Retain the original x and y
+when forming the normal. This distinction affects the last step at a
+rim. Write a = |R|, s = sign(R) and w = √(R² − u − Ku). Then
+
+```text
+sag = [s u + a P(u) + w P(u)] / (a + w)
+g   = s + 2 w P′(u)
+N   = normalize(g x, g y, −w)
+```
+
+For a plane base use a = s = 0, w = 1 in these expressions. The
+limiting normal at a real conic rim has zero axial component. The
+routine evaluates the radicand as three separate terms to retain the
+distinction between an interior point and a miss. It accumulates the
+polynomial and its derivative together by Horner's method. Products
+use a fused residual. Sums retain up to ten binary64 terms with
+separate exponents. One Newton correction for w reduces loss when
+the base and polynomial oppose one another. The normal length uses
+a scaled vector. Each original component is divided by that length
+before rounding a subnormal result.
+
+* `InvalidInput` identifies zero radius or any nonfinite input.
+* `OutsideDomain` reports a negative radicand. There is no tolerance
+  that moves the point onto the rim.
+* `Numerical` covers overflow of the required radius, insufficient
+  separation from discarded terms and unrepresentable results. A
+  retained value must have at least 42 bits of separation from the
+  accumulated tail bound. The general calculation also declines
+  magnitudes near the rounding boundaries for zero and overflow.
+  It reserves a relative margin of 2⁻³⁸ at 2⁻¹⁰⁷⁵ and 2¹⁰²⁴.
+  Some representable answers, including an exact maximum finite sag,
+  therefore produce a diagnostic. A zero from exact cancellation is valid.
+
+Unmodified spheres and planes retain their established arithmetic
+including limiting zeros. A plane with no polynomial needs no radius
+calculation. The range policy guards the new calculation and supplies
+no general guarantee of correct rounding for sag or normals.
+
+### Reproduce the numerical checks
+
+```sh
+cargo test --offline --locked -p meridian-core conic::
+python3 -B tools/check_profile.py
+```
+
+The [reference](../tools/profile_reference.py) checks both squared
+midpoints around h, evaluates direct powers using rational numbers
+and takes the alternative root R(1−q)/(1+K) where applicable. Each
+case must agree at two Decimal precisions before comparison. The
+[checker](../tools/check_profile.py) exchanges binary64 bit patterns
+with the [Rust example](../crates/meridian-core/examples/profile_probe.rs).
+It uses 10⁻¹² m times the test's uniform length scale or 32 ulps,
+whichever is larger, for sag. The normal limits are 10⁻¹² per
+component and 4×10⁻¹⁵ on unit length. Range and cancellation tests
+also check zero, the signed least subnormal and relative error.
+
+On Linux the 5,448 cases comprised 4,228 finite points, 1,036 outside
+the domain, 17 invalid inputs, 86 range diagnostics and 81 unresolved
+cancellations in the two deliberately ill-conditioned families.
+The 546 bitwise controls included 13 legacy underflows. Across the
+measured finite comparisons, the largest differences were two ulps
+in sag and 2.22×10⁻¹⁶ in a normal component. These are observations
+on these cases. Conic intersections and high-order clearance still
+require separate validation.

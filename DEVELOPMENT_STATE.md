@@ -25,7 +25,8 @@ GPU decision. The Lab rows remain parked.
   action](docs/long-prescription.md#select-a-cell-through-accessibility)
   that could set the front gap instead of the rear. U74 (#154)
   covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
-  U76 (#158) on `development/trace-labels` returns focus to the
+  U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
+  on `development/trace-labels` returns focus to the
   [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
   U78 (#163) should restore focus on keyboard Save and cancellation
   without taking it from a new control. Click the cell again if the
@@ -35,7 +36,7 @@ GPU decision. The Lab rows remain parked.
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
   available for inspection while disconnecting links to a changed
   grid. Retry before using the old plot values for a new lens.
-  U75 (#155) on `development/trace-labels` identifies the
+  U75 (#155) in #167 identifies the
   [displayed and pinned results](docs/linked-views.md#u75--compare-the-shown-and-edited-revisions)
   in compact and wide windows. In the [retry frame](docs/screenshots/previous-retried.png)
   the new spot covers all the gold points. U79 (#164) should draw
@@ -44,10 +45,10 @@ GPU decision. The Lab rows remain parked.
   imaging design. Preserve other inputs and verify the exported
   record and independent F, d and C reference values. I18 (#166)
   should expose it in the study without changing the editable lens.
-* W08 (#156) can evaluate local sag and normals against W04 without
-  changing surfaces or file formats. Check the rim on both sides
-  of the domain and derive a separate numerical reference. W01
-  integration and W02 still require I05.
+* W08 (#156) on `development/conic-profile` verifies [local
+  sag and normals](docs/conics.md#w08--local-cpu-profile) without
+  adding surface types. Use the same rounded height for each domain
+  decision. Keep W01 intersections and W02 integration gated on I05.
 * **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
   over a 51 mm draft just before Open could leave 51 after Keep editing.
   Escape in File or Trace details could cancel a draft behind it.
@@ -87,8 +88,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102),
-  `547f3c8`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103),
+  `41cf4e5`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -100,7 +101,7 @@ GPU decision. The Lab rows remain parked.
   test before linking the two spectral studies.
 * U50 (#97) merged after independent review and six successful checks.
   The [typed paths](docs/path-entry.md) isolate input and history.
-  Check #103 at `14f4bbf` after integrating main. Hosted Mac capacity
+  Check #106 at `671c130` after integrating main. Hosted Mac capacity
   has delayed multiple jobs. Confirm both head and base before merging.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
   comparison](docs/trace-evidence.md). Confirm both platform checks
@@ -118,12 +119,13 @@ GPU decision. The Lab rows remain parked.
   in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102)
   passed. Both F plots and all paired readings fit at 1024 × 642.
   The single-study view needs scrolling to see its sampling footer.
-* I13 (#93) on `development/study-records` provides a [portable
+* I13 (#93) merged after six checks on `14f4bbf`. It provides a [portable
   record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
 * I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
   with a background job and typed or selected parent directories.
   [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
-  passed both native jobs, including the hosted Mac export.
+  passed both native jobs on `7dfd3cc`, including the hosted Mac export.
+  Retest the integration commit separately.
 * I15 (#98) on `development/reopen-study` restores [one saved
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
   passed both native jobs, including the Mac reopened pair.
@@ -182,10 +184,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #102 is #103,
+The current development sequence following #103 is
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162 and
-`development/trace-labels`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167 and
+`development/conic-profile`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1164,6 +1166,17 @@ scientific output.
    selected cell. Separate tests with no refocus click after Insert
    saved the expected 55 and 50 mm versions after Undo. U78 remains
    open for keyboard Save and cancellation.
+
+63. W08 independent review found and corrected a near-rim gradient,
+   double rounding of a tiny component and false finite results
+   at both binary64 range limits. Python 3.12 and 3.13 agree across
+   5,448 cases, including 12 earlier false finite results and 12
+   nearby resolved controls. The 546 legacy plane and sphere controls
+   agree bit for bit. Observed maxima were two ulps in sag and
+   2.22×10⁻¹⁶ per normal component. General profiles deliberately
+   return Numerical in narrow ambiguity intervals. A separate review
+   exercised 23,670 signed radius and domain classifications and
+   46,200 near-limit cases. No tracing or file behavior changed.
 
 ## Resume from a fresh checkout
 
