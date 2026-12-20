@@ -121,9 +121,37 @@ The native run must also confirm the linker tables and tool versions.
 
 The parser requires the reviewed Cargo release layout and Apple map
 tables, including dead-strip records. An unfamiliar layout needs review.
-Linux fixtures exercise the parser only. The Apple build still needs its
-own evidence. Keep dispatch 0.2.0 distinct from dispatch2 0.3.1 and retain
-all U17 review items for distribution.
+Linux fixtures exercise the parser only.
+
+### Hosted Apple Silicon results
+
+The [16 December 2026 build](https://github.com/david-hoffman/meridian-optics/actions/runs/49768918517/job/153322365265)
+of `e988ffc` passed with Rust and Cargo 1.90.0, Xcode 26.6, clang 21.0.0,
+SDK 26.5 and ld 1267.0. The pilot found all eight release archives on
+the driver command. LaunchServices started a fresh private instance,
+which initialized its recovery store and quit. The map attributes six
+live rows to **dispatch 0.2.0**. Its missing original MIT attribution
+remains a distribution issue. The similarly named dispatch2 is a
+different dependency.
+
+| Release archive | Objects | Live rows | Dead rows |
+|---|---:|---:|---:|
+| dispatch 0.2.0 | 1 | 6 | 63 |
+| dispatch2 0.3.1 | 0 | 0 | 0 |
+| objc2-app-kit 0.2.2 | 16 | 652 | 5,325 |
+| objc2-app-kit 0.3.2 | 10 | 265 | 3,115 |
+| objc2-core-foundation 0.3.2 | 0 | 0 | 0 |
+| objc2-core-graphics 0.3.2 | 0 | 0 | 0 |
+| objc2-foundation 0.2.2 | 13 | 139 | 3,607 |
+| objc2-foundation 0.3.2 | 11 | 105 | 3,075 |
+
+The log contains each archive digest. It reports SHA-256
+`bde7d11c9da5749f16bcff54cb0a7d57aeb8dae5250355ab6ce98ce6083111c5`
+for the binary and
+`6e14cbbd80b51cf0daf5aa3edcb2077fdca2a41283bfa4c7cd3cb7aa214a45b0`
+for the private map. These identify this run only. The U51 compiler
+records came from a separate development build. Keep all U17
+distribution questions open.
 
 ## Public terms to match to the release
 
