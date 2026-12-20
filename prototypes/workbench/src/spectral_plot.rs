@@ -11,7 +11,7 @@ use meridian_project::{
     comparison::{Comparison, FieldReport, MAX_COMBINATIONS},
     job::JobError,
 };
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 const MARKS: usize = 4096;
 const _: () = assert!(MARKS >= MAX_COMBINATIONS);
@@ -199,6 +199,15 @@ fn percent(f: f64) -> String {
         "0.00%" if f > 0. => "<0.01%".into(),
         "100.00%" if f < 1. => ">99.99%".into(),
         _ => reading,
+    }
+}
+
+pub(super) fn field_angle(angle: f64) -> String {
+    let degrees = angle.to_string();
+    if degrees.len() > 7 {
+        format!("{angle:.3e}")
+    } else {
+        degrees
     }
 }
 
@@ -548,6 +557,7 @@ struct Plot<'a> {
     design: &'a Design,
     view: &'a Field,
     report: &'a FieldReport,
+    field: usize,
     selected: std::ops::Range<usize>,
     isolated: bool,
     origin: Option<[f64; 2]>,
@@ -644,6 +654,7 @@ impl<'a> Plot<'a> {
             design,
             view,
             report,
+            field,
             selected,
             isolated: line.is_some(),
             origin,
@@ -661,14 +672,54 @@ impl<'a> Plot<'a> {
         self.report.combined.and_then(|m| m.spot.current)
     }
 
-    fn paint(&self, ui: &mut Ui, chart: Rect, label: &str, status: &str) {
+    fn chart_name(&self, role: &str, name: Option<&str>, status: &str) -> String {
+        let name = name.map_or_else(
+            || Cow::Owned(short_name(&self.design.prescription().name)),
+            Cow::Borrowed,
+        );
+        let angle = field_angle(self.design.imaging().unwrap().fields[self.field].angle_deg);
+        let spectrum = if self.selected.len() > 1 {
+            // Keep full-spectrum descriptions short for long line lists.
+            let count = self.selected.len();
+            if count <= 3 {
+                let tags = self
+                    .selected
+                    .clone()
+                    .map(|i| line_label(self.key, i))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("All {count} wavelengths ({tags})")
+            } else {
+                format!("All {count} wavelengths")
+            }
+        } else {
+            let i = self.selected.start;
+            // Match the shared legend's marker and report this panel's wavelength.
+            let line = format!("{} {}", line_label(self.key, i), wavelength(self.design, i));
+            if self.isolated {
+                line
+            } else {
+                format!("All ({line})")
+            }
+        };
+        let rms = self
+            .spot()
+            .map_or_else(|| "unavailable".into(), |s| distance(s.rms_radius_m));
+        let Readings { drawn, hits, .. } = self.readings;
+        format!(
+            "{role}. {name}. Field {}, {angle}°. {spectrum}. RMS radius {rms}. {}. {drawn} marks from {hits} detector hits.",
+            self.field + 1,
+            self.message.unwrap_or(status)
+        )
+    }
+
+    fn paint(&self, ui: &mut Ui, chart: Rect, label: &str, name: Option<&str>, status: &str) {
         let Self {
             origin,
             limit_m,
             message,
             ..
         } = *self;
-        let Readings { drawn, hits, .. } = self.readings;
         let spot = self.spot();
         let p = ui.painter().with_clip_rect(chart.intersect(ui.clip_rect()));
         p.rect_filled(chart, 6., SCOPE);
@@ -681,10 +732,7 @@ impl<'a> Plot<'a> {
             egui::WidgetInfo::labeled(
                 egui::WidgetType::Image,
                 true,
-                format!(
-                    "{label}. {}. {drawn} marks from {hits} detector hits.",
-                    message.unwrap_or(status)
-                ),
+                self.chart_name(label, name, status),
             )
         });
         if let Some(text) = message {
@@ -702,9 +750,9 @@ impl<'a> Plot<'a> {
                 square: chart.shrink(19.),
             };
             grid(&p, axes.square);
-            let r = if drawn < 150 {
+            let r = if self.readings.drawn < 150 {
                 3.3
-            } else if drawn < 1000 {
+            } else if self.readings.drawn < 1000 {
                 2.15
             } else {
                 1.65
@@ -781,7 +829,7 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
         let (body, _) = ui.allocate_exact_size(vec2(width, side), Sense::hover());
         let chart = Rect::from_min_size(body.min + vec2(indent, 0.), vec2(side, side));
 
-        plot.paint(ui, chart, "Geometric spot", &status);
+        plot.paint(ui, chart, "Geometric spot", None, &status);
         let origin_label = if plot.combined().is_some() {
             "the combined centroid"
         } else {
@@ -982,7 +1030,7 @@ impl Plot<'_> {
         ui.add(egui::Label::new(RichText::new(name).size(17.).strong()).truncate())
             .on_hover_text(name);
         let (chart, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
-        self.paint(ui, chart, role, status);
+        self.paint(ui, chart, role, Some(name), status);
         if beside {
             let rect = Rect::from_min_max(
                 chart.right_top() + vec2(14., 0.),
@@ -1250,6 +1298,11 @@ mod tests {
         }
         assert!(count <= MARKS);
         assert_eq!(spots.fields[0].hits, 3 * 8192);
+        let plot = Plot::new(&d, &spots, 0, None, None).unwrap();
+        assert!(
+            plot.chart_name("Geometric spot", None, "scale")
+                .ends_with(&format!("{count} marks from 24576 detector hits."))
+        );
     }
 
     fn draw_frame(
@@ -1428,6 +1481,68 @@ mod tests {
         }
     }
 
+    fn chart_names(out: egui::FullOutput) -> Vec<String> {
+        out.platform_output
+            .accesskit_update
+            .unwrap()
+            .nodes
+            .iter()
+            .filter_map(|(_, node)| node.label())
+            .filter(|s| s.ends_with(" detector hits."))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn single_chart_bounds_untrusted_titles_before_the_measurement() {
+        let mut p = achromat().prescription().clone();
+        p.name = format!("A\n\u{202e}{}tail", "λ".repeat(150));
+        let d = Design::compile(p, 1).unwrap();
+        let spots = scene(&d);
+        let (out, _) = draw_frame(vec2(470., 420.), 1., |ui| show(ui, &d, &spots, 3, None));
+        let names = chart_names(out);
+        assert_eq!(names.len(), 1);
+        assert!(
+            names[0].starts_with(&format!(
+                "Geometric spot. A  {}…. Field 4, 6°. All 3 wavelengths (F, d, C). RMS radius 58.092 µm.",
+                "λ".repeat(117)
+            )),
+            "{names:?}"
+        );
+    }
+
+    #[test]
+    fn chart_names_follow_field_spectrum_and_glass() {
+        let a = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
+        let g = &glass::N_F2;
+        let b = a
+            .trial_glass(&a.prescription().surfaces[1].id, g.name, g.source_sha256, 2)
+            .unwrap();
+        let a = study(a);
+        let b = study(Design::load(b.to_json(), 1).unwrap());
+        let names = |field, line| {
+            let (out, _) = draw_frame(vec2(800., 600.), 1., |ui| pair(ui, &a, &b, field, line));
+            chart_names(out)
+        };
+        let f = names(1, Some(0));
+        assert_eq!(f.len(), 2);
+        for (role, medium, rms) in [
+            ("Reference", "N-BK7", "37.431"),
+            ("Current", "N-F2", "782.604"),
+        ] {
+            assert!(f.contains(&format!(
+                "{role}. S2 {medium} · Crown singlet · 100 mm. Field 2, 0°. F 486.1327 nm. RMS radius {rms} µm. ±1250 µm on both axes. 512 marks from 512 detector hits."
+            )), "{f:?}");
+        }
+        let all = names(0, None);
+        assert_eq!(all.len(), 2);
+        assert!(
+            all.iter()
+                .all(|s| s.contains("Field 1, -3°. All 3 wavelengths (F, d, C).")),
+            "{all:?}"
+        );
+    }
+
     #[test]
     fn missing_combined_image_is_distinct_from_a_blocked_field() {
         let mut p = achromat().prescription().clone();
@@ -1436,6 +1551,16 @@ mod tests {
         let dark = Design::compile(p, 1).unwrap();
         let blocked = scene(&dark);
         let size = vec2(470., 420.);
+        let check_missing = |design, spots, expected: &str| {
+            let (out, _) = draw_frame(size, 1., |ui| show(ui, design, spots, 3, None));
+            let names = chart_names(out);
+            assert_eq!(names.len(), 1);
+            assert!(
+                names[0].contains(&format!("RMS radius unavailable. {expected}. 0 marks")),
+                "{names:?}"
+            );
+        };
+        check_missing(&dark, &blocked, "No area rays transmitted");
         let labels = render(&dark, &blocked, None, size, 1.);
         assert!(
             labels.iter().any(|s| s == "No area rays transmitted"),
@@ -1452,6 +1577,7 @@ mod tests {
         f.lines[2].metrics = None;
         f.lines[2].unresolved_flux = 1.;
         let spots = prepare(Arc::new(report), &|| Ok(())).unwrap();
+        check_missing(&d, &spots, "Unresolved samples");
         let labels = render(&d, &spots, None, size, 1.);
         assert!(labels.iter().any(|s| s == "Unresolved samples"));
         assert!(!labels.iter().any(|s| s == "0 µm"));

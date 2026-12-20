@@ -133,6 +133,29 @@ coordinates of both examples.
   reflections and absorption. See the
   [metric definitions](imaging.md) and [independent checks](achromat.md).
 
+## Read the chart with assistive technology
+
+Each spot diagram has its own accessible name. In a pair, first check
+**Reference** or **Current**. For a single glass change the name gives
+the surface and glass before the project title, even when both designs
+share a title. The field number follows file order. In the crown example
+**Field 2, 0°** is on axis.
+
+Use Ctrl+Down (Command+Down on Mac) to move from **All** to **F**.
+In the [glass trial](#try-another-glass), the two chart names now give
+the same 486.1327 nm wavelength and ±1250 µm scale, with different
+RMS radii. The reference N-BK7 gives 37.431 µm and the current N-F2
+gives 782.604 µm. Each name also gives the number of marks drawn and
+the number of detector hits. If no image formed or samples were
+unresolved, check the reason in place of a numeric radius.
+
+**All** identifies up to three lines by marker. Longer lists give the
+count in the chart name and the entries in the legend. For an isolated
+line, the marker follows the shared selector. The wavelength in the
+chart name comes from that panel's prescription. See the
+[Linux checks](screen-reader.md#u84--imaging-study-chart-names) for
+coverage and limits.
+
 ## Inspect another project
 
 Choose **Open** or **By path** within the study. The shortcuts are

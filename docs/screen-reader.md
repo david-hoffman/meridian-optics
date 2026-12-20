@@ -8,6 +8,35 @@ See the [queued-writer investigation](accessibility-lock.md) for the
 reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
 occurred with and without the stall.
 
+## U84 · Imaging study chart names
+
+On Linux the two original image names distinguished role, scale and
+sampling. Each isolated line had 512 hits, so changing F to d or C
+left both names unchanged. A glass trial retained the same project
+title on both sides. The new [chart names](imaging-study.md#read-the-chart-with-assistive-technology)
+identify the selected data without changing the plot or moving focus.
+
+Install the [Linux X11 dependencies](../prototypes/workbench/README.md)
+including the Atspi 2.0 typelib. From `prototypes/workbench`, set
+`AT_SPI_PYTHON` to the interpreter with PyGObject. Without this variable
+the replay skips the accessibility assertions.
+
+```sh
+cargo build --release --locked
+export AT_SPI_PYTHON=/usr/bin/python3
+for mode in lens-study glass study; do
+    python3 smoke-x11.py --binary target/release/meridian-workbench --"$mode"-only
+done
+```
+
+The checks query the live accessibility tree after editing a singlet,
+switching field and wavelength, changing glass, exporting and reopening.
+The Rust tests also cover a blocked field, unresolved samples, a
+subsampled chart and a long title containing control characters.
+These checks establish what the application exposes. They do not test
+automatic speech, pronunciation, VoiceOver or independent navigation
+by a screen-reader user.
+
 ## Initial silent probe
 
 - Debian 13 x86-64, Orca 48.1, AT-SPI 2.56.2 and Speech Dispatcher 0.12.0. The native debug workbench ran at 1280 × 820, 1× scale, with Mesa software rendering. The repeated runs used a build with the through-focus plot. Its SHA-256 was `1087b0d633d094ebb231ae33a80d9cb3689687bd132d6f3fb6e84d1547fad377`.
