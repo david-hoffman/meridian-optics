@@ -10,7 +10,7 @@ use std::{
     fs,
     path::Path,
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicU64, Ordering::SeqCst},
     },
     time::{Duration, Instant},
@@ -564,6 +564,48 @@ struct ImageRequest {
     sent: Instant,
 }
 
+// A logical size change does not certify that the renderer has processed
+// the new layout. Observe a paint of the reconstructed lens before
+// queuing its single screenshot. This callback draws and reads no pixels.
+struct ConstructedPaint {
+    frame: u64,
+    size: Arc<OnceLock<[u32; 2]>>,
+}
+
+impl ConstructedPaint {
+    fn observe(ctx: &Context) -> Self {
+        let size = Arc::new(OnceLock::new());
+        let painted = size.clone();
+        let callback = eframe::egui_glow::CallbackFn::new(move |info, _| {
+            painted
+                .set(info.screen_size_px)
+                .expect("duplicate construction paint");
+        });
+        ctx.debug_painter().add(egui::PaintCallback {
+            rect: ctx.content_rect(),
+            callback: Arc::new(callback),
+        });
+        Self {
+            frame: ctx.cumulative_frame_nr(),
+            size,
+        }
+    }
+
+    fn verify(&self, ctx: &Context) {
+        let [w, h] = *self
+            .size
+            .get()
+            .expect("renderer missed the constructed lens");
+        let size = ctx.content_rect().size() * ctx.pixels_per_point();
+        assert!(ctx.cumulative_frame_nr() > self.frame);
+        assert!((size.x - w as f32).abs() < 2. && (size.y - h as f32).abs() < 2.);
+        println!(
+            "U109 painted constructed frame={} size={w} × {h}",
+            self.frame
+        );
+    }
+}
+
 struct Probe {
     bench: Bench,
     steps: Vec<Step>,
@@ -584,6 +626,7 @@ struct Probe {
     wait_since: Option<Instant>,
     step: usize,
     handled: bool,
+    constructed_paint: Option<ConstructedPaint>,
     requested_image: Option<ImageRequest>,
     image: Option<Arc<egui::ColorImage>>,
 }
@@ -856,7 +899,15 @@ impl eframe::App for Probe {
                     } else {
                         check_result(&self.bench, name);
                         if *name == "constructed" {
-                            self.lens = Some(self.bench.display.as_ref().unwrap().design.clone());
+                            let design = &self.bench.display.as_ref().unwrap().design;
+                            let Some(paint) = &self.constructed_paint else {
+                                self.lens = Some(design.clone());
+                                self.constructed_paint = Some(ConstructedPaint::observe(ctx));
+                                ctx.request_repaint();
+                                return;
+                            };
+                            paint.verify(ctx);
+                            assert!(Arc::ptr_eq(design, self.lens.as_ref().unwrap()));
                         }
                     }
                     println!("U109 requesting {name} at step {}", self.step);
@@ -1743,8 +1794,9 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     );
     assert!(
         navy > threshold,
-        "missing masthead in {name} {w} × {h}: found {navy}, required >{threshold}, uniform buffer={}",
-        image.pixels.iter().all(|p| *p == image.pixels[0])
+        "missing masthead in {name} {w} × {h}: found {navy}, required >{threshold}, uniform buffer={}, first RGBA={:?}",
+        image.pixels.iter().all(|p| *p == image.pixels[0]),
+        image.pixels[0].to_array()
     );
     assert_eq!(
         count(lower, [23, 41, 58]) > w * 5,
@@ -1912,6 +1964,7 @@ pub fn run(
                 wait_since: None,
                 step: 0,
                 handled: false,
+                constructed_paint: None,
                 requested_image: None,
                 image: None,
             }))

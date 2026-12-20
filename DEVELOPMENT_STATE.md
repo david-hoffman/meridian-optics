@@ -29,7 +29,14 @@ across two full probes and the five-frame package pilot. Both constructed
 views counted 37,951 of 41,088 header pixels. The original failure in
 [W16](https://github.com/david-hoffman/meridian-optics/pull/249)
 remains unexplained. Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
-open and record the frame and counts on recurrence.
+open. The [stock Mac recurrence](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7896639300)
+on [#290](https://github.com/david-hoffman/meridian-optics/pull/290)
+at `0a6b1fb` had correct optics and dimensions but an entirely uniform
+buffer, zero navy pixels and no extra discarded pass. The probe now
+checks a renderer callback for the constructed lens before its single
+capture. Five negative controls failed on Linux and the valid 1,024 × 642
+image matched the original bytes. Inspect all 29 captures on Mac,
+including both paint callbacks. The cause of the blank readback is open.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -298,23 +305,29 @@ matched a settled sequence byte for byte in three million-ray trials.
   Both updated scripts rejected each mutation.
 * [I21](docs/debian-pilot.md#i21--reopen-a-spectral-pair-after-rollback)
   merged in [#286](https://github.com/david-hoffman/meridian-optics/pull/286)
-  as `f54ddc7` with the same tree as reviewed `62e5c3d`. Six checks passed.
+  as `f54ddc7` with the same tree as reviewed `62e5c3d`. Six PR checks and
+  four post-merge checks passed.
   Two offline Debian 13 trials reproduced all eight files. The upgraded
   app and the earlier version reopened only study.json at +6° F and
   displayed 89.363 and 56.981 µm. Each restored the saved editor at
   13.108 µm. I19 passed again. Check physical input and a clean Mac
   installation separately.
 * [I22](docs/trace-evidence.md#i22--check-projected-focus-and-distortion)
-  on `development/desktop-focus-distortion` ([#285](https://github.com/david-hoffman/meridian-optics/issues/285))
-  rejects swapped focus axes and chief distortion in place of centroid
-  distortion even when CSV and JSON agree. Both installed Linux versions
-  agreed with the v1 tracer to 6.939 × 10⁻¹⁷ m and 2.503 × 10⁻¹³
-  percentage points. A separate 56-digit calculation minimized the
-  centered variances of 12,288 area rays using their exit slopes.
-  Verify both Mac probes in CI. [I23](https://github.com/david-hoffman/meridian-optics/issues/287)
-  should surface directory sync failures before confirming a study
-  export. Keep I04 and I05 open. Distinguish blocked, unresolved and
-  physically lost rays.
+  merged in [#288](https://github.com/david-hoffman/meridian-optics/pull/288)
+  as `927ecb0` matching the reviewed `4476d68` tree. All six checks passed.
+  Both Mac probes and both Linux exports independently checked the
+  focus axes and distinguished chief from centroid distortion. The
+  installed Debian versions agreed with the v1 tracer to 6.939 × 10⁻¹⁷ m
+  and 2.503 × 10⁻¹³ percentage points. An independent 56-digit
+  calculation minimized centered variances for 12,288 area samples.
+* [I23](docs/study-export.md#i23--confirm-the-exported-folder)
+  on `development/study-directory-sync` ([#287](https://github.com/david-hoffman/meridian-optics/issues/287))
+  detected all five directory sync failures for a pair and four for
+  a single. The X11 app retained the destination and retried after
+  errors before and after publishing study.json. Both full walkthroughs
+  passed, as did offline Debian upgrade, rollback and removal. Keep
+  the parent stable and check any leftover directory before retrying.
+  Confirm both Mac builds and keep I04 and I05 open.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
@@ -339,6 +352,10 @@ matched a settled sequence byte for byte in three million-ray trials.
   105-digit calculation confirmed the axial and skew polynomial cases.
   Keep critical-angle uncertainty and unresolved hits distinct from
   physical losses. The product tracer and project formats remain unchanged.
+  [W17](https://github.com/david-hoffman/meridian-optics/issues/289)
+  should compare CPU optical paths to independent segment lengths,
+  including a skew singlet and a detector in glass. Preserve failures
+  and keep the reference sphere and phase separate.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

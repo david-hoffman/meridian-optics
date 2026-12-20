@@ -284,6 +284,23 @@ The stock Mac pass succeeded in the same job. The failure log
 had neither a count nor the failed image. The cause remains unknown.
 See [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
 
+The [stock Mac run at 0a6b1fb](https://github.com/david-hoffman/meridian-optics/actions/runs/50693931075/job/156427276662)
+reproduced the failure at step 43. The matching image arrived in frame
+61 after a request in frame 59. The passes were 69 and 71, with a
+175.154 ms interval. The image was uniform across the whole 1,024 × 642
+buffer. There were zero header pixels in the expected color. The window
+dimensions, revision 3 and 39.262813488 µm RMS were correct. The first
+five captures passed. The evidence does not establish why the readback
+was uniform.
+
+The constructed lens is the first captured view after restoring the
+wide window. The probe now submits a draw-free egui_glow callback on
+the first complete layout with that lens. Require one callback with the
+expected screen dimensions, then a later complete frame with the same
+design before requesting the screenshot. The callback witnesses a
+renderer pass and the screen size supplied by the window. Only the
+returned pixels can verify the picture.
+
 For each step, inspect the `U109` lines together with the geometry
 in the job output. The native probe follows this sequence.
 
@@ -297,7 +314,8 @@ in the job output. The native probe follows this sequence.
 3. Count pixels in the first sixteenth of the buffer within three
    levels per RGB channel of (20, 41, 63). Require strictly more than
    five times the physical width in pixels. On failure report the frame
-   name, dimensions, threshold, count and whether all pixels are equal.
+   name, dimensions, threshold, count, first RGBA value and whether
+   all pixels are equal.
    A failed pixel check stops the run. It never requests another image.
 
 On Debian 13, five 1,024 × 642 controls with the original command
@@ -316,3 +334,12 @@ Expect a missing masthead with count zero. Then color the first
 `5 × width` pixels in that region (20, 41, 63). At 1,024 pixels wide,
 5,120 must still fail. All three controls failed as expected on Linux.
 The probe does not store a failed buffer or collect other windows.
+
+Two further Linux controls disconnected the paint callback from its
+receiver and replaced the entire returned image with transparent black.
+The former stopped before requesting the constructed image. The latter
+reported a uniform buffer and first RGBA [0, 0, 0, 0]. The token,
+empty header and threshold controls still failed. With valid inputs,
+the 1,024 × 642 Linux image was byte-identical before and after the
+paint check, with 37,948 header pixels. Keep monitoring both Mac
+builds and preserve the first failure log if it recurs.
