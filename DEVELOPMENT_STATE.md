@@ -42,12 +42,19 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* I17 (#165) on `development/glass-trial` checks a
+* U80 (#172) is checking a conservative study copy under U03. Revisit
+  [the pupil conventions](docs/project-versions.md) before changing
+  schema. Reject overfill in the declared units and SI. An independent
+  test found a valid launch disk whose exit-pupil calculation overflowed
+  in 1.1. Require both traces and reject unresolved outcomes. Preserve
+  the source file and the cross-version save guards.
+* I17 (#165) in [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171)
+  on `development/glass-trial` checks a
   [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
-  at the original detector. I18 (#166) should compare the copy in
-  the native study, label the changed interface in each role, export,
-  reopen and return to the untouched editable lens. Verify cancellation
-  and an unsupported line before closing the UI task.
+  at the original detector. I18 (#166) on `development/native-glass`
+  adds the [native glass selector](docs/imaging-study.md#try-another-glass).
+  Test the saved pair by reopening study.json and checking the glass
+  in each role. A standalone trial retains its source project title.
 * W08 (#156) in [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168)
   on `development/conic-profile` verifies [local
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
@@ -70,14 +77,16 @@ GPU decision. The Lab rows remain parked.
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
   stays intact. U17 remains open. U77 (#159) in [PR #169](https://github.com/david-hoffman/meridian-optics/pull/169)
-  on `development/private-foundation` is testing a [private Foundation
+  on `development/private-foundation` tested a [private Foundation
   0.2.2 change](docs/dispatch-updates.md#u77--private-foundation-build).
   Offline Cargo graph comparisons kept the Linux packages and
   removed only dispatch 0.2.0 on both Mac targets. The first
   [private Apple link](https://github.com/david-hoffman/meridian-optics/actions/runs/50594842096/job/156116476399)
   matched seven archives and 146 compiler inputs. The separate probe
-  failed to build with panic=abort. Rerun with panic=unwind before
-  concluding anything about callbacks or the private UI. U17 stays open.
+  failed to build with panic=abort. The [corrected probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50595753555/job/156119310680)
+  on `62f325f` passed both callbacks, reentry, bound destruction and
+  loop stop with panic=unwind. Nine native frames and all six CI
+  jobs passed. U17 stays open.
 * U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
   on `development/apple-release-inputs` checks the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
@@ -132,11 +141,12 @@ GPU decision. The Lab rows remain parked.
   with a background job and typed or selected parent directories.
   [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
   merged as `807cda5` after independent review and six successful
-  checks on `671c130`. The trees match. Check #107 on `c423244`.
+  checks on `671c130`. The trees match.
 * I15 (#98) on `development/reopen-study` restores [one saved
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
-  passed both native jobs before integration. After merging main,
-  126 tests, 60 X11 captures and eight Linux control frames passed.
+  merged as `639fe9d` after independent review and all six checks
+  on `c423244`. The trees match. Linux passed 126 workbench tests,
+  60 X11 captures and eight control frames. Integrate main into #109.
   I04 still depends on the U05 installation checks.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
@@ -192,10 +202,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #106 is
-#107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #107 is
+#109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170 and `development/glass-trial`. These branches build on each
+#168, #169, #170, #171 and `development/native-glass`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1224,6 +1234,19 @@ scientific output.
    changes from 35.103 to 731.699 µm weighted RMS and the doublet
    from 27.672 to 801.952 µm. Keep the detector fixed when comparing
    these values. The original examples and glass catalog are unchanged.
+
+67. I18 passed independent UI review. A successful worker result
+   publishes the trial and pins the original together. Cancel or an
+   invalid wavelength retains the original. Under X11, the optimized
+   build reopened both embedded prescriptions, showing on-axis
+   F/d/C radii of 782.604, 700.93 and 667.001 µm for the N-F2
+   singlet. The second glass in the doublet changed at S3. Both
+   names remained visible at 510 × 570. The UV control preserved
+   the 350 nm input and the original 51.125 mm unsaved radius.
+   The range message now uses the entered units instead of a
+   second unit conversion. Both profiles passed 209 workbench
+   tests with two optional skips. The Linux Mac control passed
+   nine frames. Check hosted CI on the current head.
 
 ## Resume from a fresh checkout
 

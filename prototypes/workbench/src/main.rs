@@ -484,7 +484,7 @@ impl Bench {
             // A pending journal write still belongs to the editable project.
             self.observe_editor(ctx);
             if ctx.input(|i| i.viewport().close_requested()) {
-                if self.dialogs.pending() || self.study.as_ref().unwrap().export.is_some() {
+                if self.dialogs.pending() || self.study.as_ref().unwrap().modal_open() {
                     ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 } else if self.dirty() {
                     ctx.send_viewport_cmd(ViewportCommand::CancelClose);

@@ -2,6 +2,7 @@
 //! One loader owns one comparison worker. Keep this pair for the application
 //! lifetime and cancel the current request when leaving the study screen.
 use crate::spectral_plot::{self, Spots};
+use meridian_core::glass::Glass;
 use meridian_project::{
     Design, DesignError,
     job::JobError,
@@ -23,6 +24,12 @@ use std::{
 pub(crate) enum Source {
     Example(&'static str),
     File(PathBuf),
+    /// Frozen base and zero-based surface index. Retrying never reopens a file.
+    Trial {
+        base: Arc<Design>,
+        surface: usize,
+        glass: &'static Glass,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,6 +78,7 @@ pub(crate) struct Restored {
 pub(crate) enum StudyError {
     Open(io::Error),
     Example(DesignError),
+    Trial(JobError),
     WrongVersion,
     Reference(JobError),
     Comparison(JobError),
@@ -83,6 +91,7 @@ impl fmt::Display for StudyError {
         match self {
             Self::Open(e) => write!(f, "Could not open the study. {e}"),
             Self::Example(e) => write!(f, "Could not load the example. {e}"),
+            Self::Trial(e) => write!(f, "Could not prepare the glass trial. {e}"),
             Self::WrongVersion => f.write_str("Choose a version 1.1 imaging project. Open version 1.0 in the prescription editor."),
             Self::Reference(e) => write!(f, "Could not trace the saved reference. {e}"),
             Self::Comparison(e) => write!(f, "Comparison failed. {e}"),
@@ -104,11 +113,59 @@ enum Trace {
     Current(Option<Restored>),
 }
 
+// Use the same catalog check as the compiler. Converting an entered
+// wavelength to metres and back can add spurious decimal digits.
+fn trial_error(base: &Design, surface: usize, glass: &Glass, error: DesignError) -> StudyError {
+    use meridian_core::glass::GlassError;
+    use meridian_project::schema::WavelengthUnit;
+
+    let input = base.prescription();
+    for (i, line) in base.wavelengths().iter().enumerate() {
+        if let Err(GlassError::OutOfRange { name, min_m, max_m }) = glass.index(line.value) {
+            let unit = match input.units.wavelength {
+                WavelengthUnit::M => "m",
+                WavelengthUnit::Um => "µm",
+                WavelengthUnit::Nm => "nm",
+            };
+            return StudyError::Trial(
+                format!(
+                    "S{} {name} supports {}–{} nm. Line {} is {} {unit}.",
+                    surface + 1,
+                    min_m * 1e9,
+                    max_m * 1e9,
+                    i + 1,
+                    input.wavelengths[i].value
+                )
+                .into(),
+            );
+        }
+    }
+    StudyError::Trial(error.into())
+}
+
 fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
     let input = match source {
         Source::Example(text) => StudyInput::Project(Arc::new(
             Design::load(text, 1).map_err(StudyError::Example)?,
         )),
+        Source::Trial {
+            base,
+            surface,
+            glass,
+        } => {
+            let row = base
+                .prescription()
+                .surfaces
+                .get(surface)
+                .ok_or_else(|| StudyError::Trial("Select a surface in this design.".into()))?;
+            let revision = base.revision().checked_add(1).ok_or_else(|| {
+                StudyError::Trial("The design revision limit was reached.".into())
+            })?;
+            let trial = base
+                .trial_glass(&row.id, glass.name, glass.source_sha256, revision)
+                .map_err(|e| trial_error(&base, surface, glass, e))?;
+            StudyInput::Project(Arc::new(trial))
+        }
         Source::File(path) => StudyInput::open(path).map_err(StudyError::Open)?,
     };
     match input {
@@ -361,6 +418,140 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn glass_trials_trace_the_selected_medium_at_the_unchanged_detector() {
+        use meridian_core::glass::{N_BK7, N_F2};
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        // Independent Decimal traces. Compare RMS and signed F−C BFL within 1 pm.
+        for (text, surface, glass, rms_um, color_mm) in [
+            (CROWN, 1, &N_F2, 731.698682762078, -2.241087882697115),
+            (ACHROMAT, 2, &N_BK7, 801.952480740363, -1.243707638919382),
+        ] {
+            let base = Arc::new(Design::load(text, 7).unwrap());
+            job.start(Source::Trial {
+                base: base.clone(),
+                surface,
+                glass,
+            });
+            let result = finish(&mut job, &wakes).unwrap();
+            assert!(result.saved.is_none());
+            let trial = result.current.design();
+            let report = &result.current.spots.report;
+            assert_eq!(
+                (base.revision(), trial.revision(), report.revision),
+                (7, 8, 8)
+            );
+            assert_eq!(trial.gap_m(), base.gap_m());
+            assert_eq!(trial.rear_z_m(), base.rear_z_m());
+            assert_eq!(report.unresolved_flux, 0.);
+            assert!((report.rms_radius_m.unwrap() - rms_um * 1e-6).abs() < 1e-12);
+            assert!((report.axial_color_m.unwrap() - color_mm * 1e-3).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn glass_trial_range_error_identifies_the_input_line_in_its_original_units() {
+        use meridian_project::schema::WavelengthUnit;
+        for (unit, factor, value, shown) in [
+            (WavelengthUnit::Nm, 1., 350., "350 nm"),
+            (WavelengthUnit::Um, 1e-3, 0.35, "0.35 µm"),
+            (WavelengthUnit::M, 1e-9, 350e-9, "0.00000035 m"),
+        ] {
+            let mut input = Design::load(CROWN, 1).unwrap().prescription().clone();
+            input.units.wavelength = unit;
+            for line in &mut input.wavelengths {
+                line.value *= factor;
+            }
+            // Use the exact declared text, including after a unit change.
+            input.wavelengths[2].value = value;
+            let Err(StudyError::Trial(error)) = load(Source::Trial {
+                base: Arc::new(Design::compile(input, 1).unwrap()),
+                surface: 1,
+                glass: &meridian_core::glass::N_F2,
+            }) else {
+                panic!("expected a glass range error");
+            };
+            assert_eq!(
+                error.to_string(),
+                format!("S2 N-F2 supports 365–2500 nm. Line 3 is {shown}.")
+            );
+        }
+    }
+
+    #[test]
+    fn glass_trial_load_errors_are_targeted_and_recoverable() {
+        use meridian_core::glass::{N_BK7, N_F2};
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        for (revision, surface, glass, expected) in [
+            (7, usize::MAX, &N_F2, "surface"),
+            (u64::MAX, 1, &N_F2, "revision"),
+            (7, 1, &N_BK7, "already"),
+            (7, 2, &N_F2, "row 3, medium"),
+        ] {
+            let base = Arc::new(Design::load(CROWN, revision).unwrap());
+            job.start(Source::Trial {
+                base,
+                surface,
+                glass,
+            });
+            let Err(StudyError::Trial(error)) = finish(&mut job, &wakes) else {
+                panic!("expected a glass trial error for {expected}");
+            };
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+        let base = Arc::new(Design::load(CROWN, u64::MAX - 1).unwrap());
+        job.start(Source::Trial {
+            base,
+            surface: 1,
+            glass: &N_F2,
+        });
+        assert_eq!(
+            finish(&mut job, &wakes)
+                .unwrap()
+                .current
+                .design()
+                .revision(),
+            u64::MAX
+        );
+    }
+
+    #[test]
+    fn cancelling_a_glass_trial_discards_the_first_copy_even_on_identical_retry() {
+        let (wake, wakes) = mpsc::channel();
+        let (enter, entered) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let mut first = true;
+        let mut job = StudyJob::with_workers(
+            move || wake.send(()).unwrap(),
+            move |source| {
+                let (design, trace) = load(source)?;
+                if std::mem::take(&mut first) {
+                    enter.send(design.clone()).unwrap();
+                    gate.recv_timeout(WAIT).unwrap();
+                }
+                Ok((design, trace))
+            },
+            Study::prepare,
+        )
+        .unwrap();
+        let source = Source::Trial {
+            base: Arc::new(Design::load(CROWN, 3).unwrap()),
+            surface: 1,
+            glass: &meridian_core::glass::N_F2,
+        };
+        job.start(source.clone());
+        let old = entered.recv_timeout(WAIT).unwrap();
+        job.cancel();
+        assert!(job.phase().is_none() && job.poll().is_none());
+        job.start(source);
+        release.send(()).unwrap();
+        let retried = finish(&mut job, &wakes).unwrap().current.snapshot();
+        assert_eq!(retried.design().to_json(), old.to_json());
+        assert!(!Arc::ptr_eq(retried.design(), &old));
     }
 
     #[test]

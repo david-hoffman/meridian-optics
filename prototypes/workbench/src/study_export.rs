@@ -191,15 +191,24 @@ impl Export {
         ui.heading("Export imaging study");
         ui.label("All fields and wavelengths");
         ui.add_space(6.);
-        for (role, snapshot) in [
-            ("Reference", self.reference.as_ref()),
-            ("Current", Some(&self.current)),
-        ] {
-            if let Some(s) = snapshot {
-                let name = crate::study::display_text(&s.design().prescription().name, 100);
-                ui.add(egui::Label::new(format!("{role}   ·   {name}")).truncate());
+        let name = if let Some(reference) = &self.reference {
+            let [a, b] =
+                crate::spectral_plot::pair_names(reference.design(), self.current.design());
+            ui.add(egui::Label::new(format!("Reference   ·   {a}")).truncate())
+                .on_hover_text(a);
+            b
+        } else {
+            let design = self.current.design();
+            let title = crate::study::display_text(&design.prescription().name, 100);
+            let glass = crate::study::glass_summary(design);
+            if glass.is_empty() {
+                title
+            } else {
+                format!("{glass} · {title}")
             }
-        }
+        };
+        ui.add(egui::Label::new(format!("Current   ·   {name}")).truncate())
+            .on_hover_text(name);
         ui.add_space(6.);
         ui.label("Includes the full prescriptions, ray coordinates, metrics and diagnostics. Uses the original detector positions.");
         ui.add_space(10.);

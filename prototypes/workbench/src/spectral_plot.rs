@@ -836,6 +836,43 @@ fn short_name(name: &str) -> String {
     text
 }
 
+// A trial deliberately retains the name and source of the original. After
+// reopening a pair, the embedded media remain authoritative for both roles.
+pub(super) fn pair_names(a: &Design, b: &Design) -> [String; 2] {
+    use meridian_project::schema::Medium;
+
+    let [a, b] = [a, b].map(Design::prescription);
+    let names = [a, b].map(|p| short_name(&p.name));
+    if a.surfaces.len() != b.surfaces.len() {
+        return names;
+    }
+    let mut change = None;
+    for (index, (left, right)) in a.surfaces.iter().zip(&b.surfaces).enumerate() {
+        if left.id != right.id {
+            return names;
+        }
+        if left.medium == right.medium {
+            continue;
+        }
+        let (Medium::Glass { name: l, .. }, Medium::Glass { name: r, .. }) =
+            (&left.medium, &right.medium)
+        else {
+            return names;
+        };
+        if change.is_some() {
+            return names;
+        }
+        change = Some((index + 1, l, r));
+    }
+    if let Some((row, l, r)) = change {
+        return [
+            format!("S{row} {l} · {}", names[0]),
+            format!("S{row} {r} · {}", names[1]),
+        ];
+    }
+    names
+}
+
 fn displacement(delta_m: f64) -> String {
     if delta_m == 0. {
         distance(0.)
@@ -907,7 +944,15 @@ impl Plot<'_> {
         );
     }
 
-    fn panel(&self, ui: &mut Ui, role: &str, side: f32, beside: bool, status: &str, accent: Color) {
+    fn panel(
+        &self,
+        ui: &mut Ui,
+        (role, name): (&str, &str),
+        side: f32,
+        beside: bool,
+        status: &str,
+        accent: Color,
+    ) {
         let secondary = if ui.visuals().dark_mode {
             Color::from_rgb(178, 199, 216)
         } else {
@@ -934,8 +979,7 @@ impl Plot<'_> {
                     .on_hover_text(format!("Detector z from the first vertex   {z:?} m"));
             });
         });
-        let name = short_name(&self.design.prescription().name);
-        ui.add(egui::Label::new(RichText::new(&name).size(17.).strong()).truncate())
+        ui.add(egui::Label::new(RichText::new(name).size(17.).strong()).truncate())
             .on_hover_text(name);
         let (chart, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
         self.paint(ui, chart, role, status);
@@ -1041,8 +1085,11 @@ pub(super) fn pair(
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
 
-                for (label, plot, accent) in [("Reference", &left, blue), ("Current", &right, teal)]
-                {
+                let [a, b] = pair_names(reference.design(), current.design());
+                for (label, plot, accent) in [
+                    (("Reference", a.as_str()), &left, blue),
+                    (("Current", b.as_str()), &right, teal),
+                ] {
                     ui.allocate_ui_with_layout(
                         vec2(span, side),
                         Layout::top_down(Align::Min),
@@ -1521,6 +1568,22 @@ mod tests {
         // paired_frame checks for an actual circle at each first hit.
         let (_, text) = paired_frame(&a, &b, 3, Some(0), vec2(800., 600.), 1.);
         assert!(text.iter().any(|label| label.starts_with("F  ")));
+    }
+
+    #[test]
+    fn same_title_surfaces_identify_the_glass_after_reopen() {
+        let a = achromat();
+        let g = &glass::N_BK7;
+        let b = a.trial_glass("cement", g.name, g.source_sha256, 2).unwrap();
+        let a = study(a);
+        let b = study(Design::load(b.to_json(), 1).unwrap());
+        for (width, zoom) in [(450., 1.), (795., 1.25), (1460., 2.)] {
+            let (_, headings) = paired_frame(&a, &b, 3, Some(0), vec2(width, 510.), zoom);
+            for material in ["N-F2", "N-BK7"] {
+                let expected = format!("S3 {material} · Cemented achromat · 100 mm");
+                assert!(headings.contains(&expected), "{expected:?} in {headings:?}");
+            }
+        }
     }
 
     #[test]
