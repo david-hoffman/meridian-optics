@@ -96,8 +96,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U79 | M2 | Done | U75 | Show the pinned RMS circle | Shared axes keep both radii visible after Retry. Checked 16 and 1,048,576 rays, clipping and selection on Linux. #164. |
 | U80 | M2 | Done | U31,I03 | Check a study copy | The CLI preserved 4,096 common area records in two 1.0 to 1.1 conversions. Reject unsupported sampling, numerical failure and collisions. See docs/project-versions.md. #172. |
 | U81 | M2 | Done | U80,I15 | Study this lens | Linux verified the unsaved radius, export, reopen, history, rear stop rejection and a million-ray cancellation and retry. See docs/imaging-study.md. #174. |
-| U82 | M2 | Active | U81,I18 | Native study window checks | Both Linux controls verified eleven frames and five RMS radii from three study exports. Check both builds on hosted Apple Silicon. #176. |
-| U83 | M2 | Active | U77,U70,U69 | Private Apple notices | Verified 142 private Mac packages and 108 distinct texts offline. Check the notices against the native link. See docs/workbench-licenses.md. #179. |
+| U82 | M2 | Done | U81,I18 | Native study window checks | Standard and private Apple Silicon builds each verified eleven frames, three study exports and five RMS radii. #176. |
+| U83 | M2 | Done | U77,U70,U69 | Private Apple notices | Apple Silicon matched the 142-package inventory and executable-bound notices. Distribution review remains open. See docs/workbench-licenses.md. #179. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -125,7 +125,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
 | W08 | M4 | Done | W04,D12 | Local asphere geometry | Checked 5,448 signed sag, normal, domain and range cases including 546 bitwise controls. Point evaluation only. See docs/conics.md. #156. |
-| W01 | M4 | Open | I05,W04,W08 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W09 | M4 | Active | W08 | Opposing sag terms | Recheck fourth-order terms that nearly cancel the base. Verify the separate correction in #192. #191. |
+| W01 | M4 | Open | I05,W04,W08,W09 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
