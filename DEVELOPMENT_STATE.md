@@ -48,11 +48,27 @@ automatic recovery, trace failures and crashes have no such report.
 Keep local errors and journal contents out of support issues.
 
 [U112](docs/foreground.md#u112--keep-the-previous-ray-during-history)
-held the first plot through Insert, Undo, Redo and Undo. The Linux
-control passed at both sizes and rejected an early result and a lost
-selection in separate builds. Check both AppKit sequences and the
-settled 2,048 rays at 39.263 µm in
-[#258](https://github.com/david-hoffman/meridian-optics/issues/258).
+merged in [#262](https://github.com/david-hoffman/meridian-optics/pull/262)
+as `66622b7`, matching the reviewed `e1b1976` tree. Six checks passed.
+Both [AppKit sequences](https://github.com/david-hoffman/meridian-optics/actions/runs/50665074072/job/156336279204)
+held plot 1 through Insert, Undo, Redo and Undo, then showed 2,048
+rays at 39.263 µm on plot 5. The Linux control passed at both sizes
+and rejected an early result and a lost selection in separate builds.
+
+[U113](docs/linked-views.md#u113--read-the-spot-after-cancellation)
+identifies the previous radius beside the spot, replacing the delta
+with a Retry hint or tracing status. The 510 × 570 keyboard trial and
+1,280 × 820 pointer trial on X11 both kept pin 5 at 39.263 µm. The
+new result was 388.281 µm, +349.018 µm from the pin. Separate signed
+angle and decimal projections matched at both sample counts.
+
+**Next for the screenshot review** — Check [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
+for the designer’s own observations. The initial suggestions came from
+Codex. [U114](https://github.com/david-hoffman/meridian-optics/issues/260)
+should distinguish the predicted best radius from the current one.
+[U115](https://github.com/david-hoffman/meridian-optics/issues/261)
+should explain that neither cell of a rejected paste changed. Show
+the revised views in #254 and keep U111 open for feedback.
 
 **Next for U01 and U04** — Select a failed ray by pointer, edit the
 lens while tracing and verify that a new result cannot retarget the

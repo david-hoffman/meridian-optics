@@ -163,7 +163,7 @@ Choose **Pin baseline** while revision 6 is cancelled. This keeps
 revision 5, the trace you can see, with a 49.152542 mm detector gap.
 The pin stays on that revision even in the compact **Plots** view.
 
-![Compact layout and spot show revision 5 while the footer identifies lens revision 6](screenshots/previous-compact.png)
+![Previous RMS for plot 5 and a prompt to retry lens 6 beside the spot](screenshots/previous-compact.png)
 
 Choose **Retry**. The 5 mm air gap after the added plane moves the
 detector away from focus. The RMS radius changes from 39.263 µm to
@@ -172,6 +172,46 @@ The plots sample the dense bundle. The metrics include all 1,048,576
 transmitted rays.
 
 ![New detector result with the pinned revision unchanged after Retry](screenshots/previous-retried.png)
+
+## U113 · Read the spot after cancellation
+
+**Previous RMS · plot 5** means the value still describes the earlier
+lens. **Lens 6 · Retry below** points to **Retry** in the status bar.
+The old comparison could show a zero change when both the pin and the
+plot described lens 5. The app now hides the difference until a new
+result arrives. If there were no sensor hits, it identifies the
+previous plot without giving it an RMS radius.
+
+Repeat U75 with 1,024 rings and 1,024 azimuths. At 1,280 × 820 click
+[Retry in the footer](screenshots/previous-full.png). In a separate
+trial, switch to **Plots**, resize to 510 × 570 and use **Shift+Tab**
+until **Retry** has the focus outline. Press **Enter**.
+
+| While tracing | After Retry |
+| --- | --- |
+| ![Previous RMS remains visible during the trace for lens 6](screenshots/previous-tracing.png) | ![Current radius and the difference from pin 5 after keyboard Retry](screenshots/previous-current.png) |
+
+Both Linux X11 trials retained the pin and reached 1,048,576 sensor
+hits. The warning remained during calculation. Use the settled value
+for the edited prescription. Timing and keyboard routing on a physical
+desktop still need verification.
+
+For an independent check, use [the meridional reference](../tools/long_prescription.py)
+at 70 decimal digits. For each of N equal-area rings the launch height
+in mm is `5 sqrt((i + 0.5) / N)`, starting with i = 0. For intercept c
+and slope m from `meridian`, take the root mean square of `c + m g`
+and multiply by 1,000 to convert mm to µm. Use g = 49.152542372881356 mm
+and then g + 5 mm. The plane between two air spaces leaves the slope
+unchanged. Symmetry places the centroid on axis.
+
+| Sampling | Previous RMS, µm | Current RMS, µm | Difference, µm |
+| --- | ---: | ---: | ---: |
+| 128 × 16 in the unit test | 39.262813488 | 388.280768967 | +349.017955479 |
+| 1,024 × 1,024 on X11 | 39.263421402 | 388.281396520 | +349.017975117 |
+
+The unit test allows 0.000001 µm for the current radius and difference.
+Both rows round to the same display values. Keep the sample counts
+distinct when checking full precision.
 
 ## U79 · Read the two RMS radii
 

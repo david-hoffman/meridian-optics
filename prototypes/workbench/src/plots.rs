@@ -44,10 +44,19 @@ struct Reference {
 }
 
 #[derive(Default)]
+pub(super) enum PlotState {
+    #[default]
+    Current,
+    // A draft or a settled focus preview still needs revision labels.
+    Uncommitted,
+    Previous(String),
+}
+
+#[derive(Default)]
 pub struct Plots {
     pub selected_surface: Option<usize>,
     pub selected_ray: Option<u64>,
-    pub(super) show_revision: bool,
+    pub(super) state: PlotState,
     selection_exits: Option<Weak<Exits>>,
     first_pass: Option<u64>,
     focus_blocked: bool,
@@ -422,7 +431,7 @@ impl Plots {
     }
 
     fn heading(&self, title: &str, short: &str, revision: u64, c: Theme) -> RichText {
-        if self.show_revision {
+        if !matches!(self.state, PlotState::Current) {
             RichText::new(format!("{short} · revision {revision}"))
                 .size(15.)
                 .strong()
@@ -887,14 +896,23 @@ impl Plots {
         } else {
             5.
         };
-        if !tight {
+        let previous = matches!(self.state, PlotState::Previous(_));
+        if previous {
+            let label = if rms.is_some() {
+                format!("Previous RMS · plot {}", v.revision)
+            } else {
+                format!("Previous plot {}", v.revision)
+            };
+            data.label(RichText::new(label).size(12.).strong().color(c.error))
+                .on_hover_text("The plot describes an earlier trace. RMS radius is measured about its centroid.");
+        } else if !tight {
             data.label(
                 RichText::new("RMS radius about centroid")
                     .size(12.)
                     .color(c.muted),
             );
         }
-        if rms.is_none() && legend.is_some() {
+        if rms.is_none() && (legend.is_some() || previous) {
             // Keep the no-hit warning off the pinned image.
             data.label(
                 RichText::new("Shown trace · no hits")
@@ -904,16 +922,20 @@ impl Plots {
         } else {
             let value = rms.map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
             data.label(
-                RichText::new(if tight { format!("RMS {value}") } else { value })
-                    .size(if tight {
-                        16.
-                    } else if narrow || h < 215. {
-                        21.
-                    } else {
-                        29.
-                    })
-                    .strong()
-                    .color(c.accent),
+                RichText::new(if tight && !previous {
+                    format!("RMS {value}")
+                } else {
+                    value
+                })
+                .size(if tight {
+                    16.
+                } else if narrow || h < 215. {
+                    21.
+                } else {
+                    29.
+                })
+                .strong()
+                .color(if previous { c.error } else { c.accent }),
             );
         }
         if let Some(b) = &self.reference {
@@ -929,6 +951,12 @@ impl Plots {
             if let Some(label) = legend {
                 data.label(RichText::new(label).size(12.).color(c.amber));
             }
+        }
+        // A delta would compare the pin to the old plot, even after the
+        // prescription changed. Use the same space for the outstanding lens.
+        if let PlotState::Previous(action) = &self.state {
+            data.label(RichText::new(action).size(12.).color(c.error));
+        } else if let Some(b) = &self.reference {
             if let (Some(now), Some(before)) = (rms, b.radius_um) {
                 data.label(
                     RichText::new(format!("Δ RMS  {:+.3} µm", now - before))
@@ -964,7 +992,7 @@ impl Plots {
             }
         } else {
             data.label(
-                RichText::new(format!("{} rays reached sensor", v.spots.len()))
+                RichText::new(format!("{} sensor hits", v.spots.len()))
                     .color(c.muted)
                     .size(12.),
             );
@@ -2913,6 +2941,13 @@ mod tests {
         let message = visible_text(&dark, "Shown trace · no hits");
         assert!(message.left() > b.plots.live.frame.as_ref().unwrap().viewport.right());
         visible_text(&dark, "Solid gold · pinned RMS");
+        b.submit();
+        b.worker.cancel();
+        b.cancelled = true;
+        let previous = panels(&mut b, &ctx, vec![]);
+        visible_text(&previous, "Shown trace · no hits");
+        visible_text(&previous, "Previous plot 2");
+        visible_text(&previous, "Lens 2 · Retry below");
     }
 
     #[test]
@@ -2935,10 +2970,14 @@ mod tests {
         let pair = "Lens revision 98766  ·  Plot revision 98765";
         let frame = panels(&mut b, &ctx, vec![]);
         visible_text(&frame, "5.000000 mm");
+        let previous = "Previous RMS · plot 98765";
+        let retry_hint = "Lens 98766 · Retry below";
+        visible_text(&frame, previous);
+        visible_text(&frame, retry_hint);
         visible_text(&frame, shown);
         visible_text(&frame, pair);
         let ax = frame.platform_output.accesskit_update.as_ref().unwrap();
-        for label in [pair, shown] {
+        for label in [pair, shown, previous, retry_hint] {
             assert!(
                 ax.nodes
                     .iter()
@@ -2967,7 +3006,13 @@ mod tests {
             b.display.as_ref().unwrap().design.gap_m() * 1e3
         );
 
-        for (width, plots) in [(510., false), (510., true), (770., false), (955., true)] {
+        for (width, plots) in [
+            (510., false),
+            (510., true),
+            (770., false),
+            (955., true),
+            (1280., true),
+        ] {
             b.show_plots = plots;
             let frame = ctx.run(
                 RawInput {
@@ -2983,6 +3028,12 @@ mod tests {
                 assert!(versions.right() < visible_text(&frame, "RMS 39.263 µm").left());
             }
             if plots {
+                let radius = visible_text(&frame, "39.263 µm");
+                assert!(visible_text(&frame, previous).bottom() <= radius.top());
+                assert!(visible_text(&frame, retry_hint).top() >= radius.bottom());
+                assert!(!frame.shapes.iter().any(|s| {
+                    matches!(&s.shape, Shape::Text(t) if t.galley.text().starts_with("Δ RMS"))
+                }));
                 visible_text(&frame, "Layout · revision 98765");
                 visible_text(&frame, "Pinned 98765 · 39.263 µm");
                 assert!(
@@ -2993,12 +3044,51 @@ mod tests {
                 visible_text(&frame, shown);
             }
         }
-        b.submit();
+        // In the shortest pinned layout keep both clipping counts below
+        // the previous result and the retry hint.
+        b.plots.lock_range_for_test(0.001);
+        let clipped = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(510., 570.))),
+                ..Default::default()
+            },
+            |ctx| b.panels(ctx, false),
+        );
+        visible_text(&clipped, previous);
+        visible_text(&clipped, retry_hint);
+        visible_text(&clipped, "Shown · 2048 outside");
+        visible_text(&clipped, "Pinned · 2048 outside");
+        b.plots.range_um = None;
+
+        let button = visible_text(&panels(&mut b, &ctx, vec![]), "Retry").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(button), primary(button, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(button, false)]);
+        assert!(!b.cancelled && b.worker.is_busy());
+        let tracing = panels(&mut b, &ctx, vec![]);
+        visible_text(&tracing, previous);
+        visible_text(&tracing, "Lens 98766 · tracing");
         ready(&mut b);
         let frame = panels(&mut b, &ctx, vec![]);
         visible_text(&frame, "Transmission");
         visible_text(&frame, "Revision 98766");
         visible_text(&frame, "Pinned 98765 · 39.263 µm");
+        visible_text(&frame, "RMS radius about centroid");
+        // U113 uses 128 equal-area annuli. See docs/linked-views.md for
+        // the independent meridional projection past the neutral plane.
+        let spot = &b.display.as_ref().unwrap().frame.report.spot;
+        let rms = spot.current.unwrap().rms_radius_m * 1e6;
+        let delta = rms - b.plots.reference.as_ref().unwrap().radius_um.unwrap();
+        assert!((rms - 388.280768967).abs() < 1e-6);
+        assert!((delta - 349.017955479).abs() < 1e-6);
+        visible_text(&frame, "388.281 µm");
+        visible_text(&frame, "Δ RMS  +349.018 µm");
+        assert!(!frame.shapes.iter().any(|s| {
+            matches!(&s.shape, Shape::Text(t) if t.galley.text() == previous || t.galley.text() == retry_hint)
+        }));
         b.plots.details = true;
         let _ = panels(&mut b, &ctx, vec![]);
         let detail = panels(&mut b, &ctx, vec![]);
@@ -3009,6 +3099,8 @@ mod tests {
     fn preview_draft_and_no_result_do_not_claim_a_computed_grid() {
         let (mut b, ctx) = navigation_bench(false);
         b.focus(FocusEdit::Preview(46.));
+        let tracing = panels(&mut b, &ctx, vec![]);
+        visible_text(&tracing, "Preview · tracing");
         ready(&mut b);
         let preview = panels(&mut b, &ctx, vec![]);
         visible_text(&preview, "Preview");

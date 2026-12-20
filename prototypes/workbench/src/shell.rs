@@ -1,4 +1,4 @@
-use super::{Action, Bench, FocusEdit, Untitled};
+use super::{Action, Bench, FocusEdit, Untitled, plots::PlotState};
 use eframe::egui::{
     self, Align, Button, Color32 as Color, Context, FontId, Key, Layout, Modifiers, RichText, Ui,
     vec2,
@@ -1075,7 +1075,22 @@ impl Bench {
                 && !self.table.editing()
                 && !self.ignore_pointer
                 && !self.blocked();
-            self.plots.show_revision = !self.grid_traced();
+            self.plots.state = if self.grid_traced() {
+                PlotState::Current
+            } else if self.current() && (linked || self.preview.is_some()) {
+                PlotState::Uncommitted
+            } else {
+                let action = if self.cancelled || self.failed.is_some() {
+                    "Retry below"
+                } else {
+                    "tracing"
+                };
+                PlotState::Previous(if self.preview.is_some() {
+                    format!("Preview · {action}")
+                } else {
+                    format!("Lens {} · {action}", self.editor.design().revision())
+                })
+            };
             self.plots.bind(&d.frame, focusable);
             if linked && (!self.table.editing() || self.plots.selected_ray.is_none()) {
                 self.plots.selected_surface = self.table.selected_surface;
