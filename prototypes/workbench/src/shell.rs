@@ -12,6 +12,8 @@ pub(super) enum HistoryInput {
 
 const STUDY: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::I);
+const STUDY_LENS: egui::KeyboardShortcut =
+    egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::ALT), Key::I);
 const NEW: egui::KeyboardShortcut = egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
 const NAVY: Color = Color::from_rgb(20, 41, 63);
 const MINT: Color = Color::from_rgb(101, 232, 209);
@@ -401,6 +403,10 @@ impl Bench {
             self.ask(ctx, Action::New);
         } else if pressed(ctx, STUDY.logical_key, STUDY.modifiers) && !Self::queued_edit(ctx) {
             self.open_study(ctx);
+        } else if pressed(ctx, STUDY_LENS.logical_key, STUDY_LENS.modifiers)
+            && !Self::queued_edit(ctx)
+        {
+            self.study_lens(ctx);
         } else if hit(alt, Key::O) {
             self.ask(ctx, Action::Open(true));
         } else if hit(cmd, Key::O) {
@@ -550,6 +556,18 @@ impl Bench {
                             {
                                 ui.close();
                                 self.open_study(ctx);
+                            }
+                            if ui
+                                .add_enabled(
+                                    !self.table.editing() && !self.editor.has_draft(),
+                                    Button::new("Study this lens")
+                                        .shortcut_text(ctx.format_shortcut(&STUDY_LENS)),
+                                )
+                                .on_hover_text("Check a read-only study copy at the current detector without saving")
+                                .clicked()
+                            {
+                                ui.close();
+                                self.study_lens(ctx);
                             }
                             if ui.button("Save as…").clicked() {
                                 ui.close();

@@ -2242,6 +2242,59 @@ mod tests {
     }
 
     #[test]
+    fn study_this_lens_uses_the_committed_edit_and_leaves_undo_intact() {
+        let (mut b, ctx) = radius_draft("51");
+        let cmd = Modifiers::COMMAND;
+        let study = cmd | Modifiers::ALT;
+        study_key(&mut b, &ctx, Key::A, cmd);
+        let mut events = vec![Event::Text("53".into())];
+        for (key, modifiers) in [(Key::Enter, Modifiers::NONE), (Key::I, study)] {
+            events.extend([true, false].map(|pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            }));
+        }
+        paint(&mut b, &ctx, true, events);
+        assert!(!b.study.as_ref().is_some_and(|w| w.open));
+        if b.table.editing() {
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+        }
+        assert_eq!(b.editor.text(0, Column::Radius).as_deref(), Some("53"));
+        let original = b.editor.design().to_json().to_owned();
+        study_key(&mut b, &ctx, Key::I, study);
+        assert!(b.study.as_ref().is_some_and(|w| w.open));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        loop {
+            let frame = paint(&mut b, &ctx, true, vec![]);
+            if label(&frame, "Checked copy of the edited lens") {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        assert_eq!(b.editor.design().to_json(), original);
+        assert!(b.editor.can_undo() && b.dirty());
+        study_key(&mut b, &ctx, Key::Z, cmd);
+        assert_eq!(b.editor.text(0, Column::Radius).as_deref(), Some("50"));
+    }
+
+    #[test]
+    fn study_this_lens_respects_invalid_drafts_and_detector_previews() {
+        let cmd = Modifiers::COMMAND | Modifiers::ALT;
+        let (mut b, ctx) = radius_draft("bad");
+        study_key(&mut b, &ctx, Key::I, cmd);
+        assert!(b.study.is_none() && b.table.editing());
+        let (mut b, ctx) = start();
+        b.focus(FocusEdit::Preview(48.625));
+        study_key(&mut b, &ctx, Key::I, cmd);
+        assert!(b.study.is_none());
+    }
+
+    #[test]
     fn study_preserves_saved_binding_pending_edit_and_history() {
         let (mut b, ctx) = start();
         let example =

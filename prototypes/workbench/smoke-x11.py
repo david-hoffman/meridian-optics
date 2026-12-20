@@ -1265,6 +1265,13 @@ def study_session(w):
     print('Read-only study left the edited lens and all study files intact', flush=True)
 
 
+def await_label(label):
+    if AT_SPI_PYTHON:
+        wait_for(lambda: label in accessibility_snapshot()[0], f'Did not see {label!r}')
+    else:
+        time.sleep(0.5)
+
+
 def glass_trial_session(w):
     """Cancel and compare a catalog glass without touching the working lens."""
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
@@ -1282,12 +1289,6 @@ def glass_trial_session(w):
     saved = json.loads(lens.read_bytes())
     title = 'Crown singlet · 100 mm'
     reference, current = (f'S2 {material} · {title}' for material in ('N-BK7', 'N-F2'))
-
-    def await_label(label):
-        if AT_SPI_PYTHON:
-            wait_for(lambda: label in accessibility_snapshot()[0], f'Did not see {label!r}')
-        else:
-            time.sleep(0.5)
 
     w.key('ctrl+shift+i')
     await_label(title)
@@ -1396,6 +1397,106 @@ def glass_trial_session(w):
     print('Glass trial cancellation, comparison, export and reopen passed', flush=True)
 
 
+def lens_study_session(w):
+    """Export and reopen a verified study copy of the edited default lens."""
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Study this lens requires the disposable profile')
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    lens = Path.cwd() / 'Lens study source.json'
+    export = Path.cwd() / 'Lens study export'
+    w.path('ctrl+alt+s', lens)
+    wait_for(lens.is_file, 'Could not save the default lens')
+    saved_bytes = lens.read_bytes()
+    w.click(*RADIUS_CELL)
+    w.key('Return')
+    w.paste('51.125')
+    w.key('Return')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Unsaved')
+
+    w.key('ctrl+alt+i')
+    await_label('Checked copy of the edited lens')
+    w.capture('lens-study')
+    verify_labels('Checked copy of the edited lens', 'Focus a singlet', '13.389 µm',
+                  '2048 of 2048 hits shown')
+
+    w.key('ctrl+shift+e')
+    verify_labels('Export imaging study', 'All fields and wavelengths',
+                  'Current   ·   Focus a singlet')
+    w.submit_path(export)
+    manifest_path = export / 'study.json'
+    wait_for(lambda: manifest_path.is_file() and manifest_path.stat().st_size,
+             'Verified study export did not finish')
+    verify_labels('Study exported', 'Done')
+    source = json.loads(saved_bytes)
+    expected = json.loads(json.dumps(source))
+    expected['schema']['minor'] = 1
+    expected['object']['kind'] = 'infinite_fields'
+    expected['imaging'] = {'fields': [{'angle_deg': 0, 'weight': 1}], 'reference_line': 0}
+    expected['surfaces'][0]['shape']['radius'] = 51.125
+    manifest = json.loads(manifest_path.read_bytes())
+    check(manifest['current'] == 'current/summary.json' and manifest['reference'] is None,
+          'Expected one exported study')
+    embedded = json.loads((export / 'current/prescription.json').read_bytes())
+    check(embedded == manifest['inputs']['current'] == expected,
+          'The exported prescription differs from the checked lens')
+    check(lens.read_bytes() == saved_bytes, 'Study copy changed the saved source file')
+
+    w.key('Return')  # Done closes the export modal.
+    w.path('ctrl+alt+o', manifest_path)
+    await_label('Recomputed from embedded prescriptions')
+    verify_labels('Read-only', 'Focus a singlet', 'Recomputed from embedded prescriptions',
+                  absent=('Checked copy of the edited lens',))
+    w.capture('lens-study-reopened')
+    w.key('Escape')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Unsaved')
+    check(lens.read_bytes() == saved_bytes, 'Reopening the study changed the source file')
+    w.key('ctrl+z')
+    w.expect('50')
+    w.key('ctrl+shift+z')
+    w.expect('51.125')
+    expected_saved = json.loads(saved_bytes)
+    expected_saved['surfaces'][0]['shape']['radius'] = 51.125
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(lens.read_bytes()) == expected_saved,
+             'Saving after Undo/Redo did not preserve the edited radius')
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')),
+             'Lens study session left a recovery draft')
+    w.click(36, 70)  # File
+    w.capture('lens-study-menu')
+    verify_labels('Study this lens Ctrl+Alt+I')
+    w.click(83, 205)
+    await_label('Checked copy of the edited lens')
+    verify_labels('Focus a singlet', '13.389 µm')
+    w.key('Escape')
+    w.expect('51.125')
+    verify_labels(lens.name, 'Saved')
+
+    # A rear stop would change the pupil. Retrying must not move it.
+    rear = Path.cwd() / 'Rear stop.json'
+    source['stop'] = 'rear'
+    raw = json.dumps(source).encode()
+    rear.write_bytes(raw)
+    w.path('ctrl+alt+o', rear)
+    await_label(rear.name)
+    w.key('ctrl+alt+i')
+    message = 'Comparison failed. The stop must be the first surface to preserve the launch disk.'
+    await_label('Study unavailable')
+    verify_labels(message, 'Retry', absent=('Checked copy of the edited lens',))
+    w.click(53, 193)  # Retry uses the same committed rear-stop prescription.
+    await_label('Study unavailable')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('lens-study-stop', (510, 570))
+    verify_labels(message, 'Retry', absent=('Checked copy of the edited lens',))
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.key('Escape')
+    verify_labels(rear.name, 'Saved')
+    check(rear.read_bytes() == raw, 'A failed study changed the stop or source')
+    check(not any(journal.glob('meridian-*.draft')), 'Study failure left a draft')
+    print('Verified lens study export, reopen, history and stop rejection', flush=True)
+
+
 def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
@@ -1420,6 +1521,9 @@ def exercise(binary, shots, mode, ime):
     if mode in ('all', 'glass'):
         with session(binary, shots) as window:
             glass_trial_session(window)
+    if mode in ('all', 'lens-study'):
+        with session(binary, shots) as window:
+            lens_study_session(window)
     if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
     if mode in ('all', 'paths', 'beam'):
@@ -1448,6 +1552,8 @@ def main():
                       help='Inspect, export and reopen imaging studies alongside an edited lens')
     mode.add_argument('--glass-only', dest='mode', action='store_const', const='glass',
                       help='Cancel, compare, export and reopen a glass substitution')
+    mode.add_argument('--lens-study-only', dest='mode', action='store_const', const='lens-study',
+                      help='Inspect and export an unsaved lens as a checked study')
     mode.add_argument('--beam-only', dest='mode', action='store_const', const='beam',
                       help='Only exercise beam editing and beam draft recovery')
     parser.add_argument('--ime', action='store_true', help='Include the Fcitx 5 Pinyin check')
@@ -1458,7 +1564,7 @@ def main():
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.ime:
-        if args.mode in ('recovery', 'blank', 'study', 'glass', 'rapid'):
+        if args.mode in ('recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

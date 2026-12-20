@@ -388,6 +388,36 @@ impl<T: Send + 'static> ComparisonWorker<T> {
         Ok(Self { queue })
     }
 
+    /// Opt in to verifying a 1.0 source as a separate on-axis study.
+    /// The completion keeps the submitted design. The prepared snapshot
+    /// binds the checked 1.1 copy to its own report, retaining the source
+    /// revision. Inputs that already have imaging settings trace normally.
+    pub fn with_study_copies(
+        wake: impl Fn() + Send + 'static,
+        mut prepare: impl FnMut(
+            ImagingSnapshot,
+            &dyn Fn() -> Result<(), JobError>,
+        ) -> Result<T, JobError>
+        + Send
+        + 'static,
+    ) -> io::Result<Self> {
+        let queue = Queue::start("study", wake, move |request| {
+            let source = &request.design;
+            let snapshot = if source.imaging().is_some() {
+                ImagingSnapshot::compute(source.clone(), &request.cancel)?
+            } else {
+                let (design, report) = source.checked_study(source.revision(), &request.cancel)?;
+                ImagingSnapshot {
+                    design: Arc::new(design),
+                    report: Arc::new(report),
+                }
+            };
+            request.check()?;
+            prepare(snapshot, &|| request.check())
+        })?;
+        Ok(Self { queue })
+    }
+
     /// Snapshot a design and replace any outstanding job. Missing imaging
     /// settings or other calculation failures arrive through poll.
     pub fn submit(&mut self, design: &Design) -> Ticket {
@@ -931,6 +961,54 @@ mod tests {
         assert!(Arc::ptr_eq(copy.design(), &design));
         assert!(Arc::ptr_eq(copy.report(), snapshot.report()));
         assert_eq!(copy.report().revision, design.revision());
+    }
+
+    #[test]
+    fn study_copy_worker_distinguishes_the_original_from_the_checked_result() {
+        let (wake, ready) = mpsc::channel();
+        let mut worker = ComparisonWorker::with_study_copies(
+            move || wake.send(()).unwrap(),
+            |snapshot, check| {
+                check()?;
+                Ok(snapshot)
+            },
+        )
+        .unwrap();
+        let source = Arc::new(singlet());
+        let ticket = worker.submit_shared(source.clone());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let done = worker.poll().unwrap();
+        assert_eq!(done.ticket, ticket);
+        assert!(Arc::ptr_eq(&done.design, &source));
+        let study = done.result.unwrap();
+        assert!(source.imaging().is_none());
+        assert_eq!(study.design().imaging().unwrap().fields.len(), 1);
+        assert_eq!(study.design().revision(), source.revision());
+        assert_eq!(study.report().revision, source.revision());
+        assert_eq!(
+            study.report().fields[0].lines[0].metrics.unwrap().spot,
+            source
+                .analyze(&[], &AtomicBool::new(false))
+                .unwrap()
+                .report
+                .spot
+        );
+        let mut invalid = source.prescription().clone();
+        invalid.stop = "rear".into();
+        let bad = Design::compile(invalid, source.revision()).unwrap();
+        worker.submit(&bad);
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let err = worker.poll().unwrap().result.err().unwrap();
+        assert!(err.to_string().contains("first surface"));
+        worker.submit_shared(source.clone());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        worker.cancel();
+        assert!(worker.poll().is_none());
+        let other = Arc::new(Design::load(CROWN, source.revision()).unwrap());
+        worker.submit_shared(other.clone());
+        ready.recv_timeout(TIMEOUT).unwrap();
+        let study = worker.poll().unwrap().result.unwrap();
+        assert!(Arc::ptr_eq(study.design(), &other));
     }
 
     #[test]

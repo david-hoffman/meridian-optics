@@ -15,6 +15,8 @@ Edit the prescription, pin the original spot and choose **Best RMS**. Save to a 
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
 The workbench [checkpoints unsaved edits](docs/recovery.md), including
 pending cell and beam text, in a private local directory in plaintext.
+Choose **File → Study this lens** to [check and export an unsaved
+edit](docs/imaging-study.md#study-this-lens) at the current detector.
 Use **File → Imaging study** to [inspect color correction](docs/imaging-study.md)
 without replacing the lens you are editing. Pin **Crown** and switch to
 **Achromat** to compare [both spots at one scale](docs/screenshots/study-pair-axis.png).

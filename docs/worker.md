@@ -102,8 +102,15 @@ a separate worker.
 ### Native imaging study
 
 The [desktop study](imaging-study.md) constructs one loader and a separate
-comparison worker on first use. The loader receives an immutable example
-or a file path. It opens version 1.1 through the bounded storage reader
+comparison worker on first use. For [Study this lens](imaging-study.md#study-this-lens)
+the editor supplies an immutable version 1.0 design. The worker runs
+both pupil traces and prepares the plot from the verified 1.1 copy
+and its own report. The job identifies the original design. The
+snapshot identifies the derived prescription used by the exporter.
+An identical retry has a fresh reply channel and cancellation flag.
+
+The loader also accepts an example, a glass trial or a file path.
+It opens version 1.1 through the bounded storage reader
 off the UI thread, then drops that private file handle. Only the loader
 owns this comparison queue. It keeps one pending command. A new request
 replaces the old reply channel, even if both designs have revision 1.

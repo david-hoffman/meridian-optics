@@ -11,6 +11,13 @@ design when experimenting.
 
 ## Inspect fields and wavelengths
 
+Choose **File → Study this lens** or press Control + Alt + I
+(Command + Option + I on macOS) to [inspect an unsaved
+edit](../../docs/imaging-study.md#study-this-lens). Finish any draft first.
+The beam must fit a first-surface stop and have one wavelength.
+Run `python3 smoke-x11.py --lens-study-only` on Linux to check export,
+reopening, return to the editor and rejection of a rear stop.
+
 Choose **File → Imaging study** or press Command/Control + Shift + I.
 Choose **Glass…** (Command/Control + Shift + G) to [try a glass
 change](../../docs/imaging-study.md#try-another-glass) at one interface.

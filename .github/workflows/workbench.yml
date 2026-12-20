@@ -129,6 +129,10 @@ jobs:
           test -f "$capture/glass-achromat.png"
           test -f "$capture/glass-compact.png"
           test -f "$capture/glass-unsupported.png"
+          test -f "$capture/lens-study.png"
+          test -f "$capture/lens-study-reopened.png"
+          test -f "$capture/lens-study-menu.png"
+          test -f "$capture/lens-study-stop.png"
           mkdir -p target/linux-smoke
           cp "$capture/"*.png target/linux-smoke/
       - name: Inspect native app frames and compare through-focus results on macOS

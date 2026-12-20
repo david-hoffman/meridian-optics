@@ -42,7 +42,12 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U80 (#172) on `development/checked-study-copy` adds an explicit
+* U81 (#174) on `development/study-this-lens` adds
+  [Study this lens](docs/imaging-study.md#study-this-lens) to the
+  File menu. Check the source under the study toolbar. A committed
+  edit can be studied and exported without saving the source.
+* U80 (#172) in [PR #175](https://github.com/david-hoffman/meridian-optics/pull/175)
+  on `development/checked-study-copy` adds an explicit
   [study copy](docs/project-versions.md#u80--create-a-checked-study-copy)
   for a one-wavelength project with a first-surface stop. The
   v1.0 source remains editable. Open the new v1.1 file in the
@@ -121,9 +126,10 @@ GPU decision. The Lab rows remain parked.
   Hosted Mac capacity delayed several jobs. The rerun on #138
   passed. Confirm both head and base before merging each change.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
-  comparison](docs/trace-evidence.md). Confirm both platform checks
-  in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
-  before I05. Preserve the archived inputs and reference values.
+  comparison](docs/trace-evidence.md). [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
+  merged as `66afe85` after review and six successful checks on
+  `35ae892`. The trees match. Preserve the 13,006 targets and
+  45,062 hits for I05. Integrate #110 against the new main.
 * G05 (#108) on `development/metal-sweep` passed the hosted Mac check
   in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112).
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
@@ -147,7 +153,7 @@ GPU decision. The Lab rows remain parked.
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
   merged as `639fe9d` after independent review and all six checks
   on `c423244`. The trees match. Linux passed 126 workbench tests,
-  60 X11 captures and eight control frames. Check #109 on `35ae892`.
+  60 X11 captures and eight control frames.
   I04 still depends on the U05 installation checks.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
@@ -203,10 +209,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #107 is
-#109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #109 is
+#110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173 and `development/checked-study-copy`. These branches build on each
+#168, #169, #170, #171, #173, #175 and `development/study-this-lens`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1247,8 +1253,8 @@ scientific output.
    The range message now uses the entered units instead of a
    second unit conversion. Both profiles passed 209 workbench
    tests with two optional skips. The Linux Mac control passed
-   nine frames. The X11 replay passed 74 captures. Check hosted
-   CI on the current head. Both #170 and #171 passed all six jobs.
+   nine frames. The X11 replay passed 74 captures. All six jobs
+   passed on #170, #171 and #173 (`4c96121`).
 68. U80 passed independent numerical review. The 70-digit scalar
    check gives 39.262813 µm on 2,048 hits and 21.840892 µm on 1,392
    hits after reducing the rear semi-diameter to 4 mm. Across both
@@ -1260,6 +1266,24 @@ scientific output.
    a later stop, multiple lines, malformed inputs and file aliases.
    The launch and stop versions can round the aggregate flux
    differently. Check the per-line spot and physical rays instead.
+   All six hosted checks passed for #175 at `6031dbc`.
+
+69. U81 passed independent workflow review. On Linux, File and
+   Ctrl + Alt + I both opened the 51.125 mm unsaved radius with
+   2,048 detector hits at 13.389 µm RMS. The exported 1.1 design
+   included the edit. Reopening left the original file unchanged.
+   Undo restored 50 mm. Redo and Save wrote 51.125 mm to the 1.0
+   file. A rear stop failed at both widths without moving the stop.
+   A separate 1,024 × 1,024 run cancelled during the check, retried
+   and returned to the unchanged file. The plot drew 4,096 marks
+   and reported 1,048,576 hits. An injected pause before plotting
+   verified that the cancelled result cannot publish on retry.
+   Both workbench profiles passed 212 tests with two optional skips.
+   The Linux control passed nine frames. The workspace passed 205
+   Rust tests in each profile and 57 Python tests. Both board sizes
+   passed. Next extend the app-local Mac checks to the edited lens
+   and glass trial in U82 (#176). Physical input and
+   clean installation remain open.
 
 ## Resume from a fresh checkout
 
