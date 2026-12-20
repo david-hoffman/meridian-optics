@@ -140,6 +140,7 @@ def check_export(work):
     achromat = json.loads((examples / 'achromat.json').read_bytes())
     check_study(work / 'Pinned pair', 3, 0,
                 {'reference': (crown, 89.363), 'current': (achromat, 56.981)}, 4, 3, 512)
+    runpy.run_path(str(ROOT.parents[1] / 'tools/desktop_pair.py'))['verify_pair'](work / 'Pinned pair')
 
     # Crown begins at −3°. Its second field is on axis. Keep the detector fixed.
     trial = deepcopy(crown)

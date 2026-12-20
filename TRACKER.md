@@ -163,9 +163,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I17 | M3 | Done | I01,I03,I13 | Single glass substitution | Verified two fixed-detector substitutions against independent rays. Reject an incorrect digest or a line outside the new glass range. See docs/glass.md. #165. |
 | I18 | M3 | Done | I11,I14,I15,I17 | Native glass comparison | Compared one changed surface at fixed focus. Verified F, d, C, cancellation, unsupported glass, export, reopen and the original edited lens on Linux. #166. |
 | I19 | M3 | Done | U80,U99,I14 | Offline study rollback | Both Debian builds reproduced two gap settings against 2,070 independent rays per export. Five original study files survived removal. See docs/installed-singlet.md. #278. |
+| I20 | M3 | Done | I16,I19,U82 | Verify exported pair | The desktop replay checks 12,816 rays and 32 metric rows against v1. See docs/trace-evidence.md. #282. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
-| I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
+| I05 | M3 | Open | I04,I16,I20 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |

@@ -41,6 +41,17 @@ fn read(path: &Path) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
+// The desktop mutation tests need an authentic export, including the
+// combined metrics table. The Python caller owns the fresh destination.
+#[test]
+#[ignore = "run by tools/test_desktop_pair.py in a temporary directory"]
+fn export_desktop_pair() {
+    let destination = PathBuf::from(std::env::var_os("MERIDIAN_DESKTOP_PAIR").unwrap());
+    snapshot(ACHROMAT)
+        .export_study(&destination, Some(&snapshot(CROWN)), 3, Some(0), &RUN)
+        .unwrap();
+}
+
 #[test]
 fn exported_roles_reproduce_the_cli_without_changing_the_detector_or_sample_set() {
     let scratch = Scratch::new();

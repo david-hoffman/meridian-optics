@@ -1,0 +1,160 @@
+"""I20. Check all 32 desktop pair rows and reduce independent v1 detector hits."""
+from collections import defaultdict
+import csv
+from io import StringIO
+import json
+from math import fsum, hypot, isfinite, sqrt
+from pathlib import Path
+
+FIELDS = ((-3, 1), (0, 2), (3, 1), (6, 1))
+LINES = ((486.1327 * 1e-9, 1), (587.5618 * 1e-9, 2), (656.2725 * 1e-9, 1))
+ROLES = (("reference", "crown", "Crown singlet · 100 mm", 0.005),
+         ("current", "achromat", "Cemented achromat · 100 mm", 0.008))
+DETECTOR = 0.10339
+HEADER = ("role,field,angle_deg,field_weight,spectrum,line,wavelength_m,line_weight,"
+          "detector_z_m,status,area_count,transmitted_count,unresolved_count,valid_flux,"
+          "unresolved_flux,centroid_x_m,centroid_y_m,delta_y_m,rms_radius_m,ee50_m,ee80_m,"
+          "distortion_percent,tangential_gap_m,sagittal_gap_m")
+
+
+def _require(condition, label):
+    if not condition:
+        raise ValueError(f"Invalid pair metrics for {label}")
+
+
+def _number(value):
+    _require(type(value) in (float, int) and isfinite(value), "finite number")
+    return value
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    _require(len(obj) == len(pairs), "duplicate summary key")
+    return obj
+
+
+def _real(text):
+    value = _number(float(text))
+    if value == 0 and text.lower().partition("e")[0].strip("-0."):
+        raise ValueError("Underflowed number in pair metrics")
+    return value
+
+
+def _area(reference):
+    groups = defaultdict(list)
+    for row in csv.DictReader(StringIO(reference.decode("ascii")), strict=True):
+        case = row["case"]
+        if case not in ("crown", "achromat") or row["kind"] != "area":
+            continue
+        i, j = int(row["field"]), int(row["line"])
+        points = groups[case, i, j]
+        _require(row["status"] == "transmitted" and row["ray_id"] == str(len(points))
+                 and float(row["weight"]) == 1/512, "reference area")
+        x, y = (_real(row[key]) for key in ("sensor_x_m", "sensor_y_m"))
+        points.append((x, y, LINES[j][1]))
+    _require(len(groups) == 24 and all(len(g) == 512 for g in groups.values()), "area counts")
+    return groups
+
+
+def _spot(points):
+    # Equal area within a line. Across lines use integer F,d,C multiplicities
+    # 1,2,1 and center all the hits jointly before computing any radius.
+    total = sum(w for x, y, w in points)
+    cx = fsum(w*x for x, y, w in points)/total
+    cy = fsum(w*y for x, y, w in points)/total
+    radii = sorted(hypot(x-cx, y-cy) for x, y, w in points for _ in range(w))
+    rms = sqrt(fsum(r*r for r in radii)/total)
+    return cx, cy, rms, radii[(total-1)//2], radii[(4*total-1)//5]
+
+
+def _check(folder, groups):
+    with (folder / "metrics.csv").open(encoding="ascii", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        _require(reader.fieldnames == HEADER.split(","), "table header")
+        rows = list(reader)
+    _require(len(rows) == 32 and all(None not in r and None not in r.values() for r in rows),
+             "table dimensions")
+    errors = []
+
+    def length(quantity, actual, expected):
+        error = abs(_number(actual) - expected)
+        _require(error <= 1e-12, f"{label} {quantity}, discrepancy {error:g} m")
+        errors.append(error)
+
+    for role, case, title, rear in ROLES:
+        label = role
+        report = json.loads((folder / role / "summary.json").read_bytes(),
+                            object_pairs_hook=_unique, parse_float=_real, parse_constant=_real)
+        _require(report["format"] == "meridian-imaging-1" and report["project"] == title
+                 and report["backend"] == "cpu" and report["precision"] == "f64"
+                 and report["sensor"] == "detector" and _number(report["reference_line"]) == 1
+                 and report["sampling"] == dict(sampling="equal_area", rings=32, azimuths=16)
+                 and len(report["fields"]) == 4 and len(report["wavelengths_m"]) == 3, role)
+        for wave, (value, weight) in zip(report["wavelengths_m"], LINES):
+            _require((_number(wave["value"]), _number(wave["weight"])) == (value, weight), role)
+        length("sensor_z_m", report["sensor_z_m"], DETECTOR)
+        length("rear_vertex_z_m", report["rear_vertex_z_m"], rear)
+        length("detector_gap_m", report["detector_gap_m"], DETECTOR-rear)
+        variance = []
+        for i, (angle, weight) in enumerate(FIELDS):
+            label = f"{role} field {i}"
+            field = report["fields"][i]
+            _require((_number(field["angle_deg"]), _number(field["weight"])) == (angle, weight)
+                     and len(field["lines"]) == 3, label)
+            lines = [groups[case, i, j] for j in range(3)]
+            combined = _spot([p for line in lines for p in line])
+            variance.append(weight*combined[2]**2)
+            for j in (None, 0, 1, 2):
+                label = f"{role} field {i} line {j}"
+                row = rows.pop(0)
+                def cell(name):
+                    return _number(json.loads(row[name], parse_float=_real))
+
+                _require(row["role"] == role and row["field"] == str(i)
+                         and (cell("angle_deg"), cell("field_weight")) == (angle, weight), label)
+                if j is None:
+                    _require(row["spectrum"] == "all" and row["line"] == row["wavelength_m"]
+                             == row["line_weight"] == row["delta_y_m"] == "", label)
+                    stats, result, n, expected = field, field["combined"], 1536, combined
+                else:
+                    stats = field["lines"][j]
+                    _require(row["spectrum"] == "line" and row["line"] == str(j)
+                             and (cell("wavelength_m"), cell("line_weight")) == LINES[j]
+                             and stats["status_counts"] == {"transmitted": 512}
+                             and stats["chief_status"] == "transmitted"
+                             and stats["failures_by_surface"] == {}, label)
+                    result, n, expected = stats["metrics"], 512, _spot(lines[j])
+                    length("delta_y_m", cell("delta_y_m"), expected[1] - combined[1])
+                _require(row["status"] == "resolved" and row["unresolved_count"] == "0"
+                         and row["area_count"] == row["transmitted_count"] == str(n)
+                         and result["transmitted"] == n, label)
+                for key, target in (("valid_flux", 1), ("unresolved_flux", 0)):
+                    _require(cell(key) == _number(stats[key]) == _number(report[key]) == target, label)
+                length("detector_z_m", cell("detector_z_m"), DETECTOR)
+                spot = result["current"]
+                length("gap_m", spot["gap_m"], DETECTOR-rear)
+                x, y = spot["centroid_m"]
+                values = (x, y, spot["rms_radius_m"], result["ee50_m"], result["ee80_m"])
+                keys = ("centroid_x_m", "centroid_y_m", "rms_radius_m", "ee50_m", "ee80_m")
+                for key, value, target in zip(keys, values, expected):
+                    length("metrics.csv " + key, cell(key), target)
+                    length("summary.json " + key, value, target)
+                # Detector hits alone cannot establish directional focus or ideal image height.
+                for key in ("tangential_gap_m", "sagittal_gap_m"):
+                    _require(cell(key) == _number(result[key]), label)
+                key = "distortion_percent"
+                if angle:
+                    _require(cell(key) == _number(result[key]), label)
+                else:
+                    _require(row[key] == "" and result[key] is None, label)
+        label = role
+        length("overall RMS", report["rms_radius_m"], sqrt(fsum(variance)/sum(w for a, w in FIELDS)))
+    return max(errors)
+
+
+def verify_metrics(folder: Path, reference: bytes) -> float:
+    """Return the maximum absolute length residual in metres, using full v1 reference.csv bytes."""
+    try:
+        return _check(folder, _area(reference))
+    except (csv.Error, OSError, KeyError, IndexError, TypeError, ArithmeticError) as error:
+        raise ValueError("Malformed pair metrics or reference") from error
