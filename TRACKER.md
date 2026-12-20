@@ -115,7 +115,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U95 | M2 | Done | U33,U87 | Local Mac replacement | Apple Silicon launched the stock, private and restored bundles at one path. Both payloads and two nearby project files passed. Same version only. #207. |
 | U96 | M2 | Done | U25,U90 | Linux recovery between builds | Two Linux build pairs recovered the exact draft and focus in both directions. All four saved copies matched byte for byte. See docs/recovery.md. #209. |
 | U97 | M2 | Done | U89 | Hover after changing scale | Clear the old cell tooltip after a display change. Both virtual display orders preserved composition, the saved lens and intentional edits. #213. |
-| U98 | M2 | Active | U53,U93 | AppKit text composition | Exercise marked text, cancellation and a committed Unicode filename before saving and reopening the 200-row lens. #215. |
+| U98 | M2 | Done | U53,U93 | AppKit text composition | Both Mac builds verified the marked text, cancellation, commit and exact 200-row lens under a Unicode filename. #215. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -141,7 +141,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
 | W08 | M4 | Done | W04,D12 | Local asphere geometry | Checked 5,448 signed sag, normal, domain and range cases including 546 bitwise controls. Point evaluation only. See docs/conics.md. #156. |
 | W09 | M4 | Done | W08 | Opposing sag terms | In 36 cases at three length scales the largest sag error fell from 36 ulps to one. All 5,448 earlier results and diagnostics matched. #191. |
-| W10 | M4 | Done | W09 | Stationary sag checks | All 4,320 profiles retained each sign and zero on Linux. Peak transverse error fell from five ulps to two. See docs/conics.md. #211. |
+| W10 | M4 | Done | W09 | Stationary sag checks | All 4,320 profiles retained each sign and zero on Linux and macOS. Peak transverse error fell from five ulps to two. See docs/conics.md. #211. |
 | W01 | M4 | Open | I05,W04,W08,W09 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
