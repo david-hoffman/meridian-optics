@@ -9,11 +9,19 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U91 (#199) on `development/xfce-menu` verifies [keyboard launch
+* U92 (#201) on `development/gtk-portal` verifies [native Open
+  and Save As](docs/path-entry.md#u92--native-gtk-dialogs) on
+  Debian 13 with the full workbench. Use the opt-in GTK command
+  separately from the typed path test. Keep U16 open for AppKit.
+* U91 (#199) in [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200)
+  on `development/xfce-menu` verifies [keyboard launch
   through Science](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
   for the two private U69 releases. Repeat the menu and GIO trials
   separately. Keep clean desktop qualification (U05), file pickers
   (U16) and redistribution (U17) open.
+  Independent review and all six checks passed on `945dade`.
+  The [upgrade and rollback replay](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
+  exercised both menu and GIO launch.
 * U90 (#197) in [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198)
   on `development/compact-recovery` exercises
   [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
@@ -174,8 +182,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162),
-  `b8c25a7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #173](https://github.com/david-hoffman/meridian-optics/pull/173),
+  `c4f1832`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -304,12 +312,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #162 the reviewed trees matched main after each squash.
+Through #173 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
-[review record](https://github.com/david-hoffman/meridian-optics/blob/b8c25a7/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #167 on `development/trace-labels`, then check
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186,
-#188, #190, #192, #194, #196, #198 and `development/xfce-menu`. These branches build on each
+[review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
+Start with #175 on `development/checked-study-copy`, then check
+#177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196,
+#198, #200 and `development/gtk-portal`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1545,6 +1553,21 @@ scientific output.
    3.12 and 3.13. This covers new panel sessions with the U69
    binaries. A clean desktop, live menu refresh and physical
    keyboard remain separate.
+
+83. U92 repeated [both native file choices](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
+   through the GTK portal with the private U91 executable and the
+   standard optimized build. The separate typed path trial passed. Two
+   cancellations preserved Undo and Redo. The saved file restored
+   48.62540776710226 mm and the original 49.152542372881356 mm.
+   Seven captures showed the five chooser windows and the saved and
+   reopened states. Independent review added checks for the expected
+   title and the absence of the previous title before moving focus.
+   Deliberately cancelling a required Open failed that check. A
+   missing or exiting backend, no AT-SPI helper and conflicting
+   options also failed. Both standard profiles passed 218 enabled
+   workbench tests with two optional skips. The separate [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
+   verified interruption on Undo and a complete second announcement.
+   Listener and VoiceOver checks remain open.
 
 ## Resume from a fresh checkout
 
