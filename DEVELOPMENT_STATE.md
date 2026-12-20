@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116),
-  `c6d80d1`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120),
+  `f703be2`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -71,8 +71,12 @@ GPU decision. The Lab rows remain parked.
 * W04 (#105) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120)
   on `development/conic-reference` publishes [reference cases](docs/conics.md)
   for conic and even polynomial surfaces. Production tracing remains
-  limited to spheres and planes. Verify the integrated head on both
-  platforms. Next recheck W05 (#119) in #122.
+  limited to spheres and planes. The independently checked reference
+  at `4dc7cb9` passed all four jobs and matches main at `f703be2`.
+* W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
+  on `development/planar-phase` verifies [signed phase and disk modes](docs/wavefront-reference.md).
+  Require the integrated Linux and Mac jobs. Next recheck #124.
+  Keep the reference and future traced pupil work separate.
 * U55 (#117) checks the pilot link in #124. U54 (#114) and U56
   (#118) in #126 address surface-name focus and text delivered in
   the same frame as a pointer release.
@@ -96,9 +100,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#120, #122, #124, #126, #128, #130, #133,
+#122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182 and #185 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185 and #186 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -863,6 +867,20 @@ scientific output.
    from z = −1 mm to the detector was 32.25 mm. The skew detector
    point was (5.214082332099, 4.655328601933) mm. Only the skew
    and polynomial bump roots use hand-selected brackets.
+
+43. W05 defines four prescribed phase examples on a 5 mm radius
+   pupil. The physical focus stays fixed. Moving only the reference
+   center downstream by 0.1 mm gives −1.23824435170110 waves at the
+   rim. The opposite shift gives +1.24317029765256 waves. Tests check
+   the signed phase before any wrapping, the axial offset recorded
+   in the output and preservation of weak defocus. At 64 panels the
+   largest coefficient or RMS error against independent continuous
+   moments was 1.285 × 10⁻¹³ waves. Five tests passed on Python 3.12
+   and 3.13 on Linux. This does not establish accuracy on a traced pupil.
+   Independent closed-form integration at 105 digits confirmed the
+   signed rim values. Centered RMS for the two shifts was
+   0.357448812681634 and 0.358870792282508 waves. The largest
+   64-panel discrepancy was 1.28403 × 10⁻¹³ waves.
 
 ## Resume from a fresh checkout
 
