@@ -9,6 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* F04 (#223) on `development/tracker-ids` preserves all earlier
+  task IDs and extends each series from 99 to 999. The previous
+  parser rejected U100 even when U99 was complete. Offline tests
+  with temporary U100 and U101 rows verified search, Ready and
+  prerequisite labels at 390 and 1366 px. All 160 existing rows,
+  nine stages and 129 CPU samples were unchanged. Rebuild with
+  `make preview` after updating the tracker.
+  This branch follows #222. Check the current integration base
+  before merging. Next make the 200-row desktop fixture usable
+  on an offline test machine without Cargo or Python.
 * W11 (#221) on `development/asphere-clearance` checks
   [whole-aperture separation](docs/conics.md#w11--clearance-over-the-full-aperture).
   Repeat the three split budgets on Linux and macOS. Only a
