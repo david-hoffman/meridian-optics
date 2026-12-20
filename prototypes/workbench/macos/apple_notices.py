@@ -1,5 +1,4 @@
 """U83. Verify notices for the disposable U77 Apple Silicon build."""
-from hashlib import sha256
 import json
 import os
 from pathlib import Path

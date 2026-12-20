@@ -604,6 +604,16 @@ impl Bench {
                                 ui.close();
                                 self.ask(ctx, Action::Reset);
                             }
+                            if let Some(report) = self.files.report() {
+                                ui.separator();
+                                ui.set_min_width(260.);
+                                ui.label("Last file error");
+                                ui.monospace(&report);
+                                if ui.button("Copy file report").clicked() {
+                                    ctx.copy_text(report);
+                                    ui.close();
+                                }
+                            }
                         });
                         if !narrow && ui.button("Open").clicked() {
                             self.ask(ctx, Action::Open(false));

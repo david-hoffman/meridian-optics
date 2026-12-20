@@ -9,6 +9,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F03 | M0 | Done | F02 | Interactive focus experiment | CLI and Meridian.html project the same sampled rays. Compare paraxial and minimum RMS results. |
 | F04 | M0 | Done | F03 | Three-digit task IDs | Search and Ready passed the transition from 99 to 100 at 390 and 1366 px. IDs through 999 retain the same graph checks. #223. |
 | F05 | M0 | Done | F04 | Current handoff | Archived the previous handoff and roadmap checkpoint. Verified local links and unchanged milestone exit tests. #227. |
+| F06 | M0 | Done | F01 | Developer checks | Six hook tests, Ruff linting, a test triage skill and a paired comparison of 234 tests. See docs/development.md. #251. |
 | D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
 | D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
 | D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |
@@ -128,7 +129,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | Match the request and viewport. Investigate the missing Mac header with pixel counts and frame timing. See #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | All 29 replies matched on Mac. Retain frame and pixel evidence if the missing header recurs. See #250. |
+| U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
+| U111 | M2 | Active | U25,U41 | Designer feedback | Review focus, plot revisions and recovered edits in #254. Link changes and check them with the designer. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

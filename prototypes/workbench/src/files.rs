@@ -21,16 +21,81 @@ pub enum FileEvent {
 }
 
 type Job = Box<dyn FnOnce(&mut Option<ProjectFile>) + Send>;
-type Reply = Result<(FileEvent, PathBuf), String>;
+// Local text may contain user data. Only these two closed sets can
+// cross into a support report, never the error, path, panic or design.
+#[derive(Clone, Copy)]
+enum Operation {
+    Open,
+    SaveAs,
+    Save,
+    Recover,
+}
+
+impl Operation {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Open => "Open",
+            Self::SaveAs => "Save As",
+            Self::Save => "Save",
+            Self::Recover => "Recovery copy",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Fault {
+    Io(io::ErrorKind),
+    Start,
+    Stopped,
+    Interrupted,
+}
+
+impl Fault {
+    fn code(self) -> &'static str {
+        use io::ErrorKind::*;
+        match self {
+            Self::Start => "worker-start",
+            Self::Stopped => "worker-stopped",
+            Self::Interrupted => "interrupted",
+            Self::Io(kind) => match kind {
+                NotFound => "not-found",
+                PermissionDenied => "denied",
+                AlreadyExists => "exists",
+                InvalidData => "invalid-data",
+                InvalidInput => "invalid-input",
+                WouldBlock => "busy",
+                StorageFull => "disk-full",
+                ReadOnlyFilesystem => "read-only",
+                _ => "file-error",
+            },
+        }
+    }
+}
+
+type Reply = Result<(FileEvent, PathBuf), (Fault, String)>;
 
 #[derive(Default)]
 pub struct Files {
     path: Option<PathBuf>,
     worker: Option<Sender<Job>>,
-    pending: Option<Receiver<Reply>>,
+    pending: Option<(Operation, Receiver<Reply>)>,
+    last_failure: Option<(Operation, Fault)>,
 }
 
 impl Files {
+    /// One in-memory failure, replaced or cleared on the next completion.
+    pub fn report(&self) -> Option<String> {
+        let (op, fault) = self.last_failure?;
+        Some(format!(
+            "Meridian {}\n{} / {}\n{} · {}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            op.label(),
+            fault.code()
+        ))
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -41,7 +106,7 @@ impl Files {
     }
 
     pub fn open(&mut self, ctx: &Context, path: PathBuf) {
-        self.submit(ctx, "Open", move |active| {
+        self.submit(ctx, Operation::Open, move |active| {
             let (file, design) = ProjectFile::open(path, 1)?;
             if design.imaging().is_some() {
                 return Err(io::Error::other(
@@ -55,7 +120,7 @@ impl Files {
 
     pub fn save_as(&mut self, ctx: &Context, path: PathBuf, design: &Design) {
         let snapshot = design.clone();
-        self.submit(ctx, "Save As", move |active| {
+        self.submit(ctx, Operation::SaveAs, move |active| {
             let file = ProjectFile::create(path, &snapshot)?;
             *active = Some(file);
             Ok(FileEvent::Saved(snapshot.to_json().to_owned()))
@@ -64,7 +129,7 @@ impl Files {
 
     pub fn save(&mut self, ctx: &Context, design: &Design) {
         let snapshot = design.clone();
-        self.submit(ctx, "Save", move |active| {
+        self.submit(ctx, Operation::Save, move |active| {
             named(active)?.save(&snapshot)?;
             Ok(FileEvent::Saved(snapshot.to_json().to_owned()))
         });
@@ -72,7 +137,7 @@ impl Files {
 
     pub fn recover(&mut self, ctx: &Context, design: &Design) {
         let snapshot = design.clone();
-        self.submit(ctx, "Recovery copy", move |active| {
+        self.submit(ctx, Operation::Recover, move |active| {
             named(active)?
                 .recoverable_copy(&snapshot)
                 .map(FileEvent::Recovery)
@@ -102,27 +167,31 @@ impl Files {
     fn submit(
         &mut self,
         ctx: &Context,
-        action: &'static str,
+        operation: Operation,
         run: impl FnOnce(&mut Option<ProjectFile>) -> io::Result<FileEvent> + Send + 'static,
     ) {
         if self.busy() {
             return;
         }
         let (tx, rx) = mpsc::channel();
-        self.pending = Some(rx);
+        self.pending = Some((operation, rx));
+        let action = operation.label();
         let wake = ctx.clone();
         let reply = tx.clone();
         let job = Box::new(move |active: &mut Option<ProjectFile>| {
-            let result = catch_unwind(AssertUnwindSafe(|| {
+            let result = match catch_unwind(AssertUnwindSafe(|| -> io::Result<_> {
                 let event = run(active)?;
                 Ok((event, named(active)?.path().to_owned()))
-            }))
-            .unwrap_or_else(|_| {
-                Err(io::Error::other(
-                    "File operation interrupted. Verify the file before retrying.",
-                ))
-            })
-            .map_err(|e| format!("{action} failed. {e}"));
+            })) {
+                Ok(Ok(value)) => Ok(value),
+                Ok(Err(e)) => Err((Fault::Io(e.kind()), format!("{action} failed. {e}"))),
+                Err(_) => Err((
+                    Fault::Interrupted,
+                    format!(
+                        "{action} failed. File operation interrupted. Verify the file before retrying."
+                    ),
+                )),
+            };
             // Publish first so the next frame can collect the event even
             // if the event loop sleeps immediately after the repaint.
             if reply.send(result).is_ok() {
@@ -132,22 +201,30 @@ impl Files {
         if let Err(e) = self.send(job) {
             // A later Open or Save As can establish a fresh session.
             self.worker = None;
-            let _ = tx.send(Err(format!("{action} could not start. {e}")));
+            let _ = tx.send(Err((
+                Fault::Start,
+                format!("{action} could not start. {e}"),
+            )));
             ctx.request_repaint();
         }
     }
 
     pub fn poll(&mut self) -> Option<Result<FileEvent, String>> {
-        let result = match self.pending.as_ref()?.try_recv() {
+        let &(operation, ref rx) = self.pending.as_ref()?;
+        let result = match rx.try_recv() {
             Err(TryRecvError::Empty) => return None,
             Err(TryRecvError::Disconnected) => {
                 self.worker = None;
-                Err("File worker stopped unexpectedly. Verify the file before retrying.".into())
+                Err((
+                    Fault::Stopped,
+                    "File worker stopped unexpectedly. Verify the file before retrying.".into(),
+                ))
             }
             Ok(result) => result,
         };
         self.pending = None;
-        Some(result.map(|(event, path)| {
+        self.last_failure = result.as_ref().err().map(|(fault, _)| (operation, *fault));
+        Some(result.map_err(|(_, text)| text).map(|(event, path)| {
             self.path = Some(path);
             event
         }))
@@ -299,6 +376,7 @@ mod tests {
         let ctx = Context::default();
         files.open(&ctx, path.clone());
         assert!(finish(&mut files).unwrap_err().contains("stopped"));
+        assert!(files.report().unwrap().ends_with("Open · worker-start"));
         assert!(files.path().is_none());
         files.open(&ctx, path.clone());
         assert!(matches!(finish(&mut files), Ok(FileEvent::Opened(_))));
@@ -315,7 +393,7 @@ mod tests {
             let _ = repaint.send(());
         });
         let mut files = Files::default();
-        files.submit(&ctx, "Open", move |_| {
+        files.submit(&ctx, Operation::Open, move |_| {
             started.send(thread::current().id()).unwrap();
             gate.recv_timeout(TIMEOUT).unwrap();
             Err(io::Error::other("synthetic failure"))
@@ -338,5 +416,55 @@ mod tests {
         );
         assert!(!files.busy());
         assert!(files.path().is_none());
+    }
+    #[test]
+    fn reports_do_not_include_paths_prescriptions_or_worker_messages() {
+        let ctx = Context::default();
+        let mut files = Files::default();
+        let directory = Folder::new();
+        let path = directory.0.join("private-prescription-7845.json");
+        assert!(files.report().is_none());
+        files.open(&ctx, path.clone());
+        assert!(finish(&mut files).is_err());
+        let expected = format!(
+            "Meridian {}\n{} / {}\nOpen · not-found",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+        assert_eq!(files.report().unwrap(), expected);
+
+        fs::write(&path, "PRIVATE INPUT 33.12345").unwrap();
+        files.open(&ctx, path.clone());
+        assert!(finish(&mut files).is_err());
+        assert!(files.report().unwrap().ends_with("Open · invalid-data"));
+        files.save_as(&ctx, path.clone(), &edited());
+        assert!(finish(&mut files).is_err());
+        let report = files.report().unwrap();
+        assert!(report.ends_with("Save As · exists"), "{report}");
+        assert!(!report.contains("7845") && !report.contains("48.625"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "PRIVATE INPUT 33.12345");
+
+        files.submit(&ctx, Operation::Save, |_| {
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "secret path /customer/33.12345",
+            ))
+        });
+        assert!(finish(&mut files).unwrap_err().contains("secret path"));
+        assert_eq!(
+            files.report().unwrap(),
+            expected.replace("Open · not-found", "Save · denied")
+        );
+
+        files.submit(&ctx, Operation::Recover, |_| panic!("PRIVATE PANIC"));
+        assert!(finish(&mut files).unwrap_err().contains("interrupted"));
+        assert_eq!(
+            files.report().unwrap(),
+            expected.replace("Open · not-found", "Recovery copy · interrupted")
+        );
+        files.save_as(&ctx, directory.0.join("ok.json"), &edited());
+        finish(&mut files).unwrap();
+        assert!(files.report().is_none());
     }
 }

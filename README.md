@@ -97,6 +97,10 @@ make check
 
 ## Development
 
+See [developer checks](docs/development.md) for the optional pre-commit
+hook, Python linting and focused Rust tests with nextest. Git is needed
+for the hook fixtures in `make check`.
+
 - [Roadmap and exit tests](ROADMAP.md) · [Tasks and prerequisites](TRACKER.md) · [Current handoff](DEVELOPMENT_STATE.md)
 - [Architecture decisions](docs/architecture.md) · [GPU feasibility and benchmarks](docs/compute.md)
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)

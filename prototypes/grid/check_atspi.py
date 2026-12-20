@@ -2,7 +2,7 @@
 import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
+from gi.repository import Atspi  # noqa: E402 - select the API version before import
 
 
 def descendants(parent):

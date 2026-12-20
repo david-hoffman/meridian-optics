@@ -170,6 +170,13 @@ In a prescription cell or a typed file path, the insertion point stays
 visible while the field has focus. Hold Shift and use the arrow keys to
 select text. See the [idle CPU checks](../../docs/idle.md) for both themes.
 
+## Share a file error
+
+After a failed project file operation, open **File**. Review the
+[three-line report](../../docs/storage.md#u110--share-a-file-error)
+before choosing **Copy file report**. Use this preview for support.
+The local error text and recovery data may contain private information.
+
 ## Change the incident beam
 
 Open **Beam** or press Command/Control + Shift + B. With the example

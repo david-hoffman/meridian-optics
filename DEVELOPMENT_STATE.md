@@ -8,14 +8,33 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
+**Designer review** — Check [U111 · feedback on the workbench](https://github.com/david-hoffman/meridian-optics/issues/254)
+for comments before changing focus controls, plot revision labels or
+recovered drafts. Link each actionable finding to a task and show the
+result in that issue. Continue independent work while awaiting feedback.
+
+[U109](https://github.com/david-hoffman/meridian-optics/pull/253)
+merged as `1c7787a`, matching reviewed tree `c17cf1c`. Six checks passed.
+The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50661094309/job/156323815288)
+matched all 29 [capture requests](prototypes/workbench/macos/README.md#u109--investigate-a-missing-window-header)
+across two full probes and the five-frame package pilot. Both constructed
+views counted 37,951 of 41,088 header pixels. The original failure in
 [W16](https://github.com/david-hoffman/meridian-optics/pull/249)
-merged as `a14808e`. Its tree matches the independently reviewed
-`f333c25`. All eight checks passed. The private Mac probe initially
-missed the constructed lens header. Both Mac builds passed on a rerun
-of the same revision. The cause remains open in [U109](https://github.com/david-hoffman/meridian-optics/issues/250).
-On `development/capture-evidence` check all 12 [capture replies](prototypes/workbench/macos/README.md#u109--investigate-a-missing-window-header)
-for each build. Preserve the count, viewport, frame and timing if it
-recurs. A passing rerun cannot identify the original cause.
+remains unexplained. Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
+open and record the frame and counts on recurrence.
+
+[F06](docs/development.md) adds an opt-in pre-commit hook and Python
+lint checks. Local Linux tests exercised both directions of partial
+staging. In six paired runs nextest reduced the median from 3.297 to
+2.947 seconds. Keep Cargo for doctests and shared-process races.
+
+[U110](docs/storage.md#u110--share-a-file-error) previews a file
+operation, category, app version and platform in the File menu.
+At 510 × 570 on Linux, opening the menu left the clipboard alone.
+Tab then Enter and a separate click copied only the preview. A
+successful Open cleared it. Repeat this on a Mac. Study exports,
+automatic recovery, trace failures and crashes have no such report.
+Keep local errors and journal contents out of support issues.
 
 **Next for U01 and U04** — Repeat the [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
 in a Mac window. With a controlled worker delay, verify the provisional

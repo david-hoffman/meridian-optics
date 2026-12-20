@@ -2352,46 +2352,103 @@ mod tests {
         );
     }
 
+    fn enter_menu(b: &mut Bench, ctx: &Context, name: &str) -> egui::FullOutput {
+        use egui::accesskit::{Action, ActionRequest, Role};
+        let tree = paint(b, ctx, true, vec![])
+            .platform_output
+            .accesskit_update
+            .unwrap();
+        let target = tree
+            .nodes
+            .into_iter()
+            .find(|(_, n)| {
+                n.role() == Role::Button
+                    && n.label().is_some_and(|s| {
+                        s == name
+                            || s.strip_prefix(name)
+                                .is_some_and(|suffix| suffix.starts_with(' '))
+                    })
+            })
+            .unwrap()
+            .0;
+        let focus = Event::AccessKitActionRequest(ActionRequest {
+            action: Action::Focus,
+            target,
+            data: None,
+        });
+        let focused = paint(b, ctx, true, vec![focus]);
+        assert!(
+            focused
+                .platform_output
+                .commands
+                .iter()
+                .all(|c| !matches!(c, egui::OutputCommand::CopyText(_)))
+        );
+        assert_eq!(
+            focused.platform_output.accesskit_update.unwrap().focus,
+            target
+        );
+        let enter = |pressed| Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        paint(b, ctx, true, vec![enter(true), enter(false)])
+    }
+
     #[test]
     fn enter_activates_the_focused_new_menu_item() {
-        use egui::accesskit::{Action, ActionRequest, Role};
         let (mut b, ctx) = start();
         ctx.enable_accesskit();
-        for name in ["File", "New"] {
-            let tree = paint(&mut b, &ctx, true, vec![])
-                .platform_output
-                .accesskit_update
-                .unwrap();
-            let target = tree
-                .nodes
-                .into_iter()
-                .find(|(_, n)| {
-                    n.role() == Role::Button
-                        && n.label()
-                            .is_some_and(|s| s.split_whitespace().next() == Some(name))
-                })
-                .unwrap()
-                .0;
-            let focus = Event::AccessKitActionRequest(ActionRequest {
-                action: Action::Focus,
-                target,
-                data: None,
-            });
-            let focused = paint(&mut b, &ctx, true, vec![focus]);
-            assert_eq!(
-                focused.platform_output.accesskit_update.unwrap().focus,
-                target
-            );
-            let enter = |pressed| Event::Key {
-                key: Key::Enter,
-                physical_key: None,
-                pressed,
-                repeat: false,
-                modifiers: Modifiers::NONE,
-            };
-            paint(&mut b, &ctx, true, vec![enter(true), enter(false)]);
-        }
+        enter_menu(&mut b, &ctx, "File");
+        enter_menu(&mut b, &ctx, "New");
         assert!(b.untitled == Untitled::Starter && !b.dirty());
+    }
+
+    #[test]
+    fn file_report_requires_explicit_copy_and_excludes_the_failed_path() {
+        let (mut b, ctx) = start();
+        let missing = std::env::temp_dir().join(format!(
+            "meridian-private-example-{}/missing.json",
+            std::process::id()
+        ));
+        b.files.open(&ctx, missing);
+        let start = std::time::Instant::now();
+        while b.files.busy() {
+            assert!(start.elapsed() < std::time::Duration::from_secs(10));
+            b.collect();
+            std::thread::yield_now();
+        }
+        assert!(b.error);
+        ctx.enable_accesskit();
+        let opened = enter_menu(&mut b, &ctx, "File");
+        assert!(
+            opened
+                .platform_output
+                .commands
+                .iter()
+                .all(|c| !matches!(c, egui::OutputCommand::CopyText(_)))
+        );
+        let frame = enter_menu(&mut b, &ctx, "Copy file report");
+        let text = frame
+            .platform_output
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                egui::OutputCommand::CopyText(value) => Some(value.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let expected = format!(
+            "Meridian {}\n{} / {}\nOpen · not-found",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+        assert_eq!(text, [expected.as_str()]);
+        assert_eq!(b.files.report().as_deref(), Some(expected.as_str()));
     }
 
     fn study_key(b: &mut Bench, ctx: &Context, key: Key, modifiers: Modifiers) {
