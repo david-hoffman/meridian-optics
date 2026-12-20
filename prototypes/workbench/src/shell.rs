@@ -883,7 +883,7 @@ impl Bench {
                 let apply = Button::new(RichText::new("Best RMS").color(Color::WHITE)).fill(TEAL);
                 if ui
                     .add_enabled(best.is_some(), apply)
-                    .on_hover_text("Set the best valid gap for the current pupil")
+                    .on_hover_text("Move the detector to the predicted minimum RMS radius\nCommand/Control + Shift + F")
                     .clicked()
                     && let Some(gap) = best
                 {
@@ -937,7 +937,15 @@ impl Bench {
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(b) = s.best {
-                        ui.monospace(format!("Best {:.6} mm", b.gap_m * 1e3));
+                        let prediction = format!(
+                            "Min RMS {} µm at {} mm",
+                            super::plots::concise(b.rms_radius_m * 1e6, 3),
+                            super::plots::concise(b.gap_m * 1e3, 6),
+                        );
+                        ui.add(egui::Label::new(RichText::new(&prediction).size(13.)).truncate())
+                            .on_hover_text(format!(
+                                "Predicted for the current pupil\n{prediction}"
+                            ));
                     } else {
                         ui.label("No valid minimum");
                     }

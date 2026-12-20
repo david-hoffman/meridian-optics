@@ -56,19 +56,26 @@ rays at 39.263 µm on plot 5. The Linux control passed at both sizes
 and rejected an early result and a lost selection in separate builds.
 
 [U113](docs/linked-views.md#u113--read-the-spot-after-cancellation)
+merged as `c20930b` in [#263](https://github.com/david-hoffman/meridian-optics/pull/263)
+with the same tree as `a606a72`. All six checks passed. The
+[new panel](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7892749415)
 identifies the previous radius beside the spot, replacing the delta
 with a Retry hint or tracing status. The 510 × 570 keyboard trial and
 1,280 × 820 pointer trial on X11 both kept pin 5 at 39.263 µm. The
 new result was 388.281 µm, +349.018 µm from the pin. Separate signed
 angle and decimal projections matched at both sample counts.
 
-**Next for the screenshot review** — Check [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
-for the designer’s own observations. The initial suggestions came from
-Codex. [U114](https://github.com/david-hoffman/meridian-optics/issues/260)
-should distinguish the predicted best radius from the current one.
-[U115](https://github.com/david-hoffman/meridian-optics/issues/261)
-should explain that neither cell of a rejected paste changed. Show
-the revised views in #254 and keep U111 open for feedback.
+[U114](docs/build-singlet.md#u114--check-the-prediction-before-moving-the-detector)
+and [U115](docs/recovery.md#u115--correct-a-rejected-paste-in-a-recovered-copy)
+address the other two suggestions from the Codex screenshot review.
+On Linux X11 the 510 × 570 and 1,280 × 820 windows showed the predicted
+minimum before refocusing and identified the unapplied paste. Keyboard
+and pointer focus both gave 13.108 µm. Recovery kept the last valid lens
+on Escape. Another copy applied both corrections, giving 78.481 µm at
+a 48 mm gap. Independent meridional traces matched both results.
+Check [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
+for designer feedback. Keep U111 open until the designer has reviewed
+the changes.
 
 **Next for U01 and U04** — Select a failed ray by pointer, edit the
 lens while tracing and verify that a new result cannot retarget the

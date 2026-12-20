@@ -1470,6 +1470,11 @@ impl Table {
         });
         let mut changed = response.changed();
         ui.horizontal(|ui| {
+            // The highlighted diagnostic belongs to one cell, but a grid
+            // paste is atomic. Keep its outcome beside Apply and Cancel.
+            if multiline && !changed && self.error.is_some() && has_grid(text) {
+                ui.label(RichText::new("No cells changed").strong());
+            }
             if !multiline {
                 let options: &[&str] = match col {
                     Column::Radius => &["Plane"],
@@ -2032,7 +2037,18 @@ mod tests {
         let original = p.editor.design().to_json().to_owned();
         let bad = "51\t5\t1.51\t10\r\n-49\t0\tAir\t10";
         p.frame(vec![Event::Paste(bad.into())]);
+        let has_notice = |out: &egui::FullOutput| {
+            out.shapes.iter().any(|s| {
+                matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "No cells changed"
+                    && !t.galley.elided && t.galley.rows.len() == 1
+                    && s.clip_rect.expand(1.).contains_rect(t.visual_bounding_rect()))
+            })
+        };
+        assert!(!has_notice(&p.frame(vec![])));
         p.frame(vec![key(Key::Enter)]);
+        assert!(has_notice(&p.frame(vec![])));
+        p.size = vec2(400., 246.);
+        assert!(has_notice(&p.frame(vec![])));
         let draft = p.editor.draft().unwrap();
         assert_eq!(draft.text, bad);
         assert_eq!(draft.diagnostics[0].row, Some(1));
@@ -2042,6 +2058,7 @@ mod tests {
         p.frame(vec![key(Key::Escape)]);
         assert!(!p.table.editing());
         p.frame(vec![Event::Paste(bad.replace("-49\t0", "-49\t42"))]);
+        assert!(!has_notice(&p.frame(vec![])));
         p.frame(vec![key(Key::Enter)]);
         assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "42");
         assert!(p.editor.undo().unwrap());
@@ -2139,8 +2156,9 @@ mod tests {
                         let egui::Shape::Text(t) = &s.shape else {
                             return None;
                         };
+                        // A right-aligned label starts to the left of its anchor.
                         (t.galley.text() == label && t.galley.rows.len() == 1 && !t.galley.elided)
-                            .then(|| (Rect::from_min_size(t.pos, t.galley.size()), s.clip_rect))
+                            .then(|| (t.galley.rect.translate(t.pos.to_vec2()), s.clip_rect))
                     })
                     .unwrap_or_else(|| panic!("Missing or wrapped {label} at {size}"));
                 assert!(clip.contains_rect(bounds), "{label} clipped at {size}");
@@ -2150,6 +2168,8 @@ mod tests {
             let paraxial = text("Paraxial");
             assert!(paraxial.right() < text("Best RMS").left());
             assert!(paraxial.bottom() < text("Transmission").top());
+            let prediction = text("Min RMS 13.108 µm at 48.625408 mm");
+            assert!(text("100.00%").right() < prediction.left());
             if size.y == 570. {
                 assert!(text("Gap from last vertex").right() + 11. < paraxial.left());
             }
