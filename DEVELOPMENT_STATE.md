@@ -9,7 +9,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U92 (#201) on `development/gtk-portal` verifies [native Open
+* U93 (#203) on `development/appkit-history` checks
+  [Command-Z and Shift-Command-Z](prototypes/workbench/macos/README.md#u93--appkit-history-shortcuts)
+  from the Mac content view on row 200. Check both Apple Silicon
+  builds for the ordered press and release reports, followed by the
+  matching gap, RMS and saved copy. Keep U01 open.
+* U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202)
+  on `development/gtk-portal` verifies [native Open
   and Save As](docs/path-entry.md#u92--native-gtk-dialogs) on
   Debian 13 with the full workbench. Use the opt-in GTK command
   separately from the typed path test. Keep U16 open for AppKit.
@@ -312,12 +318,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #173 the reviewed trees matched main after each squash.
+Through #177 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #175 on `development/checked-study-copy`, then check
-#177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196,
-#198, #200 and `development/gtk-portal`. These branches build on each
+Start with #178 on `development/study-window-checks`, then check
+#180, #182, #185, #186, #188, #190, #192, #194, #196, #198, #200,
+#202 and `development/appkit-history`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1568,6 +1574,18 @@ scientific output.
    workbench tests with two optional skips. The separate [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
    verified interruption on Undo and a complete second announcement.
    Listener and VoiceOver checks remain open.
+
+84. U93 checked the event filter in a disposable Rust fixture. Six
+   partitions of the two key pairs passed. All 26 incomplete or
+   incorrect streams failed to yield a valid pair. The first Linux
+   run exposed a test bug when a label overwrote the source path.
+   Independent review caught the same error and verified the fix.
+   Both Linux controls then passed eleven frames including the last
+   row, three study exports and the source preservation check.
+   Undo restored 49.152542372881356 mm and 2.463196593810 µm RMS.
+   Redo restored 48.93712567890123 mm and 3.768847229153 µm RMS.
+   The Linux controls start at egui. Verify both AppKit runs
+   separately. Menu routing and physical keyboards remain open.
 
 ## Resume from a fresh checkout
 

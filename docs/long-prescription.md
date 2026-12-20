@@ -137,9 +137,11 @@ at `e988ffc` passed all nine frames and Save As. The ninth frame
 shows 128 of 128 rays and 3.769 µm RMS at 770 × 600 and 1×.
 Before the edit the probe measured 2.463196593810 µm. Redo restored
 3.768847229153 µm. Both agree with the independent calculation within
-10⁻¹¹ µm. This version started from a Plane cell. The later air002
-name click needs its own run. Events are injected inside the application.
-Physical keyboard input and mixed-density monitor tests remain open.
+10⁻¹¹ µm. This version started from a Plane cell. The later
+[U93 test](../prototypes/workbench/macos/README.md#u93--appkit-history-shortcuts)
+starts from **air002** and checks translation of Undo and Redo from
+the Mac window’s content view. Physical keyboard input and mixed-density
+monitor tests remain open.
 
 ## U54 and U56 · Editing by surface name
 

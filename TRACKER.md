@@ -110,6 +110,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
+| U93 | M2 | Active | U53,U71 | AppKit history shortcuts | Check Command-Z and Shift-Command-Z from the AppKit view through the saved gap on row 200 in both Mac probes. #203. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

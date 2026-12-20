@@ -201,6 +201,11 @@ def main():
             raise RuntimeError('Missing manual native file results')
         frames = {name: capture(work, name) for name in FRAMES}
         if not args.manual_native:
+            backend = 'Linux control' if args.linux_control else 'AppKit'
+            shortcuts = [f'Row 200 {backend} {key} down and up verified'
+                         for key in ('Command-Z', 'Shift-Command-Z')]
+            if [line for line in report.splitlines() if line.endswith(' down and up verified')] != shortcuts:
+                raise RuntimeError('Missing, duplicated or out-of-order row 200 shortcuts')
             check_constructed(work)
             check_export(work)
             if source.read_bytes() != original:
