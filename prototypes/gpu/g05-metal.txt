@@ -1,0 +1,10 @@
+Experimental WGSL f32 vs CPU f64, routing disabled. CPU retry order ["input", "intersection", "rim", "critical", "direction"]
+adapter=AdapterInfo { name: "Apple Paravirtual device", vendor: 0, device: 0, device_type: IntegratedGpu, driver: "", driver_info: "", backend: Metal } native_candidate=false init_and_sentinel_ms=656.231
+singlet_v1 256 rays chunks=1 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000339376,0.001023363,0.001173606 rms_delta_um=0.000191789 total_ms=7.142
+singlet_v1 4096 rays chunks=1 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000356602,0.001284474,0.002172795 rms_delta_um=0.000201372 total_ms=16.928
+singlet_v1 65536 rays chunks=4 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000376562,0.001216221,0.002713572 rms_delta_um=0.000220924 total_ms=149.426
+singlet_v1 1048576 rays chunks=64 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000374793,0.001189564,0.003120249 rms_delta_um=0.000202174 total_ms=2610.128
+three_doublets_d_3deg_v1 256 rays chunks=1 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000732136,0.002115311,0.003744790 rms_delta_um=0.000515692 total_ms=5.286
+three_doublets_d_3deg_v1 4096 rays chunks=1 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000719818,0.002188246,0.004396341 rms_delta_um=0.000601213 total_ms=20.350
+three_doublets_d_3deg_v1 65536 rays chunks=4 deferred=[0, 0, 0, 0, 0] retry_pct=0.000000 status_mismatches=0 error_um(p50,p95,max)=0.000717638,0.002246497,0.005346622 rms_delta_um=0.000590654 total_ms=219.463
+three_doublets_d_3deg_v1 1048576 rays chunks=64 deferred=[0, 0, 12, 0, 0] retry_pct=0.001144 status_mismatches=0 error_um(p50,p95,max)=0.000718891,0.002233603,0.006850957 rms_delta_um=0.000582028 total_ms=3386.492

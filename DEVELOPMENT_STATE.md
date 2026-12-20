@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134),
-  `76fb623`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138),
+  `bca5be0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -52,8 +52,10 @@ GPU decision. The Lab rows remain parked.
 * G05 (#108) in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
   on `development/metal-sweep` checks [all eight cases](prototypes/gpu/README.md#hosted-metal-parity)
   on Metal. The original [Apple Paravirtual run](https://github.com/david-hoffman/meridian-optics/actions/runs/49758968948/job/153314297787)
-  covered 2,236,928 rays and retried 12 on CPU. See #140 for the
-  transcript. The [integrated Metal job](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
+  covered 2,236,928 rays and retried 12 on CPU. [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140)
+  on `development/metal-evidence` preserves the
+  [transcript and table](prototypes/gpu/README.md#g05-hosted-metal-results).
+  The [integrated Metal job](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
   matched every archived row apart from timing. PR #112 merged after
   independent review and all six jobs passed on `ef49f3e`. The tree
   matches main at `5bca563`. Automatic routing remains disabled.
@@ -125,6 +127,9 @@ GPU decision. The Lab rows remain parked.
   to all detector and surface records. U63 (#135) clears the previous
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
+  Independent review and all six jobs passed on `a64fd5b`. The
+  merged tree at `bca5be0` matches that revision. Linux repeated
+  the rapid-entry replay. The hosted Mac verified nine frames.
   When testing this revision, check changes before opening a file,
   pressing Escape outside the grid or composing text. Save a separate
   copy and inspect the result. U66–U68 in #147 fix draft input,
@@ -144,8 +149,8 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192 and #194 in order.
+#140, #144, #147, #151, #152, #153, #157, #161, #162,
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1039,6 +1044,25 @@ scientific output.
    rejected ray 2047. Tab left each list, Shift+Tab returned and Home
    reached its first entry. The five snapshot controls passed. Keep
    the warning about files saved by versions that joined the digits.
+
+51. The Metal job on `1a68997` used the Apple Paravirtual device.
+   The transcript checker and an independent review confirmed eight
+   rows, 140 chunks and 2,236,928 launches. All 2,236,916 definite
+   device statuses agreed with the scalar CPU. The shader deferred
+   12 rays near an aperture in the largest three-doublet batch.
+   All final IDs and statuses matched in order. The largest point
+   displacement was 0.006850957 µm in that batch. No physical GPU
+   performance or broader accuracy qualification follows from this run.
+   The integration replay verified the transcript, a fresh software
+   Vulkan sweep and four no-adapter cases. G06 (#195) in #196
+   adds separate evidence for the individual guarded launches. At
+   `4712249`, six jobs passed. The [new Metal replay](https://github.com/david-hoffman/meridian-optics/actions/runs/50607207859/job/156155144364)
+   and [Linux replay](https://github.com/david-hoffman/meridian-optics/actions/runs/50607207859/job/156155144559)
+   deferred the same 12 IDs at S10. Both CPU runs transmitted six
+   and clipped six. The CPU hit for ID 1036441 differed by at most
+   8.68 × 10⁻¹⁹ m per coordinate between hosts. The printed positions
+   for the other 11 matched. Keep G02 open for physical devices and
+   leave automatic routing disabled.
 
 ## Resume from a fresh checkout
 
