@@ -68,15 +68,17 @@ GPU decision. The Lab rows remain parked.
   distinguishes 2,688 finite rims from their immediate neighbors
   on each side. For opposing fourth-order terms, see the separate precision
   correction in #192 (W09). The two-ulp maximum in the original
-  W08 sweep applies only to those samples.
+  W08 sweep applies only to those samples. Independent numerical
+  review and all eight checks passed at `beb4d90`. The reviewed tree
+  matches main at `7a876c9`.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second KDE
   omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167),
-  `bf99818`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168),
+  `7a876c9`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -224,11 +226,21 @@ GPU decision. The Lab rows remain parked.
   `9ac4c11`. The [fresh Apple job](https://github.com/david-hoffman/meridian-optics/actions/runs/50610920555/job/156166851150)
   repeated all 146 input checks and the eight archive checks. The
   normal build still linked six live rows from dispatch 0.2.0.
-  U77 (#159) in #169 tests a private Foundation build
-  without dispatch 0.2.0. Check the native link independently.
-* Next verify the private Foundation pilot in #169. Keep the
-  ordinary graph and the private build separate. Recheck keyboard
-  focus after Save and dense pinned plots in #170.
+* U77 (#159) in [PR #169](https://github.com/david-hoffman/meridian-optics/pull/169)
+  on `development/private-foundation` checks a [private Foundation
+  build](docs/dispatch-updates.md#u77--private-foundation-build)
+  without dispatch 0.2.0. The [second Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/50595753555/job/156119310680)
+  at `62f325f` passed the callback probe, input and link checks
+  and nine native frames. Keep the normal dependency graph unchanged
+  and the U17 redistribution review open.
+* Next check row focus after Save or cancellation and review both
+  RMS circles in #170. Then recheck the fixed detector comparison
+  in #171.
+* All six checks passed on #200 at `945dade`. The [private Linux
+  trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
+  reopened the focused lens from `647ef9b` on that build and back
+  again on rollback. Repeat the Xfce and clean container trials
+  after changes to the package or runtime dependencies.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -239,7 +251,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
+#169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1354,6 +1366,25 @@ scientific output.
    The later W09 controls found a 36-ulp sag difference where
    two large terms nearly cancel. Keep that correction and its
    separate fixtures in the integration sequence before W01.
+
+63. U70 on [Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
+   matched compiler and linker inputs and verified the staged
+   executable. Six live rows still refer to dispatch 0.2.0. U77
+   prepares a separate unpublished variant. All 40 portable
+   checks and the nine-frame Linux control passed. The Linux
+   control does not exercise Apple dispatch. Verify the private
+   release records, callback, main-thread destruction, run-loop
+   exit and all nine frames in the hosted Mac log before closing
+   U77. The first Mac run at `2b2edcd` confirmed the private
+   link but stopped before the thread checks. Rust 1.90 reproduced
+   the incompatible panic strategies with a C-unwind callback on
+   Linux. The corrected probe now matches the release dependencies.
+   The runner test rejected the old argument. Keep distribution on hold.
+   The corrected hosted run passed the main and worker callbacks,
+   reentry, bound destruction, explicit run-loop stop and all nine
+   frames. The release input check matched 146 files in seven crates.
+   The private debug frames do not establish release launch or
+   redistribution rights. See #180 and #188 for the later pilots.
 
 ## Resume from a fresh checkout
 

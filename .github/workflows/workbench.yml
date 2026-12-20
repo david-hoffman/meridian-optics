@@ -137,12 +137,20 @@ jobs:
           /usr/bin/python3 -B pilot-deb.py --binary target/debug/meridian-workbench
       - name: Check macOS staging and dependency rules
         run: python3 -B macos/test_local_app.py -v
-      - name: Prepare both audited Cargo graphs for the local Mac pilot
+      - name: Prepare Linux and both Mac graphs for the offline pilots
         if: runner.os == 'macOS'
-        run: cargo fetch --locked --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin
+        run: cargo fetch --locked --target x86_64-unknown-linux-gnu --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Check private Foundation preparation and failure handling
+        run: |
+          rustfmt --edition 2024 --check macos/foundation_probe.rs
+          python3 -B test_prepare_apple.py -v
+          python3 -B macos/test_private_foundation.py -v
       - name: Stage and launch a private macOS application
         if: runner.os == 'macOS'
         run: python3 -B macos/local_app.py
+      - name: Check private Foundation link, main-thread dispatch and native rendering
+        if: runner.os == 'macOS'
+        run: python3 -B macos/private_foundation.py
       - name: Retain rendered workbench frames for visual review
         uses: actions/upload-artifact@v4
         with:

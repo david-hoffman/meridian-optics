@@ -256,6 +256,111 @@ class LinkMap(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.report()
 
+    def private_inputs(self):
+        inputs = link_map.inputs
+        private = self.root.parent.parent / 'staged, app'
+        project = private / inputs.prep.APP
+        (project / 'src').mkdir(parents=True)
+        (project / 'src/main.rs').write_bytes(b'fn main() {}')
+        (project / 'Cargo.toml').write_bytes(b'fixture')
+        app = self.events[-2]
+        app.update(manifest_path=str(project / 'Cargo.toml'),
+                   package_id=inputs.package_id(inputs.APP, '0.1.0', private))
+        app['target']['src_path'] = str(project / 'src/main.rs')
+        old, = [e for e in self.events[:-2] if e['target']['name'] == 'dispatch']
+        self.events.remove(old)
+        self.args.remove(self.dispatch)
+        for event in self.events[:-2]:
+            event['fresh'] = False
+        foundation, = [e for e in self.events[:-2] if e['package_id'].endswith('#objc2-foundation@0.2.2')]
+        foundation['package_id'] = inputs.package_id('objc2-foundation', '0.2.2', private)
+        self.assertIn('staged,%20app/prototypes/shared/objc2-foundation-0.2.2#objc2-foundation@0.2.2',
+                      foundation['package_id'])
+        self.text = self.text.replace(self.dispatch, foundation['filenames'][0])
+        return private, old, foundation
+
+    def test_u77_fresh_release_and_exact_probe_library(self):
+        private, _, foundation = self.private_inputs()
+        temp = self.root.parent.parent
+        directory = temp / 'maps'
+        directory.mkdir()
+        log = directory / 'release.map'
+        self.args[self.args.index(str(self.log))] = str(log)
+        self.root.rename(temp / 'pending')
+
+        def command(*args, cwd=None):
+            if args[0] == 'rustc':
+                return self.root.name.encode()
+            if args[0] == 'cargo':
+                self.assertEqual(cwd, private / link_map.inputs.prep.APP)
+                (temp / 'pending').rename(self.root)
+                log.write_text(self.text)
+                (directory / 'link-args').write_text(shlex.join(self.args))
+                return b''.join(json.dumps(e).encode() + b'\n' for e in self.events)
+            self.assertEqual(args[:3], ('xcrun', 'ar', '-t'))
+            return b'old.o\nnew.o\n'
+
+        def release():
+            return link_map.release(self.root.parent, self.root.name, self.binary.name, directory,
+                                    private_root=private)
+
+        with patch.object(link_map, 'command', side_effect=command), \
+                patch.object(link_map.sys, 'platform', 'darwin'), \
+                patch.object(link_map.inputs.platform, 'machine', return_value='arm64'), \
+                patch.object(link_map.inputs.prep, 'verify') as verified, \
+                patch.object(link_map.inputs, 'binding', side_effect=lambda e, *_: e['filenames'][0]), \
+                patch.object(link_map, 'versions', return_value='fixture') as versions, \
+                patch('sys.stdout', io.StringIO()) as output:
+            self.assertEqual(release(), (self.binary, sha256(self.binary.read_bytes()).hexdigest(),
+                                         Path(foundation['filenames'][0])))
+            self.assertEqual(verified.call_count, 2)
+            self.assertIn('U77 private release', output.getvalue())
+            self.assertNotIn(str(temp), output.getvalue())
+            self.assertNotIn('dispatch 0.2.0', output.getvalue())
+            for f in directory.iterdir():
+                f.unlink()
+            with self.assertRaisesRegex(SystemExit, 'fresh target'):
+                release()
+            self.root.rename(temp / 'pending')
+            versions.side_effect = lambda _: log.write_text(self.text.replace('private name', 'stale'))
+            with self.assertRaisesRegex(SystemExit, 'Link records changed'):
+                release()
+
+    def test_u77_rejects_old_dispatch_wrong_identity_and_stale_link(self):
+        private, old, foundation = self.private_inputs()
+
+        def check(events):
+            stream = b''.join(json.dumps(e).encode() + b'\n' for e in events)
+            libs = link_map.libraries(stream, self.binary, private_root=private)
+            with patch.object(link_map.inputs, 'binding', side_effect=lambda e, *_: e['filenames'][0]):
+                link_map.release_inputs(stream, self.binary, libs, private_root=private)
+            return libs
+
+        libs = check(self.events)
+        for events in [[old, *self.events], [foundation, *self.events],
+                       [e for e in self.events if e is not foundation]]:
+            with self.assertRaises(ValueError):
+                check(events)
+        registry = link_map.inputs.REGISTRY + '#objc2-foundation@0.2.2'
+        for override in [dict(package_id=registry), dict(fresh=True),
+                         dict(package_id=foundation['package_id'].replace('staged', 'other'))]:
+            with self.assertRaises(ValueError):
+                check([e | override if e is foundation else e for e in self.events])
+        source = foundation['filenames'][0]
+        for args, text in [
+            (self.args + [self.dispatch], self.text),
+            (self.args + ["/tmp/libobjc2_foundation.rlib"], self.text),
+            (self.args, self.text.replace(self.new, "/tmp/libdispatch2.rlib")),
+            (self.args + [source], self.text),
+            ([p for p in self.args if p != source], self.text),
+            (self.args, self.text.replace(source, self.dispatch)),
+            (self.args, self.text.replace(source, source.replace('/deps/', '/debug/'))),
+            (self.args, self.text.replace(source, '/usr/lib/libSystem.dylib')),
+        ]:
+            with patch.object(link_map, 'command', return_value=b'old.o\nnew.o\n'), \
+                    self.assertRaises(link_map.Invalid):
+                link_map.report(text.encode(), args, self.log, self.binary, libs, private=True)
+
     def test_private_command_and_versions(self):
         def command(*args):
             if args[0] == 'cargo' and args[1] == 'rustc':

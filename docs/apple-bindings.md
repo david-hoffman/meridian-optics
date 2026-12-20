@@ -202,6 +202,8 @@ link-map rows for dispatch 0.2.0.
 
 A match cannot identify which generated source lines survived
 optimization or resolve the rights to redistribute the binary.
+The [private change](dispatch-updates.md#u77--private-foundation-build)
+requires its own evidence.
 
 ## Public terms to match to the release
 
