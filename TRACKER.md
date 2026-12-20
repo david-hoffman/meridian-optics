@@ -84,7 +84,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U67 | M2 | Done | U61 | Scope draft commands to focus | File, Trace details and plot focus preserve valid drafts and rejected zero. See docs/long-prescription.md. #141. |
 | U68 | M2 | Done | U22,U61 | Keep composition provisional | Wayland at both scales kept Pinyin candidates out of recovery until accepted. Tested cancellation and local undo. See docs/ime.md. #142. |
 | U69 | M2 | Done | U60,U65 | Private Linux package notices | Prefix and clean Debian installs verified both release notice files through rollback. Purge preserved projects. See docs/debian-pilot.md. #143. |
-| U70 | M2 | Active | U51,U55 | Release compiler inputs | 26 portable checks passed. Verify 146 inputs from the same private Mac link and confirm the staged binary. See docs/apple-bindings.md. #146. |
+| U70 | M2 | Done | U51,U55 | Release compiler inputs | Apple Silicon verified 146 generated inputs and eight archives on one release link and matched the staged binary. See docs/apple-bindings.md. #146. |
 | U71 | M2 | Done | U66 | History before Save | Queued Copy, Undo, Redo and Save preserve event order. Eight independent Linux sessions verified clipboard, history and disk. #148. |
 | U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
 | U73 | M2 | Done | U67 | Accessible focus before paste | Verify the target before paste. Tested all four frame splits, real AT-SPI actions, cell focus, saved values and Undo. #150. |
