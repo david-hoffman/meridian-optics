@@ -35,8 +35,13 @@ class CleanDebian(unittest.TestCase):
         self.assertEqual(pilot.options(builds), (paths, 'focus'))
         self.assertEqual(pilot.options(builds + ['--build-singlet']), (paths, 'singlet'))
         self.assertEqual(pilot.options(builds + ['--study-rollback']), (paths, 'study'))
-        with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
-            pilot.options(builds + ['--study-rollback', '--build-singlet'])
+        self.assertEqual(pilot.options(builds + ['--pair-rollback']), (paths, 'pair'))
+        for options in (['--study-rollback', '--build-singlet'],
+                        ['--pair-rollback', '--build-singlet'],
+                        ['--pair-rollback', '--study-rollback']):
+            with self.subTest(options=options), patch('sys.stderr', io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                pilot.options(builds + options)
         self.assertNotIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile())
         self.assertIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile(True))
         with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
@@ -49,6 +54,10 @@ class CleanDebian(unittest.TestCase):
                 pilot.installed_singlet(None)
             with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
                 pilot.installed_study(None, rollback=True)
+            with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
+                pilot.installed_pair(None, rollback=False)
+            with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
+                pilot.installed_pair(None, rollback=True)
 
     def test_host_refuses_container_phase(self):
         with patch.dict(pilot.PILOT, desktop=self.fail), self.assertRaises(RuntimeError):
@@ -67,9 +76,17 @@ class CleanDebian(unittest.TestCase):
               patch.object(pilot, 'run') as run,
               patch.object(pilot, 'installed_singlet', lambda window: actions.append('build')),
               patch.object(pilot, 'installed_study',
-                           lambda window, *, rollback: actions.append('rollback' if rollback else 'export'))):
-            for mode, expected in [('focus', {}), ('singlet', {'upgrade': ['build']}),
-                                   ('study', {'upgrade': ['build', 'export'], 'rollback': ['rollback']})]:
+                           lambda window, *, rollback: actions.append('rollback' if rollback else 'export')),
+              patch.object(pilot, 'installed_pair',
+                           lambda window, *, rollback: actions.append(
+                               'pair-rollback' if rollback else 'pair-upgrade'))):
+            cases = [
+                ('focus', {}),
+                ('singlet', {'upgrade': ['build']}),
+                ('study', {'upgrade': ['build', 'export'], 'rollback': ['rollback']}),
+                ('pair', {'upgrade': ['pair-upgrade'], 'rollback': ['pair-rollback']}),
+            ]
+            for mode, expected in cases:
                 for step in ('fresh', 'upgrade', 'rollback', 'removed'):
                     with self.subTest(mode=mode, step=step):
                         actions.clear()
@@ -90,7 +107,7 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
-        for mode in ('focus', 'singlet', 'study'):
+        for mode in ('focus', 'singlet', 'study', 'pair'):
             with self.subTest(mode=mode):
                 self._transport(mode)
 
@@ -159,16 +176,24 @@ class CleanDebian(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     pilot.payload(tmp, (stock, stock))
                 inputs = stock, stock._replace(binary=tmp / 'candidate')
-                for mode in ('focus', 'singlet', 'study'):
+                for mode in ('focus', 'singlet', 'study', 'pair'):
                     archive, _ = pilot.payload(tmp, inputs, mode=mode)
                     with self.subTest(mode=mode), tarfile.open(archive) as stream:
                         members = ['previous.deb', 'candidate.deb', 'records.json']
                         fixed = ['examples/singlet.json', 'prototypes/workbench/clean_debian.py',
                                  'prototypes/workbench/pilot-deb.py', 'prototypes/workbench/smoke-x11.py']
-                        if mode != 'focus':
+                        if mode in ('singlet', 'study'):
                             fixed.append('examples/blank.json')
                         if mode == 'study':
                             fixed.append('prototypes/workbench/verify_installed_study.py')
+                        if mode == 'pair':
+                            fixed.extend([
+                                'examples/crown.json', 'examples/achromat.json',
+                                'data/glass/records.csv', 'data/validation/v1/manifest.json',
+                                'data/validation/v1/reference.csv.gz',
+                                'tools/desktop_pair.py', 'tools/trace_differences.py',
+                                'tools/pair_metrics.py',
+                            ])
                         self.assertCountEqual(stream.getnames(), members + fixed)
                         for member in stream.getmembers():
                             self.assertTrue(member.isfile())

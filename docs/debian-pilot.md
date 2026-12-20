@@ -166,6 +166,54 @@ use `--study-rollback` alone. Both add the public blank prescription
 and AT-SPI tools. The second also sends the independent Python
 reference and reads the study with both installed versions.
 
+### I21 · Reopen a spectral pair after rollback
+
+Use two trusted builds that display the same glass examples and support
+the same study format. Follow the host and isolation instructions above.
+The commands below use stock executables with matching dependencies and
+assets. For prepared builds use the [U69 directory arguments](#u69--install-the-private-linux-builds-with-matching-notices)
+instead. Run from `prototypes/workbench`.
+
+```sh
+python3 -B test_clean_debian.py -v
+python3 -B clean_debian.py --pair-rollback \
+    --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
+```
+
+Choose just one mode per run. The pair mode uses the existing focus
+files and adds the Crown and Achromat examples, glass table, v1 manifest,
+compressed reference and three [verification scripts](trace-evidence.md#i20--check-the-desktop-comparison)
+to the offline test container. The application packages are unchanged.
+AT-SPI observes keyboard focus, roles and measurements.
+
+1. Start in the upgraded editor with the saved best-focus singlet.
+   Press **Ctrl+Shift+I** to open Crown, then **Ctrl+Shift+R** to pin it.
+   Tab to **Achromat** and press **Space**. Expect 20.856 and 1.026 µm
+   at 0°. Press **Ctrl+Right** twice to reach +6°.
+2. Check 61.419 and 58.092 µm for All. Press **Ctrl+Down** for F.
+   The reference and current radii should be 89.363 and 56.981 µm.
+   Their signed y shifts are −2.453 and +0.273 µm. Each chart should
+   show 512 marks from 512 hits at ±200 µm. The detector is at
+   z = 103.39 mm.
+3. Press **Ctrl+Shift+E** and enter a new folder. Switch to +3°
+   and All. Copy only `study.json` into a new, empty folder. Use
+   **Ctrl+Alt+O** to open that copy. Verify the recomputation message
+   and both +6° F charts, then export to a fresh folder. Press
+   **Escape** to restore the saved editor at 13.108 µm.
+4. After reverting to the earlier build, start in the focused editor,
+   open Crown and repeat the standalone copy, reopen and re-export.
+   Verify the same eight files in the new export. Check all original
+   files once more after package removal.
+
+On 20 December 2026 the Debian 13 amd64 trial upgraded from application
+sources at `bcf29dc` to `d0d304c` and back. Both versions reproduced
+the original eight study files byte for byte. All 12,816 ray records
+and 32 metric rows passed the I20 comparison. The three focused projects
+and unrelated file also survived removal. See [#284](https://github.com/david-hoffman/meridian-optics/issues/284)
+for the run details. This covers a single format and shared catalog
+under Xvfb. Mac installation, physical use and redistribution remain
+separate checks.
+
 ### Evidence from 16 December 2026
 
 On Debian 13.8 amd64 with Mesa 25.0.7, software OpenGL and two distinct
