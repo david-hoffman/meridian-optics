@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109),
-  `66afe85`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110),
+  `d703708`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -46,9 +46,15 @@ GPU decision. The Lab rows remain parked.
 * U51 (#104) in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
   on `development/apple-inputs` verified the [selected generated
   files](docs/apple-bindings.md#verify-the-native-compiler-inputs)
-  in the native Apple Silicon build. Require a fresh run after
-  integration. Keep Intel, linker and redistribution checks separate.
-  For G05 (#108) check the hosted Metal workflow in #112 next.
+  in the native Apple Silicon build. All six checks passed on
+  `bbfed73`. The reviewed tree matches main at `d703708`.
+  Keep Intel, linker and redistribution checks separate.
+* G05 (#108) in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
+  on `development/metal-sweep` checks [all eight cases](prototypes/gpu/README.md#hosted-metal-parity)
+  on Metal. The original [Apple Paravirtual run](https://github.com/david-hoffman/meridian-optics/actions/runs/49758968948/job/153314297787)
+  covered 2,236,928 rays and retried 12 on CPU. See #140 for the
+  transcript. Require fresh CI after integration, then check #115.
+  Automatic routing remains disabled pending G02 and G03.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -69,9 +75,10 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
+#112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175 and #177 in order. Check live PR heads for additions and read the newest
+#167, #168, #169, #170, #171, #173, #175, #177 and #178 in order.
+Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
@@ -756,6 +763,23 @@ scientific output.
    frames, 34 Python tests and 178 workspace tests per Rust profile.
    Desktop and mobile board checks passed. Require new hosted checks
    on the integration commit.
+
+39. G05 adds a strict check on the eight-row numerical sweep. Only
+   absence of an adapter permits CPU-only fallback, with parity on all
+   four small cases. The Linux required-device job and unrounded engine
+   checks remain. Debian 13 passed eight release GPU tests and five
+   transcript tests. Both Mesa lavapipe and Chromium SwiftShader checked
+   2,236,928 rays each with 12 CPU retries and zero status mismatches.
+   A missing Vulkan ICD reproduced all four fallback rows. A read-only
+   Mesa shader cache produced an unexpected warning in one transcript.
+   The checker rejected that run. Using a private writable cache fixed
+   the environment.
+   The hosted Mac on `1a68997` subsequently passed the full sweep.
+   All ten archived lines in #140 match the hosted job. A fresh
+   Debian run on the integrated branch passed eight release tests,
+   five transcript tests, the full Mesa sweep and four no-adapter
+   CPU controls. The 12 retries were rim cases on the dense three-
+   doublet model. These figures cannot establish physical device speed.
 
 ## Resume from a fresh checkout
 

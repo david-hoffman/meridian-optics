@@ -23,8 +23,12 @@ hardware throughput or a routing threshold.
 
 Keep automatic routing disabled. Repeat the full numerical sweep and
 matched CPU measurements on independently confirmed physical Metal and
-Vulkan hosts. The [probe workflow](../.github/workflows/gpu.yml) checks
-Linux software Vulkan and allows an explicit fallback on hosted macOS.
+Vulkan hosts. The [probe workflow](../.github/workflows/gpu.yml) requires
+a small software Vulkan run on Linux and checks the full eight-row
+[numerical sweep](../prototypes/gpu/README.md#hosted-metal-parity) on
+hosted macOS when Metal is available. With no Metal adapter it requires
+explicit CPU-only evidence for both smaller sizes in both scenes.
+Neither hosted result establishes physical-device parity or timing.
 
 ## What crosses the backend boundary
 

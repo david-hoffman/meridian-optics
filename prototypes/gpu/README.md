@@ -43,6 +43,37 @@ VK_DRIVER_FILES=/usr/lib/chromium/vk_swiftshader_icd.json \
 initialized device any unexpected whole-batch fallback fails the check.
 Guarded per-ray CPU retracing is always allowed and counted.
 
+## Hosted Metal parity
+
+To reproduce the [GPU workflow](../../.github/workflows/gpu.yml) sweep
+and transcript checks on macOS, run these commands in Bash from this directory.
+
+```sh
+set -eo pipefail
+python3 -m unittest -v test_check_sweep
+log=$(mktemp)
+cargo run --quiet --locked --offline -- --software --sweep 2>&1 | tee "$log"
+python3 check_sweep.py Metal "$log"
+```
+
+On a Metal adapter the log must contain both scenes at 256, 4,096,
+65,536 and 1,048,576 rays each. The checker verifies case order, chunks,
+retry totals and rates, zero status disagreements, ordered error
+percentiles and the printed singlet bounds. At least one answer per row
+must come from the device. The executable checks unrounded values and
+must also succeed. Use `Vulkan` in place of `Metal` to check a matching
+Linux transcript. The checker requires a clean transcript. If a Mesa
+driver warns about a read-only shader cache, set `XDG_CACHE_HOME` to a
+writable private directory and repeat the measurement. Keep diagnostics
+visible when investigating a failed run.
+
+Only an explicit absence of adapters allows four small CPU fallback
+cases, each checked against the full scalar result. Failed initialization
+on an enumerated device, invalid shader output and mixed runs fail the
+workflow. A virtual adapter is useful for shader testing. This debug
+sweep cannot validate physical hardware, estimate acceleration or
+enable automatic routing.
+
 ## What is measured
 
 The CPU reference traces every input in f64. Both paths use the same CPU
