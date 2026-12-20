@@ -154,8 +154,8 @@ routine evaluates the radicand as three separate terms to retain the
 distinction between an interior point and a miss. It accumulates the
 polynomial and its derivative together by Horner's method. Products
 use a fused residual. Sums retain up to ten binary64 terms with
-separate exponents. One Newton correction for w reduces loss when
-the base and polynomial oppose one another. The normal length uses
+separate exponents. Two corrections to w preserve low-order terms
+when the base and polynomial oppose one another. The normal length uses
 a scaled vector. Each original component is divided by that length
 before rounding a subnormal result.
 
@@ -194,7 +194,7 @@ whichever is larger, for sag. The normal limits are 10⁻¹² per
 component and 4×10⁻¹⁵ on unit length. Range and cancellation tests
 also check zero, the signed least subnormal and relative error.
 
-On Linux the 5,448 cases comprised 4,228 finite points, 1,036 outside
+On Linux the 5,484 cases comprised 4,264 finite points, 1,036 outside
 the domain, 17 invalid inputs, 86 range diagnostics and 81 unresolved
 cancellations in the two deliberately ill-conditioned families.
 The 546 bitwise controls included 13 legacy underflows. Across the
@@ -202,3 +202,33 @@ measured finite comparisons, the largest differences were two ulps
 in sag and 2.22×10⁻¹⁶ in a normal component. These are observations
 on these cases. Conic intersections and high-order clearance still
 require separate validation.
+
+### W09 · Opposing sag terms
+
+For a near cancellation the rounded first correction to the square
+root can change the remaining sag by many binary64 steps. Write D
+for the squared root argument and w₀ for its initial approximation.
+With c = (D − w₀²)/(2w₀), evaluate
+
+    e = ((D − w₀²) − 2w₀c − c²)/(2w₀).
+
+Use the original residual expansion and both parts of the product
+2w₀c. Multiply the polynomial and its derivative by w₀, c and e
+separately before combining opposing terms. Reusing 2w₀ in the last
+division avoids rounding w₀ + c. If the second residual is unresolved,
+omit e. In both cases the same error allowance on c and the same
+42-bit test still apply.
+
+The regression uses R = 1.1704325305809515×10²⁹ m,
+K = −3.720973920347427, h = 7.648238549872457×10²⁸ m and
+A₄ = −5.912570111536066×10⁻⁸⁸ m⁻³. Multiply R and h by 2⁻¹⁰⁰
+and A₄ by 2³⁰⁰ to get h ≈ 60.334 mm. The reference sag is then
+−4.3174384335222344×10⁻²⁰ m. The former error of 36 ulps is only
+2.17×10⁻³⁴ m at this scale.
+
+The 36 cases cover these scales and 2⁸⁰, both radius signs with
+matching polynomial reversal, two axes and the two adjacent A₄
+values as well as the original. They require sag within four ulps.
+The largest observed error fell from 36 ulps to one. All 5,448
+earlier probe responses were bitwise unchanged on Linux. This
+stress test measures arithmetic accuracy near cancellation.

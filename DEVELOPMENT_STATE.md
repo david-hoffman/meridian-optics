@@ -42,10 +42,12 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U88 (#189) on `development/spot-rms-viewport` keeps the displayed
+* U88 (#189) in [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190)
+  on `development/spot-rms-viewport` keeps the displayed
   [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
   off the scale and labels. The Linux million-ray check compared
   eight captures including the [selected ray](docs/screenshots/paired-outside.png).
+  All six checks passed at `3098b76`.
 * U87 (#187) in [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188)
   on `development/private-apple-launch` verified the [private
   release](docs/dispatch-updates.md#hosted-release-check) and U83
@@ -102,6 +104,9 @@ GPU decision. The Lab rows remain parked.
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
   adding surface types. Use the same rounded height for each domain
   decision. Keep W01 intersections and W02 integration gated on I05.
+  W09 (#191) on `development/conic-cancellation` retains a second
+  [square root correction](docs/conics.md#w09--opposing-sag-terms)
+  for nearly opposite conic and polynomial contributions.
 * **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
   over a 51 mm draft just before Open could leave 51 after Keep editing.
   Escape in File or Trace details could cancel a draft behind it.
@@ -146,8 +151,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126),
-  `1ab4333`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128),
+  `f2885c7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -249,7 +254,8 @@ GPU decision. The Lab rows remain parked.
 * U57 (#121) and U58 (#123) on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
   in Save As at two scales in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128).
-  Run the optional Sway test serially.
+  All six checks passed at `85e37ef` after independent review.
+  Main at `f2885c7` matches the reviewed tree. Run the Sway test serially.
   U60 (#127) on `development/debian-runtime` verified an [offline
   Debian installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
   and added Wayland EGL and D-Bus to the pilot runtime dependencies
@@ -263,11 +269,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #126 is
-#128, #130,
+The current development sequence following #128 is
+#130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188 and
-`development/spot-rms-viewport`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190 and
+`development/conic-cancellation`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1438,7 +1444,21 @@ scientific output.
    after purge. The separate unprivileged prefix test also passed.
    U61 kept 55 mm and 6 mm separate, including through Undo and
    Redo. Preserve the earlier-build warning until #138 lands.
-   Next integrate #128 after checking main against `be3ccc1`.
+   PR #128 merged after checking main against `be3ccc1`.
+
+78. W09 reproduced a loss of 36 ulps in conic sag when the
+   fourth-order term almost cancelled the base. Rechecking the
+   residual after the first correction reduced the maximum to one
+   ulp across 36 new controls. All 5,448 prior probe replies matched
+   byte for byte, including the 81 unresolved cancellations. An
+   independent rational and 190-digit check of 19,200 additional
+   opposing profiles found a peak sag difference of two ulps, down
+   from 36. The same 57 cases returned Numerical. All 3,912 separate
+   boundary cases retained identical results. Linux passed 206
+   ordinary Rust tests per profile, 57 Python tests, ray evidence,
+   the board at two widths and the software Vulkan sweep. The
+   archived Metal sweep and no-adapter CPU fallback also passed.
+   Keep the range guards and validate first intersections in W01.
 
 ## Resume from a fresh checkout
 

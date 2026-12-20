@@ -203,9 +203,16 @@ impl Sum {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct Root {
+    w: Term,
+    correction: Term,
+    refinement: Term,
+}
+
 // w = |R|q. Keep R², −h² and −K h² separate: 1 + K can round away
 // enough information to flatten a true near-rim normal or admit a miss.
-fn root(r: Term, h2: &Sum, k: f64) -> Result<(Term, Term), Error> {
+fn root(r: Term, h2: &Sum, k: f64) -> Result<Root, Error> {
     let minus = Term::new(-1., 0);
     let d = Sum::square(r)
         .add(&h2.times(minus))
@@ -215,22 +222,44 @@ fn root(r: Term, h2: &Sum, k: f64) -> Result<(Term, Term), Error> {
         return Err(Error::OutsideDomain);
     }
     if value.m == 0. {
-        return Ok((value, value));
+        return Ok(Root::default());
     }
     let odd = value.e.rem_euclid(2);
     let w = Term::new((value.m * power(odd)).sqrt(), (value.e - odd) / 2);
-    // One Newton correction retains guard digits if the polynomial later
-    // cancels most of the base sag or its derivative.
-    let residual = d.add(&Sum::square(w).times(minus)).value()?;
-    let correction = residual.quotient(Term::new(w.m, w.e + 1));
-    Ok((w, correction))
+    let twice_w = Term::new(w.m, w.e + 1);
+    let mut residual = d.add(&Sum::square(w).times(minus));
+    let correction = residual.value()?.quotient(twice_w);
+    if correction.m == 0. {
+        return Ok(Root {
+            w,
+            ..Root::default()
+        });
+    }
+    // Evaluate d - (w + correction)² without rounding the sum back to w.
+    // Even the rounding error of the first correction can survive when
+    // the polynomial almost cancels the conic sag.
+    let (hi, lo) = Term::new(-twice_w.m, twice_w.e).product(correction);
+    residual.push(lo);
+    residual.push(hi);
+    residual = residual.add(&Sum::square(correction).times(minus));
+    // A poorly resolved second residual adds no reliable digits. Keep
+    // the first correction and its original error allowance in that case.
+    let refinement = residual.value().unwrap_or_default().quotient(twice_w);
+    Ok(Root {
+        w,
+        correction,
+        refinement,
+    })
 }
 
-fn times_root(p: &Sum, (w, correction): (Term, Term)) -> Sum {
-    let tail = p.times(correction);
-    let mut product = p.times(w).add(&tail);
-    // Allow sixteen epsilons of the correction for rounding the residual,
-    // division and the remaining quadratic Newton error.
+fn times_root(p: &Sum, root: Root) -> Sum {
+    let tail = p.times(root.correction);
+    let mut product = p.times(root.w).add(&tail);
+    if root.refinement.m != 0. {
+        product = product.add(&p.times(root.refinement));
+    }
+    // Retain the original allowance of sixteen epsilons of the first
+    // correction, even when the second residual improves the result.
     for t in tail.terms[..tail.len].iter().chain([&tail.lost]) {
         product.discard(Term::new(t.m.abs(), t.e - 48));
     }
@@ -305,27 +334,30 @@ pub fn evaluate(
     let h = Term::new(height, 0);
     let h2 = Sum::square(h);
     // Multiply the W04 gradient by |R|. A plane uses w = 1, sign = 0.
-    let (r, sign, w) = if let Some(radius) = radius_m {
+    let (r, sign, root) = if let Some(radius) = radius_m {
         let r = Term::new(radius.abs(), 0);
         (r, Term::new(radius.signum(), 0), root(r, &h2, k)?)
     } else {
         (
             Term::default(),
             Term::default(),
-            (Term::new(1., 0), Term::default()),
+            Root {
+                w: Term::new(1., 0),
+                ..Root::default()
+            },
         )
     };
     let (p, dp) = polynomial(even, h);
     // Combine with the polynomial before dividing by |R| + w.
-    let numerator = h2.times(sign).add(&p.times(r)).add(&times_root(&p, w));
-    let sag_m = numerator.value()?.quotient(r.sum(w.0).0).at(0)?;
-    let mut factor = times_root(&dp, w).times(Term::new(2., 0));
+    let numerator = h2.times(sign).add(&p.times(r)).add(&times_root(&p, root));
+    let sag_m = numerator.value()?.quotient(r.sum(root.w).0).at(0)?;
+    let mut factor = times_root(&dp, root).times(Term::new(2., 0));
     factor.push(sign);
     let slope = factor.value()?;
     let xyz = [
         slope.product(Term::new(x, 0)).0,
         slope.product(Term::new(y, 0)).0,
-        Term::new(-w.0.m, w.0.e),
+        Term::new(-root.w.m, root.w.e),
     ];
     let exponent = xyz
         .iter()
@@ -566,6 +598,26 @@ mod tests {
         assert!((p.normal[2] / -1e-100 - 1.).abs() < 1e-14);
         let p = evaluate(None, 0., &[0., 0., 0., 0.125], [1., 0.]).unwrap();
         point(p, 0.125, unit([1.25, 0., -1.]).unwrap());
+    }
+
+    #[test]
+    fn opposing_fourth_order_sag_rescales_with_the_aperture() {
+        // W09. Direct powers and the alternate conic root agree at
+        // 190 and 350 decimal digits for the exact binary64 inputs.
+        for exponent in [0, -100, 80] {
+            let scale = power(exponent);
+            let x = -7.648238549872457e28 * scale;
+            for sign in [1., -1.] {
+                let r = sign * 1.1704325305809515e29 * scale;
+                let a4 = -sign * 5.912570111536066e-88 * power(-3 * exponent);
+                let p = evaluate(Some(r), -3.720973920347427, &[a4], [x, 0.]).unwrap();
+                let expected = -sign * 54_730_034_217.028_87 * scale;
+                assert!(p.sag_m.to_bits().abs_diff(expected.to_bits()) <= 4);
+                assert!((p.normal[0] - sign * 0.5230292271774611).abs() < 1e-15);
+                assert_eq!(p.normal[1], 0.);
+                assert!((p.normal[2] + 0.8523147467445038).abs() < 1e-15);
+            }
+        }
     }
 
     #[test]

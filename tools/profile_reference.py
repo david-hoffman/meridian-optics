@@ -146,6 +146,17 @@ def neighbors(v):
 
 
 def cases():
+    # W09. A fourth-order term almost cancels the conic. Scale all
+    # lengths together. A4 has units m^-3 and K is dimensionless.
+    for exponent in (0, -100, 80):
+        scale = 2.**exponent
+        h = 7.648238549872457e28 * scale
+        r = 1.1704325305809515e29 * scale
+        a = math.ldexp(-5.912570111536066e-88, -3*exponent)
+        for sign in (1, -1):
+            for x, y in ((-h, 0.), (0., h)):
+                for a4 in (a, math.nextafter(a, -math.inf), math.nextafter(a, math.inf)):
+                    yield Case('opposed', sign*r, -3.720973920347427, x, y, (sign*a4,), scale)
     yield from pins()
     for i in range(61):
         h = i/10000
