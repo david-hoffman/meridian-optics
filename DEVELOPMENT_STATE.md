@@ -28,9 +28,9 @@ GPU decision. The Lab rows remain parked.
   U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
   on `development/trace-labels` returns focus to the
   [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
-  U78 (#163) should restore focus on keyboard Save and cancellation
-  without taking it from a new control. Click the cell again if the
-  frame retains focus.
+  U78 (#163) on `development/return-and-pin` restores the
+  [originating cell](docs/long-prescription.md#u78--resume-editing-after-save)
+  on keyboard Save and cancellation without taking focus from a new control.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
@@ -38,9 +38,9 @@ GPU decision. The Lab rows remain parked.
   grid. Retry before using the old plot values for a new lens.
   U75 (#155) in #167 identifies the
   [displayed and pinned results](docs/linked-views.md#u75--compare-the-shown-and-edited-revisions)
-  in compact and wide windows. In the [retry frame](docs/screenshots/previous-retried.png)
-  the new spot covers all the gold points. U79 (#164) should draw
-  the pinned RMS above the dense spot without changing hit tests.
+  in compact and wide windows. U79 (#164) on the U78 branch keeps
+  the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
+  visible after a dense retrace without changing ray selection.
 * I17 (#165) is checking a one-glass substitution in a disposable
   imaging design. Preserve other inputs and verify the exported
   record and independent F, d and C reference values. I18 (#166)
@@ -66,8 +66,8 @@ GPU decision. The Lab rows remain parked.
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
-  stays intact. U17 remains open. U77 (#159) on
-  `development/private-foundation` is testing a [private Foundation
+  stays intact. U17 remains open. U77 (#159) in [PR #169](https://github.com/david-hoffman/meridian-optics/pull/169)
+  on `development/private-foundation` is testing a [private Foundation
   0.2.2 change](docs/dispatch-updates.md#u77--private-foundation-build).
   Offline Cargo graph comparisons kept the Linux packages and
   removed only dispatch 0.2.0 on both Mac targets. Require pinned
@@ -103,8 +103,8 @@ GPU decision. The Lab rows remain parked.
   test before linking the two spectral studies.
 * U50 (#97) merged after independent review and six successful checks.
   The [typed paths](docs/path-entry.md) isolate input and history.
-  Check #106 at `671c130` after integrating main. Hosted Mac capacity
-  has delayed multiple jobs. Confirm both head and base before merging.
+  Hosted Mac capacity delayed several jobs. The rerun on #138
+  passed. Confirm both head and base before merging each change.
 * I16 (#99) on `development/trace-evidence` records the [v1 ray
   comparison](docs/trace-evidence.md). Confirm both platform checks
   in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
@@ -126,8 +126,8 @@ GPU decision. The Lab rows remain parked.
 * I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
   with a background job and typed or selected parent directories.
   [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
-  passed both native jobs on `7dfd3cc`, including the hosted Mac export.
-  Retest the integration commit separately.
+  merged as `807cda5` after independent review and six successful
+  checks on `671c130`. The trees match. Integrate main into #107 next.
 * I15 (#98) on `development/reopen-study` restores [one saved
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
   passed both native jobs, including the Mac reopened pair.
@@ -186,10 +186,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #103 is
-#106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #106 is
+#107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168 and `development/private-foundation`. These branches build on each
+#168, #169 and `development/return-and-pin`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1189,6 +1189,18 @@ scientific output.
    release records, callback, main-thread destruction, run-loop
    exit and all nine frames in the hosted Mac log before closing
    U77. Keep distribution on hold.
+
+65. U78 and U79 passed independent review. Linux X11 and AT-SPI
+   confirmed Copy on the original gap, named Save after editing a
+   radius to 53 mm and the rear −50 mm cell after activating Save
+   or Cancel with Space and Return. Earlier builds left focus on
+   the frame. A 1,048,576-ray cancellation and retry kept the
+   39.263 µm pin visible inside the 388.281 µm spot. The 16-ray
+   test covered coincident rings and Unpin in both appearances.
+   The 96-segment closed stroke is centered at the measured radius.
+   A small dot means centroid only. Debug and release each passed
+   200 tests with two optional checks skipped. The nine-frame
+   Linux control also passed. Confirm native CI on the new head.
 
 ## Resume from a fresh checkout
 

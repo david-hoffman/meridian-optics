@@ -357,5 +357,17 @@ An earlier build could insert another plane with that last key.
 After **Move up**, **Move down**, **Set stop** or **Delete**, check
 the selected surface before editing. Keyboard focus follows the
 resulting cell in the same column. An unsuccessful command leaves
-the original selection intact. If Save or cancelling Save As leaves
-the outline without keyboard focus, click the cell again (U78).
+the original selection intact.
+
+## U78 · Resume editing after Save
+
+Select the rear radius in the example. Open **Save As** by keyboard,
+then press **Esc**. Immediately copy the cell. The clipboard should
+contain `-50`. Repeat using **Tab** to reach **Cancel** and press
+**Space**. Try a new destination and activate **Save** by keyboard.
+**Enter** in the grid now edits the rear radius again.
+
+A keyboard **Save** on a named project also returns to its originating
+cell. A new pointer target, another dialog, a replacement lens or a
+pending edit takes precedence. Check the save status separately.
+Cell focus alone does not confirm that the file was written.

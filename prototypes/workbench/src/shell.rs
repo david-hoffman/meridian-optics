@@ -406,11 +406,11 @@ impl Bench {
         } else if hit(cmd, Key::O) {
             self.ask(ctx, Action::Open(false));
         } else if hit(alt, Key::S) {
-            self.save(ctx, true, true);
+            self.keyboard_save(ctx, true, true);
         } else if hit(shift, Key::S) {
-            self.save(ctx, true, false);
+            self.keyboard_save(ctx, true, false);
         } else if hit(cmd, Key::S) {
-            self.save(ctx, false, false);
+            self.keyboard_save(ctx, false, false);
         } else if !self.table.editing() && !self.editor.has_draft() {
             if hit(shift, Key::B) {
                 self.begin_beam(ctx);
@@ -1072,8 +1072,12 @@ impl Bench {
         }
     }
 
+    pub(super) fn narrow(ctx: &Context) -> bool {
+        ctx.content_rect().width() < 955.
+    }
+
     pub(super) fn panels(&mut self, ctx: &Context, skip_actions: bool) {
-        let narrow = ctx.content_rect().width() < 955.;
+        let narrow = Self::narrow(ctx);
         self.header(ctx, narrow, skip_actions);
         if ((narrow && !self.show_plots) || self.blocked())
             && self.plots.cancel_drag()

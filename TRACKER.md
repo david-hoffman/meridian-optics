@@ -92,8 +92,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U75 | M2 | Done | U72 | Identify the plotted trace | Pin kept revision 5 at 39.263 µm while Retry traced revision 6. Checked 510 and 770 px layouts. See docs/linked-views.md. #155. |
 | U76 | M2 | Done | U54,U74 | Keyboard focus after Insert | Copy and Enter reach the selected cell after row commands. Checked keyboard activation and AT-SPI on Linux. #158. |
 | U77 | M2 | Active | U51,U55 | Private Foundation experiment | Prepared a private build without dispatch 0.2.0. Check the hosted release link, main-thread probe and native workflow. See docs/dispatch-updates.md. #159. |
-| U78 | M2 | Active | U76 | Cell focus after Save | After a keyboard Save or Cancel the frame can retain focus. Restore the originating cell without overriding a newer input target. #163. |
-| U79 | M2 | Active | U75 | Show the pinned RMS circle | A dense new spot can cover every mark in the baseline. Keep the pinned size visible on shared axes. #164. |
+| U78 | M2 | Done | U76 | Cell focus after Save | Keyboard Save and Cancel restore Copy and Enter in the originating cell. A new target or a draft takes precedence. Verified on Linux. #163. |
+| U79 | M2 | Done | U75 | Show the pinned RMS circle | Shared axes keep both radii visible after Retry. Checked 16 and 1,048,576 rays, clipping and selection on Linux. #164. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
