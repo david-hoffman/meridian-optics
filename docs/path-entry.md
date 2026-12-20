@@ -186,6 +186,29 @@ The virtual seats exercise Linux input protocols. Physical keyboards,
 real mixed-density monitors, other engines and macOS input methods
 still need separate checks.
 
+## U97 · Hover after a display change
+
+The U89 trial starts with a double-click on the front **Radius**.
+Inspect `saved.png` in the temporary directory printed by each
+`--move` run. The script captures the screen and leaves the
+tooltip check to the reader. Sway placed the pointer over
+**Detector spot**, yet the [old tooltip](screenshots/scale-hover-before.png)
+still covered the rear radius and gap. The [same view after the
+fix](screenshots/scale-hover-after.png) shows both values again.
+The selected front radius stays at 50 mm.
+
+When a display changes scale, the workbench clears an idle hover
+until it receives a fresh pointer position. It preserves a held
+button and incoming motion, button, departure and touch events.
+Keyboard focus and composition stay with the current field.
+
+For a manual check, wait two seconds after saving. Double-click
+at the new pointer location without moving it. No grid editor should
+open. Move back and double-click the front radius to edit it.
+The extra clicks are separate from the U89 commands. Both orders of
+the virtual displays passed on Sway. Physical monitors and pointing
+devices remain part of U01.
+
 ## U59 Copy and Cut
 
 A click in the **Prescription** heading could leave a text cursor

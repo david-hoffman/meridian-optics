@@ -9,10 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* W10 (#211) on `development/stationary-sag` tests [stationary
+* U97 (#213) on `development/scale-hover` clears a
+  [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
+  after a scale change. Preserve U89 composition and test held
+  buttons and new input. Physical checks remain open in U01.
+* W10 (#211) in [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212)
+  on `development/stationary-sag` tests [stationary
   sag](docs/conics.md#w10--stationary-sag) after rounding the
   fourth- and sixth-order coefficients. Preserve the separate
-  W08 and W09 totals. Verify both CPU platforms before merging.
+  W08 and W09 totals. All four checks passed on both CPU
+  platforms at [171920e](https://github.com/david-hoffman/meridian-optics/issues/211#issuecomment-7887349393).
 * U96 (#209) in [PR #210](https://github.com/david-hoffman/meridian-optics/pull/210)
   on `development/recovery-compatibility` checks [recovery
   in both directions](docs/recovery.md#u96--recover-in-another-linux-build)
@@ -107,7 +113,8 @@ GPU decision. The Lab rows remain parked.
   off the scale and labels. The Linux million-ray check compared
   eight captures including the [selected ray](docs/screenshots/paired-outside.png).
   All six checks passed at `3098b76`. The [1× and 2× check](https://github.com/david-hoffman/meridian-optics/issues/189#issuecomment-7887148773)
-  matched all sixteen interiors. Check the integration build at `3ff4744`.
+  matched all sixteen interiors. All six checks passed on
+  `3ff4744`. The merged tree matches at `e84666d`.
 * U87 (#187) in [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188)
   on `development/private-apple-launch` verified the [private
   release](docs/dispatch-updates.md#hosted-release-check) and U83
@@ -345,12 +352,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #188 the reviewed trees matched main after each squash.
+Through #192 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #190 on `development/spot-rms-viewport`, then check
-#192, #194, #196, #198, #200, #202, #204,
-#206, #208, #210 and `development/stationary-sag`. These branches build on each
+W09 passed eight checks on `c48efd8` and merged at `128112c`.
+Start with #194 on `development/wayland-display-change`, then check
+#196, #198, #200, #202, #204, #206, #208, #210, #212
+and `development/scale-hover`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1663,6 +1671,19 @@ scientific output.
    control tests check the closed forms and reject sign loss,
    false zeros and excess rounding error. Both Python 3.12 and
    3.13 passed. No change to production arithmetic.
+
+89. U97 fixes an idle front-radius tooltip that obscured the rear
+   cell after returning from a second display. The compositor
+   moved the pointer to (640, 410) but the previous hover at
+   (180, 230) persisted. The prior build reproduced the stale
+   hover in the frame test and on Sway. No wrong edit was observed.
+   After the fix the saved frames differed only inside the old
+   tooltip at 1× and 2×. Each matched the old cleared frame pixel
+   for pixel. Both candidate windows, the saved lens and the
+   explicit radius editor matched. The additional click checks
+   used a separate virtual pointer. Both workbench profiles passed
+   220 tests with two opt-in tests skipped. The Linux control
+   checked eleven frames, three exports and five RMS radii.
 
 ## Resume from a fresh checkout
 

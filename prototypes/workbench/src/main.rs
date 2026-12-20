@@ -387,6 +387,36 @@ impl Bench {
 }
 
 impl eframe::App for Bench {
+    fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
+        // A compositor can move the window and warp the pointer without
+        // delivering the new position in the same frame. Do not show the
+        // old cell's tooltip at a different scale. Leave drags, actual
+        // pointer events and keyboard focus alone.
+        let Some(scale) = raw.viewport().native_pixels_per_point else {
+            return;
+        };
+        let stale = ctx.input(|i| {
+            i.viewport()
+                .native_pixels_per_point
+                .is_some_and(|old| old != scale)
+                && i.pointer.hover_pos().is_some()
+                && !i.pointer.any_down()
+        });
+        if stale
+            && !raw.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::PointerMoved(_)
+                        | egui::Event::PointerButton { .. }
+                        | egui::Event::PointerGone
+                        | egui::Event::Touch { .. }
+                )
+            })
+        {
+            raw.events.push(egui::Event::PointerGone);
+        }
+    }
+
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.paint(ctx);
     }
@@ -733,6 +763,71 @@ mod tests {
             paint(&mut bench, &ctx, true, vec![]);
         }
         (bench, ctx)
+    }
+
+    fn scaled(bench: &mut Bench, ctx: &Context, scale: f32, events: Vec<Event>) {
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+            events,
+            ..Default::default()
+        };
+        raw.viewports
+            .get_mut(&raw.viewport_id)
+            .unwrap()
+            .native_pixels_per_point = Some(scale);
+        eframe::App::raw_input_hook(bench, ctx, &mut raw);
+        let _ = ctx.run(raw, |ctx| bench.paint(ctx));
+    }
+
+    #[test]
+    fn scale_change_expires_only_the_old_idle_hover() {
+        let (mut bench, ctx) = start();
+        let old = pos2(180., 230.);
+        let new = pos2(640., 410.);
+        let hover = || ctx.input(|i| i.pointer.hover_pos());
+        scaled(&mut bench, &ctx, 1., vec![Event::PointerMoved(old)]);
+        scaled(&mut bench, &ctx, 1., vec![]);
+        assert_eq!(hover(), Some(old));
+        scaled(&mut bench, &ctx, 2., vec![]);
+        assert_eq!(hover(), None);
+        scaled(&mut bench, &ctx, 2., vec![Event::PointerMoved(new)]);
+        assert_eq!(hover(), Some(new));
+        scaled(&mut bench, &ctx, 1., vec![Event::PointerMoved(old)]);
+        assert_eq!(hover(), Some(old));
+        scaled(&mut bench, &ctx, 2., vec![button(211., true)]);
+        assert_eq!(hover(), Some(pos2(211., 480.)));
+        scaled(&mut bench, &ctx, 1., vec![]);
+        assert!(ctx.input(|i| i.pointer.primary_down()));
+        assert_eq!(hover(), Some(pos2(211., 480.)));
+        scaled(&mut bench, &ctx, 2., vec![button(215., false)]);
+        assert!(!ctx.input(|i| i.pointer.primary_down()));
+        assert_eq!(hover(), Some(pos2(215., 480.)));
+    }
+
+    #[test]
+    fn scale_change_keeps_pointer_departure_and_touch_packets_intact() {
+        let (mut bench, ctx) = start();
+        let pos = pos2(180., 230.);
+        scaled(&mut bench, &ctx, 1., vec![Event::PointerMoved(pos)]);
+        for event in [
+            Event::PointerGone,
+            Event::Touch {
+                device_id: egui::TouchDeviceId(1),
+                id: egui::TouchId(1),
+                phase: egui::TouchPhase::Start,
+                pos,
+                force: None,
+            },
+        ] {
+            let mut raw = RawInput::default();
+            raw.viewports
+                .get_mut(&raw.viewport_id)
+                .unwrap()
+                .native_pixels_per_point = Some(2.);
+            raw.events.push(event.clone());
+            eframe::App::raw_input_hook(&mut bench, &ctx, &mut raw);
+            assert_eq!(raw.events, [event]);
+        }
     }
 
     fn new_command(b: &mut Bench, ctx: &Context) -> egui::FullOutput {
