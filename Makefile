@@ -18,11 +18,13 @@ check:
 	python3 -B tools/check_asphere_aperture.py
 	python3 -B tools/trace_evidence.py
 	python3 tools/board.py --check
+	python3 -B tools/progress.py --check
 	python3 tools/comparison.py --check
 	python3 -B tools/desktop_check.py --check
 
 preview:
 	python3 tools/board.py
+	python3 -B tools/progress.py
 	python3 tools/comparison.py
 	python3 -B tools/desktop_check.py
 
@@ -31,4 +33,4 @@ precommit:
 
 lint-python:
 	ruff check --no-cache .
-	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py
+	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py
