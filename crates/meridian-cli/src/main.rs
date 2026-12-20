@@ -7,6 +7,8 @@ const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
 const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
+meridian study-copy DESIGN.json --out NEW.json
+    Check a one-wavelength 1.0 lens with a first-surface stop and write a new 1.1 study.
 meridian validate DESIGN.json
     Write the validated prescription to standard output as JSON.
 meridian [--gap-mm NUMBER | --samples]\n\
@@ -80,6 +82,9 @@ fn run() -> Result<(), String> {
     match args.as_slice() {
         [command, file, flag, dir] if command == "analyze" && flag == "--out" => {
             return project::analyze(file, dir);
+        }
+        [command, file, flag, out] if command == "study-copy" && flag == "--out" => {
+            return project::study_copy(file, out);
         }
         [command, file] if command == "validate" => return project::validate(file),
         _ => {}

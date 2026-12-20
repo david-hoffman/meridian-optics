@@ -58,12 +58,13 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
-* U80 (#172) is checking a conservative study copy under U03. Revisit
-  [the pupil conventions](docs/project-versions.md) before changing
-  schema. Reject overfill in the declared units and SI. An independent
-  test found a valid launch disk whose exit-pupil calculation overflowed
-  in 1.1. Require both traces and reject unresolved outcomes. Preserve
-  the source file and the cross-version save guards.
+* U80 (#172) in [PR #175](https://github.com/david-hoffman/meridian-optics/pull/175)
+  on `development/checked-study-copy` adds an explicit
+  [study copy](docs/project-versions.md#u80--create-a-checked-study-copy)
+  for a one-wavelength project with a first-surface stop. The
+  v1.0 source remains editable. Open the new v1.1 file in the
+  imaging study. Keep the cross-version save guards. U03 and R02
+  remain open for the full project workflow and compatibility policy.
 * I17 (#165) in [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171)
   on `development/glass-trial` checks a
   [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
@@ -72,6 +73,8 @@ GPU decision. The Lab rows remain parked.
   adds the [native glass selector](docs/imaging-study.md#try-another-glass).
   Test the saved pair by reopening study.json and checking the glass
   in each role. A standalone trial retains its source project title.
+  I18 passed independent review and all six checks on `ae2869f`.
+  The reviewed tree matches main at `c4f1832`.
   Independent numerical review and all six checks passed on
   `84a36e2` for I17. The reviewed tree matches main at `f93b16e`.
   The [fixed-detector replay](https://github.com/david-hoffman/meridian-optics/issues/165#issuecomment-7885722382)
@@ -97,8 +100,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171),
-  `f93b16e`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #173](https://github.com/david-hoffman/meridian-optics/pull/173),
+  `c4f1832`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -257,13 +260,18 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify both traces and the cross-version save guards
-  for the study copy in #175. Keep the earlier project intact.
+* Next verify the unsaved study transfer and return to the same
+  edited lens in #177. Then compare the native exports in #178.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
   again on rollback. Repeat the Xfce and clean container trials
   after changes to the package or runtime dependencies.
+* U92 (#201) extends the [full GTK chooser replay](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
+  on Linux at `ae2869f`. Test both cancellations, Undo, Redo
+  and two native opens. The [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
+  on that build verified speech interruption and completion.
+  Keep the physical checks separate.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -274,7 +282,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
+#175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1463,6 +1471,30 @@ scientific output.
    runs byte for byte, including 25,632 launches. Only the trial
    revision in each summary changed from 1 to 2. Verify the
    edited-lens transfer separately before U03.
+
+67. U80 passed independent numerical review. The 70-digit scalar
+   check gives 39.262813 µm on 2,048 hits and 21.840892 µm on 1,392
+   hits after reducing the rear semi-diameter to 4 mm. Across both
+   designs the two CLI exports agreed on every common area ray.
+   The optimized workbench opened the checked study on Linux and
+   returned to the unsaved 52.25 mm radius. Negative tests cover
+   an overfill hidden by SI rounding, an overflowing exit pupil,
+   unresolved rays, a dark field, cancellation, modified samples,
+   a later stop, multiple lines, malformed inputs and file aliases.
+   The launch and stop versions can round the aggregate flux
+   differently. Check the per-line spot and physical rays instead.
+   For a second clipping check, set 17 equal-area rings and
+   13 azimuths. The separate vector trace at 65 and 105 digits
+   brackets the rear aperture of 4 mm at 3.983976352842776 and
+   4.154373545965665 mm. It predicts 156 of 221 transmitted rays
+   and 23.08904429594558 µm RMS. The optimized workbench showed
+   23.089 µm and returned to the unsaved 52.25 mm radius.
+   Across 54 copies, all 11,934 area records matched. Use the
+   three supported length units, three wavelength units, rear
+   semi-diameters of 4 and 10 mm and spectral weights of 7.25,
+   10⁻¹⁸ and 10¹⁸. In 20 trials with two different projects
+   targeting the same unused path, one complete copy won each
+   time. Both source files remained byte-for-byte unchanged.
 
 ## Resume from a fresh checkout
 

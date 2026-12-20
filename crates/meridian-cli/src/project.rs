@@ -14,6 +14,24 @@ pub fn validate(file: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(not(unix))]
+pub fn study_copy(_: &str, _: &str) -> Result<(), String> {
+    Err("A verified study copy requires Unix project storage.".into())
+}
+
+#[cfg(unix)]
+pub fn study_copy(file: &str, out: &str) -> Result<(), String> {
+    use meridian_project::storage::ProjectFile;
+    let (_source, design) =
+        ProjectFile::open(file, 1).map_err(|e| format!("Cannot open {file}: {e}"))?;
+    let copy = design
+        .verified_study_copy(2, &AtomicBool::new(false))
+        .map_err(|e| format!("Cannot make study copy of {file}: {e}"))?;
+    ProjectFile::create(out, &copy).map_err(|e| format!("Cannot create {out}: {e}"))?;
+    println!("Verified study copy written to {out}");
+    Ok(())
+}
+
 pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
     let project = load(file)?;
     if let Some(imaging) = project.imaging() {

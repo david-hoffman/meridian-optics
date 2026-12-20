@@ -16,6 +16,56 @@ or use the CLI for exports.
 | Use Save As with a validated design | `ProjectFile::create` writes to a new path, keeping the design's schema and establishing a separate handle. Existing destinations are refused. |
 | Open an unknown version or a file with a mismatched version tag | Validation fails. Leave the input intact and open it with a reader supporting its actual schema. |
 
+## U80 · Create a checked study copy
+
+On Linux or macOS, choose an unused file name under a local directory.
+Keep the original editable project. From the repository root run
+
+```sh
+cargo run --locked -- study-copy examples/singlet.json --out study-lens.json
+cargo run --locked -- analyze study-lens.json --out study-results
+```
+
+In the workbench, open **File → Imaging study → Open…** and choose
+`study-lens.json`. The detector receives 2,048 rays. The on-axis
+geometric RMS radius is **39.263 µm**. This constant-index singlet
+has no catalog glass to substitute. **Back to lens** returns to the
+previous editable project, including unsaved changes.
+
+![Single-field study of the copied singlet with all 2048 detector hits](screenshots/study-copy.png)
+
+The command accepts a version 1.0 prescription with one wavelength,
+the stop at the first surface and a beam that fits its aperture.
+It checks overfill both in the file units and after SI conversion.
+The v1.1 copy keeps the units, line and weight, source, launch plane,
+geometry, detector and sampling. It sets the object to infinite fields
+with one 0° field of weight 1 and uses reference line 0. The
+[local file transaction](storage.md) creates a separate prescription.
+It refuses an existing target, including an alias of the source.
+Treat a directory sync warning as a reason to reopen and verify the file.
+
+For a parallel axial beam, the transverse coordinates stay fixed until
+the first interface. Targeting the first stop therefore preserves each
+area ray. Before publication `Design::verified_study_copy` runs both
+CPU analyses. It compares the ordered launch IDs, coordinates, directions,
+conditional weights, physical outcomes and detector intercepts by exact
+numerical equality. It also compares the conditional spot at the
+original detector and the optional best spot. The field summary uses
+normalized weights and its rounded flux can differ in the last bit.
+The added chief and 21 fan rays have zero weight and no 1.0 counterpart.
+
+Downstream clipping can be valid. With only the rear semi-diameter
+reduced to 4 mm, 87 of the 128 equal-area rings pass, giving 1,392
+transmitted rays and **21.840892 µm** RMS. The [independent scalar
+check](#independent-verification) tests the calculated rear height
+against that aperture. The CLI regression compares all 4,096 area
+records across the two examples, including reasons for rejection.
+
+A later stop, multiple wavelengths, total loss of the beam, unresolved
+area rays, failed numerical calculations or a discrepancy prevent a
+copy. An afocal design can have a valid current spot without a unique
+best gap. This operation offers no general migration or downgrade.
+
 ## Why the version matters
 
 In 1.0, the specified diameter illuminates a uniform disk of parallel
@@ -43,7 +93,7 @@ geometric RMS radii about the centroid at the saved detector.
 
 The first case agrees because there is no powered interface upstream of
 the stop. Matching that example alone does not establish a general
-conversion. An explicit future migration must account for pupil sampling,
+conversion. A broader migration would need to account for pupil sampling,
 the choice of field and reference line, spectral data, weights and the
 different request limits. Keep the original design available for comparison.
 
