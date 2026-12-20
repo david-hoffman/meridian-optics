@@ -3,6 +3,40 @@
 #import <dispatch/dispatch.h>
 #include <stdio.h>
 
+// Drive only the disposable view's text client. No change of input source,
+// synthesized system keys, pasteboard access or real candidate selection.
+int meridian_compose(int phase) {
+    if (![NSThread isMainThread] || phase < 0 || phase > 3) return -1;
+    @autoreleasepool {
+        NSWindow *target = nil;
+        for (NSWindow *window in NSApp.windows) {
+            if (!window.isVisible || window.attachedSheet ||
+                ![window.title isEqualToString:@"Meridian Optics · Workbench smoke"]) continue;
+            if (target) return -2;
+            target = window;
+        }
+        NSView *view = target.contentView;
+        if (!view || view.window != target ||
+            ![view conformsToProtocol:@protocol(NSTextInputClient)]) return -3;
+        id<NSTextInputClient> client = (id<NSTextInputClient>)view;
+        if ([client hasMarkedText] != (phase == 1 || phase == 3)) return -4;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!target.isVisible || target.attachedSheet || view.window != target) return;
+            const NSRange here = NSMakeRange(NSNotFound, 0);
+            if (phase == 1) {
+                [client unmarkText];
+            } else if (phase == 3) {
+                [client insertText:@"光学" replacementRange:here];
+            } else {
+                NSString *text = phase == 0 ? @"ni hao" : @"guang xue";
+                [client setMarkedText:text selectedRange:NSMakeRange(text.length, 0)
+                     replacementRange:here];
+            }
+        });
+        return 1;
+    }
+}
+
 // U93 starts at the probe's own NSView. Never post to a system or application
 // queue, ask for focus or invoke menu actions. Let winit translate the keys.
 int meridian_history(int redo) {

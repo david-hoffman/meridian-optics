@@ -130,8 +130,41 @@ pair at the egui boundary and prints `Row 200 Linux control`.
 
 Other keystrokes and paste still start inside the process at egui.
 First-responder and menu routing, physical keyboards, non-US
-layouts, system clipboard delivery, input methods and moving
+layouts, system clipboard delivery, input source selection and moving
 between physical displays need separate checks.
+
+## U98 · Compose a path on the Mac
+
+The extended probe keeps the 200-row lens open after saving
+`Long copy.json`. In a second typed Save As, it pastes **Lens**
+and drives the smoke window’s `NSTextInputClient` on the main queue.
+Look for these five lines in order in `probe.txt`.
+
+```text
+Path AppKit ni hao verified
+Path AppKit cancel verified
+Path AppKit guang xue verified
+Path AppKit commit verified
+Path AppKit reopen verified
+```
+
+The first `setMarkedText` must show **Composing  ni hao** beside
+the field. After `unmarkText` the label must disappear and the
+path must still read **Lens**. Mark **guang xue** next. Only
+`insertText` should extend the path to **Lens光学**. Each phase
+checks the incoming egui events, the text painted in the dialog
+and that the file worker stays idle. A separate paste supplies
+**.json** and Return submits the exact name. The saved file must
+match the earlier edited copy byte for byte. Reopening it must
+restore the same prescription and clear Undo.
+
+Run `python3 macos/smoke.py` on a Mac. The Linux control supplies
+the corresponding egui events and reports **Linux control**.
+Only the extended probe runs these steps. The bundled five-frame
+test and manual picker use their original file paths. The callbacks
+exercise the app’s text client without opening a candidate window
+or changing the user’s input source. Check real candidate selection
+and placement separately under U01.
 
 ## U23 native accessibility
 

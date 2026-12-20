@@ -115,6 +115,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U95 | M2 | Done | U33,U87 | Local Mac replacement | Apple Silicon launched the stock, private and restored bundles at one path. Both payloads and two nearby project files passed. Same version only. #207. |
 | U96 | M2 | Done | U25,U90 | Linux recovery between builds | Two Linux build pairs recovered the exact draft and focus in both directions. All four saved copies matched byte for byte. See docs/recovery.md. #209. |
 | U97 | M2 | Done | U89 | Hover after changing scale | Clear the old cell tooltip after a display change. Both virtual display orders preserved composition, the saved lens and intentional edits. #213. |
+| U98 | M2 | Active | U53,U93 | AppKit text composition | Exercise marked text, cancellation and a committed Unicode filename before saving and reopening the 200-row lens. #215. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

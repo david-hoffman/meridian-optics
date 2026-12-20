@@ -9,10 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U97 (#213) on `development/scale-hover` clears a
+* U98 (#215) on `development/appkit-composition` checks
+  [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
+  Require both Apple Silicon runs to show the five phases in
+  order. Real input sources and candidate placement remain open.
+* U97 (#213) in [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214)
+  on `development/scale-hover` clears a
   [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
   after a scale change. Preserve U89 composition and test held
-  buttons and new input. Physical checks remain open in U01.
+  buttons and new input. The [two display orders](https://github.com/david-hoffman/meridian-optics/issues/213#issuecomment-7887568373)
+  passed at `9ae8d06`. Physical checks remain open in U01.
 * W10 (#211) in [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212)
   on `development/stationary-sag` tests [stationary
   sag](docs/conics.md#w10--stationary-sag) after rounding the
@@ -356,9 +362,9 @@ Through #192 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
 W09 passed eight checks on `c48efd8` and merged at `128112c`.
-Start with #194 on `development/wayland-display-change`, then check
-#196, #198, #200, #202, #204, #206, #208, #210, #212
-and `development/scale-hover`. These branches build on each
+Start with #194 on `development/wayland-display-change` at `db3b3b7`,
+then check #196, #198, #200, #202, #204, #206, #208, #210, #212,
+#214 and `development/appkit-composition`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1684,6 +1690,19 @@ scientific output.
    used a separate virtual pointer. Both workbench profiles passed
    220 tests with two opt-in tests skipped. The Linux control
    checked eleven frames, three exports and five RMS radii.
+
+90. U98 extends the 200-row check after Undo, Redo and Save As.
+   The smoke window marks ni hao, clears it, marks guang xue
+   and commits 光学. Require the prefix and painted composition
+   label at each step. Only a separate Return may save the
+   composed filename. Compare the file against the edited copy
+   and reopen it. The previous probe failed the new report check.
+   Both Linux controls verified eleven frames, five plotted RMS
+   radii and all five composition phases at the egui boundary.
+   Python 3.12 and 3.13 rejected 17 altered results each. The
+   review identified that an empty preedit would skip the Mac
+   unmark callback. The helper now requests unmark directly.
+   Do not infer a physical keyboard or input method result.
 
 ## Resume from a fresh checkout
 
