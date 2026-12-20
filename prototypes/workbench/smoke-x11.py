@@ -1558,21 +1558,47 @@ def dense_pair_session(w):
     w.expect('49.375')
     await_label('RMS 54.237 µm')
 
-    # The original serial renderer counts offscreen hits on both layers.
-    for i, (width, height, outside) in enumerate([
-        (1280, 820, 834426), (1298, 820, 821842),
-        (1140, 780, 882782), (1280, 820, 834426),
+    # Captured separately in Trace details on the original U85 build.
+    for i, (width, height, shown, pinned) in enumerate([
+        (1280, 820, 507276, 327150), (1298, 820, 501004, 320838),
+        (1140, 780, 531334, 351448), (1280, 820, 507276, 327150),
     ]):
         command('xdotool', 'windowsize', '--sync', w.id, str(width), str(height))
-        label = f'{outside} outside view'
+        label = f'Shown · {shown} outside'
         await_label(label)
         verify_labels('Unpin', 'Locked', rays, 'Revision 4', 'Pinned 3 · 39.263 µm',
-                      'RMS 54.237 µm', 'Δ RMS  +14.974 µm', label)
+                      'RMS 54.237 µm', 'Δ RMS  +14.974 µm', label,
+                      f'Pinned · {pinned} outside', absent=(f'{shown+pinned} outside view',))
         w.capture(f'dense-pair-{i}', (width, height))
     w.click(757, 618)
     await_label('Ray 4110')
     verify_labels('Ray 4110', 'x   -1.4672 µm', 'y   -0.1263 µm')
     w.capture('dense-pair-pick')
+
+    # The old combined label exceeded the number of received rays.
+    w.click(278, 270)
+    w.key('Return')
+    w.paste('52')
+    w.key('Return')
+    w.expect('52')
+    shown = 'Shown · 1019578 outside'
+    pinned = 'Pinned · 327150 outside'
+    await_label(shown)
+    verify_labels(rays, shown, pinned, absent=('1346728 outside view',))
+    w.capture('dense-pair-counts')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    time.sleep(0.5)
+    w.click(355, 69)
+    await_label('Shown · 1022234 outside')
+    verify_labels('Unpin', 'Locked', rays, 'Pinned · 344578 outside',
+                  'Shown · 1022234 outside', absent=(shown, pinned))
+    w.capture('dense-pair-compact', (510, 570))
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    await_label(shown)
+    w.click(1170, 446)
+    await_label('1019578 outside view')
+    verify_labels('1019578 outside view', absent=(shown, pinned))
+    w.capture('dense-unpinned')
     check(lens.read_bytes() == raw, 'The original dense lens changed')
 
 

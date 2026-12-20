@@ -375,5 +375,7 @@ two layers together had 834,426, 821,842 and 882,782 offscreen hits.
 Returning to the original size restored the first count. Clicking
 near the centre selected ray 4110 at (−1.4672, −0.1263) µm.
 All five Linux window captures matched the serial version pixel for
-pixel. U86 tracks a labeling issue. The sidebar places a combined
-offscreen count next to the current layer's received count.
+pixel. At U85 the sidebar placed a combined offscreen count next
+to the current layer's received count. [U86](linked-views.md#u86--which-hits-are-outside-the-view)
+separates them. The current replay checks the two counts, a second
+gap of 52 mm, the compact Plots tab and Unpin.

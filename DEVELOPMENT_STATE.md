@@ -42,10 +42,14 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U85 (#183) on `development/paired-spot-projection` prepares two
+* U86 (#184) on `development/separate-clip-counts` shows [offscreen
+  counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
+  for the displayed and pinned traces separately. Rerun the release
+  X11 test with `--dense-pair-only` and AT-SPI.
+* U85 (#183) in [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185)
+  on `development/paired-spot-projection` prepares two
   [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
-  concurrently when both need the large scan. U86 (#184) must separate
-  the offscreen counts in the sidebar. The current label adds both layers.
+  concurrently when both need the large scan.
 * U84 (#181) in [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182)
   on `development/accessible-study-results` exposes
   [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
@@ -130,8 +134,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116),
-  `c6d80d1`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120),
+  `f703be2`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -194,6 +198,9 @@ GPU decision. The Lab rows remain parked.
   prove that a library contributed no code.
 * W04 (#105) on `development/conic-reference` supplies [asphere
   references](docs/conics.md) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120).
+  Independent 112-digit calculations checked the 39 ray values
+  and 305 ideal paths. W04 passed all four checks at `4dc7cb9`.
+  Its tree matches main at `f703be2`.
   W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
   on `development/planar-phase` checks [signed phase and
   normalized disk modes](docs/wavefront-reference.md). Keep W01 and
@@ -239,11 +246,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #116 is
-#120, #122, #124, #126, #128, #130,
+The current development sequence following #120 is
+#122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182 and
-`development/paired-spot-projection`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185 and
+`development/separate-clip-counts`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1368,9 +1375,19 @@ scientific output.
    Linux X11 command matched the previous five captures pixel for
    pixel. Ray 4110 remained selectable after resizing. Both profiles
    passed 215 regular workbench tests with two optional skips.
-   Keep U04 open. Fix U86, then verify the exact row and visible
-   chart after refocus. Integrate #120 on main at `c6d80d1` and
-   verify the signed conic fixtures again before #122.
+   The replay exposed a misleading combined offscreen count.
+
+74. U86 passed independent review. At 52 mm the original sidebar
+   reported 1,346,728 hits outside beside 1,048,576 received. Trace
+   details separated the pin from the shown trace. Keep the labels
+   distinct even if one count is zero. The first 510 × 570 test
+   caught a clipped label. The compact sidebar now groups the RMS
+   and its value. Linux X11 and AT-SPI verified the 49.375 and 52 mm
+   views, selection of ray 4110, the two counts after resize and
+   the single count on Unpin. Both profiles passed 216 ordinary
+   workbench tests with two optional skips. The eleven-frame Linux
+   control passed. Integrate #122 with `f703be2` before #124.
+   Keep U04 open for the complete editor workflow.
 
 ## Resume from a fresh checkout
 

@@ -28,6 +28,11 @@ struct Drag {
     moved: bool,
 }
 
+struct Outside {
+    shown: usize,
+    pinned: Option<usize>,
+}
+
 struct Reference {
     revision: u64,
     gap_mm: f64,
@@ -873,12 +878,22 @@ impl Plots {
                 .layout(Layout::top_down(Align::Min)),
         );
         data.shrink_clip_rect(side);
-        data.spacing_mut().item_spacing.y = if h < 215. { 2. } else { 5. };
-        data.label(
-            RichText::new("RMS radius about centroid")
-                .size(12.)
-                .color(c.muted),
-        );
+        let clipped = outside.shown > 0 || outside.pinned.is_some_and(|n| n > 0);
+        let tight = clipped && outside.pinned.is_some() && h < 235.;
+        data.spacing_mut().item_spacing.y = if tight {
+            1.
+        } else if h < 215. {
+            2.
+        } else {
+            5.
+        };
+        if !tight {
+            data.label(
+                RichText::new("RMS radius about centroid")
+                    .size(12.)
+                    .color(c.muted),
+            );
+        }
         if rms.is_none() && legend.is_some() {
             // Keep the no-hit warning off the pinned image.
             data.label(
@@ -889,8 +904,14 @@ impl Plots {
         } else {
             let value = rms.map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
             data.label(
-                RichText::new(value)
-                    .size(if narrow || h < 215. { 21. } else { 29. })
+                RichText::new(if tight { format!("RMS {value}") } else { value })
+                    .size(if tight {
+                        16.
+                    } else if narrow || h < 215. {
+                        21.
+                    } else {
+                        29.
+                    })
                     .strong()
                     .color(c.accent),
             );
@@ -923,7 +944,9 @@ impl Plots {
                     .color(c.muted),
             );
         }
-        data.separator();
+        if !tight {
+            data.separator();
+        }
         let flux = run.report.spot.valid_flux / run.report.spot.total_flux;
         data.label(
             RichText::new(format!("Throughput  {:.2}%", 100. * flux))
@@ -946,12 +969,24 @@ impl Plots {
                     .size(12.),
             );
         }
-        if outside > 0 {
-            data.label(
-                RichText::new(format!("{outside} outside view"))
-                    .color(c.error)
-                    .size(12.),
-            );
+        // The received count belongs to the shown trace. Never compare
+        // it with offscreen hits from two different detector tables.
+        if clipped {
+            if let Some(pinned) = outside.pinned {
+                for (role, count) in [("Shown", outside.shown), ("Pinned", pinned)] {
+                    data.label(
+                        RichText::new(format!("{role} · {count} outside"))
+                            .color(if count > 0 { c.error } else { c.muted })
+                            .size(12.),
+                    );
+                }
+            } else {
+                data.label(
+                    RichText::new(format!("{} outside view", outside.shown))
+                        .color(c.error)
+                        .size(12.),
+                );
+            }
         } else if h > 231. && rms.is_some() {
             data.label(
                 RichText::new(if legend.is_some() {
@@ -1009,7 +1044,7 @@ impl Plots {
         r: Rect,
         limit: f64,
         rms: Option<f64>,
-    ) -> (usize, Option<&'static str>) {
+    ) -> (Outside, Option<&'static str>) {
         let response = ui.interact(
             r,
             ui.id().with(("scatter", self.first_pass, v.revision)),
@@ -1033,10 +1068,12 @@ impl Plots {
             viewport,
             &t,
         );
-        let mut outside = frame.outside;
+        let outside = Outside {
+            shown: frame.outside,
+            pinned: pin.map(|p| p.outside),
+        };
         let mut sampled = frame.sampled;
         if let Some(pin) = pin {
-            outside += pin.outside;
             sampled |= pin.sampled;
             pin.paint(&p);
         }
@@ -2491,7 +2528,7 @@ mod tests {
                     egui::CentralPanel::default()
                         .frame(egui::Frame::NONE)
                         .show(ctx, |ui| {
-                            assert_eq!(p.scatter(ui, &v, rect, extent(&v), None).0, 0);
+                            assert_eq!(p.scatter(ui, &v, rect, extent(&v), None).0.shown, 0);
                         });
                 },
             )
@@ -2539,7 +2576,7 @@ mod tests {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| {
-                        assert!(plots.scatter(ui, &v, rect, extent(&v) / 4., None).0 > 0);
+                        assert!(plots.scatter(ui, &v, rect, extent(&v) / 4., None).0.shown > 0);
                     });
             },
         );
@@ -2696,6 +2733,49 @@ mod tests {
         );
         let _ = panels(&mut b, &ctx, vec![primary(hit, false)]);
         assert_eq!(b.plots.selected_ray, Some(id));
+    }
+
+    #[test]
+    fn clipped_counts_distinguish_a_hidden_pin_from_the_shown_trace() {
+        let (mut b, ctx) = navigation_bench(false);
+        b.show_plots = true;
+        let hits = [1, 2].map(|id| optics::Spot {
+            id,
+            xy_um: [1000., 1000.],
+        });
+        b.plots.reference = Some(Reference {
+            revision: 1,
+            gap_mm: 49.,
+            points: Arc::new(optics::Spots::new(hits.to_vec(), 1000., &|| Ok(())).unwrap()),
+            layer: Layer::default(),
+            extent: 1000.,
+            radius_um: Some(0.),
+            centroid_um: Some([1000., 1000.]),
+        });
+        for (limit, count) in [(100., 0), (0.001, 2048)] {
+            b.plots.lock_range_for_test(limit);
+            for size in [vec2(510., 570.), vec2(1280., 820.)] {
+                let out = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        ..Default::default()
+                    },
+                    |ctx| b.panels(ctx, false),
+                );
+                let shown = format!("Shown · {count} outside");
+                let pinned = "Pinned · 2 outside";
+                let a = visible_text(&out, &shown);
+                let z = visible_text(&out, pinned);
+                assert!(a.bottom() <= z.top());
+                let nodes = out.platform_output.accesskit_update.unwrap().nodes;
+                for label in [shown.as_str(), pinned] {
+                    assert!(nodes.iter().any(|(_, n)| n.value() == Some(label)));
+                }
+            }
+        }
+        b.plots.reference = None;
+        let out = panels(&mut b, &ctx, vec![]);
+        visible_text(&out, "2048 outside view");
     }
 
     #[test]
@@ -3183,7 +3263,7 @@ mod tests {
                     egui::CentralPanel::default()
                         .frame(egui::Frame::NONE)
                         .show(ctx, |ui| {
-                            assert_eq!(plots.scatter(ui, &v, rect, limit, None).0, 2);
+                            assert_eq!(plots.scatter(ui, &v, rect, limit, None).0.shown, 2);
                         });
                 },
             );

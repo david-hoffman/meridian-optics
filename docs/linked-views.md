@@ -192,3 +192,31 @@ If the radius projects to less than 2.5 display points, a gold dot
 marks the centroid only. Read the numerical value beside the plot.
 A pin beyond the view or without a usable RMS has its own message.
 The full trace supplies both statistics even when the marks are sampled.
+
+## U86 · Which hits are outside the view
+
+With **Lock scale** active, a transmitted ray can reach the sensor
+outside the diagram. That ray still contributes to throughput and RMS.
+Choose **Fit both** to bring the marks back into view.
+
+When either layer extends beyond the diagram, **Shown** gives the
+offscreen count for the displayed trace and **Pinned** gives the count
+for its reference. A zero means that all of that layer's detector hits
+are in bounds. The two traces can include the same launch IDs. Adding
+their offscreen counts would count some launches twice. **Unpin** leaves
+a single count for the displayed trace.
+
+![A selected ray on the 49.375 mm trace, with separate offscreen totals for each detector gap](screenshots/paired-outside.png)
+
+In this [million-ray check](dense-plots.md#linux-window-check), select
+ray 4110 at (−1.4672, −0.1263) µm. The 49.375 mm trace has 507,276 hits
+outside the plot and the original pin has 327,150. At 52 mm in the same
+window, the first count rises to 1,019,578 and the second stays fixed.
+Both traces still have 1,048,576 detector hits.
+
+![Separate counts and RMS radii in the 510 × 570 Plots tab](screenshots/paired-outside-compact.png)
+
+In a short window choose **Plots** and scroll to see the lower edge of
+the chart. At the same locked scale the longer axis can show a different
+physical span after resizing. In the compact example the counts are
+1,022,234 and 344,578. The RMS values are independent of the viewport.
