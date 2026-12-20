@@ -22,10 +22,23 @@ impl Job<'_> {
     }
 }
 
+// Keep diagnostic allocations out of the sweep and its timed path.
+#[cfg(test)]
+#[derive(Debug)]
+pub struct Retry {
+    pub index: usize,
+    pub id: u64,
+    pub reason: usize,
+    // An input guard fires before the first surface.
+    pub surface: Option<usize>,
+}
+
 #[derive(Debug, Default)]
 pub struct Preview {
     pub results: Vec<RayResult>,
     pub deferred: [usize; RETRIES.len()],
+    #[cfg(test)]
+    pub retries: Vec<Retry>,
     pub fallback: Option<String>,
     pub chunks: usize,
 }
@@ -114,6 +127,13 @@ fn run(
                 },
                 Decoded::Retry(reason) => {
                     preview.deferred[reason] += 1;
+                    #[cfg(test)]
+                    preview.retries.push(Retry {
+                        index: preview.results.len(),
+                        id: ray.id,
+                        reason,
+                        surface: (reason != 0).then_some(slot.id[2] as usize),
+                    });
                     system.trace(std::slice::from_ref(ray)).pop().unwrap()
                 }
             };
@@ -174,6 +194,7 @@ mod tests {
             let preview = probe.trace(&job, &system, &rays).unwrap();
             assert_eq!(preview.results, system.trace(&rays));
             assert_eq!(preview.fallback.as_deref(), Some(reason));
+            assert!(preview.retries.is_empty());
             job.latest.store(4, Ordering::Release);
             assert!(probe.trace(&job, &system, &rays).is_err());
             job.latest.store(3, Ordering::Release);

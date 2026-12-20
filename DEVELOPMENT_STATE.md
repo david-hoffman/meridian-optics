@@ -42,10 +42,11 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U89 (#193) on `development/wayland-display-change` exercises
+* U89 (#193) in [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194)
+  on `development/wayland-display-change` exercises
   [live density changes](docs/path-entry.md#u89--change-displays-while-composing)
   during Pinyin composition on two virtual Wayland outputs.
-  Keep the physical U01 and U23 checks open.
+  All six checks passed at `0f61a75`. Keep physical U01 and U23 checks open.
 * U88 (#189) in [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190)
   on `development/spot-rms-viewport` keeps the displayed
   [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
@@ -158,8 +159,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133),
-  `a98efc7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134),
+  `76fb623`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -186,6 +187,11 @@ GPU decision. The Lab rows remain parked.
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
   in [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140) on `development/metal-evidence`. G02 and G03 still need matched
   physical measurements. Automatic routing remains disabled.
+* G06 (#195) on `development/gpu-retry-evidence` checks [individual
+  guarded launches](prototypes/gpu/README.md#g06-replay-of-guarded-launches).
+  Recheck the archived Vulkan data independently, then inspect the
+  fresh G06 output from each host. Do not infer retry IDs from G05
+  aggregate counts or use the replay for performance comparisons.
 * I11 (#87) merged after review and six green checks. It links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
@@ -233,6 +239,8 @@ GPU decision. The Lab rows remain parked.
   main at `8418a0f`. Keep W01 and
   W02 gated on I05. W06 (#129) on `development/diffraction-reference`
   checks the [ideal circular pupil](docs/diffraction-reference.md) in [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134).
+  The reviewed tree at `42004b4` passed all four checks and matches
+  main at `76fb623`.
   W03 still needs a traced pupil, spectral weights on physical axes,
   sampling warnings and the comparison with the signed W07 fixture.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
@@ -280,10 +288,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #133 is
-#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192 and
-`development/wayland-display-change`. These branches build on each
+The current development sequence following #134 is
+#138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and
+`development/gpu-retry-evidence`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1485,6 +1493,17 @@ scientific output.
    snapshot tests and the 217 ordinary release workbench tests passed.
    Keep hardware qualification separate. Next integrate W06 (#134) and prioritize
    the U61 rapid-entry correction (#138).
+
+80. G06 passed nine device and control tests under llvmpipe and
+   SwiftShader. Both returned the same 12 deferred launches on the
+   million-ray train and all remaining IDs and statuses matched the
+   scalar reference. Six passed and six clipped at S10. The independent
+   70- and 100-digit trace differed by at most 3.16 × 10⁻¹⁸ m per
+   coordinate. The archived rows matched debug and release. The
+   second-surface aperture test separated adjacent binary64 inputs
+   that mapped to one binary32 value. Both independent reviews passed.
+   The ordinary sweep and four no-adapter fallbacks also passed.
+   The probe records retry details only in tests. Keep routing off.
 
 ## Resume from a fresh checkout
 

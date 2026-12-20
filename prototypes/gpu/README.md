@@ -150,6 +150,59 @@ are in µm.
 | three_doublets_d_3deg_v1 | 65,536 | 0.001486126 | 0.003962751 | 0.008516483 | 0.001552397 |
 | three_doublets_d_3deg_v1 | 1,048,576 | 0.001476762 | 0.004001327 | 0.009523108 | 0.001552167 |
 
+### G06 replay of guarded launches
+
+The sweep gives counts. To inspect individual launches, run a separate
+test on a Vulkan or Metal host. It accepts software adapters. To check
+the saved Vulkan evidence offline, only Python 3.9 or newer is needed.
+
+```sh
+cargo test --release --locked --offline -- --ignored --exact tests::retry_evidence --show-output
+python3 retry_reference.py
+python3 -m unittest test_retry_reference
+```
+
+The test traces the 1,048,576-ray three-doublet case in 64 chunks. It
+checks every ID and final status against one full scalar batch. For each
+retry it checks the exact CPU result and traces the original launch with
+path recording. It prints up to 32 retry records. Launch indices
+are zero-based across the entire batch. Surface numbers start at one.
+`guard` identifies the device decision, `cpu` the final scalar outcome
+and `hit_m` the CPU position at the guarded surface if reached. An
+input guard precedes S1. A guard may precede the actual failure. Only
+the test build allocates these records. The timing path is unchanged.
+
+In two Linux software Vulkan runs, llvmpipe (Mesa 25.0.7) and
+SwiftShader returned the same 12 deferred IDs. All involved S10,
+the final face with a 4 mm clear radius. Each row below pairs two
+launches reflected across the y axis. The signed margin is radial
+height minus the clear radius. Negative values lie inside.
+
+| Launch IDs | Margin (nm) | CPU result |
+| --- | ---: | --- |
+| 934118 and 934170 | −24.094175 | transmitted |
+| 950480 and 950576 | −32.118589 | transmitted |
+| 951503 and 951601 | +32.872491 | clipped |
+| 954572 and 954676 | +36.669386 | clipped |
+| 955595 and 955701 | −25.753433 | transmitted |
+| 1036441 and 1036647 | +20.039876 | clipped |
+
+The [independent reference](retry_reference.py) rebuilds these
+binary64 launches and d-line indices from the G01 dimensions and
+[glass records](../../data/glass/records.csv). It checks the ring
+radius against exact squared rounding midpoints. At 70 and 100 decimal
+digits it solves both roots of each sphere, selects the forward
+incident cap and conserves tangential optical momentum. The two
+calculations must agree in status and to 10⁻⁶⁵ m per coordinate.
+Against the [llvmpipe records](g06-vulkan.txt), the largest observed
+coordinate difference was 3.16 × 10⁻¹⁸ m. The comparison uses a
+10⁻¹⁶ m absolute limit for this fixed prescription.
+
+Other adapters may defer different rays. The 12 IDs are specific to
+the archived replay. Aggregate counts alone cannot establish which
+rays an earlier run deferred. Neither these data nor the live test
+qualify hardware timing or automatic routing.
+
 ### Outstanding hardware evidence
 
 Repeat both device commands on physical Vulkan and Metal machines, then run
