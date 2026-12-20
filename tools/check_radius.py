@@ -204,10 +204,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=SOURCE, help='path to meridian-core/src/lib.rs')
     args = parser.parse_args()
+    # Enumerate before creating the temporary directory. Preserve nested
+    # Rust module paths when adding the private adapter.
+    sources = sorted(args.source.parent.rglob('*.rs'))
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
-        for path in args.source.parent.glob('*.rs'):
-            shutil.copyfile(path, root / path.name)
+        for path in sources:
+            target = root / path.relative_to(args.source.parent)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
         lib = root / args.source.name
         with lib.open('a', encoding='utf8') as output:
             output.write(ADAPTER)

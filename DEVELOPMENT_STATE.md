@@ -9,13 +9,19 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* W11 (#221) on `development/asphere-clearance` checks
+  [whole-aperture separation](docs/conics.md#w11--clearance-over-the-full-aperture).
+  Repeat the three split budgets on Linux and macOS. Only a
+  strictly positive bound clears an interval. Keep W01 open for
+  ray intersections, refraction and integration.
 * G07 (#219) in [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220)
   on `development/retry-inputs` compares
   [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
   At `e1d9de1` the [two CPU logs](prototypes/gpu/README.md#what-changed-at-launch-1036441)
   differed only at launch 1036441. With the same inputs every
-  terminal bit matched. Repeat the comparison on the new head
-  independently of the live sweep. Keep G02 open.
+  terminal bit matched. The [repeat at 2d394c2](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
+  matched both 46-line records exactly. All six checks passed.
+  Compare new logs independently of the live sweep. Keep G02 open.
 * U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
@@ -375,7 +381,7 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #200 the reviewed trees matched main after each squash.
+Through #204 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
 W09 passed eight checks on `c48efd8` and merged at `128112c`.
@@ -383,9 +389,11 @@ U89 passed six checks on `db3b3b7` and merged at `d84cd7f`.
 G06 passed six checks on `151b1f9` and merged at `8d990e7`.
 U90 passed six checks on `b4c5d03` and merged at `0f69240`.
 U91 passed six checks on `8c509ff` and merged at `f560eb1`.
-Start with #202 on `development/gtk-portal` at `399ae7a`,
-then check #204, #206, #208, #210, #212, #214,
-#216, #218 and #220. These branches build on each
+U92 passed six checks on `399ae7a` and merged at `0adced1`.
+U93 passed six checks on `d964207` and merged at `b8aa713`.
+Start with #206 on `development/orca-charts` at `472fa86`,
+then check #208, #210, #212, #214,
+#216, #218, #220 and `development/asphere-clearance`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1760,6 +1768,24 @@ scientific output.
    Independent review confirmed the archived inputs, matching
    fixed hits and +20.039876 nm margin. The eleventh Python test
    checks the two saved logs separately from live device behavior.
+
+93. W11 first reproduced the polynomial crossing with positive
+   axis and rim gaps and two clear adjacent pairs. A narrow stop
+   cannot hide the overlap of the outer sheets. The new local CPU
+   check bounds the actual difference and its derivative on each
+   interval. It withholds approval on insufficient resolution.
+   Independent exact minimization and a second factorization
+   verified 1,190 cubic gaps, including 207 hidden crossings.
+   On Linux the unresolved totals were 404, 142 and 130 at 0, 8
+   and 256 splits respectively. No decision reversed. All 532
+   conflict witnesses at the final budget passed exact substitution
+   and all 528 clear pairs had positive exact minima. Five Rust
+   tests cover additional geometries and failure paths. The
+   48 exact touches remained unresolved. The first full run
+   exposed a missing nested module in the temporary radius probe.
+   Preserving the source layout restored all 251,745 midpoint
+   checks. Neither the prescription format nor the product ray
+   tracer has changed.
 
 ## Resume from a fresh checkout
 

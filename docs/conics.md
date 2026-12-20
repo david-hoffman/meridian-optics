@@ -282,3 +282,103 @@ to two ulps with W09. Independent review matched every reference at
 480 bits. Sag and slope both vanished in 80 cases. Another 40 had
 zero slope alone. This check covers the local point evaluator.
 Ray intersections and root selection remain under W01.
+
+## W11 · Clearance over the full aperture
+
+The [clearance check](../crates/meridian-core/src/conic/clearance.rs)
+answers a geometric question. Is each later vertex sheet strictly
+downstream of every earlier one at each shared height? A positive
+center gap and edge gap alone cannot answer it.
+
+Take the polynomial above with zero curvature, A4 = 0.25 mm⁻³,
+A6 = −0.0625 mm⁻⁵ and a 2 mm clear radius. Put a plane 0.5 mm
+behind its vertex. At both the center and edge the gap is 0.5 mm.
+At h² = 8/3 mm² the sag is 16/27 mm, so the plane cuts into the
+surface by 5/54 mm. Insert a stop 0.25 mm from the vertex with a
+0.75 mm radius. Both adjacent pairs are clear. The first and last
+sheets still conflict.
+
+Use `meridian_core::conic::clearance::check(&sheets, splits)`. Supply
+`Sheet` values in propagation order, in metres with the W08 coefficient
+convention. Each aperture must be positive and inside its own domain.
+The result covers mathematical separation of these binary64 inputs.
+
+* Success requires a strictly positive lower bound on the gap for
+  every interval of every pair. There is no clearance epsilon.
+* `Invalid` identifies the zero-based sheet and the profile error.
+* `Conflict` gives the two zero-based indices and a height in metres
+  where the later sheet is at or before the earlier sheet.
+* `Unresolved` gives the pair and an undecided height interval.
+  Do not accept it. More subdivisions can help with a broad interval.
+  A near touch, an exact touch or extreme scaling may require higher
+  precision. The interval need not contain the global minimum.
+
+### How the check encloses a gap
+
+First check the scaled conic radicand at each full aperture with the
+W08 sign test. Its square-root argument is affine in u = h², so a
+valid rim and vertex cover all intermediate heights. For every pair
+use the smaller clear radius. Subtract the vertices and corresponding
+polynomial coefficients before summation, enclosing the subtractions.
+Identical base profiles cancel. For different bases use
+
+```text
+w = sqrt(R² − (1 + K) u)
+B = sign(R) u / (|R| + w)
+dB/du = sign(R) / (2w)
+```
+
+The base and its derivative vanish for a plane. Horner evaluation
+propagates both the polynomial and its derivative, including the two
+trailing zero coefficients. Each finite interval operation expands
+rounded endpoints by one representable step in each direction.
+A lost range bound contributes no evidence of a sign.
+
+Let g be the downstream minus upstream height along z. For an interval
+U of squared heights use the natural interval bound on g(U). Also
+bound g(u₀) + (U − u₀) g′(U), where u₀ is the squared midpoint
+height. This follows from the mean value theorem and sharpens the
+bound near a stationary gap. At a rim where w may vanish, skip the
+derivative bound. Either strictly positive lower bound clears the
+interval. A nonpositive upper bound at a physical point proves
+conflict. Otherwise bisect in height, retaining both closed halves.
+The stack shares one split budget across all pairs. Adjacent binary64
+heights have no representable midpoint and can remain unresolved.
+
+### Reproduce the clearance evidence
+
+Run from the repository root with the locked dependencies cached.
+
+```sh
+cargo test --locked --offline -p meridian-core --lib conic::clearance
+python3 -B tools/check_clearance.py
+```
+
+The [independent reference](../tools/clearance_reference.py) uses
+exact fractions for 1,190 distinct pairs of plane and paraboloid
+bases with fourth- and sixth-order terms. It compares both endpoints
+and every interior stationary point of the cubic gap in u. The mixed
+cases use rational stationary roots or have no real roots.
+A [separate factorization](../tools/test_clearance.py) verifies
+each minimum. Subtract it and factor out the distance from the
+minimizing endpoint, or the squared distance from an interior
+minimizer. The remaining polynomial has degree at most two.
+Check that it is nonnegative over the full interval. The
+[comparison](../tools/check_clearance.py) checks each reported
+conflict at the actual returned height with exact arithmetic.
+Of the 577 crossings, 207 have positive gaps at both endpoints.
+There are also 565 clear pairs and 48 exact touches.
+
+| Splits per pair | Clear | Confirmed conflicts | Unresolved |
+| ---: | ---: | ---: | ---: |
+| 0 | 429 | 357 | 404 |
+| 8 | 516 | 532 | 142 |
+| 256 | 528 | 532 | 130 |
+
+On Linux all earlier decisions held as the budget increased.
+At 256 splits all 778 ordinary cases resolved. The remaining 130
+include 37 clear pairs, 45 crossings and all 48 touches. Additional
+Rust tests exercise finite conic rims, hyperboloids, reversed radii
+and a narrow intervening stop. This check alone does not establish
+representable sag at every point, ray intersection or refraction.
+The saved formats and tracing paths still accept planes and spheres only.
