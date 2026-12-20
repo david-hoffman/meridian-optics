@@ -42,6 +42,10 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
+* U89 (#193) on `development/wayland-display-change` exercises
+  [live density changes](docs/path-entry.md#u89--change-displays-while-composing)
+  during Pinyin composition on two virtual Wayland outputs.
+  Keep the physical U01 and U23 checks open.
 * U88 (#189) in [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190)
   on `development/spot-rms-viewport` keeps the displayed
   [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
@@ -104,9 +108,12 @@ GPU decision. The Lab rows remain parked.
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
   adding surface types. Use the same rounded height for each domain
   decision. Keep W01 intersections and W02 integration gated on I05.
-  W09 (#191) on `development/conic-cancellation` retains a second
+  W09 (#191) in [PR #192](https://github.com/david-hoffman/meridian-optics/pull/192)
+  on `development/conic-cancellation` retains a second
   [square root correction](docs/conics.md#w09--opposing-sag-terms)
   for nearly opposite conic and polynomial contributions.
+  All eight checks passed on `3ccd697`. The hosted Mac confirmed
+  5,484 cases with a maximum observed sag error of two ulps.
 * **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
   over a 51 mm draft just before Open could leave 51 after Keep editing.
   Escape in File or Trace details could cancel a draft behind it.
@@ -151,8 +158,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128),
-  `f2885c7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133),
+  `a98efc7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -251,6 +258,8 @@ GPU decision. The Lab rows remain parked.
   Cut](docs/path-entry.md#u59-copy-and-cut) after a click on a heading in
   [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130).
   A drag alone may leave the unedited grid cell focused.
+  All six checks passed after independent review at `6824ebc`.
+  That tree matches main at `0a980c6`.
 * U57 (#121) and U58 (#123) on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
   in Save As at two scales in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128).
@@ -260,6 +269,8 @@ GPU decision. The Lab rows remain parked.
   Debian installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
   and added Wayland EGL and D-Bus to the pilot runtime dependencies
   in [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133).
+  After independent review all six checks passed on `8607277`.
+  The tree matches main at `a98efc7`.
   Keep the isolated U10 grid checks, real input and speech gates.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
@@ -269,11 +280,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #128 is
-#130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190 and
-`development/conic-cancellation`. These branches build on each
+The current development sequence following #133 is
+#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192 and
+`development/wayland-display-change`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1459,6 +1469,22 @@ scientific output.
    the board at two widths and the software Vulkan sweep. The
    archived Metal sweep and no-adapter CPU fallback also passed.
    Keep the range guards and validate first intersections in W01.
+
+79. U89 uses one private Wayland session per starting density.
+   Sway moved the active workspace to the other virtual output
+   during the first candidate and back during the second. Check the
+   workbench and Fcitx surface logs separately. Independent review
+   identified a risk of capture before both frames were submitted.
+   The harness now waits for both commits before capture and checks
+   the original composition again afterward. It rejects stale, missing,
+   replaced and misdirected buffers in the portable tests. Repeat the
+   two fixed-scale runs and both `--move` runs serially. All four
+   passed with the Linux release binary. The candidate for 光学 used
+   328 × 33 and 656 × 66 pixels. Both moves preserved the focused
+   path and the original model. Four portable frame checks, five
+   snapshot tests and the 217 ordinary release workbench tests passed.
+   Keep hardware qualification separate. Next integrate W06 (#134) and prioritize
+   the U61 rapid-entry correction (#138).
 
 ## Resume from a fresh checkout
 

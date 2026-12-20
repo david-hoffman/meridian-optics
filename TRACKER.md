@@ -103,6 +103,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U86 | M2 | Done | U85 | Offscreen hit counts | Separate shown and pinned hits verified from 510 to 1298 px. Unpin leaves the shown count. See docs/linked-views.md. #184. |
 | U87 | M2 | Done | U33,U83 | Private release launch | Verified the linked release and notices before launch and after normal quit on Apple Silicon. U17 stays open. See docs/dispatch-updates.md. #187. |
 | U88 | M2 | Done | U79,U86 | RMS circle clipping | The displayed RMS and centroid stop at the viewport. Eight X11 images retained every pixel inside the plot. See docs/linked-views.md. #189. |
+| U89 | M2 | Done | U58,U68 | Live display change | On two virtual Wayland displays, the path and candidate followed 1× ↔ 2× moves. Escape and selection preserved the intended filename and lens. #193. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
