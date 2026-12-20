@@ -10,7 +10,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -19,6 +19,9 @@ root = args.directory
 radius = ("Surface 1 · front · Stop · Radius mm.", "50. Press Enter to edit.")
 entry = "Row 1 · Clear semi-diameter entry 10 selected."
 best = "Detector gap 48.62540776710226 mm"
+rear = ("Surface 2 · rear · Radius mm.", "-50. Press Enter to edit.")
+pair = "Row 2 · Radius entry -8.125 mm 42.8e+ µm."
+rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells changed."
 
 
 def chart(role, glass, rms):
@@ -42,6 +45,10 @@ route = {
         ("Tab",), ("Right",), ("Right",), ("Right",),
         ("Return", entry), ("Escape",), ("Return", entry), ("Escape",),
         ("ctrl+shift+f", best), ("ctrl+z",), ("ctrl+shift+f", best),
+    ],
+    "paste": [
+        ("Tab",), ("Down", *rear), ("ctrl+v", pair),
+        ("Return", rejected), ("KP_Enter", pair, rejected), ("Escape", *rear),
     ],
     "charts": [
         ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
@@ -96,8 +103,13 @@ if max(offsets) - min(offsets) > 0.1 or not 0 <= times[0] - epoch < events[-2] <
 
 targets = [(i, text) for i, step in enumerate(steps) for text in step[1:]]
 messages = [text for _, text in targets]
-requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'",
-                      (root / "orca.log").read_text())
+orca = (root / "orca.log").read_text()
+# On the desktop keymap Orca consumes unmodified keypad Enter. Require
+# the handler itself, so repeating Apply cannot count as a readback.
+if args.route == "paste" and orca.count(
+        "KEYBOARD EVENT: Handler is Perform the basic Where Am I operation (enabled: True)") != 1:
+    sys.exit("Expected one basic Where Am I command")
+requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'", orca)
 spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
 if [s for s in spoken if s in messages] != messages:
     sys.exit("Unexpected Orca requests or order")
@@ -122,7 +134,7 @@ for line_number, line in enumerate((root / "speech.txt").read_text().splitlines(
             sys.exit("Incomplete playback for " + text)
         message = " ".join(line.split("|")[1].split())
         # Speech Dispatcher 0.12 substitutes Greek mu for the micro sign.
-        if args.route == "charts":
+        if args.route in ("charts", "paste"):
             message = message.replace("μm", "µm")
         if message in messages:
             if not targets or targets[0][1] != message:

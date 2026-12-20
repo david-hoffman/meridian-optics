@@ -36,6 +36,43 @@ The previous ray selection clears because it no longer describes the
 same failure. If you are editing a cell, its draft keeps the table
 selection while the layout shows the failure from the last valid trace.
 
+## U116 · Follow the aperture through a reorder
+
+Start with the same two planes in air and the 10 mm beam. Give the
+planes the IDs `front` and `rear`. Click the upper red incoming segment
+nearest the axis. With the default 128 rings and 16 azimuths, ray 1412
+passes the 10 mm clear radius at S1 and clips at **S2 rear**.
+Choose **Move up**. The grid now shows `rear` in row 1.
+
+During a long trace, choose **Cancel**. Read the revision above the
+layout. The ray label and **Details → Ray path** use the names and
+row numbers from that plot. The grid can already have a different
+surface at S2.
+
+![The grid has rear in row 1. The cancelled layout still identifies ray 728320 at S2 rear on plot 1.](screenshots/reordered-ray.png)
+
+Choose **Retry**. When the result arrives, the ray selection clears
+and the grid keeps `rear` selected. Pick the incoming path again.
+It now clips at **S1** at z = 0 mm instead of z = 20 mm. Undo restores
+the original order. Both planes are in air, so swapping them leaves
+the transmitted count and RMS radius unchanged.
+
+| Rings × azimuths | Ray ID | Height, mm | Transmitted | RMS radius, µm |
+| --- | ---: | ---: | ---: | ---: |
+| 128 × 16 | 1412 | +4.157542 | 1,312 of 2,048 | 2,829.808 |
+| 1,024 × 1,024 | 728320 | +4.167806 | 670,720 of 1,048,576 | 2,827.650 |
+
+Both rays are at 90°. For ring *i* counting from zero, the height is
+5 √((*i* + ½) / *N*) mm for *N* rings. If *L* rings fit the smaller
+aperture, the mean squared radius is 25 *L* / (2 *N*) mm². The
+smaller sample passes 82 rings and the larger passes 655.
+
+The screenshot uses the larger sample on Linux X11. A fast trace may
+finish before Cancel is available. From `prototypes/workbench`, run
+`cargo test --locked reorder_keeps` for the smaller case. The test
+controls when the window collects the result so it can check the
+previous plot, cancellation, retry and Undo on any CPU.
+
 ## U62 · Browse all trace records
 
 Open **Plots** first in a compact window. In **Details**, choose

@@ -679,7 +679,14 @@ impl Plots {
             ui.label(RichText::new(msg).monospace().size(12.).color(c.muted))
                 .on_hover_text("Effective focal length and paraxial back focal length");
             let label = if let Some(id) = self.selected_ray {
-                format!("Ray {id}")
+                // The editor may have moved or replaced this row since the trace.
+                if matches!(self.state, PlotState::Previous(_))
+                    && let Some(f) = v.failed_by_id(id)
+                {
+                    format!("Ray {id} · S{} {}", f.surface + 1, d.surface_id(f.surface))
+                } else {
+                    format!("Ray {id}")
+                }
             } else if let Some(i) = self.selected_surface.filter(|&i| i < v.surfaces.len()) {
                 format!(
                     "S{}  {}{}",
@@ -1341,7 +1348,13 @@ impl Plots {
                     };
                     let status = path.failed_surface.map_or_else(
                         || "transmitted".to_owned(),
-                        |i| format!("failed at S{}", i + 1),
+                        |i| {
+                            if matches!(self.state, PlotState::Previous(_)) {
+                                format!("failed at S{} ({})", i + 1, d.surface_id(i))
+                            } else {
+                                format!("failed at S{}", i + 1)
+                            }
+                        },
                     );
                     ui.label(format!(
                         "Ray {id}   ·   {status}   ·   Projected layout coordinates"
@@ -3256,6 +3269,123 @@ mod tests {
             vec![Event::PointerMoved(start), primary(start, true)],
         );
         assert!(b.plots.drag.is_none());
+    }
+
+    #[test]
+    fn reorder_keeps_the_clipped_ray_on_the_shown_surface_until_retry() {
+        use meridian_project::schema::{Medium::Constant, Shape::Plane};
+
+        let (mut b, ctx) = navigation_bench(false);
+        let mut p = b.editor.design().prescription().clone();
+        p.object.launch_z = -20.;
+        for s in &mut p.surfaces {
+            s.shape = Plane {};
+            s.medium = Constant { index: 1. };
+            s.gap = 20.;
+        }
+        p.surfaces[1].semi_diameter = 4.;
+        b.load(Design::compile(p, 1).unwrap());
+        ready(&mut b);
+        let paint = |b: &mut crate::Bench| panels(b, &ctx, vec![]);
+        let click = |b: &mut crate::Bench, pos| {
+            let _ = panels(b, &ctx, vec![Event::PointerMoved(pos), primary(pos, true)]);
+            let _ = panels(b, &ctx, vec![primary(pos, false)]);
+        };
+        let pick = |b: &mut crate::Bench| {
+            // The incoming segment remains at the same height after a reorder.
+            let pos = paint(b)
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Path(q) if q.stroke.width == 1.5 && q.points.len() >= 2 => {
+                        Some(q.points[0].lerp(q.points[1], 0.5))
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            click(b, pos);
+            b.plots.selected_ray.unwrap()
+        };
+        let _ = paint(&mut b);
+        let id = pick(&mut b);
+        assert_eq!(id, 1412);
+        // Ring 88 of 128, azimuth 4 of 16. In air the positive launch
+        // height is constant. Only the 4 mm plane can clip this ray.
+        let check_hit = |b: &crate::Bench, surface: usize, z_mm: f64| {
+            let shown = b.display.as_ref().unwrap();
+            assert_eq!(shown.views.spots.len(), 82 * 16);
+            let path = optics::ray_path(&shown.design, shown.frame.as_ref(), id).unwrap();
+            assert_eq!(path.failed_surface, Some(surface));
+            let &[z, y] = path.points_mm.last().unwrap();
+            assert!((z - z_mm).abs() < 1e-10);
+            assert!((y - 5. * (88.5_f64 / 128.).sqrt()).abs() < 1e-10);
+        };
+        check_hit(&b, 1, 20.);
+        assert_eq!(b.table.selected_surface, Some(1));
+        let up = visible_text(&paint(&mut b), "Move up").center();
+        click(&mut b, up);
+        b.submit();
+        let check_old = |b: &mut crate::Bench| {
+            assert_eq!(b.table.selected_surface, Some(0));
+            assert_eq!(b.editor.design().surface_id(0), "rear");
+            assert_eq!(b.editor.design().surface_id(1), "front");
+            let frame = paint(b);
+            assert_eq!(b.plots.selected_ray, Some(id));
+            assert_eq!(b.plots.selected_surface, Some(1));
+            visible_text(&frame, "Lens revision 2  ·  Plot revision 1");
+            visible_text(&frame, "S2   clipped");
+            let label = format!("Ray {id} · S2 rear");
+            visible_text(&frame, &label);
+            let ax = frame.platform_output.accesskit_update.as_ref().unwrap();
+            assert!(
+                ax.nodes
+                    .iter()
+                    .any(|(_, n)| n.value() == Some(&label) || n.label() == Some(&label))
+            );
+            frame
+        };
+        let cancel = visible_text(&check_old(&mut b), "Cancel").center();
+        click(&mut b, cancel);
+        assert!(b.cancelled);
+        b.plots.details = true;
+        b.plots.tab = 3;
+        let _ = paint(&mut b);
+        visible_text(
+            &paint(&mut b),
+            "Ray 1412   ·   failed at S2 (rear)   ·   Projected layout coordinates",
+        );
+        b.plots.details = false;
+        b.show_plots = true;
+        let compact = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(510., 570.))),
+                ..Default::default()
+            },
+            |ctx| b.panels(ctx, false),
+        );
+        visible_text(&compact, "Ray 1412 · S2 rear");
+        let _ = paint(&mut b);
+        let retry = visible_text(&check_old(&mut b), "Retry").center();
+        click(&mut b, retry);
+        assert!(b.worker.is_busy() && !b.cancelled);
+        check_old(&mut b);
+        ready(&mut b);
+        let settled = paint(&mut b);
+        check_hit(&b, 0, 0.);
+        assert!(b.plots.selected_ray.is_none());
+        assert_eq!(b.table.selected_surface, Some(0));
+        visible_text(&settled, "S1  rear");
+        assert_eq!(pick(&mut b), id);
+        visible_text(&paint(&mut b), "S1   clipped");
+        assert!(b.editor.undo().unwrap());
+        b.submit();
+        visible_text(&paint(&mut b), &format!("Ray {id} · S1 rear"));
+        ready(&mut b);
+        let restored = paint(&mut b);
+        visible_text(&restored, "S2  rear");
+        assert_eq!(b.table.selected_surface, Some(1));
+        assert!(b.plots.selected_ray.is_none());
+        check_hit(&b, 1, 20.);
     }
 
     #[test]
