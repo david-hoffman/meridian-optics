@@ -492,3 +492,139 @@ an eligible contact only on this segment. The existing tracer retains
 its [grazing convention](batch.md) for rounded ray data. Polynomial
 terms require separate root isolation. Project schemas, production
 sphere tracing and GPU eligibility remain unchanged.
+
+## W13 · Find the first contact with polynomial sag
+
+The [reference search](../crates/meridian-core/src/conic/intersection/asphere.rs)
+uses the W12 segment convention on a plane or a signed conic with
+additional terms A4 and A6. Use vertex-local metres, A4 in m⁻³ and
+A6 in m⁻⁵. The radius is optional for a plane. Require finite inputs,
+a nonzero radius when present and a positive z displacement. The
+polynomial part can produce more than one incident crossing.
+
+For the W04 three-root example, take x = 0, y = 2t, z = t/2 − 1/16
+and P = u²(4 − u)/16 in metre units. This scales all lengths in
+the illustration by 1,000 without changing the dimensionless
+parameter. The first contact lies between the consecutive binary64
+values 0.12705084418252618 and 0.1270508441825262. The contact
+at t = 1/2 is exiting. A second incident contact near t = 0.9304
+would give the wrong path length if used in place of the first.
+
+### Count roots on an open interval
+
+Consider (a, b] in parameter space. Map its interior onto v > 0 using
+D = 1 + v and t = (a + bv)/D. For each axis use the exact linear
+numerator, for example X = (pₓ + a dₓ) + (pₓ + b dₓ)v.
+The W12 expansion operations retain the full coefficients.
+
+```text
+U = X² + Y²
+B = Z D⁵ − U² (A4 D² + A6 U)
+```
+
+Then u = U/D² and the axial coordinate less the polynomial sag is
+B/D⁶. On a plane the signed residual has numerator H = −B. The
+whole sheet is valid. For a conic let σ = sign(R) and β = 1 + K.
+Use the following numerators.
+
+```text
+H = σ (U D¹⁰ + β B²) − 2 |R| B D⁶
+W = |R| D⁶ − σ β B
+```
+
+Here H = 2|R| F D¹². Positive scaling and the increasing change of
+parameter preserve the slope sign at a root. A contact requires
+W ≥ 0. When W has only nonpositive coefficients with at least one
+negative coefficient the whole interior is on the wrong side of the
+sheet test. All nonnegative coefficients certify the sheet. Mixed signs
+require further investigation if there may be a contact.
+
+By [Descartes’ rule of signs](https://mathworld.wolfram.com/DescartesSignRule.html),
+the number of strictly positive roots of H, counting multiplicity,
+is bounded by the number of coefficient sign variations after
+skipping zeros. The difference is even. Zero variations exclude an
+interior contact. One variation gives a simple crossing. Its initial
+sign must be positive to count as incident. With several variations
+the algorithm retains all possibilities, including tangency. An
+identically zero polynomial would give no isolated root and returns
+a numerical error.
+
+Test the right endpoint separately only after ruling out the interior.
+Keep all coefficients through degree 6 or 12, including leading zeros.
+The coefficient of highest degree evaluates the endpoint residual.
+When it vanishes, the next coefficient has the opposite sign to the
+derivative at b. This follows by substituting 1/v, which moves
+backwards from b. Check the leading coefficient of W for the sheet
+and retain equality. Zero derivative means grazing even for a triple
+root. A split point belongs to its left interval only.
+
+### Work limit and verification
+
+Search the lower interval first. Only a proved miss permits a move
+to the higher interval. When the lower bound is zero and the upper
+bound exceeds 1/256, halve the upper bound. Otherwise bisect the
+ordered binary64 bit patterns. This keeps the first test near ordinary
+parameters instead of starting near 10⁻¹⁵⁴, which makes products of
+expansions with very different exponents expensive. The tree has
+at most eight initial halvings and 62 further levels, with one shared
+split budget.
+
+After one simple descending interior root is certified on the vertex
+sheet, evaluate H only at each new midpoint. A positive residual
+puts that root to the right and a negative residual to the left.
+Equality gives an exact contact. Endpoints of the original interval
+can have their own roots, so the signs at those endpoints need not
+be strictly opposite. An adjacent pair suffices to enclose a single
+certified incident root. If multiplicity, other roots or sheet choice remain
+ambiguous there, return **Unresolved** with that interval and the
+split count. Exhausting the budget also returns the first unresolved
+interval. A possible contact in that interval can be spurious.
+No conclusion follows about later intervals.
+
+The [independent oracle](../tools/asphere_reference.py) constructs
+the polynomial in t with rational coefficients. It counts distinct
+roots on half-open intervals by Sturm variations and evaluates
+sheet and derivative signs there with signed remainder sequences
+(Sturm–Tarski queries). At a root r of multiplicity m the function
+H′g/H has residue m g(r). Its Cauchy index therefore sums the signs
+of g over distinct roots. Use g = 1 for the count, then the sheet
+factor and the derivative for the two decisions. Take signs just
+to the right of both endpoints to exclude the left endpoint only.
+See Basu, Pollack and Roy, *Algorithms in Real Algebraic Geometry*,
+second edition (Springer, 2006). Subdivision uses rational midpoints
+until one root remains. Only then does it find binary64 bounds. Every resolved
+classification and both bounds must agree exactly. Increasing the
+budget must retain previous proofs.
+
+```sh
+cargo test --offline --locked -p meridian-core --lib conic::intersection::asphere
+python3 -B -m unittest discover -s tools -p test_asphere_reference.py
+python3 -B tools/check_asphere.py
+```
+
+On Debian 13 both Python 3.12 and 3.13 gave the following counts.
+
+| Total splits allowed | Incident | Grazing | Miss | Unresolved |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 18 | 1 | 357 | 180 |
+| 16 | 22 | 3 | 374 | 157 |
+| 256 | 172 | 3 | 374 | 7 |
+
+The seven remaining intervals straddle 1/3. The oracle found three
+incident contacts, two tangencies and two misses. For example, on
+a plane with x = 3t, y = 0, z = 12t − 3 and A4 = 1, the choice A6 = 0
+gives a tangent at t = 1/3. With A6 = −2⁻²⁵⁶ two distinct roots fall
+inside the same binary64 interval. With A6 = +2⁻²⁵⁶ there is no hit.
+These cases caution against using a tolerance to classify a small
+residual as either a hit or a loss.
+
+A second deterministic suite uses 192 skew launches at length scales
+2⁻⁹⁰, 1 and 2⁹⁰. At 16 splits the solver proved 174 misses and left
+18 unresolved. At 256 splits it confirmed all 18 incident roots and
+retained all misses. A4 and A6 scale inversely with the third and
+fifth powers of length. Regenerate both suites with the same command.
+
+The search is a local CPU reference. It supplies no aperture decision,
+refraction or full ray record. W01 still requires tracing integration,
+including surface and ray identifiers on unresolved paths. Project
+formats and GPU routing remain unchanged.

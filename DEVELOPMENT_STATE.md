@@ -8,10 +8,11 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The most recent verified change is [W12](https://github.com/david-hoffman/meridian-optics/pull/231),
-merged as `7db71a8`. Its tree matches the independently reviewed
-`f0a60ac` after all eight checks passed. U101 (#230) on
-`development/grid-ink` improves the light palette for selected values.
+The most recent verified change is [U101](https://github.com/david-hoffman/meridian-optics/pull/233),
+merged as `c19501c`. Its tree matches the independently reviewed
+`8e780c1` after all six checks passed. W13 (#232) on
+`development/polynomial-contact` adds a reference for A4 and A6 surfaces.
+Confirm both hosts and the unresolved cases before closing the row.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -58,6 +59,9 @@ the selected rear radius improved from 4.442:1 to 5.879:1 in the light
 palette and from 4.358:1 to 5.768:1 over the error fill. X11 at 1× and
 2× gave the same results. Repeat the theme changes with keyboard
 navigation on physical desktops. Check row 200 during a scale change.
+In [U102](https://github.com/david-hoffman/meridian-optics/issues/234),
+measure the keyboard response during a million-ray trace. Require the
+requested palette and previous result in the same tracing frame.
 
 ## Independent development while hardware is unavailable
 
@@ -74,10 +78,15 @@ navigation on physical desktops. Check row 200 during a scale change.
   agreed with a separately derived radical calculation on 3,189 segments
   and 14,100 stress cases on Linux and macOS, including both binary64 bounds.
   This stops at contact with the vertex sheet. W01–W03 stay open.
-  In [W13](https://github.com/david-hoffman/meridian-optics/issues/232),
-  isolate the first eligible root of the W04
-  three-root case and test repeated roots. Give an explicit unresolved
-  result when the budget runs out. Keep existing file formats unchanged.
+  [W13](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag)
+  selected the first of three roots and matched an independent exact
+  calculation on all 741 resolved cases on Debian 13. Of the seven
+  unresolved intervals, three contain incident hits and two contain
+  tangencies. Never treat them as lost rays. In
+  [W14](https://github.com/david-hoffman/meridian-optics/issues/235),
+  compare an actual contact with a circular aperture before deciding
+  grazing or refraction. Include sub-ulp rim cases and leave the
+  production tracer and file formats unchanged until qualified.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
