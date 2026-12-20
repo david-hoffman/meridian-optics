@@ -793,3 +793,59 @@ For the W13 segments use half the absolute base radius, or 1 m for
 a plane. The same seven intervals remain unresolved. This reference
 supplies no refracted ray. Production tracing still uses planes and
 spheres.
+
+## W16 · Follow a contact through refraction
+
+The [integration checks](../crates/meridian-core/src/conic/transmission.rs)
+exercise both ends of each W14 or W15 parameter interval. For each
+endpoint compute the Cartesian hit in metres and evaluate the sag and
+normal at its transverse coordinates. Normalize the incoming segment,
+apply the scalar CPU Snell calculation and project to a fixed detector.
+Require agreement to 10⁻¹² m on positions and optical path, and 10⁻¹²
+per component on unit vectors. The bracket bounds and failure reasons
+must match exactly.
+
+For the [ideal refracting surface](#exact-worked-refraction), let
+w = 5 − 9B/25 and L = 25 − 4B/5 in millimetres. The direction from
+the hit to the focus is d′ = (−x, −y, 25 − B)/L. For an axial incident
+unit vector d, (5/4)d′ − d = −5(x, y, −w)/(4L), parallel to the surface
+normal. The optical path from z = −1 mm is 1 + B + (5/4)L = 32.25 mm.
+Trace heights from 0 through 6 mm in steps of 0.1 mm, including the
+clear rim. All 61 must reach (0, 0, 25) mm. At (3, 4) mm the same
+normal with indices 1.5 to 1 gives a Snell radicand of −61/164.
+Expect total internal reflection.
+
+For the [two polynomial checks](#two-polynomial-checks) use a segment
+advancing 3 mm in z. The bounds below are fractions of that segment
+for the actual binary64 inputs in SI. The exact rational test evaluates
+the implicit residual on each side and checks the sheet and adjacency.
+The optical paths use the decimal design in millimetres.
+
+| Launch | Lower bound | Upper bound | Optical path, mm |
+| --- | ---: | ---: | ---: |
+| Axial | 0.5583333333333332 | 0.5583333333333333 | 45.857066888326 |
+| Skew | 0.8592081320949501 | 0.8592081320949502 | 48.335833327094 |
+
+The skew ray travels 2.582002639410 mm before refraction, although
+its axial advance is only 2.577624396285 mm. The Rust test joins the
+Cartesian points and weights each distance by the corresponding index.
+The [Python check](../tools/test_conic_reference.py) divides axial
+advances by direction cosines. A separate 105-digit calculation of
+explicit sag and its radial derivative confirmed both detector positions
+and optical paths.
+
+Check both signed sphere limits against the product trace. A tangent
+on a 5 mm spherical rim is grazing at a 5 mm clear radius and clipped
+at 4 mm. Keep the same hit and no outgoing ray in both cases.
+
+```sh
+python3 -B -m unittest discover -s tools -p test_conic_reference.py
+cargo test --release --locked -p meridian-core --lib conic::transmission
+```
+
+These tests cover well-conditioned local refractions and specific
+failure controls. They do not bound errors near a tangent or a critical
+angle. Seven W15 intervals remain unresolved. W01 still needs a
+production decision for ambiguous events, including a diagnostic that
+identifies the ray and surface. Product tracing and project files
+continue to support planes and spheres.

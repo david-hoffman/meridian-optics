@@ -159,7 +159,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W13 | M4 | Done | W12 | Polynomial segment contact | Linux and macOS matched all 741 resolved contacts or misses. Seven intervals remain explicitly unresolved. See docs/conics.md. #232. |
 | W14 | M4 | Done | W12 | Pure conic aperture | Linux and macOS matched the independent radical calculation on all 3,623 cases. See docs/conics.md. #235. |
 | W15 | M4 | Done | W13,W14 | Polynomial aperture | Both hosts matched 245 boundary cases and 741 resolved W13 segments. Seven intervals stayed unresolved. See docs/conics.md. #238. |
-| W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13,W14,W15 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W16 | M4 | Done | W04,W14,W15 | Refraction controls | Both ends of each bracket passed detector and optical path checks on Linux. All 61 clear heights focused at 25 mm. See docs/conics.md. #245. |
+| W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13,W14,W15,W16 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |

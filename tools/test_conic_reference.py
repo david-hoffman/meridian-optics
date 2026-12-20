@@ -1,5 +1,6 @@
 """W04. Independent checks for the centered conic reference."""
 from decimal import Decimal as D, InvalidOperation, localcontext
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -29,6 +30,40 @@ class ConicReference(unittest.TestCase):
             for axis, value in enumerate(expected):
                 with self.subTest(case=name, axis=axis):
                     self.assertLess(abs(xy[axis] - D(value)), D('1e-30'))
+
+    def test_w16_optical_path(self):
+        # Compute physical lengths from axial distances and direction
+        # cosines. The Rust controls instead join Cartesian endpoints.
+        reference = calculate()
+        with localcontext() as ctx:
+            ctx.prec = 70
+            for name, dx, dy, after, expected in [
+                ('exact', '0', '0', '1.25', '32.25'),
+                ('polynomial', '0', '0', '1.5', '45.8570668883263053533'),
+                ('skew', '.05', '-.03', '1.5', '48.3358333270937087315'),
+            ]:
+                rec = reference[name]
+                first = rec['t_mm'] * (1 + D(dx)**2 + D(dy)**2).sqrt()
+                last = (rec['detector_z_mm'] - rec['hit_mm'][2]) / rec['transmitted'][2]
+                with self.subTest(case=name):
+                    self.assertLess(abs(first + D(after)*last - D(expected)), D('1e-19'))
+
+    def test_w16_binary_segment_bounds(self):
+        # Use the exact rationals represented by the binary64 SI inputs.
+        # On these two monotone segments the residual crosses from + to −.
+        for face, z0, dx, dy, lo, hi in [
+            ((.020, -1., 1e5, -8e8), -.001, 0., 0., .5583333333333332, .5583333333333333),
+            ((-.030, .5, 3e3, -1e7), -.003, .00015, -.00009, .8592081320949501, .8592081320949502),
+        ]:
+            self.assertEqual(math.nextafter(lo, math.inf), hi)
+            r, k, a4, a6 = map(Fraction, face)
+            for t, sign in [(lo, 1), (hi, -1)]:
+                x, y, z = [Fraction(p) + Fraction(t)*Fraction(d) for p, d in
+                           zip((.003, .004, z0), (dx, dy, .003))]
+                u = x*x + y*y
+                b = z - u*u*(a4 + u*a6)
+                self.assertGreater(1 - (1+k)*b/r, 0)
+                self.assertGreater(sign*((u + (1+k)*b*b)/r - 2*b), 0)
 
     def test_transmission_against_differently_factored_binary64_snell(self):
         reference = calculate()
