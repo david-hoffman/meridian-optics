@@ -1,4 +1,4 @@
-"""Exact W12 reference for pure conics. Coordinates are vertex-local in metres."""
+"""Exact W12 and W14 references for pure conics. Coordinates are vertex-local in metres."""
 
 from fractions import Fraction
 from math import isfinite, lcm
@@ -32,12 +32,34 @@ def reference(radius, k, origin, delta):
     Endpoints are equal or adjacent binary64 values. Zero can bound a
     positive subnormal root from below. A miss returns ('miss', 0., 0.).
     """
+    return _contact(radius, k, origin, delta, None)
+
+
+def aperture_reference(radius, k, semi_diameter, origin, delta):
+    """Apply a circular aperture at the exact W12 contact, including its rim.
+
+    Clipping preserves both parameter bounds and prefixes the contact kind
+    with 'clipped-'. Malformed geometry returns ('invalid', 0., 0.).
+    """
+    invalid = ('invalid', 0., 0.)
+    if semi_diameter is None or not isfinite(semi_diameter) or semi_diameter <= 0:
+        return invalid
+    try:
+        return _contact(radius, k, origin, delta, Fraction(semi_diameter))
+    except ValueError:
+        return invalid
+
+
+def _contact(radius, k, origin, delta, aperture):
     inputs = (radius, k, *origin, *delta)
-    if not all(map(isfinite, inputs)) or radius == 0 or delta[2] <= 0:
+    if (len(origin) != 3 or len(delta) != 3 or radius is None
+            or not all(map(isfinite, inputs)) or radius == 0 or delta[2] <= 0):
         raise ValueError('Expected finite inputs, nonzero R and positive delta_z')
     r, k, x, y, z, dx, dy, dz = map(Fraction, inputs)
     s = 1 if r > 0 else -1
     beta = 1 + k
+    if aperture is not None and beta*aperture**2 > r*r:
+        raise ValueError('The aperture extends outside the real conic domain')
     miss = ('miss', 0., 0.)
 
     # Scale s*(x^2 + y^2 + beta*z^2 - 2*r*z) to A*t^2 + 2*B*t + C.
@@ -70,6 +92,16 @@ def reference(radius, k, origin, delta):
     u, v = _integers(abs(r) - s*beta*z, -s*beta*dz)
     if _sign(u*q + v*n, v*m, D) < 0:
         return miss
+
+    if aperture is not None:
+        # The squared radial excess is a + b*t + c*t^2 up to positive scale.
+        # Multiply by q^2 and evaluate at the algebraic root, before rounding.
+        a, b, c = _integers(x*x + y*y - aperture**2,
+                            2*(x*dx + y*dy), dx*dx + dy*dy)
+        constant = a*q*q + b*n*q + c*(n*n + m*m*D)
+        radical = m*(b*q + 2*c*n)
+        if _sign(constant, radical, D) > 0:
+            kind = 'clipped-' + kind
 
     # Unsigned bit patterns increase monotonically between +0 and +1.
     lo, hi = 0, 0x3ff0000000000000

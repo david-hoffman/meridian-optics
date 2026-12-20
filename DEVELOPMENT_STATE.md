@@ -8,11 +8,12 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The most recent verified change is [W13](https://github.com/david-hoffman/meridian-optics/pull/236),
-merged as `477ee62`. Its tree matches the independently reviewed
-`81e96dd` after all eight checks passed. On `development/native-interruption`
-verify U102 (#234) and U103 (#237). Confirm both Mac recovery runs
-before closing U103.
+The most recent verified change is [U102 and U103](https://github.com/david-hoffman/meridian-optics/pull/239),
+merged as `637b0c5`. Its tree matches the independently reviewed
+`96c76b5` after all six checks passed. Verify W14 (#235) and W15 (#238)
+on `development/clear-apertures` on both hosts. The next desktop
+checks are U104 (#240) for interrupted replacement and U105 (#241)
+for selecting a rejected ray in a native Mac window.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -65,7 +66,8 @@ result in the same tracing frame. X11 took 60.56–116.35 ms across six
 shortcuts. This includes polling and frame transfer.
 [U103](docs/recovery.md#u103--restore-the-last-gap-on-row-200) restored
 the rejected 0 mm draft over the valid 48.93712567890123 mm gap in
-a new Linux process. The original file and journal were unchanged.
+fresh Linux and Mac processes. Both Mac builds preserved the original
+file and journal and reopened the exact edited copy.
 
 ## Independent development while hardware is unavailable
 
@@ -86,11 +88,13 @@ a new Linux process. The original file and journal were unchanged.
   selected the first of three roots and matched an independent exact
   calculation on all 741 resolved cases on Linux and macOS. Of the seven
   unresolved intervals, three contain incident hits and two contain
-  tangencies. Never treat them as lost rays. In
-  [W14](https://github.com/david-hoffman/meridian-optics/issues/235),
-  compare an actual contact with a circular aperture before deciding
-  grazing or refraction. Include sub-ulp rim cases and leave the
-  production tracer and file formats unchanged until qualified.
+  tangencies. Never treat them as lost rays.
+  [W14](docs/conics.md#w14--test-the-aperture-at-the-contact) matched
+  3,623 exact conic cases on Debian 13. [W15](docs/conics.md#w15--clip-the-first-polynomial-contact)
+  matched all 245 boundary cases and the 741 resolved W13 segments,
+  retaining the same seven unresolved intervals. A clipped first hit
+  stops the ray even if a later hit falls within the clear radius.
+  The product tracer and project formats remain unchanged.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

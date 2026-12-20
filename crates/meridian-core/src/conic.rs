@@ -16,9 +16,9 @@ pub struct Point {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// Zero radius, a non-finite value or a segment with nonpositive z displacement.
+    /// Zero base radius, nonpositive clear radius or z displacement, or a non-finite value.
     InvalidInput,
-    /// The point lies outside the real domain of the conic base.
+    /// The point or clear aperture lies outside the real conic domain.
     OutsideDomain,
     /// Unresolved cancellation or unrepresentable output.
     Numerical,

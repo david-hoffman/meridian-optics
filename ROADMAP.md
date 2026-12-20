@@ -15,7 +15,8 @@ are still open.
 M3 has a [paired imaging study](docs/imaging-study.md) and
 [independent replay](docs/trace-evidence.md). M4 has [conic geometry](docs/conics.md),
 [pure conic intersections](docs/conics.md#w12--locate-a-pure-conic-contact-on-a-segment),
-[polynomial contacts](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag)
+[polynomial contacts](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag),
+[aperture comparisons](docs/conics.md#w14--test-the-aperture-at-the-contact)
 and [diffraction references](docs/diffraction-reference.md). Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.
