@@ -429,6 +429,65 @@ def build_singlet(w):
     verify_labels('128 / 128 rays', 'Surface 200 · rear · Gap mm',
                   cell=('Surface 200 · rear · Gap mm', f'{INITIAL}. Press Enter to edit'))
 
+    # Keep the last surface in view while the toolbar changes the palette.
+    w.key('Left')
+    for mode in ('light', 'dark', 'restored'):
+        if mode != 'light':
+            w.key('ctrl+alt+d')
+        w.expect('-50')
+        verify_labels('128 / 128 rays',
+                      cell=('Surface 200 · rear · Radius mm', '-50. Press Enter to edit'))
+        check_radius_ink(w, mode)
+    w.key('Return', '0', 'Return')
+    for mode in ('error-light', 'error-dark'):
+        if mode == 'error-dark':
+            w.key('ctrl+alt+d')
+        w.key('ctrl+a')
+        w.expect('0')
+        check_radius_ink(w, mode)
+    w.key('Escape')
+    w.expect('-50')
+
+
+def check_radius_ink(w, mode):
+    # Locate the focus outline in the fixed 1280 × 820 X11 fixture.
+    # Showing a draft moves the last row up. The committed -50 stays
+    # on the grid even while the separate draft editor shows zero.
+    name = 'long-radius-' + mode
+    w.capture(name)
+    failed = mode.startswith('error')
+    crop = f'{w.shots / name}.png[70x20+139+{382 if failed else 434}]'
+    raw = subprocess.run(['convert', crop, '-depth', '8', 'RGB:-'],
+                         check=True, stdout=subprocess.PIPE, timeout=8).stdout
+    check(len(raw) == 70 * 20 * 3, f'Unexpected radius crop for {mode}')
+    rgb = list(zip(raw[::3], raw[1::3], raw[2::3]))
+    outline = rgb[::70]
+    check(all((r - b if failed else b - r) > 90 for r, _, b in outline),
+          f'Missing radius focus outline for {mode}')
+    pixels = Counter(c for i, c in enumerate(rgb) if i % 70 >= 36)
+    fill, count = pixels.most_common(1)[0]
+    check(count > 340 and (fill[0] < 128) == mode.endswith('dark'),
+          f'Unexpected cell background for {mode}')
+
+    def luminance(rgb):
+        def linear(c):
+            v = c / 255
+            return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+        r, g, b = map(linear, rgb)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    def contrast(color):
+        a, b = luminance(color), luminance(fill)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+    # Estimate the solid ink from the strongest glyph pixels. Edges
+    # include antialiasing and naturally approach the fill.
+    ratio = max(map(contrast, pixels))
+    visible = sum(n for rgb, n in pixels.items() if contrast(rgb) >= 3)
+    print(f'U101 {mode} radius contrast {ratio:.3f}, {visible} ink pixels', flush=True)
+    check(ratio >= 4.5 and visible >= 12, f'Indistinct radius value for {mode}')
+    check(min(map(contrast, outline)) >= 3, f'Indistinct radius outline for {mode}')
+
 
 def wait_for(probe, reason):
     deadline = time.monotonic() + 8
@@ -1880,6 +1939,8 @@ def main():
             parser.error(f'Missing recovery executable {peer}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
+    if args.mode in ('all', 'blank'):
+        required.append('convert')
     if args.portal_root and args.mode != 'gtk-portal':
         parser.error('--portal-root requires --gtk-portal-only')
     if args.mode == 'gtk-portal':
