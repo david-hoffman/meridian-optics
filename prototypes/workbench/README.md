@@ -208,7 +208,9 @@ The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
 gdbus and the accessibility service to verify native labels as well.
-With that setting, `--recovery-only` repeats the interruption with
+The separate [GTK chooser check](../../docs/path-entry.md#u92--native-gtk-dialogs)
+uses `--gtk-portal-only` with AT-SPI and the Debian portal packages.
+With AT-SPI, `--recovery-only` repeats the interruption with
 [the unfinished edit behind Plots](../../docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit)
 at 770 × 600. The `--rapid-only` check also covers [paste after an accessible
 row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).

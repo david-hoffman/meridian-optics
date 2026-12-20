@@ -229,3 +229,52 @@ and focus assertion on its first reading. Unexpected reader failures
 and timeouts still fail the test. From `prototypes/workbench` run
 `python3 -B test_accessibility_snapshot.py -v` for the portable Linux
 controls, then repeat the native checks at both scales.
+
+## U92 · Native GTK dialogs
+
+Open the example singlet and press **Ctrl + Shift + F** for best focus.
+Cancel **Save As**. Undo should return to the original gap and Redo
+should restore best focus. Save a new file called `Optique été 1.json`.
+Cancel **Open** and check Undo and Redo again. Open a fresh copy of
+`examples/singlet.json`, then reopen the file you just saved.
+
+| Opened project | Gap from rear vertex in mm | Displayed RMS radius |
+| --- | ---: | ---: |
+| Unmodified singlet | 49.152542372881356 | 39.263 µm |
+| Optique été 1.json | 48.62540776710226 | 13.108 µm |
+
+### Repeat on Debian 13
+
+Install the [X11 and AT-SPI test dependencies](../prototypes/workbench/README.md#reproduce-the-checks)
+and the Debian packages `xdg-desktop-portal` and `xdg-desktop-portal-gtk`.
+From `prototypes/workbench`, with the locked dependencies available, run
+
+```sh
+cargo build --offline --locked --release
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --gtk-portal-only \
+    --binary target/release/meridian-workbench
+```
+
+For privately unpacked packages, append `--portal-root DIR`. That
+directory must contain the packages’ `usr/libexec` and
+`usr/share/xdg-desktop-portal/portals` trees. Their runtime libraries,
+the D-Bus utilities and the accessibility service must be available.
+The check uses one Xvfb display with its own clipboard, a fresh home
+and a private D-Bus session. It verifies the owners of the permission
+store, GTK backend and portal, then checks the GTK window and focus
+before confirming or cancelling each choice. A missing backend fails
+this test. The ordinary X11 workflow still uses typed paths.
+
+The script reports a directory containing seven PNGs. Use the chooser
+images to inspect the selected names and `gtk-reopened.png` to see
+the focused result. The check reads both file names, save states and
+RMS values through AT-SPI and copies the detector cell at full precision.
+It compares the complete saved project and the original file and checks
+that no recovery draft remains.
+
+On Debian 13 x86-64 the run used portal 1.20.3+ds-1 and GTK backend
+1.15.3-1. In a negative control, cancelling the first expected Open
+left the saved copy’s title visible and failed the test. This check
+covers a local GTK portal on X11. It leaves native Wayland interaction,
+other portal implementations and affirmative macOS selections to their
+own tests.

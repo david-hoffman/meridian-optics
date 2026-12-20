@@ -13,13 +13,14 @@ Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
 Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ray layers.
 Pass --rapid-only for queued multi-cell editing, history and optional AT-SPI actions.
+Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --study-only to inspect, export and reopen imaging studies.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
 import argparse
 from collections import Counter
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 import csv
 import json
 from math import isclose
@@ -1629,12 +1630,150 @@ def dense_pair_session(w):
     check(lens.read_bytes() == raw, 'The original dense lens changed')
 
 
+@contextmanager
+def portal_service(executable, name):
+    """Reject D-Bus activation of a different backend with the same name."""
+    with (Path.cwd() / (executable.name + '.log')).open('w') as log:
+        process = subprocess.Popen([executable], stdout=log, stderr=subprocess.STDOUT)
+        try:
+            command('gdbus', 'wait', '--session', name, '--timeout', '6')
+            owner = command('gdbus', 'call', '--session', '--dest', 'org.freedesktop.DBus',
+                            '--object-path', '/org/freedesktop/DBus', '--method',
+                            'org.freedesktop.DBus.GetConnectionUnixProcessID', name)
+            check(process.poll() is None and owner == f'(uint32 {process.pid},)',
+                  f'Unexpected D-Bus owner for {name}: {owner}')
+            yield process
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def gtk_choice(w, gtk, action, capture, path=None):
+    save = action == 'save'
+    title = 'Save project as' if save else 'Open project'
+
+    def windows():
+        check(gtk.poll() is None, 'GTK backend stopped')
+        result = subprocess.run(['xdotool', 'search', '--onlyvisible', '--all',
+                                 '--pid', str(gtk.pid), '--name', f'^{title}$'],
+                                capture_output=True, text=True, timeout=4)
+        check(result.returncode in (0, 1) and not result.stderr,
+              f'GTK window search failed: {result.stderr}')
+        return result.stdout.splitlines()
+
+    def focused():
+        check(windows() == [window] and command('xdotool', 'getwindowfocus') == window,
+              f'Lost focus on {title}')
+
+    w.key('ctrl+shift+s' if save else 'ctrl+o')
+    window, = wait_for(windows, f'Missing native GTK chooser: {title}')
+    command('xdotool', 'windowfocus', '--sync', window)
+    time.sleep(0.25)
+    focused()
+    if path is not None:
+        if not save:
+            w.key('ctrl+l')
+        w.key('ctrl+a')
+        w.paste(str(path))
+        time.sleep(0.45)
+    command('import', '-window', window, 'PNG24:' + str(w.shots / (capture + '.png')))
+    focused()
+    w.key('Return' if path is not None else 'Escape')
+    wait_for(lambda: not windows(), f'Chooser did not close: {title}')
+    command('xdotool', 'windowfocus', '--sync', w.id)
+    time.sleep(0.5)
+    print(capture, flush=True)
+
+
+def gtk_workflow(w, gtk):
+    source = Path.cwd() / 'Reference lens.json'
+    copy = Path.cwd() / 'Optique été 1.json'
+    raw = (HERE.parents[1] / 'examples/singlet.json').read_bytes()
+    source.write_bytes(raw)
+    w.gap(INITIAL)
+    w.key('ctrl+shift+f')
+    best = w.gap(BEST)
+
+    def check_history():
+        # gap() selects the cell and checks its full clipboard value.
+        w.gap(best)
+        w.key('ctrl+z')
+        w.gap(INITIAL)
+        w.key('ctrl+shift+z')
+        w.gap(best)
+
+    cancelled = 'No file selected. You can also enter a path in the File menu.'
+    gtk_choice(w, gtk, 'save', 'gtk-cancel-save')
+    verify_labels('Singlet example', 'Unsaved', cancelled)
+    check_history()
+    check(set(Path.cwd().rglob('*.json')) == {source}, 'Cancel saved an unexpected project')
+    gtk_choice(w, gtk, 'save', 'gtk-save', copy)
+    wait_for(copy.is_file, 'GTK Save As did not publish a project')
+    saved = copy.read_bytes()
+    expected = json.loads(raw)
+    expected['surfaces'][1]['gap'] = float(best)
+    check(json.loads(saved) == expected, 'Wrong lens or lost precision after GTK Save As')
+    verify_labels(copy.name, 'Saved', 'RMS 13.108 µm')
+    w.capture('gtk-saved')
+    gtk_choice(w, gtk, 'open', 'gtk-cancel-open')
+    verify_labels(copy.name, 'Saved', cancelled)
+    check_history()
+    gtk_choice(w, gtk, 'open', 'gtk-source', source)
+    verify_labels(source.name, 'Saved', 'RMS 39.263 µm', absent=(copy.name,))
+    w.gap(INITIAL)
+    w.key('ctrl+z')
+    w.gap(INITIAL)
+    gtk_choice(w, gtk, 'open', 'gtk-copy', copy)
+    verify_labels(copy.name, 'Saved', 'RMS 13.108 µm', absent=(source.name,))
+    w.gap(best)
+    w.capture('gtk-reopened')
+    check(copy.read_bytes() == saved and source.read_bytes() == raw, 'GTK changed a project')
+    journal = Path(os.environ['XDG_DATA_HOME']) / 'meridian-optics/recovery-v1'
+    wait_for(lambda: journal.is_dir() and not any(journal.glob('*.draft')),
+             'Recovery directory missing or a draft survived GTK Save As')
+    print(f'GTK cancellations, history, Save As and both opens passed at {best} mm')
+
+
+def gtk_session(binary, shots):
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME'
+          and Path(os.environ['XDG_RUNTIME_DIR']) == Path.cwd() / 'XDG_RUNTIME_DIR',
+          'GTK test requires the private X11 profile')
+    root = Path(os.environ['MERIDIAN_PORTAL_ROOT']) / 'usr'
+    folder = Path(os.environ['XDG_CONFIG_HOME']) / 'xdg-desktop-portal'
+    folder.mkdir()
+    (folder / 'portals.conf').write_text('[preferred]\ndefault=gtk\n')
+    os.environ.update(DBUS_SYSTEM_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'],
+                      XDG_CURRENT_DESKTOP='XFCE', XDG_DATA_DIRS='/usr/share',
+                      XDG_DESKTOP_PORTAL_DIR=str(root / 'share/xdg-desktop-portal/portals'))
+    with ExitStack() as services:
+        def start(file, name):
+            return services.enter_context(portal_service(root / 'libexec' / file,
+                                                         'org.freedesktop.' + name))
+
+        start('xdg-permission-store', 'impl.portal.PermissionStore')
+        gtk = start('xdg-desktop-portal-gtk', 'impl.portal.desktop.gtk')
+        start('xdg-desktop-portal', 'portal.Desktop')
+        interfaces = command('gdbus', 'introspect', '--session', '-d',
+                             'org.freedesktop.portal.Desktop', '-o', '/org/freedesktop/portal/desktop')
+        check('interface org.freedesktop.portal.FileChooser' in interfaces,
+              'GTK FileChooser is unavailable')
+        with session(binary, shots) as window:
+            gtk_workflow(window, gtk)
+
+
 def exercise(binary, shots, mode, ime):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
         command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
                 '--object-path', '/org/a11y/bus', '--method',
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
+    if mode == 'gtk-portal':
+        gtk_session(binary, shots)
     if mode == 'dense-pair':
         with session(binary, shots) as window:
             dense_pair_session(window)
@@ -1677,6 +1816,10 @@ def main():
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--gtk-portal-only', dest='mode', action='store_const', const='gtk-portal',
+                      help='Exercise native GTK Open and Save As in a private session')
+    parser.add_argument('--portal-root', type=Path,
+                        help='Use Debian portal packages unpacked under this directory')
     mode.add_argument('--dense-pair-only', dest='mode', action='store_const', const='dense-pair',
                       help='Resize and pick a clipped million-ray pair in a release build')
     mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
@@ -1702,6 +1845,17 @@ def main():
         parser.error(f'Build the workbench first. Missing executable {binary}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
+    if args.portal_root and args.mode != 'gtk-portal':
+        parser.error('--portal-root requires --gtk-portal-only')
+    if args.mode == 'gtk-portal':
+        if not AT_SPI_PYTHON or args.ime:
+            parser.error('--gtk-portal-only requires AT_SPI_PYTHON and a separate run without --ime')
+        required.append('gdbus')
+        root = (args.portal_root or Path('/')).resolve()
+        for name in ('xdg-desktop-portal', 'xdg-desktop-portal-gtk', 'xdg-permission-store'):
+            tool = root / 'usr/libexec' / name
+            if not tool.is_file() or not os.access(tool, os.X_OK):
+                parser.error(f'Missing GTK portal executable {tool}')
     if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
         parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
     if args.ime:
@@ -1715,6 +1869,10 @@ def main():
     print(f'PNG evidence in {shots}', flush=True)
     with tempfile.TemporaryDirectory(prefix='meridian-test-') as temporary:
         env = os.environ.copy()
+        if args.mode == 'gtk-portal':
+            env = {k: env[k] for k in ('PATH', 'LD_LIBRARY_PATH', 'GI_TYPELIB_PATH',
+                                      'AT_SPI_PYTHON', 'LP_NUM_THREADS') if k in env}
+            env['MERIDIAN_PORTAL_ROOT'] = str(root)
         for key in ['DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'XAUTHORITY',
                     'DBUS_SESSION_BUS_ADDRESS', 'AT_SPI_BUS_ADDRESS', 'XMODIFIERS',
                     'FCITX_CONFIG_HOME', 'FCITX_DATA_HOME', 'FCITX_CACHE_HOME']:

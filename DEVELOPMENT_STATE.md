@@ -58,6 +58,15 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202)
+  on `development/gtk-portal` verifies [native Open
+  and Save As](docs/path-entry.md#u92--native-gtk-dialogs) on
+  Debian 13 with the full workbench. Use the opt-in GTK command
+  separately from the typed path test. Keep U16 open for AppKit.
+  Repeated both GTK sequences with the unchanged reviewed script,
+  the optimized binary and the private U91 binary. Each restored
+  both gaps after two cancellations. The separate typed route
+  rejected an invalid path and saved the corrected Unicode name.
 * U91 (#199) in [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200)
   on `development/xfce-menu` verifies [keyboard launch
   through Science](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
@@ -71,6 +80,11 @@ GPU decision. The Lab rows remain parked.
   The [installed editor trial](https://github.com/david-hoffman/meridian-optics/issues/217#issuecomment-7887922214)
   in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   extends the check to a newly constructed and reopened singlet.
+  The [keyboard replay](https://github.com/david-hoffman/meridian-optics/issues/217#issuecomment-7888068745)
+  at `0ff69fc` also passed in offline Debian 13 through rollback
+  and removal. Observe Tab and Shift+Tab by role and name.
+  Independent review and all six checks passed at `8c509ff`.
+  The reviewed tree matches main at `f560eb1`.
 * U90 (#197) in [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198)
   on `development/compact-recovery` exercises
   [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
@@ -222,8 +236,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198),
-  `0f69240`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200),
+  `f560eb1`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -382,8 +396,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check both real GTK dialogs in #202. Keep the normal
-  typed-path trial and the private portal replay separate.
+* Next verify the row 200 AppKit history shortcuts in #204.
+  Check both native runs and keep physical input open.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -394,11 +408,6 @@ GPU decision. The Lab rows remain parked.
   reopened the focused lens from `647ef9b` on that build and back
   again on rollback. Repeat the Xfce and clean container trials
   after changes to the package or runtime dependencies.
-* U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202) extends the [full GTK chooser replay](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
-  on Linux at `ae2869f`. Test both cancellations, Undo, Redo
-  and two native opens. The [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
-  on that build verified speech interruption and completion.
-  Keep the physical checks separate.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -409,7 +418,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#200, #202, #204, #206, #208, #210, #212, #214, #216 and #218 in order.
+#202, #204, #206, #208, #210, #212, #214, #216 and #218 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -433,7 +442,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
-| Installed singlet | #218 `0e1473b` | Exercise the installed Debian editor without a toolchain, compare the spots and check preservation through removal. |
+| Installed singlet | #218 `0ff69fc` | Use only keys in the installed Debian editor, compare the spots and check preservation through removal. |
 | Mac composition | #216 `5224342` | Check both five-phase reports, the edited copy and reopen. Keep physical input open. |
 | Scale hover | #214 `9ae8d06` | Verify the cleared tooltip, both display orders, actual click target and saved lens. |
 | Stationary sag | #212 `171920e` | Require both signs, all 4,320 profiles and the original 5,484 cases on both platforms. |
@@ -1869,6 +1878,21 @@ scientific output.
    3.12 and 3.13. This covers new panel sessions with the U69
    binaries. A clean desktop, live menu refresh and physical
    keyboard remain separate.
+
+81. U92 repeated [both native file choices](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
+   through the GTK portal with the private U91 executable and the
+   standard optimized build. The separate typed path trial passed. Two
+   cancellations preserved Undo and Redo. The saved file restored
+   48.62540776710226 mm and the original 49.152542372881356 mm.
+   Seven captures showed the five chooser windows and the saved and
+   reopened states. Independent review added checks for the expected
+   title and the absence of the previous title before moving focus.
+   Deliberately cancelling a required Open failed that check. A
+   missing or exiting backend, no AT-SPI helper and conflicting
+   options also failed. Both standard profiles passed 218 enabled
+   workbench tests with two optional skips. The separate [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
+   verified interruption on Undo and a complete second announcement.
+   Listener and VoiceOver checks remain open.
 
 ## Resume from a fresh checkout
 
