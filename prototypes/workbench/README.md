@@ -54,7 +54,8 @@ without a compiler. It requires local Docker access on the build host.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
 tests a build without the unused KDE blur and server-decoration clients. The default
-workbench and both packaging pilots still use the original winit.
+workbench uses the original winit. Both Debian pilots can also check
+[prepared builds and their own notices](../../docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices).
 Keep the diagnostic source and binaries local.
 
 ## Start a new project

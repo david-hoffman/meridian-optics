@@ -5,6 +5,7 @@ import argparse
 from contextlib import suppress
 from hashlib import sha256
 from importlib.util import find_spec
+import io
 import json
 from math import isclose
 import os
@@ -14,14 +15,17 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from types import SimpleNamespace
+from typing import NamedTuple
 
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = 'meridian-workbench-pilot'
 EXE = Path('usr/bin') / PACKAGE
+CREDITS = Path('usr/share') / PACKAGE / 'THIRD-PARTY-NOTICES.txt'
 DESKTOP = Path('usr/share/applications') / (PACKAGE + '.desktop')
 DOC = Path('usr/share/doc') / PACKAGE
 # Runtime-loaded desktop libraries supplement dpkg-shlibdeps' linked libraries.
@@ -53,8 +57,115 @@ def notices():
     return data
 
 
-def build(tmp, binary, revision, credits, *, root_owner=False):
+class Source(NamedTuple):
+    binary: Path
+    credits: bytes
+    expected: tuple[str, str] | None = None
+
+
+class Package(NamedTuple):
+    archive: Path
+    version: str
+    name: str
+    files: dict[Path, str]
+    checksum: str
+
+    def read(self):
+        data = self.archive.read_bytes()
+        check(digest(data) == self.checksum, 'Package changed after verification')
+        return data
+
+
+def parse(argv=None, *, clean=False, description=__doc__):
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
+    for old in (False, True):
+        group = parser.add_mutually_exclusive_group(required=clean)
+        group.add_argument('--previous' if old else '--binary', type=Path, action='append',
+                           help='trusted stock workbench with the audited dependencies')
+        group.add_argument('--previous-prepared' if old else '--prepared', type=Path, action='append',
+                           help='private root from prepare_linux.py with its own release build')
+    args = parser.parse_args(argv)
+    for key, paths in vars(args).items():
+        if paths:
+            if len(paths) != 1:
+                parser.error('Supply each build only once')
+            setattr(args, key, paths[0])
+    if args.prepared:
+        if args.previous:
+            parser.error('Use --previous-prepared with --prepared')
+        return args.previous_prepared or args.prepared, args.prepared, True
+    if args.previous_prepared:
+        parser.error('--previous-prepared requires --prepared')
+    target = Path(os.environ.get('CARGO_TARGET_DIR', HERE / 'target'))
+    binary = args.binary or target / 'release/meridian-workbench'
+    return args.previous or binary, binary, False
+
+
+def require_release(binary):
+    check(binary.is_file() and binary.resolve() == Path(os.path.abspath(binary)),
+          'Expected the regular prepared release executable without links')
+
+
+def prepared_source(root):
+    # Host only. Neither the checkout nor the audit tools enter the container.
+    import audit_linux
+
+    binary = root / 'prototypes/workbench/target/release/meridian-workbench'
+    require_release(binary)
+    expected = digest(binary.read_bytes())
+    credits = audit_linux.prepared_notices(root, binary)
+    line, sep, body = credits.partition(b'\n')
+    check(sep and line == b'Executable SHA-256  ' + expected.encode()
+          and digest(body) == audit_linux.NOTICE_BODY_SHA256, 'Wrong prepared notices or executable')
+    notice_hash = digest(credits)
+    print('U17 distribution hold. Private prepared build only.', root,
+          'Notices SHA-256', notice_hash, flush=True)
+    return Source(binary, credits, (expected, notice_hash))
+
+
+def sources(previous, candidate, prepared):
+    if prepared:
+        first = prepared_source(previous)
+        return first, first if previous == candidate else prepared_source(candidate)
+    # Stock still requires trusted inputs. A copied ELF cannot identify its source tree.
+    for binary in (previous, candidate):
+        for target in binary.resolve().parents:
+            if target.parts[-3:] == ('prototypes', 'workbench', 'target'):
+                shared = target.parents[1] / 'shared'
+                for crate in ('winit', 'wayland-protocols-misc'):
+                    marker = shared / crate / 'MERIDIAN-CHANGES.txt'
+                    check(not marker.is_file(), 'Use --prepared for a private Linux build')
+    credits = notices()
+    return Source(previous, credits), Source(candidate, credits)
+
+
+def verify_members(archive, expected):
+    # Inspect actual package contents before either installation path can run.
+    raw = subprocess.check_output(['dpkg-deb', '--fsys-tarfile', '-'], input=archive, timeout=90)
+    found = {}
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        for member in tar:
+            if member.isdir():
+                continue
+            path = Path(member.name)
+            check(member.isfile() and path in expected and path not in found,
+                  f'Unexpected package member {path}')
+            found[path] = digest(tar.extractfile(member).read())
+    check(found == expected, 'Packaged file missing or changed')
+
+
+def build(tmp, source, revision, *, root_owner=False):
+    binary, credits, expected = source
+    if expected:
+        require_release(binary)
     data = binary.read_bytes()
+    license_data = (HERE.parents[1] / 'LICENSE').read_bytes()
+    if expected:
+        from prepare_linux import BUILD_FILES
+
+        check((digest(data), digest(credits)) == expected, 'Prepared inputs changed after audit')
+        check(digest(license_data) == BUILD_FILES['LICENSE'],
+              'Host LICENSE differs from the audited project license')
     check(os.access(binary, os.X_OK) and data[:6] == b'\x7fELF\x02\x01'
           and data[18:20] == b'\x3e\x00', f'Expected an executable x86-64 ELF at {binary}')
     version = f'0~pilot{revision}'
@@ -70,8 +181,8 @@ Categories=Science;Physics;
 """
     # Minimal Debian images can omit /usr/share/doc except for copyright.
     files = {EXE: data, DESKTOP: entry.encode(),
-             Path('usr/share') / PACKAGE / 'THIRD-PARTY-NOTICES.txt': credits,
-             DOC / 'copyright': (HERE.parents[1] / 'LICENSE').read_bytes()}
+             CREDITS: credits,
+             DOC / 'copyright': license_data}
     work = tmp / version
     image = work / 'debian' / PACKAGE
     control = image / 'DEBIAN/control'
@@ -109,9 +220,12 @@ Description: Meridian local installation test, distribution review pending
     first = digest(deb.read_bytes())
     deb.unlink()
     run('dpkg-deb', *owner, '-Znone', '--build', image, deb, env=env)
-    check(digest(deb.read_bytes()) == first, 'Package rebuild differed')
+    archive = deb.read_bytes()
+    check(digest(archive) == first, 'Package rebuild differed')
+    hashes = {path: digest(raw) for path, raw in files.items()}
+    verify_members(archive, hashes)
     print(version, linked, 'ELF', digest(data), 'repeated .deb', first, flush=True)
-    return deb, version, name, {path: digest(raw) for path, raw in files.items()}
+    return Package(deb, version, name, hashes, first)
 
 
 def run_session(command, cwd, env, timeout=60):
@@ -232,9 +346,11 @@ def exercise(tmp, previous, candidate):
                          Path(__file__).resolve(), root, phase, name], projects, isolated)
 
     saved = {}
-    for phase, (deb, version, name, files) in (
+    for phase, package in (
             ('fresh', previous), ('upgrade', candidate), ('rollback', previous)):
-        run(*dpkg, '--install', deb)
+        version, name, files = package.version, package.name, package.files
+        package.read()
+        run(*dpkg, '--install', package.archive)
         status = run(*query, '-W', '-f=${Status} ${Version}', PACKAGE)
         check(status == 'install ok installed ' + version, 'Unexpected installed version')
         paths = [root / p.lstrip('/') for p in run(*query, '-L', PACKAGE).splitlines()]
@@ -256,11 +372,7 @@ def exercise(tmp, previous, candidate):
 
 
 def main():
-    target = Path(os.environ.get('CARGO_TARGET_DIR', HERE / 'target'))
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary', type=Path, default=target / 'release/meridian-workbench')
-    parser.add_argument('--previous', type=Path, help='prior build using the same audited dependencies')
-    args = parser.parse_args()
+    args = parse()
     check(os.getuid() != 0 and os.geteuid() == os.getuid(), 'Run as an ordinary user')
     required = ('dpkg', 'dpkg-deb', 'dpkg-query', 'dpkg-shlibdeps', 'desktop-file-validate',
                 'Xvfb', 'xvfb-run', 'xauth', 'xdotool', 'xclip', 'dbus-run-session')
@@ -268,7 +380,7 @@ def main():
     check(not missing, 'Missing pilot tools: ' + ', '.join(missing))
     check(find_spec('gi'), 'Use /usr/bin/python3 with python3-gi for GIO')
     check(run('dpkg', '--print-architecture') == 'amd64', 'This pilot targets Debian amd64')
-    credits = notices()
+    old, new = sources(*args)
 
     def interrupted(signum, _frame):
         raise SystemExit(128 + signum)
@@ -284,8 +396,8 @@ def main():
         for key in ('HOME', 'TMPDIR'):
             (tmp / key).mkdir(mode=0o700)
             os.environ[key] = str(tmp / key)
-        previous = build(tmp, args.previous or args.binary, 1, credits)
-        candidate = build(tmp, args.binary, 2, credits)
+        previous = build(tmp, old, 1)
+        candidate = build(tmp, new, 2)
         exercise(tmp, previous, candidate)
 
 

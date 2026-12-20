@@ -27,7 +27,10 @@ Apple Silicon. A final distribution bundle still needs a separate review.
 
 The [Debian package pilot](debian-pilot.md) and the [Apple Silicon
 bundle pilot](macos-local-install.md) stage the full notices in temporary
-installation roots. They leave the release check in place. The [Apple
+installation roots. The optional [prepared Linux mode](debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
+checks 218 registry records and three local changes and identifies the
+exact executable in each notice file. The stock counts above still
+apply to ordinary builds. Both modes retain the release check. The [Apple
 binding inventory](apple-bindings.md) records the upstream source checks.
 The [dispatch dependency review](dispatch-updates.md) identifies the
 remaining legacy windowing dependency and the options for its removal.

@@ -1,6 +1,5 @@
 """U60. Opt-in local Debian 13 package test for two trusted Linux builds."""
 
-import argparse
 import io
 import json
 import os
@@ -46,6 +45,9 @@ offline() { apt-get """ + CACHE + r""" -o Acquire::Retries=0 -y "$@"; }
 for name in cargo rustc cc gcc clang make python3 Xvfb; do
     if command -v "$name"; then exit 1; fi
 done
+# Match the exact host-verified archives before each installation.
+verify() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+verify "$1" /pilot/previous.deb
 offline install /pilot/previous.deb
 # Check library availability before the display or D-Bus tools can mask gaps.
 ldconfig -p > cache
@@ -80,8 +82,10 @@ exercise() {
     fi
 }
 exercise fresh
+verify "$2" /pilot/candidate.deb
 offline install /pilot/candidate.deb
 exercise upgrade
+verify "$1" /pilot/previous.deb
 offline --allow-downgrades install /pilot/previous.deb
 exercise rollback
 offline purge meridian-workbench-pilot
@@ -119,32 +123,35 @@ def phase(stage):
     PILOT['desktop']('/', stage, name)
 
 
-def payload(tmp, previous, candidate):
+def payload(tmp, sources):
     # Stream only these regular files. No checkout, build caches or user projects.
     archive = tmp / 'private.tar'
-    credits = PILOT['notices']()
     records = []
     binaries = set()
+    checksums = []
     with tarfile.open(archive, 'w') as tar:
         def add(name, data):
             info = tarfile.TarInfo(name)
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
 
-        for rev, binary in enumerate((previous, candidate), 1):
-            deb, version, name, files = PILOT['build'](tmp, binary, rev, credits, root_owner=True)
+        for rev, source in enumerate(sources, 1):
+            package = PILOT['build'](tmp, source, rev, root_owner=True)
+            checksums.append(package.checksum)
+            files = package.files
             binaries.add(files[PILOT['EXE']])
-            add('previous.deb' if rev == 1 else 'candidate.deb', deb.read_bytes())
-            records.append([version, name, {str(p): digest for p, digest in files.items()}])
+            add('previous.deb' if rev == 1 else 'candidate.deb', package.read())
+            records.append([package.version, package.name,
+                            {str(p): digest for p, digest in files.items()}])
         check(len(binaries) == 2, 'Supply two different workbench builds for the upgrade test')
         add('records.json', json.dumps(records).encode())
         add('examples/singlet.json', (HERE.parents[1] / 'examples/singlet.json').read_bytes())
         for script in ('clean_debian.py', 'pilot-deb.py', 'smoke-x11.py'):
             add('prototypes/workbench/' + script, (HERE / script).read_bytes())
-    return archive
+    return archive, checksums
 
 
-def trial(tmp, archive):
+def trial(tmp, archive, checksums):
     # Keep user Docker contexts and credentials out of both calls. Pass proxy
     # names only to the networked prerequisite build. Never print their values.
     docker = ['docker', '--host=unix:///var/run/docker.sock']
@@ -161,20 +168,18 @@ def trial(tmp, archive):
     check(re.fullmatch(r'sha256:[0-9a-f]{64}', image), 'Invalid local image ID')
     with archive.open('rb') as stream:
         subprocess.run([*docker, 'run', '-i', '--rm', '--pull=never', '--init', '--network', 'none',
-                        '--security-opt=no-new-privileges', image, '/bin/sh', '-euc', INSTALL],
+                        '--security-opt=no-new-privileges', image, '/bin/sh', '-euc', INSTALL,
+                        'pilot', *checksums],
                        cwd=empty, env=env, stdin=stream, check=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--previous', type=Path, required=True)
-    parser.add_argument('--binary', type=Path, required=True)
-    args = parser.parse_args()
+    args = PILOT['parse'](clean=True, description=__doc__)
     check(os.getuid() == os.geteuid() != 0 and run('dpkg', '--print-architecture') == 'amd64',
           'Use an ordinary user on Debian amd64')
     with tempfile.TemporaryDirectory(prefix='meridian-clean-') as directory:
         tmp = Path(directory)
-        trial(tmp, payload(tmp, args.previous, args.binary))
+        trial(tmp, *payload(tmp, PILOT['sources'](*args)))
 
 
 if __name__ == '__main__':

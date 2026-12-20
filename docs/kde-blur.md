@@ -97,6 +97,9 @@ with the [private input harness](path-entry.md#reproduce-the-check)
 and pass `--binary "$app"` to the native scripts. Recheck on a physical
 KWin desktop before qualifying the variant. These diagnostics assume
 trusted inputs and build tools. They cannot establish legal clearance.
+For a private installation, retain the whole prepared root and use the
+[U69 pilot](debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
+to include matching notices during upgrade and rollback.
 
 ## Original U49 evidence
 

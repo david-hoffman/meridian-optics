@@ -9,15 +9,28 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* U69 (#143) in [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151)
+  on `development/prepared-notices` verified [both private
+  installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
+  with separate notices for each executable. Keep U17 open.
+* **Check history and stale plots before new editor work.** U71 (#148)
+  reproduced on `31a7a90` with keyboard input under X11. Saving directly
+  after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
+  Undo presses can collapse to one. Wait for the displayed revision
+  before saving. Compare disk, Undo, Redo and Copy across event orders.
+  U72 (#149) reproduced an incorrect row link after a cancelled retrace
+  and a detector drag surviving a result change. Check both directions
+  of linked selection, including compact mode. U73 (#150) checks an
+  accessibility focus change immediately before paste. See #157 and #161
+  for the reviewed fixes.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second KDE
   omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
-  The stock workbench graph is unchanged. U69 (#143) in #151
-  matches each private pilot release to its own notices. Keep U17 open.
+  The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144),
-  `108a85c`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147),
+  `5506059`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -148,11 +161,12 @@ GPU decision. The Lab rows remain parked.
   [draft ownership](docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
   and [candidate confirmation](docs/ime.md#u68--compose-a-prescription-value).
   Keep earlier originals until the entered values are checked.
+  All six checks passed on `b41519d` after independent review.
+  The reviewed tree matches main at `5506059`.
 * Check the signed pupil shifts and transfer phase in #152 (W07).
   Compare compiler inputs with the release link for the same
   private Apple binary in #153 (U70). Keep U17 open.
-* On this branch verify earlier files after rapid Undo, Save or a
-  change of focus by assistive technology (#161). Recheck designs
+* Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
   using stale plot links (#157) or mistake them for the new trace
   (#167). The latest development branch contains these fixes.
@@ -166,7 +180,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#147, #151, #152, #153, #157, #161, #162,
+#151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1117,6 +1131,24 @@ scientific output.
    checked saved files after Backspace then New. Dismissing File
    preserved the invalid zero draft, its error and Unsaved. Both
    Wayland densities also preserved 51 through provisional input.
+
+54. U69 passed nine Linux audit checks, eight preparation checks, two
+   stock notice tests and ten packaging controls. The ten also passed
+   under optimized Python. Independent review caught a separate host
+   license input and verified the new hash check. The prepared build with
+   `647ef9b` application sources passed all 164 ordinary release tests.
+   Both package modes passed install, upgrade, rollback and purge with
+   matching 48.62540776710226 mm detector gaps under X11. The container
+   trial ran offline with no mounts. Repeating both trials with two stock
+   debug builds preserved the same projects. Each prepared archive was
+   reproduced locally. All 483 references, 220 distinct texts and eight
+   recorded file hashes were rechecked. See [the prepared release
+   trial](docs/debian-pilot.md#prepared-release-trial). The ordinary
+   release gate still rejects redistribution. No production packages
+   were generated.
+   Integration repeated both private trials. The eight published
+   digests matched and all three saved projects survived purge with
+   the same hash. Separate physical desktop validation remains open.
 
 ## Resume from a fresh checkout
 
