@@ -58,6 +58,16 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* W11 (#221) in [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
+  on `development/asphere-clearance` checks
+  [whole-aperture separation](docs/conics.md#w11--clearance-over-the-full-aperture).
+  Repeat the three split budgets on Linux and macOS. Only a
+  strictly positive bound clears an interval. Keep W01 open for
+  ray intersections, refraction and integration.
+  All eight checks passed at `f1876ed`. Both platforms reproduced
+  [the three budgets](https://github.com/david-hoffman/meridian-optics/issues/221#issuecomment-7888599933)
+  for 1,190 exact minima. At 256 splits 130 pairs remained
+  unresolved. No crossing or touch was admitted.
 * G07 (#219) in [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220)
   on `development/retry-inputs` compares
   [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
@@ -70,6 +80,10 @@ GPU decision. The Lab rows remain parked.
   Vulkan sweeps each checked 2,236,928 rays and deferred twelve.
   The CPU transmitted six and clipped six. All four no-adapter
   controls used CPU f64. No physical device was qualified.
+  Both [integrated logs](https://github.com/david-hoffman/meridian-optics/actions/runs/50645254357)
+  at `fd7f830` repeated the 46 archived rows from each host.
+  Independent review and all six checks passed at `fd7f830`.
+  The reviewed tree matches main at `b89db81`.
 * U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
@@ -358,8 +372,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218),
-  `9f7dc73`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220),
+  `b89db81`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -518,15 +532,7 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check the three W11 split budgets in #222, the
-  radius probe and all native and GPU checks.
-* W11 (#221) in
-  [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
-  passed all eight checks at `f1876ed`. Both systems reproduced
-  [the three budgets](https://github.com/david-hoffman/meridian-optics/issues/221#issuecomment-7888599933)
-  on 1,190 exact pair minima. At 256 splits, 130 pairs remained
-  unresolved. No crossing or touch was admitted. Keep W01 open.
-* After #222, integrate [F04 in #224](https://github.com/david-hoffman/meridian-optics/pull/224)
+* Next integrate [F04 in #224](https://github.com/david-hoffman/meridian-optics/pull/224)
   before adding three-digit task IDs to the tracker. All four
   checks passed on `4df6a97`. [U100 in #226](https://github.com/david-hoffman/meridian-optics/pull/226)
   uses the new format for an offline check of the original and
@@ -551,7 +557,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#220 and #222 in order.
+#222, #224 and #226 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2150,6 +2156,24 @@ scientific output.
    Independent review confirmed the archived inputs, matching
    fixed hits and +20.039876 nm margin. The eleventh Python test
    checks the two saved logs separately from live device behavior.
+
+91. W11 first reproduced the polynomial crossing with positive
+   axis and rim gaps and two clear adjacent pairs. A narrow stop
+   cannot hide the overlap of the outer sheets. The new local CPU
+   check bounds the actual difference and its derivative on each
+   interval. It withholds approval on insufficient resolution.
+   Independent exact minimization and a second factorization
+   verified 1,190 cubic gaps, including 207 hidden crossings.
+   Both hosts left 404, 142 and 130 unresolved pairs at 0, 8
+   and 256 splits respectively. No decision reversed. All 532
+   conflict witnesses at the final budget passed exact substitution
+   and all 528 clear pairs had positive exact minima. Five Rust
+   tests cover additional geometries and failure paths. The
+   48 exact touches remained unresolved. The first full run
+   exposed a missing nested module in the temporary radius probe.
+   Preserving the source layout restored all 251,745 midpoint
+   checks. Neither the prescription format nor the product ray
+   tracer has changed.
 
 ## Resume from a fresh checkout
 
