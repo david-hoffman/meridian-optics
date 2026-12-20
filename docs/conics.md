@@ -107,7 +107,7 @@ python3 -B tools/conic_reference.py
 python3 -B -m unittest discover -s tools -p test_conic_reference.py -v
 ```
 
-The standard-library reference uses 80-digit Decimal, an implicit polynomial bracket chosen for each worked ray, a separate explicit root evaluation, two symmetric sag derivatives at ±10⁻²² mm and tangential momentum continuity. It checks 61 pupil radii for exact focus. The seven tests verify the published JSON and cover binary64 refraction, both sphere sheets, the constant-residual miss, domain and rim behavior, SI conversion and the two entering roots. The axial and skew detector coordinates are pinned to an independent 102-digit direct-sag secant solve with radial and azimuthal tangent refraction. Its 31-significant-digit coordinates are compared within 10⁻³⁰ mm in the Decimal calculation only. Linux Python 3.12.14 and 3.13.5 passed and produced the same 28-significant-digit JSON. The near-zero detector residues in the exact case are Decimal roundoff. The W04 examples are independent of the W08 point evaluator below.
+The standard-library reference uses 80-digit Decimal, analytic axial hits, hand-selected brackets for the skew and polynomial bump roots, an explicit sag check, two symmetric sag derivatives at ±10⁻²² mm and tangential momentum continuity. It checks 61 pupil radii for exact focus. The seven tests verify the published JSON and cover binary64 refraction, both sphere sheets, the constant-residual miss, domain and rim behavior, SI conversion and the two entering roots. The axial and skew detector coordinates are pinned to an independent 102-digit direct-sag secant solve with radial and azimuthal tangent refraction. Its 31-significant-digit coordinates are compared within 10⁻³⁰ mm in the Decimal calculation only. Linux Python 3.12.14 and 3.13.5 passed and produced the same 28-significant-digit JSON. The near-zero detector residues in the exact case are Decimal roundoff. The W04 examples are independent of the W08 point evaluator below.
 
 For the specified well-conditioned CPU examples use existing absolute tolerances of 10⁻¹² m per position component, 10⁻¹² per unit normal and direction component, and exact identity, order, status and first surface. Check near-axis results against the paraxial limit. Keep analytic topology checks separate from error budgets. These examples supply neither a global error bound near grazing rays nor a general-purpose polynomial root solver.
 
@@ -202,6 +202,14 @@ measured finite comparisons, the largest differences were two ulps
 in sag and 2.22×10⁻¹⁶ in a normal component. These are observations
 on these cases. Conic intersections and high-order clearance still
 require separate validation.
+
+The separate [implicit surface check](https://github.com/david-hoffman/meridian-optics/issues/156#issuecomment-7885215846)
+varies the radius magnitude by one binary64 step on either side
+of 2,688 exact rims. It uses integer Pythagorean triples for the
+coordinates and differentiates the translated implicit equation.
+On Linux all 8,064 domain decisions matched. Every double root had
+a horizontal normal. Among these cases the largest sag difference
+was one ulp. The largest normal component difference was 1.11×10⁻¹⁶.
 
 ### W09 · Opposing sag terms
 
