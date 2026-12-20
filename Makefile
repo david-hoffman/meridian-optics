@@ -12,6 +12,7 @@ check:
 	python3 -B tools/check_radius.py
 	python3 -B tools/check_profile.py
 	python3 -B tools/check_clearance.py
+	python3 -B tools/check_segment.py --stress
 	python3 -B tools/trace_evidence.py
 	python3 tools/board.py --check
 	python3 tools/comparison.py --check
