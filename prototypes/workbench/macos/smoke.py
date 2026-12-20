@@ -219,10 +219,12 @@ def main():
             check_export(work)
             if source.read_bytes() != original:
                 raise RuntimeError('Editing row 200 changed the original fixture')
-            copy = json.loads((work / 'Long copy.json').read_bytes())
-            if copy != json.loads(long['fixture'](long['EDITED'])):
+            saved = (work / 'Long copy.json').read_bytes()
+            if json.loads(saved) != json.loads(long['fixture'](long['EDITED'])):
                 raise RuntimeError('Expected exactly the rear gap to change in the copy')
+            long['verify_edited_bytes'](saved)
             check_composition(work, report, backend)
+            print('U100 verified the original and both canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')
             if frames['row-200'] == frames['narrow']:
                 raise RuntimeError('Compact frame did not change for the long lens')

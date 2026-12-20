@@ -15,7 +15,9 @@ check:
 	python3 -B tools/trace_evidence.py
 	python3 tools/board.py --check
 	python3 tools/comparison.py --check
+	python3 -B tools/desktop_check.py --check
 
 preview:
 	python3 tools/board.py
 	python3 tools/comparison.py
+	python3 -B tools/desktop_check.py
