@@ -212,7 +212,8 @@ The separate [GTK chooser check](../../docs/path-entry.md#u92--native-gtk-dialog
 uses `--gtk-portal-only` with AT-SPI and the Debian portal packages.
 With AT-SPI, `--recovery-only` repeats the interruption with
 [the unfinished edit behind Plots](../../docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit)
-at 770 × 600. The `--rapid-only` check also covers [paste after an accessible
+at 770 × 600. Add `--recovery-peer PATH` to [recover in another build](../../docs/recovery.md#u96--recover-in-another-linux-build)
+and repeat in reverse. The `--rapid-only` check also covers [paste after an accessible
 row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).
 See
 the [macOS frame harness](macos/README.md) for its separate procedure.
