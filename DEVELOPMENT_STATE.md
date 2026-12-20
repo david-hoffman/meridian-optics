@@ -58,6 +58,17 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U95 (#207) in [PR #208](https://github.com/david-hoffman/meridian-optics/pull/208)
+  on `development/apple-replacement` rehearses
+  [local replacement and rollback](docs/macos-local-install.md#u95--replace-and-restore-a-local-mac-build)
+  in the same process as both existing Mac pilots. Inspect the
+  stock, private and restored launch results on Apple Silicon.
+  Keep U05, U17 and the cross-version release checks open.
+  On `0ab0ac2` the [Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/50626369817/job/156215102353)
+  verified all three launches and normal quits at one path.
+  Both payloads and the two nearby project files stayed intact.
+  The Linux control repeated eleven frames, three study exports
+  and five recomputed RMS values. Both builds are version 0.1.0.
 * U94 (#205) in [PR #206](https://github.com/david-hoffman/meridian-optics/pull/206)
   on `development/orca-charts` checks [Orca flat
   review](docs/screen-reader.md#u94--hear-both-f-line-charts-with-orca)
@@ -70,6 +81,8 @@ GPU decision. The Lab rows remain parked.
   Both chart messages, four focus and eight keyboard messages
   matched the recorded checks. All three routes rejected
   reordered dispatcher timestamps. Keep recordings local.
+  Independent review and all six checks passed at `5a75ee3`.
+  The reviewed tree matches main at `53071e2`.
 * U93 (#203) in [PR #204](https://github.com/david-hoffman/meridian-optics/pull/204)
   on `development/appkit-history` checks
   [Command-Z and Shift-Command-Z](prototypes/workbench/macos/README.md#u93--appkit-history-shortcuts)
@@ -268,8 +281,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #204](https://github.com/david-hoffman/meridian-optics/pull/204),
-  `b8aa713`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #206](https://github.com/david-hoffman/meridian-optics/pull/206),
+  `53071e2`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -428,13 +441,16 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next inspect both full Mac pilots and all three launches
-  at the same path in #208. Keep cross-version testing open.
+* Next repeat bidirectional Linux recovery in #210 with the
+  U84 and U86 integration builds. Keep the same-build checks.
 * G07 (#219) passed all six checks on `2d394c2` in #220.
   Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
   matched their archived 46 lines exactly. W11 (#221) in
   [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
-  tests 1,190 exact pair minima. Keep W01 open.
+  passed all eight checks at `f1876ed`. Both systems reproduced
+  [the three budgets](https://github.com/david-hoffman/meridian-optics/issues/221#issuecomment-7888599933)
+  on 1,190 exact pair minima. At 256 splits, 130 pairs remained
+  unresolved. No crossing or touch was admitted. Keep W01 open.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -455,7 +471,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#206, #208, #210, #212, #214, #216, #218, #220 and #222 in order.
+#208, #210, #212, #214, #216, #218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1958,6 +1974,19 @@ scientific output.
    the detector reading after 54 active blocks. The second
    announcement completed with 288. Independent review passed.
    The test does not establish intelligibility.
+
+84. U95 retains both release links in one process. The standard
+   graph and private graph have different notices. Verify both
+   payloads before launch and after exit at each step. Also check
+   the two adjacent fixture files. Each launch retains U33’s
+   independent fresh home requirement. Both builds share version
+   0.1.0. Do not infer migration or crash safety from this test.
+   Independent review and 53 portable tests passed with Python
+   3.12 and 3.13. The tests reject altered payloads, a replaced
+   backup, a failed quit and modified or linked project fixtures.
+   A failed second rename restored the original fixture. The
+   Linux control passed eleven frames. Require the three native
+   launches before closing U95.
 
 ## Resume from a fresh checkout
 
