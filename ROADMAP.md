@@ -17,7 +17,8 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 [pure conic intersections](docs/conics.md#w12--locate-a-pure-conic-contact-on-a-segment),
 [polynomial contacts](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag),
 [aperture comparisons](docs/conics.md#w14--test-the-aperture-at-the-contact),
-[refraction and optical path checks](docs/conics.md#w16--follow-a-contact-through-refraction)
+[refraction controls](docs/conics.md#w16--follow-a-contact-through-refraction),
+[optical lengths to the detector](docs/optics.md#w17--optical-length-to-the-detector)
 and [diffraction references](docs/diffraction-reference.md). Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.

@@ -1,4 +1,4 @@
-use super::{Failure, Outcome, Surface, System, Vector, intersect, refract, unit};
+use super::{Failure, Outcome, Surface, System, Vector, intersect_segment, refract, unit};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A sample in incident air (n = 1). Directions need not have unit length
@@ -133,10 +133,21 @@ fn incident_direction(ray: Ray) -> Option<Vector> {
     unit(d.map(|x| x / scale)).ok().filter(|v| v[2] > 0.0)
 }
 
+#[inline]
 pub(super) fn trace_one(
     surfaces: &[Surface],
     ray: Ray,
+    path: Option<&mut Vec<Interaction>>,
+) -> Outcome {
+    trace_segments(surfaces, ray, path, |_, _| {})
+}
+
+// Keep the ordinary trace free of extra allocation and path arithmetic.
+pub(super) fn trace_segments(
+    surfaces: &[Surface],
+    ray: Ray,
     mut path: Option<&mut Vec<Interaction>>,
+    mut measure: impl FnMut(f64, f64),
 ) -> Outcome {
     let Some(mut direction) = incident_direction(ray) else {
         return Outcome::Failed {
@@ -147,10 +158,11 @@ pub(super) fn trace_one(
     let mut position = ray.position;
     let mut index = 1.0;
     for (surface, &s) in surfaces.iter().enumerate() {
-        let hit = match intersect(s, position, direction) {
-            Ok(hit) => hit,
-            Err(reason) => return Outcome::Failed { surface, reason },
-        };
+        let hit =
+            match intersect_segment(s, position, direction, |distance| measure(index, distance)) {
+                Ok(hit) => hit,
+                Err(reason) => return Outcome::Failed { surface, reason },
+            };
         position = hit.position;
         let outgoing = if crate::radial_distance(position[0], position[1]) > s.semi_diameter {
             Err(Failure::Clipped)

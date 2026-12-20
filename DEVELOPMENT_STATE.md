@@ -35,8 +35,10 @@ at `0a6b1fb` had correct optics and dimensions but an entirely uniform
 buffer, zero navy pixels and no extra discarded pass. The probe now
 checks a renderer callback for the constructed lens before its single
 capture. Five negative controls failed on Linux and the valid 1,024 × 642
-image matched the original bytes. Inspect all 29 captures on Mac,
-including both paint callbacks. The cause of the blank readback is open.
+image matched the original bytes. The [Mac rerun](https://github.com/david-hoffman/meridian-optics/actions/runs/50694797920/job/156430039030)
+on `ebec001` matched all 29 requests. Both constructed views painted
+frame 59 and counted 37,951 of 41,088 header pixels on the single
+request at frame 60. Keep monitoring. The cause remains open.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -314,20 +316,22 @@ matched a settled sequence byte for byte in three million-ray trials.
   installation separately.
 * [I22](docs/trace-evidence.md#i22--check-projected-focus-and-distortion)
   merged in [#288](https://github.com/david-hoffman/meridian-optics/pull/288)
-  as `927ecb0` matching the reviewed `4476d68` tree. All six checks passed.
+  as `927ecb0` matching the reviewed `4476d68` tree. Six PR checks and
+  four post-merge checks passed.
   Both Mac probes and both Linux exports independently checked the
   focus axes and distinguished chief from centroid distortion. The
   installed Debian versions agreed with the v1 tracer to 6.939 × 10⁻¹⁷ m
   and 2.503 × 10⁻¹³ percentage points. An independent 56-digit
   calculation minimized centered variances for 12,288 area samples.
 * [I23](docs/study-export.md#i23--confirm-the-exported-folder)
-  on `development/study-directory-sync` ([#287](https://github.com/david-hoffman/meridian-optics/issues/287))
-  detected all five directory sync failures for a pair and four for
-  a single. The X11 app retained the destination and retried after
-  errors before and after publishing study.json. Both full walkthroughs
-  passed, as did offline Debian upgrade, rollback and removal. Keep
-  the parent stable and check any leftover directory before retrying.
-  Confirm both Mac builds and keep I04 and I05 open.
+  merged in [#290](https://github.com/david-hoffman/meridian-optics/pull/290)
+  as `26988fa` with the same tree as reviewed `ebec001`. Six checks passed.
+  Both platforms detected all five directory sync failures for a pair
+  and four for a single. The X11 app retained the destination and
+  retried after errors before and after publishing study.json. Both
+  full walkthroughs passed, as did Debian upgrade, rollback and
+  removal. Keep the parent stable and check any leftover directory
+  before retrying. Clean Mac installation and physical use remain open.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
@@ -351,11 +355,17 @@ matched a settled sequence byte for byte in three million-ray trials.
   heights focused at 25 mm with 32.25 mm optical path. An independent
   105-digit calculation confirmed the axial and skew polynomial cases.
   Keep critical-angle uncertainty and unresolved hits distinct from
-  physical losses. The product tracer and project formats remain unchanged.
-  [W17](https://github.com/david-hoffman/meridian-optics/issues/289)
-  should compare CPU optical paths to independent segment lengths,
-  including a skew singlet and a detector in glass. Preserve failures
-  and keep the reference sphere and phase separate.
+  physical losses. The product uses planes and spheres.
+* [W17](docs/optics.md#w17--optical-length-to-the-detector)
+  on `development/cpu-optical-path` ([#289](https://github.com/david-hoffman/meridian-optics/issues/289))
+  measures optical length from the launch in air to the detector
+  in the final medium. Independent v1 chords verified 12,878 paths
+  to 1.527 × 10⁻¹⁶ m on Linux. The 74 failed rays and 54 unresolved
+  aims have no length. A near-transverse segment lost 6.14 µm when
+  inferred from rounded z coordinates. Using the intersection
+  parameter matched a 75-digit calculation. Verify both CI platforms.
+  For W02, define an explicit pupil, phase reference and wavelength
+  before combining these paths. Never assign zero phase to a loss.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

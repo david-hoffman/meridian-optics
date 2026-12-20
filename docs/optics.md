@@ -41,6 +41,63 @@ At launch set x = 0, y = h. A ray at h = 0 remains on axis. A ray at h = 5 hits 
 
 Use absolute errors ≤ 1e−12 m in length and ≤ 1e−12 in direction components for these well-conditioned CPU fixtures. Reverse the sign of h to reverse y while preserving the crossing. Rotate about z to exercise both transverse axes. With decreasing h the crossing should approach the paraxial BFL.
 
+### W17 · Optical length to the detector
+
+The [CPU optical path API](../crates/meridian-core/src/optical_path.rs)
+traces one ray and returns its surface history. Supply a validated
+system for the chosen wavelength, the launch in air and the gap from
+the rear vertex to the detector, all in metres. With no surfaces,
+measure the gap from the launch. A transmitted ray has an arrival
+position and an absolute optical path length. A failed ray retains its
+ID and first failure. There is no arrival or partial length. Keep
+unresolved aiming separate from a physical loss.
+
+For every hit, multiply the distance along the incident unit vector
+by the index **before** the interface. Use the plane or spherical
+intersection parameter directly. For the final segment let g be the
+gap, z the last hit, v the rear vertex and d the outgoing unit direction.
+Use distance (g − (z − v))/d_z with the final medium index. Accumulate
+the contributions with compensated summation. Ordinary spot calculations
+do not accumulate optical lengths.
+
+| Independent control | Optical length (mm) |
+| --- | ---: |
+| Axial singlet, 1 + 1.5 × 5 + 2900/59 | 57.65254237288136 |
+| Marginal singlet, h = 5 mm | 57.65842275505318 |
+| Skew singlet | 57.67833037948358 |
+| Plane from air into glass, detector in glass | 21.87258962861292 |
+
+The skew ray starts at (1, 2, −1) mm with direction proportional to
+(0.025, −0.015, 1). A separate decimal calculation solved the sphere
+quadratics and conserved tangential optical momentum. In the plane
+check, launch at (0, 0, −3) mm along (3, 4, 12)/13. Below z = 0 the
+index is 1. Above it the index is 1.5 and the transmitted direction
+is (6, 8, √1421)/39. Put the detector at z = 12 mm.
+
+Run from the repository root after fetching locked dependencies.
+
+```sh
+cargo test --offline --locked -p meridian-core optical_path
+python3 -B tools/test_optical_path.py -v
+```
+
+The [seven-case check](../tools/test_optical_path.py) uses Euclidean
+distances between the independent [v1 path points](trace-evidence.md).
+It compares 12,878 detector positions and optical lengths within
+10⁻¹² m and checks for missing values on 74 failures and 54 unresolved
+aims. The largest measured length difference on Linux was 1.527 × 10⁻¹⁶ m.
+
+One near-transverse regression has d_z ≈ 10⁻¹³. Recovering the first
+distance from the rounded difference between two axial positions
+introduced a 6.14 µm error. Using the intersection parameter gave
+47.254229412606 mm, consistent with a separate 75-digit calculation.
+These are well-defined checks at the stated scales. Reject a detector
+whose absolute z rounds back onto the exit or rear vertex, a nonpositive
+or subnormal segment length, an out-of-range optical contribution or
+an overflowing sum. Absolute optical lengths alone cannot resolve
+arbitrarily small differences between large paths. Wavefront phase,
+reference geometry and pupil sampling remain separate work under W02.
+
 ### Uniform pupil and focus
 
 Assume uniform irradiance across the input disk, unit transmission and no diffraction. Symmetry fixes the centroid on axis. For detector height `p` and exit slope `q`, shifting the detector by Δ gives height `p + q Δ`. Minimize the mean square over pupil **area** at `Δ = −⟨p q⟩ / ⟨q²⟩`. Equally spaced rays along one diameter give a different weighting.

@@ -184,7 +184,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W15 | M4 | Done | W13,W14 | Polynomial aperture | Both hosts matched 245 boundary cases and 741 resolved W13 segments. Seven intervals stayed unresolved. See docs/conics.md. #238. |
 | W16 | M4 | Done | W04,W14,W15 | Refraction controls | Both bracket ends passed detector and optical path checks on Linux and Mac. All 61 clear heights focused at 25 mm. See docs/conics.md. #245. |
 | W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13,W14,W15,W16 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
-| W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
+| W17 | M4 | Done | W05,D03,D04 | CPU optical path | Verified 12,878 detector paths and 128 missing arrivals with the v1 cases. See docs/optics.md. #289. |
+| W02 | M4 | Open | I05,W05,W17 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
