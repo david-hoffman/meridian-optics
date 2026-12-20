@@ -29,7 +29,14 @@ across two full probes and the five-frame package pilot. Both constructed
 views counted 37,951 of 41,088 header pixels. The original failure in
 [W16](https://github.com/david-hoffman/meridian-optics/pull/249)
 remains unexplained. Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
-open and record the frame and counts on recurrence.
+open. The [stock Mac recurrence](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7896639300)
+on [#290](https://github.com/david-hoffman/meridian-optics/pull/290)
+at `0a6b1fb` had correct optics and dimensions but an entirely uniform
+buffer, zero navy pixels and no extra discarded pass. The probe now
+checks a renderer callback for the constructed lens before its single
+capture. Five negative controls failed on Linux and the valid 1,024 × 642
+image matched the original bytes. Inspect all 29 captures on Mac,
+including both paint callbacks. The cause of the blank readback is open.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
