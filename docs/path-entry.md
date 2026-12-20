@@ -147,8 +147,44 @@ Escape after `nihao` left `lens`. Selecting 光学 and appending `.json`
 returned `lens光学.json` through the private clipboard. The test checks
 for premature writes, then requires a saved model equal to the original
 singlet, revision 1 and 39.263 µm RMS. The X11 path test also passed
-with Pinyin. These are virtual seats. Physical keyboards, other engines,
-macOS input methods and live density changes still need separate tests.
+with Pinyin.
+
+## U89 · Change displays while composing
+
+In Save As, move the workspace between displays while the first
+candidate is still highlighted. The letters beside **Project path**
+and the candidate window should follow the active field. Press Escape
+to discard **ni hao**. The path should still read **lens**. Start
+**guang xue**, move back and select the first candidate. The name is
+now **lens光学**. Append **.json** and press Return to save.
+
+With the U58 dependencies above, run these commands in sequence.
+
+```sh
+python3 -B test_wayland_move.py
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-wayland.py --scale 1 --move
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-wayland.py --scale 2 --move
+```
+
+The first run moves from 1× to 2× and back. The second reverses
+the order. Each output spans 1280 × 820 logical pixels. Inspect
+`nihao-moved.png` and `guangxue-moved.png` alongside the images before
+each move. The harness checks the focused field and composition text
+through accessibility. It also checks the Wayland logs of the workbench
+and Fcitx separately. Both surfaces must leave the old display, enter
+the new one, receive its scale and submit a fresh software buffer.
+The test rejects a replacement popup or a stale frame. It expects
+Sway's headless output names, fractional scale events in units of 1/120
+and shared-memory buffers from the software renderer.
+
+On Debian 13 with Sway 1.10.1 and Fcitx 5.1.12 the **guang xue**
+popup submitted a 328 × 33 pixel buffer at 1× and 656 × 66 at 2×.
+The input rectangle stayed at (414, 400, 452, 16) in logical pixels.
+The saved JSON matched the starting singlet in both directions.
+
+The virtual seats exercise Linux input protocols. Physical keyboards,
+real mixed-density monitors, other engines and macOS input methods
+still need separate checks.
 
 ## U59 Copy and Cut
 

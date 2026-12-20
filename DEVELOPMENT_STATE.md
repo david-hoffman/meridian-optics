@@ -58,10 +58,20 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U89 (#193) in [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194)
+  on `development/wayland-display-change` exercises
+  [live density changes](docs/path-entry.md#u89--change-displays-while-composing)
+  during Pinyin composition on two virtual Wayland outputs.
+  A front-radius tooltip could obscure the rear cell after Save.
+  The saved model stayed correct. See [the separate U97 checks](https://github.com/david-hoffman/meridian-optics/issues/213#issuecomment-7887568373)
+  and [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214).
+  Keep the physical U01 and U23 checks open.
 * W09 (#191) in [PR #192](https://github.com/david-hoffman/meridian-optics/pull/192)
   on `development/conic-cancellation` retains a second
   [square root correction](docs/conics.md#w09--opposing-sag-terms)
   for nearly opposite conic and polynomial contributions.
+  Independent review and all eight checks passed at `c48efd8`.
+  The reviewed tree matches main at `128112c`.
 * U88 (#189) in [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190)
   on `development/spot-rms-viewport` keeps the displayed
   [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
@@ -167,8 +177,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190),
-  `e84666d`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #192](https://github.com/david-hoffman/meridian-optics/pull/192),
+  `128112c`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -327,8 +337,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next move a live composition between both Wayland outputs
-  in #194. Retest candidate selection and cancellation.
+* Next check individual CPU retries on Vulkan and Metal
+  for #196. Keep the physical performance decision open.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -349,7 +359,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#192, #194, #196, #198, #200, #202, #204, #206, #208, #210 and #212 in order.
+#194, #196, #198, #200, #202, #204, #206, #208, #210, #212 and #214 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -373,6 +383,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Scale hover | #214 `9ae8d06` | Verify the cleared tooltip, both display orders, actual click target and saved lens. |
 | Stationary sag | #212 `171920e` | Require both signs, all 4,320 profiles and the original 5,484 cases on both platforms. |
 | Linux recovery | #210 `0ab3d80` | Verify both reader directions against the same two older builds and repeat ordinary recovery. |
 | Local Mac replacement | #208 `0ab0ac2` | Check both pilots and the original, private and restored launches. Keep cross-version upgrades open. |
@@ -1757,6 +1768,21 @@ scientific output.
    in #212 found a worst transverse error of two ulps on both
    platforms. Check it again when integrating that branch.
    Keep the range guards and validate first intersections in W01.
+
+77. U89 uses one private Wayland session per starting density.
+   Sway moved the active workspace to the other virtual output
+   during the first candidate and back during the second. Check the
+   workbench and Fcitx surface logs separately. Independent review
+   identified a risk of capture before both frames were submitted.
+   The harness now waits for both commits before capture and checks
+   the original composition again afterward. It rejects stale, missing,
+   replaced and misdirected buffers in the portable tests. Repeat the
+   two fixed-scale runs and both `--move` runs serially. All four
+   passed with the Linux release binary. The candidate for 光学 used
+   328 × 33 and 656 × 66 pixels. Both moves preserved the focused
+   path and the original model. Four portable frame checks, five
+   snapshot tests and the 217 ordinary release workbench tests passed.
+   Keep hardware qualification separate.
 
 ## Resume from a fresh checkout
 

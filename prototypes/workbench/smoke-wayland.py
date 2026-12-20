@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,41 @@ def confirm_popup(log, preedit):
             or f'{surface}.attach(wl_buffer#' not in tail or f'{surface}.commit()' not in tail
             or f'{surface}.attach(nil,' in tail):
         raise RuntimeError(f'Expected a live candidate surface for {preedit!r}')
+    return surface
+
+
+def moved_frame(log, offset, surface, scale, *, popup=False):
+    """Check one transition, using only the object IDs on this connection."""
+    data = log.read_bytes()
+    before = data[:offset].decode(errors='replace')
+    events = data[offset:].decode(errors='replace')
+    outputs = dict(re.findall(r'(wl_output#\d+)\.scale\((\d+)\)', before))
+    scales = re.findall(r'get_fractional_scale\(new id (wp_fractional_scale_v1#\d+), '
+                        + surface + r'\)', before)
+    # Sway can send enter and leave in either order. The two connections
+    # use different IDs for the very same displays.
+    def moved(action, density):
+        return any(f'{surface}.{action}({out})' in events for out, value in outputs.items()
+                   if int(value) == density)
+
+    if (not scales or not moved('leave', 3 - scale) or not moved('enter', scale)
+            or f'{surface}.destroy()' in events
+            or (popup and '.get_input_popup_surface(' in events)):
+        raise RuntimeError(f'Expected the same {surface} to move to the {scale}× display')
+
+    # A screenshot alone could contain the old frame scaled by Sway.
+    # Require the new density, a fresh software buffer and a submitted frame.
+    _, _, redraw = events.partition(f'{scales[-1]}.preferred_scale({120 * scale})')
+    for match in re.finditer(r'\.create_buffer\(new id (wl_buffer#\d+), \d+, (\d+), (\d+),', redraw):
+        buffer, w, h = match.groups()
+        size = int(w), int(h)
+        if min(size) < 1 or (not popup and size != (1280 * scale, 820 * scale)):
+            continue
+        _, _, attached = redraw[match.end():].partition(f'{surface}.attach({buffer},')
+        pending, committed, _ = attached.partition(f'{surface}.commit()')
+        if committed and f'{surface}.attach(' not in pending:
+            return size
+    raise RuntimeError(f'Missing fresh {scale}× frame on {surface}')
 
 
 def read_radius():
@@ -73,7 +109,7 @@ def check_trace(events, target):
     print(target, 'input rectangle in logical pixels', positions.pop())
 
 
-def private(binary, shots, scale):
+def private(binary, shots, scale, move):
     # Only the child of a new dbus-run-session enters this function.
     home = Path.cwd()
     if (str(home) != os.environ['HOME'] or str(home) != os.environ['XDG_RUNTIME_DIR']
@@ -86,10 +122,41 @@ def private(binary, shots, scale):
     bench = helpers('bench', HERE / 'smoke-x11.py')
     run, wait, keys = grid.run, grid.wait_for, grid.keys
     check = bench.check
-    width, height = 1280 * int(scale), 820 * int(scale)
+    scale = int(scale)
+    width, height = 1280 * scale, 820 * scale
+    output = 'HEADLESS-1'
 
     def sway(item):
         return json.loads(run('swaymsg', '-rt', item))
+
+    def change_output(raw, label, preedit, popup):
+        nonlocal output, scale, width, height
+        scale = 3 - scale
+        output = 'HEADLESS-2' if output == 'HEADLESS-1' else 'HEADLESS-1'
+        width, height = 1280 * scale, 820 * scale
+        ime_log = grid.SHOTS / 'ime.log'
+        app, = re.findall(r'\.get_xdg_surface\(new id xdg_surface#\d+, (wl_surface#\d+)\)',
+                          trace.read_text(errors='replace'))
+        offset = trace.stat().st_size
+        ime_offset = ime_log.stat().st_size
+        run('swaymsg', 'move workspace to output ' + output)
+        wait(lambda: any(o['name'] == output and o['focused'] and o['scale'] == scale
+                         for o in sway('get_outputs')), f'focus on {output}')
+        def redrawn():
+            # A preferred-scale event can precede the corresponding
+            # frame by several compositor cycles on a busy machine.
+            try:
+                return (moved_frame(trace, offset, app, scale),
+                        moved_frame(ime_log, ime_offset, popup, scale, popup=True))
+            except RuntimeError:
+                return False
+
+        frame, candidate = wait(redrawn, f'workbench and candidate redraw on {output}')
+        check(confirm_popup(ime_log, preedit) == popup, 'Lost candidate during move')
+        capture(raw + '-moved', 'Project path', label)
+        check(confirm_popup(ime_log, preedit) == popup and redrawn(),
+              'Lost candidate during capture')
+        print(f'{preedit} on {output} at {scale}×, workbench {frame}, candidate {candidate}')
 
     def focused():
         nodes = [sway('get_tree')]
@@ -116,7 +183,15 @@ def private(binary, shots, scale):
         # Software rendering at 2× can leave the previous preedit visible
         # after the last wtype key. Observe the actual update before capture.
         wait(settled, f'{name} focus and labels {labels}')
-        grid.capture(name, width, height)
+        if move:
+            time.sleep(0.3)
+            path = grid.SHOTS / (name + '.png')
+            run('grim', '-o', output, '-s', str(scale), path)
+            with path.open('rb') as png:
+                check(struct.unpack_from('>II', png.read(24), 16) == (width, height),
+                      f'Wrong resolution for {name}')
+        else:
+            grid.capture(name, width, height)
         check(focused() and settled(), f'Focus or content changed during {name}')
 
     def text_commits():
@@ -284,6 +359,15 @@ def private(binary, shots, scale):
         boundary = trace.stat().st_size
         check_trace(trace.read_bytes()[:boundary].decode(errors='replace'), 'Radius')
 
+        if move:
+            other = 3 - scale
+            run('swaymsg', 'output HEADLESS-1 pos 0 0')
+            run('swaymsg', 'create_output')
+            run('swaymsg', f'output HEADLESS-2 mode {1280*other}x{820*other} scale {other} pos 1280 0')
+            check({o['name']: o['scale'] for o in sway('get_outputs')} ==
+                  {'HEADLESS-1': scale, 'HEADLESS-2': other}, 'Wrong display configuration')
+            wait(focused, 'focus after adding the second display')
+
         keys('-M', 'ctrl', '-M', 'alt', '-s', '80', '-k', 's', '-m', 'alt', '-m', 'ctrl')
         capture('path', 'Save project as', 'Project path')
         previous = text_commits()
@@ -299,7 +383,9 @@ def private(binary, shots, scale):
             keys(*(arg for ch in raw[1:] for arg in ('-k', ch, '-s', '130')))
             label = 'Composing  ' + preedit
             capture(raw, 'Project path', label)
-            confirm_popup(grid.SHOTS / 'ime.log', preedit)
+            popup = confirm_popup(grid.SHOTS / 'ime.log', preedit)
+            if move:
+                change_output(raw, label, preedit, popup)
             keys('-k', key)
             capture('after-' + raw, 'Project path', absent=(label,))
             bench.choose_ime('keyboard-us')
@@ -328,6 +414,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=HERE / 'target/debug/meridian-workbench')
     parser.add_argument('--scale', default='1', choices=('1', '2'))
+    parser.add_argument('--move', action='store_true',
+                        help='move between 1× and 2× displays while selecting candidates')
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     shots = tempfile.mkdtemp(prefix='meridian-wayland-')
@@ -347,7 +435,7 @@ def main():
         env['AT_SPI_PYTHON'] = env.get('AT_SPI_PYTHON') or sys.executable
         child = "import runpy,sys; runpy.run_path(sys.argv[1])['private'](*sys.argv[2:])"
         subprocess.run(['dbus-run-session', '--', sys.executable, '-u', '-c', child,
-                        Path(__file__).resolve(), binary, shots, args.scale],
+                        Path(__file__).resolve(), binary, shots, args.scale, 'move' if args.move else ''],
                        env=env, cwd=tmp, check=True)
 
 
