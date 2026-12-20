@@ -280,7 +280,7 @@ def registration(root, phase, name):
     return app
 
 
-def desktop(root, phase, name):
+def desktop(root, phase, name, *, after_save=None):
     from gi.repository import GLib
 
     app = registration(root, phase, name)
@@ -292,7 +292,9 @@ def desktop(root, phase, name):
                                lambda _, pid, data: children.append(pid), None)
     pid, = children
     try:
-        keyboard_trial(root, phase, pid, 'GIO')
+        window = keyboard_trial(root, phase, pid, 'GIO')
+        if after_save is not None:
+            after_save(window)
     finally:
         # Only reap the disposable GIO child, after its document was checked.
         stop_application(pid)

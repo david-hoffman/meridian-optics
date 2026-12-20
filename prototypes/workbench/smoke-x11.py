@@ -70,7 +70,9 @@ def read_labels():
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
 
-    focused = {'entry': [], 'cell': []}
+    roles = {Atspi.Role.ENTRY: 'entry', Atspi.Role.TABLE_CELL: 'cell',
+             Atspi.Role.PUSH_BUTTON: 'button'}
+    focused = {kind: [] for kind in roles.values()}
 
     def labels(node):
         if node is None:
@@ -79,10 +81,8 @@ def read_labels():
             raise SystemExit(os.EX_TEMPFAIL)
         yield node.get_name()
         role = node.get_role()
-        if (role in (Atspi.Role.ENTRY, Atspi.Role.TABLE_CELL)
-                and node.get_state_set().contains(Atspi.StateType.FOCUSED)):
-            kind = 'entry' if role == Atspi.Role.ENTRY else 'cell'
-            focused[kind].append([node.get_name(), node.get_description()])
+        if role in roles and node.get_state_set().contains(Atspi.StateType.FOCUSED):
+            focused[roles[role]].append([node.get_name(), node.get_description()])
         for i in range(node.get_child_count()):
             yield from labels(node.get_child_at_index(i))
 

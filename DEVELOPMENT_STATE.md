@@ -58,6 +58,18 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
+  on `development/installed-singlet` checks
+  [construction in an installed application](docs/installed-singlet.md).
+  Use `--build-singlet` for the keyboard-only editor trial after
+  upgrade. Keep the original U60 focus workflow available for
+  older versions. U05 still needs clean Linux and Mac desktops.
+  Repeated on the network-disabled Debian 13 runtime without
+  a toolchain. Pin and Best RMS showed 39.263 and 13.108 µm
+  with 2,048 hits. Undo and reopen restored the original gap.
+  The constructed lens survived rollback and removal with SHA-256
+  `139cbd2d01cbdc52fae52eba8ed7be33313df5f7d8c6a8783c7e53b724e872bb`.
+  All 35 packaging checks passed on Python 3.12 and 3.13.
 * U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
   on `development/appkit-composition` checks
   [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
@@ -67,6 +79,10 @@ GPU decision. The Lab rows remain parked.
   at `5224342` verified marked text, cancellation, a new
   composition, commit and reopen. The two Linux controls
   matched that sequence and verified all eleven frames.
+  The [integrated Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50642783580/job/156266506280)
+  reproduced both five-step sequences and reopened the edited lens.
+  Independent review and all six checks passed at `5d4223a`.
+  The reviewed tree matches main at `5c2cf26`.
 * U97 (#213) in [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214)
   on `development/scale-hover` clears a
   [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
@@ -328,8 +344,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214),
-  `a64b6b5`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216),
+  `5c2cf26`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -488,8 +504,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check the offline editor in #218. Retain the earlier
-  focus-only mode and verify both package trials.
+* Next compare both G07 host logs in #220. Separate the
+  fixed launch comparison from the GPU sweep and CPU fallback.
 * G07 (#219) passed all six checks on `2d394c2` in #220.
   Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
   matched their archived 46 lines exactly. W11 (#221) in
@@ -523,7 +539,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#216, #218, #220 and #222 in order.
+#218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2086,6 +2102,22 @@ scientific output.
    review identified that an empty preedit would skip the Mac
    unmark callback. The helper now requests unmark directly.
    Do not infer a physical keyboard or input method result.
+
+89. U99 uses the upgraded private Debian package in the same
+   non-root GIO process as the keyboard save. The installer verified
+   both executable identities, their notices and the installed
+   inventory without a development toolchain. The new archive
+   control first failed because it lacked the one-plane starter.
+   With that public fixture, the two-row paste, Undo and Redo
+   produced the expected lens. AT-SPI confirmed the 39.263 µm
+   baseline alongside 13.108 µm at best focus with 2,048 hits.
+   Undo restored the exact initial gap. Save As, a new project
+   and Open preserved the design and cleared the pin. The file
+   digest survived rollback and purge. With the window focused
+   on Xvfb the full editor sequence also passed using only keys.
+   The probe checks button and cell focus, including reverse
+   traversal to the detector. It stops on ambiguous focus or
+   after 32 unsuccessful steps. Keep U05 and U17 open.
 
 ## Resume from a fresh checkout
 
