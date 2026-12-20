@@ -28,7 +28,8 @@ GPU decision. The Lab rows remain parked.
   U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
   on `development/trace-labels` returns focus to the
   [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
-  U78 (#163) on `development/return-and-pin` restores the
+  U78 (#163) in [PR #170](https://github.com/david-hoffman/meridian-optics/pull/170)
+  on `development/return-and-pin` restores the
   [originating cell](docs/long-prescription.md#u78--resume-editing-after-save)
   on keyboard Save and cancellation without taking focus from a new control.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
@@ -41,10 +42,12 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* I17 (#165) is checking a one-glass substitution in a disposable
-  imaging design. Preserve other inputs and verify the exported
-  record and independent F, d and C reference values. I18 (#166)
-  should expose it in the study without changing the editable lens.
+* I17 (#165) on `development/glass-trial` checks a
+  [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
+  at the original detector. I18 (#166) should compare the copy in
+  the native study, label the changed interface in each role, export,
+  reopen and return to the untouched editable lens. Verify cancellation
+  and an unsupported line before closing the UI task.
 * W08 (#156) in [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168)
   on `development/conic-profile` verifies [local
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
@@ -129,10 +132,11 @@ GPU decision. The Lab rows remain parked.
   with a background job and typed or selected parent directories.
   [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
   merged as `807cda5` after independent review and six successful
-  checks on `671c130`. The trees match. Integrate main into #107 next.
+  checks on `671c130`. The trees match. Check #107 on `c423244`.
 * I15 (#98) on `development/reopen-study` restores [one saved
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
-  passed both native jobs, including the Mac reopened pair.
+  passed both native jobs before integration. After merging main,
+  126 tests, 60 X11 captures and eight Linux control frames passed.
   I04 still depends on the U05 installation checks.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
@@ -191,7 +195,7 @@ GPU decision. The Lab rows remain parked.
 The current development sequence following #106 is
 #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169 and `development/return-and-pin`. These branches build on each
+#168, #169, #170 and `development/glass-trial`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1207,6 +1211,19 @@ scientific output.
    A small dot means centroid only. Debug and release each passed
    200 tests with two optional checks skipped. The nine-frame
    Linux control also passed. Confirm native CI on the new head.
+
+66. I17 preserves all inputs except one named outgoing medium in
+   a v1.1 imaging project and recompiles every line. Six Rust tests
+   exercise the interface, source digest, m/µm/nm bounds, original
+   design, fixed detector and study export. Independent Python ray
+   construction checked 12,816 more records in the two changed
+   designs. A separate 46 and 74 digit decimal calculation checked
+   144 distances, including paraxial focal lengths, signed color,
+   centroids, RMS radii and best gaps. Maximum CLI discrepancy was
+   4.4 × 10⁻¹⁷ m, within the 10⁻¹² m acceptance bound. The singlet
+   changes from 35.103 to 731.699 µm weighted RMS and the doublet
+   from 27.672 to 801.952 µm. Keep the detector fixed when comparing
+   these values. The original examples and glass catalog are unchanged.
 
 ## Resume from a fresh checkout
 

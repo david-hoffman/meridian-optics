@@ -45,3 +45,60 @@ For a provenance audit, supply `--upstream PATH` to the Python command, where PA
 | N-F2 | 1.632077863634896 | 1.620053137303155 | 1.615057901310349 | 36.430934774098 |
 
 Absolute tolerances against the unrounded reference are 2 × 10⁻¹⁵ per index and 10⁻¹¹ for Vd. Subtracting similar indices amplifies rounding in the Abbe number. The integration example checks plane refraction at 30° to 10⁻¹² in reduced direction sine. These limits test numerical evaluation of the tabulated model. Actual glass requires melt and environmental data for that use case.
+
+## I17 · Try a different glass at one surface
+
+A trial changes the medium **after** one named interface. Keep the
+original detector, pupil, field weights, stop and lens geometry fixed.
+The surface ID is exact and case sensitive. In the [crown
+singlet](../examples/crown.json) the glass starts at `front` (S2).
+In the [achromat](../examples/achromat.json) the second glass starts at
+`cement` (S3). Replacing the latter with N-BK7 leaves glass on both
+sides with the same index. The interface then has zero power at
+each wavelength, though its aperture still applies.
+
+Use a compiled version 1.1 imaging design and the record's exact
+source digest. The caller supplies the revision of the copy.
+
+```rust
+let glass = &meridian_core::glass::N_F2;
+let trial = crown.trial_glass("front", glass.name, glass.source_sha256, 2)?;
+```
+
+The original stays available for comparison. The title and source
+identify the starting design. Inspect the embedded glass records to
+tell the roles apart. The trial recompiles all wavelengths, including
+the nonreference lines. For example, a 350 nm line is valid for
+N-BK7 and prevents a switch to N-F2. A constant index, an unchanged
+glass, a mismatched source or a missing interface also fails.
+
+### Fixed detector check
+
+| Change | Original weighted RMS (µm) | Trial weighted RMS (µm) | Trial BFL F − C (mm) | Trial best gap at 0° (mm) | Trial best gap at +6° (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S2 N-BK7 → N-F2 in the singlet | 35.102553 | 731.698683 | −2.241088 | 81.659470 | 80.555823 |
+| S3 N-F2 → N-BK7 in the doublet | 27.672308 | 801.952481 | −1.243708 | 77.344379 | 76.194234 |
+
+The first two columns use the [field-weighted RMS](achromat.md)
+at the original sensor. The last two give separate polychromatic
+minima measured from the rear vertex toward +z. The large increase
+at the fixed sensor includes defocus. Neither example has been
+reoptimized. F − C is the signed difference of paraxial back focal
+lengths. It is negative when the F line focuses nearer the lens.
+
+Reproduce the checks from the repository root.
+
+```sh
+cargo test --offline --locked -p meridian-project glass_trial
+python3 -m unittest discover -s tools -p test_achromat.py -v
+```
+
+The Rust tests check the named substitution, including the pair
+saved in a study and read back. The [independent
+calculation](../tools/test_achromat.py) constructs both trial
+prescriptions directly from the two pinned example records. It
+checks the CLI exports against a separate [ray
+trace](../tools/achromat_reference.py) with a 10⁻¹² m absolute
+tolerance for matched distances. Use the unrounded calculation for
+this test. Each trial transmits 6,144 area samples, 12 chiefs and
+252 fan samples. Only the area samples contribute to RMS.

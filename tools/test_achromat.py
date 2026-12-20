@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from achromat_reference import LINES, STOP_R, intercept, reference_v1, surfaces, trace
+from achromat_reference import LINES, STOP_R, compare, intercept, reference_v1, surfaces, trace
 
 ROOT = Path(__file__).resolve().parents[1]
 MM, UM = 1e-3, 1e-6
@@ -97,7 +97,7 @@ class AchromatExports(unittest.TestCase):
                 samples.append(ray)
         return samples
 
-    def check_fields(self, actual, ref, rows):
+    def check_fields(self, actual, ref, rows, glasses):
         self.assertEqual(len(actual), len(ref['fields']))
         for i, (field, expected) in enumerate(zip(actual, ref['fields'])):
             self.assertEqual(field['angle_deg'], expected['angle_deg'])
@@ -112,7 +112,7 @@ class AchromatExports(unittest.TestCase):
             for j, name in enumerate(LINES):
                 line = field['lines'][j]
                 data = expected['lines'][name]
-                lens = surfaces(ref['radii_mm'], self.ref['indices_bk7_f2'][name])
+                lens = surfaces(ref['radii_mm'], glasses[name])
                 samples = self.check_rays(rows, i, j, lens, theta, data['chief_y_mm'])
                 self.assertEqual(line['status_counts'], {'transmitted': len(samples)})
                 self.assertEqual(line['chief_status'], 'transmitted')
@@ -130,8 +130,7 @@ class AchromatExports(unittest.TestCase):
                                ref['detector_gap_mm'], combined)
         self.assertIsNone(next(rows, None))
 
-    def check_export(self, example, ref):
-        project = ROOT / 'examples' / example
+    def check_export(self, project, ref, glasses):
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp) / 'bundle'
             report = export(project, dest)
@@ -160,13 +159,37 @@ class AchromatExports(unittest.TestCase):
                 self.near(focal['efl_m'], ref['lines'][name]['efl_mm'] * MM)
                 self.near(focal['bfl_m'], ref['lines'][name]['bfl_mm'] * MM)
             with (dest / 'rays.csv').open(newline='', encoding='utf-8') as file:
-                self.check_fields(report['fields'], ref, csv.DictReader(file))
+                self.check_fields(report['fields'], ref, csv.DictReader(file), glasses)
 
     def test_crown_singlet(self):
-        self.check_export('crown.json', self.ref['singlet'])
+        self.check_export(ROOT / 'examples/crown.json', self.ref['singlet'], self.ref['indices_bk7_f2'])
 
     def test_cemented_achromat(self):
-        self.check_export('achromat.json', self.ref['achromat'])
+        self.check_export(ROOT / 'examples/achromat.json', self.ref['achromat'], self.ref['indices_bk7_f2'])
+
+    def test_disposable_glass_trials(self):
+        # I17. Reuse the two complete source pins. Keep the original radii,
+        # detector position and sampling when changing only one medium.
+        examples = ROOT / 'examples'
+        original = json.loads((examples / 'achromat.json').read_text(encoding='utf-8'))
+        pins = {s['medium']['name']: s['medium'] for s in original['surfaces']
+                if s['medium']['kind'] == 'glass'}
+        for file, design, surface, glass, index in (
+            ('crown.json', 'singlet', 'front', 'N-F2', 1),
+            ('achromat.json', 'achromat', 'cement', 'N-BK7', 0),
+        ):
+            with self.subTest(example=file), tempfile.TemporaryDirectory() as temp:
+                trial = json.loads((examples / file).read_text(encoding='utf-8'))
+                row = next(s for s in trial['surfaces'] if s['id'] == surface)
+                self.assertNotEqual(row['medium']['name'], glass)
+                row['medium'] = pins[glass]
+                project = Path(temp) / file
+                project.write_text(json.dumps(trial), encoding='utf-8')
+                # The singlet uses only the first index. For the doublet,
+                # equal indices give the retained cement surface zero power.
+                glasses = {k: (pair[index],)*2 for k, pair in self.ref['indices_bk7_f2'].items()}
+                ref = compare(self.ref[design]['radii_mm'], glasses, self.ref['rings'], self.ref['azimuths'])
+                self.check_export(project, ref, glasses)
 
     def loss_case(self, first_shape, angle):
         # Two interfaces in air, 10 mm apart. Aim at an internal stop.

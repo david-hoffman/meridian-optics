@@ -1,6 +1,6 @@
 //! Compile an immutable table per spectral line, sharing geometry checks.
 use crate::{
-    DesignError, invalid, positive, row,
+    Design, DesignError, invalid, positive, row,
     schema::{Medium, ObjectKind, Prescription, Wavelength},
 };
 use meridian_core::{System, glass, spot::MAX_SAMPLES};
@@ -128,4 +128,49 @@ pub(super) fn tables(
         }
     }
     Ok(systems)
+}
+
+impl Design {
+    /// Make an independent version 1.1 trial by changing only the glass
+    /// immediately after `surface_id`. Use the exact catalog name and source
+    /// digest. The caller assigns the trial's revision as in [Self::compile].
+    pub fn trial_glass(
+        &self,
+        surface_id: &str,
+        name: &str,
+        source_sha256: &str,
+        revision: u64,
+    ) -> Result<Self, DesignError> {
+        let p = self.prescription();
+        if (p.schema.major, p.schema.minor) != (1, 1) || p.imaging.is_none() {
+            return Err(invalid(
+                "schema",
+                "glass trials require a version 1.1 imaging project",
+            ));
+        }
+        // Compilation guarantees unique surface IDs and pinned glass records.
+        let i = p
+            .surfaces
+            .iter()
+            .position(|s| s.id == surface_id)
+            .ok_or_else(|| invalid("surface.id", "expected an existing optical interface ID"))?;
+        let Medium::Glass { name: current, .. } = &p.surfaces[i].medium else {
+            return Err(row(
+                i,
+                "medium",
+                "select an existing glass instead of a constant index",
+            ));
+        };
+        let next =
+            glass::resolve(name, source_sha256).map_err(|e| row(i, "medium", &e.to_string()))?;
+        if current == next.name {
+            return Err(row(i, "medium", "this glass is already assigned"));
+        }
+        let mut trial = p.clone();
+        trial.surfaces[i].medium = Medium::Glass {
+            name: next.name.into(),
+            source_sha256: next.source_sha256.into(),
+        };
+        Self::compile(trial, revision)
+    }
 }
