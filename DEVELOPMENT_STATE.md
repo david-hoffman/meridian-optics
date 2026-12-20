@@ -58,6 +58,15 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U90 (#197) in [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198)
+  on `development/compact-recovery` exercises
+  [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
+  The extra Linux trial runs with AT-SPI after the wide trial.
+  It leaves the editor, recovery format and optical calculations
+  unchanged. Keep physical input and speech qualification open.
+  The repeat at `a7c48c2` confirmed the previous-plot label
+  with 13.108 µm RMS and restored the full paste after interruption.
+  Both release executables had the same SHA-256.
 * G06 (#195) in [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196)
   on `development/gpu-retry-evidence` checks [individual
   guarded launches](prototypes/gpu/README.md#g06-replay-of-guarded-launches).
@@ -70,6 +79,13 @@ GPU decision. The Lab rows remain parked.
   Independent review confirmed the same rounded radial height,
   20.039876 nm outside the aperture. Both clipped. The logs do
   not establish identical launch bits or explain the difference.
+  Both [Vulkan](https://github.com/david-hoffman/meridian-optics/actions/runs/50632479449/job/156234227370)
+  and [Metal](https://github.com/david-hoffman/meridian-optics/actions/runs/50632479449/job/156234227718)
+  repeated their individual CPU records exactly on `151b1f9`.
+  The Metal sweep checked 2,236,928 rays on Apple Paravirtual.
+  Physical qualification and routing remain open.
+  Independent review and all six checks passed at `151b1f9`.
+  The reviewed tree matches main at `8d990e7`.
 * U89 (#193) in [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194)
   on `development/wayland-display-change` exercises
   [live density changes](docs/path-entry.md#u89--change-displays-while-composing)
@@ -191,8 +207,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194),
-  `d84cd7f`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196),
+  `8d990e7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -351,12 +367,13 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next repeat recovery behind Plots in #198. Check the
-  focused entry and the diagnostic before saving a copy.
+* Next launch from Science in #200, repeat the GIO trials
+  and confirm rollback and purge in the private environment.
 * All six checks passed on the initial hover fix in #214 at
-  `9ae8d06`. The extension in #216 at `5224342` adds a Mac
-  text client check. Verify the two AppKit reports before
-  accepting marked text and the Unicode Save As under U98.
+  `9ae8d06` and the Mac text client check in #216 at `5224342`.
+  Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
+  verified the five phases, Unicode Save As and reopen. Mark
+  U98 Done when integrating #216 and repeat both checks.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -377,7 +394,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#196, #198, #200, #202, #204, #206, #208, #210, #212, #214 and #216 in order.
+#198, #200, #202, #204, #206, #208, #210, #212, #214 and #216 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1813,6 +1830,17 @@ scientific output.
    that mapped to one binary32 value. Both independent reviews passed.
    The ordinary sweep and four no-adapter fallbacks also passed.
    The probe records retry details only in tests. Keep routing off.
+
+79. U90 passed the wide and compact Linux recovery trials with
+   15 captures. The last valid focus was 48.62540776710226 mm.
+   AT-SPI reported the row 2 radius entry and the row 2 gap error
+   together after returning from Plots. Both interruptions restored
+   the complete invalid paste without changing the source. A separate
+   frame test preserved the invalid radius and the exact design until
+   repair. Removing the focus request in a private negative control
+   failed the focused-entry assertion. Independent review and 218
+   enabled workbench tests passed in each profile. Two optional tests
+   were skipped per profile.
 
 ## Resume from a fresh checkout
 

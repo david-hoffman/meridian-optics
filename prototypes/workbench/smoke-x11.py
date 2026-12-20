@@ -5,7 +5,7 @@ Run cargo build --locked in prototypes/workbench, then python3 smoke-x11.py.
 Pass --paths-only to exercise typed project paths, optionally with --ime.
 Requires Linux, Xvfb, xauth, xdotool, xclip, dbus-run-session, ImageMagick
 and software OpenGL. No input goes to an existing display or clipboard.
-The interruption check kills one disposable child only after its checkpoint
+Each interruption check kills one disposable child only after its checkpoint
 has published. Pass --recovery-only to skip the general editing walkthrough.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
@@ -603,7 +603,30 @@ def rapid_entry(w):
     print('Rapid entry preserved cell boundaries, history and invalid draft', flush=True)
 
 
-def interrupted_session(binary, shots):
+def hide_rejected_paste(w, checkpoint, raw):
+    # The last valid focus and the unapplied paste belong to the same
+    # checkpoint. Switching views must not replace either of them.
+    original = checkpoint.read_bytes()
+    size = (770, 600)
+    command('xdotool', 'windowsize', '--sync', w.id, '770', '600')
+    w.capture('compact-rejected-paste', size)
+    for visit in ('inspect', 'interrupt'):
+        w.click(355, 69)  # Plots
+        w.capture('compact-plots-' + visit, size)
+        verify_labels('Layout · revision 2', 'Spot · revision 2', 'Unsaved',
+                      'Draft  ·  previous plots', 'RMS 13.108 µm',
+                      absent=('Row 2   ·   Radius',))
+        check(checkpoint.read_bytes() == original, 'Changing views rewrote the checkpoint')
+        if visit == 'inspect':
+            w.click(300, 69)  # Lens
+            w.capture('compact-return-to-draft', size)
+            error = 'row 2, Gap — expected a finite length in m, mm or µm'
+            verify_labels(error, 'Unsaved', entry=('Row 2   ·   Radius', error))
+            w.key('ctrl+a')
+            w.expect(raw)
+
+
+def interrupted_session(binary, shots, *, compact=False):
     # Only use the private profile prepared by main. Every project, user data
     # file, selection and process manipulated by this check belongs to it.
     data = Path(os.environ['XDG_DATA_HOME'])
@@ -611,8 +634,9 @@ def interrupted_session(binary, shots):
           and Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Recovery test requires the disposable profile')
     journal = data / 'meridian-optics/recovery-v1'
-    source = Path.cwd() / 'source project.json'
-    copy = Path.cwd() / 'recovered project.json'
+    prefix = 'compact-' if compact else ''
+    source = Path.cwd() / (prefix + 'source project.json')
+    copy = Path.cwd() / (prefix + 'recovered project.json')
     raw = '−8.125 mm\t42.8e+ µm'
 
     def checkpoints():
@@ -649,7 +673,10 @@ def interrupted_session(binary, shots):
         check(checkpoints() == {crashed}, 'Expected one active session')
         check(not (journal.stat().st_mode & 0o077 or crashed.stat().st_mode & 0o077),
               'Recovery data must be private')
-        w.capture('recovery-before-interruption')
+        if compact:
+            hide_rejected_paste(w, crashed, raw)
+        else:
+            w.capture('recovery-before-interruption')
         # Intentionally bypass all normal exit handlers on this test child only.
         w.process.kill()
         check(w.process.wait(timeout=6) == -signal.SIGKILL, 'Child exited unexpectedly')
@@ -660,14 +687,14 @@ def interrupted_session(binary, shots):
     check(header(crashed)['source'] == list(os.fsencode(source)),
           'Interrupted session does not identify its source')
     with session(binary, shots) as w:
-        w.capture('recovery-prompt')
+        w.capture(prefix + 'recovery-prompt')
         verify_labels('Recover a session', 'Open a copy')
         w.click(415, 455)  # Open a copy, without consuming the interrupted session.
         restored = wait_for(lambda: with_draft(checkpoints() - {crashed}),
                             'Restored draft did not get its own checkpoint')
         check(header(restored)['source'] is None,
               'Restored copy must be untitled')
-        w.capture('recovery-restored-draft')
+        w.capture(prefix + 'recovery-restored-draft')
         # The reopened editor should already have keyboard focus.
         w.key('ctrl+a')
         w.expect(raw)
@@ -685,19 +712,19 @@ def interrupted_session(binary, shots):
         wait_for(lambda: checkpoints() == {crashed},
                  'Save As did not retire the new session')
         check(crashed.read_bytes() == interrupted, 'Restore changed the original checkpoint')
-        w.capture('recovery-saved')
+        w.capture(prefix + 'recovery-saved')
 
     # A fresh launch must still offer the interrupted edit. Discard is a
     # two-step operation, with no deletion until the explicit confirmation.
     with session(binary, shots) as w:
         w.click(510, 455)  # Discard…
         time.sleep(0.65)  # The confirmation has a 600 ms double-click guard.
-        w.capture('recovery-confirm-discard')
+        w.capture(prefix + 'recovery-confirm-discard')
         verify_labels('Permanently delete this copy', 'Keep')
         check(crashed.read_bytes() == interrupted, 'Unconfirmed discard deleted the copy')
         w.click(445, 472)  # Permanently delete this copy
         wait_for(lambda: not any(journal.iterdir()), 'Discard left recovery entries')
-        w.capture('recovery-empty')
+        w.capture(prefix + 'recovery-empty')
         verify_labels('No interrupted sessions found.')
 
     final = source.stat()
@@ -1634,6 +1661,8 @@ def exercise(binary, shots, mode, ime):
             lens_study_session(window)
     if mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
+        if AT_SPI_PYTHON:
+            interrupted_session(binary, shots, compact=True)
     if mode in ('all', 'paths', 'beam'):
         with pinyin_session(ime == 'yes'):
             if mode in ('all', 'paths'):

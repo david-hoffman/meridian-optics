@@ -34,6 +34,23 @@ save, reverting to the saved state or deliberately discarding changes
 retires this session's checkpoint. A restored document starts its own
 session. The singlet workbench cannot open multi-field checkpoints.
 
+## U90 · Inspect plots with an unfinished edit
+
+In a narrow window, **Plots** can show the last calculated lens while
+**Lens** holds an invalid edit. Check the labels on both the plot and
+the footer. **Draft · previous plots** means the pending values have
+not been traced, even when the two revision numbers match.
+
+For example, start with a saved singlet and apply **Best RMS**. In the
+second radius cell paste two tab-separated values, `−8.125 mm` and
+`42.8e+ µm`. The incomplete exponent is in the gap. The spot still
+shows 13.108 µm RMS for the valid lens. Return to **Lens** and use
+Select All and Copy without clicking a cell. Both fields of the paste
+should still be there, together with the error on the second value.
+Escape cancels the paste and keeps the earlier focus edit.
+
+![The rear radius holds the paste and the rear gap is marked invalid in the compact window](screenshots/compact-draft.png)
+
 ## Using the journal
 
 Run [journal operations](../crates/meridian-project/src/recovery.rs) on
@@ -147,6 +164,23 @@ The invalid input stayed pending. Escape kept the prior focus at
 48.62540776710226 mm. Save As produced the expected JSON while the source
 bytes, file identity and modification time remained unchanged. The original
 checkpoint survived until explicit confirmed deletion.
+
+With the [Linux accessibility dependencies](../prototypes/workbench/README.md),
+repeat the wide trial and a second interruption while **Plots** is
+visible. From `prototypes/workbench`, run
+
+```sh
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --recovery-only
+cargo test --locked --offline compact_tabs
+```
+
+The 770 × 600 trial checks the focused entry and gap error on return,
+compares the checkpoint bytes on both visits to **Plots**, then
+interrupts its disposable child. Recovery opens the edit in a copy.
+The original named project and the interrupted record must survive
+Save As. The separate frame test rejects a zero radius, switches
+views, repairs the radius to 51 mm and undoes it once. Undo history
+is checked in the running application and is not stored on disk.
 
 Separate Linux checks interrupted an 8 MiB replacement and exercised eight
 sessions writing 288 updates linked to a single source. File mode changes,
