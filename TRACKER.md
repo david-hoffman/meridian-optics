@@ -99,9 +99,11 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U82 | M2 | Done | U81,I18 | Native study window checks | Standard and private Apple Silicon builds each verified eleven frames, three study exports and five RMS radii. #176. |
 | U83 | M2 | Done | U77,U70,U69 | Private Apple notices | Apple Silicon matched the 142-package inventory and executable-bound notices. Distribution review remains open. See docs/workbench-licenses.md. #179. |
 | U84 | M2 | Done | U81,I18 | Accessible study results | Linux AT-SPI distinguished study identity, field, spectrum, RMS and sampling after reopen. Blocked and unresolved fields lack numeric radii. See docs/screen-reader.md. #181. |
+| U85 | M2 | Done | U37,U79 | Pinned clipped redraw | All five windows matched. Two-CPU p50 fell from 18.15 to 11.77 ms at 1,048,576 rays. See docs/dense-plots.md. #183. |
+| U86 | M2 | Open | U85 | Offscreen hit counts | Label current and pinned counts separately beside the current detector total. #184. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

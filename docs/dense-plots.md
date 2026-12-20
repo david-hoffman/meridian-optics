@@ -310,3 +310,70 @@ with the 2 MiB of block bounds, this adds at most 3 MiB per distinct full
 table over U40. An initial pin shares the current table. After refocus
 two distinct tables can coexist. The worker uses 64 KiB of temporary
 occupancy storage. The UI uses up to 8 KiB for its screen grid.
+
+## U85 · Preparing two clipped layers
+
+When the live and pinned spot diagrams both need a new clipped projection
+and each has at least 262,144 hits, Meridian can prepare the pin on a
+second CPU thread. The calling thread prepares the live view. The helper
+only reads an immutable detector table and builds its own grid, marks
+and mesh. Both scans finish before painting, so the drawing order,
+pointer selection and first launch in each cell stay the same. Each scan
+keeps the [U37 edge rules](#u37--clipped-detector-views).
+
+A cache hit on either layer, an unpinned view, a fitted layer or a smaller
+table skips the helper. With one available CPU, an unknown CPU count or
+a failed thread launch the work stays on the calling thread. This is a
+synchronous redraw. It adds no queue and changes no optical calculation.
+
+### Paired measurements
+
+The [raw results](paired-resize.csv) compare the release test built at
+`08239f5` with U85 on Debian 13 x86-64. Each pair runs both builds in
+separate processes. The first build alternates within each series.
+Use the [timing procedure](#reproduce-the-timing) with
+`PUPIL_SIDE=256`, `512` and `1024`. Run the test executable with
+`taskset -c 2,3` for the two-CPU runs and `taskset -c 2` for the
+single-CPU control. CPU affinity limits scheduling to these logical
+CPUs on this shared host. The test includes layout and tessellation
+but excludes presentation and display latency.
+
+Each table entry gives the median of the per-process measurements in
+milliseconds at a ±20 µm range, with both RMS circles present.
+
+| CPUs | Rays per layer | Pairs | Earlier p50 | U85 p50 | Earlier p95 | U85 p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 65,536 | 3 | 2.867 | 2.877 | 5.953 | 4.882 |
+| 2 | 262,144 | 4 | 8.892 | 5.816 | 12.500 | 7.731 |
+| 2 | 1,048,576 | 6 | 18.146 | 11.770 | 20.603 | 12.678 |
+| 1 | 1,048,576 | 9 | 17.812 | 17.318 | 20.041 | 20.768 |
+
+The two-CPU p50 decreased in all ten pairs above the threshold or at
+it. The first three single-CPU pairs suggested a slowdown, so we ran
+six more. The direction changed. The table includes all nine pairs.
+The small workload and single-CPU runs use serial projection in both
+builds. Individual p95 measurements reached 101.295 ms. These data
+cannot establish a frame deadline. Each pair printed identical optical
+results. Fitted timings are in the CSV.
+
+### Linux window check
+
+The optional check needs the [X11 dependencies](../prototypes/workbench/README.md)
+and enough memory for two million-ray results. From `prototypes/workbench`
+run the following commands.
+
+```sh
+cargo build --release --offline --locked
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py \
+  --binary target/release/meridian-workbench --dense-pair-only
+```
+
+Start at best focus, lock the scale, undo, pin the original and set
+the rear gap to 49.375 mm. The pinned RMS remains 39.263 µm and the
+new RMS is 54.237 µm. At 1280 × 820, 1298 × 820 and 1140 × 780 the
+two layers together had 834,426, 821,842 and 882,782 offscreen hits.
+Returning to the original size restored the first count. Clicking
+near the centre selected ray 4110 at (−1.4672, −0.1263) µm.
+All five Linux window captures matched the serial version pixel for
+pixel. U86 tracks a labeling issue. The sidebar places a combined
+offscreen count next to the current layer's received count.

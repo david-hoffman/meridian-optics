@@ -1026,26 +1026,20 @@ impl Plots {
             viewport,
         );
         grid(&p, r, &t, limit / 2., rgb(30, 59, 78), rgb(66, 97, 117));
-        let mut outside = 0;
-        let mut sampled = false;
-        if let Some(b) = &mut self.reference {
-            let frame = b.layer.prepare(
-                &b.points,
-                b.extent,
-                limit,
-                viewport,
-                &t,
-                GOLD.gamma_multiply(0.8),
-            );
-            outside += frame.outside;
-            sampled = frame.sampled;
-            frame.paint(&p);
+        let (frame, pin) = self.live.prepare_pair(
+            self.reference.as_mut(),
+            (&v.spots, extent(v)),
+            limit,
+            viewport,
+            &t,
+        );
+        let mut outside = frame.outside;
+        let mut sampled = frame.sampled;
+        if let Some(pin) = pin {
+            outside += pin.outside;
+            sampled |= pin.sampled;
+            pin.paint(&p);
         }
-        let frame = self
-            .live
-            .prepare(&v.spots, extent(v), limit, viewport, &t, MINT);
-        outside += frame.outside;
-        sampled |= frame.sampled;
         // Dense clouds can hide the entire pin. Sparse hits can instead
         // disappear under both outlines when they lie on a single ring.
         // Prefer live hits on top if their combined diagonal lengths
@@ -1696,7 +1690,73 @@ impl Projected {
     }
 }
 
+impl Reference {
+    fn project(&mut self, limit: f64, viewport: Rect, t: &Transform) -> &Projected {
+        self.layer.prepare(
+            &self.points,
+            self.extent,
+            limit,
+            viewport,
+            t,
+            GOLD.gamma_multiply(0.8),
+        )
+    }
+}
+
+// The smallest paired workload measured for concurrent clipped scans.
+const PARALLEL_HITS: usize = 512 * 512;
+
 impl Layer {
+    fn prepare_pair<'a, 'b>(
+        &'a mut self,
+        pin: Option<&'b mut Reference>,
+        (spots, extent): (&Arc<optics::Spots>, f64),
+        limit: f64,
+        viewport: Rect,
+        t: &Transform,
+    ) -> (&'a Projected, Option<&'b Projected>) {
+        let current = |live: &'a mut Layer| live.prepare(spots, extent, limit, viewport, t, MINT);
+        let Some(pin) = pin else {
+            return (current(self), None);
+        };
+
+        // Only independent, uncached, clipped scans can overlap. Each layer
+        // still visits its own table in launch order. Neither scan calls egui
+        // context methods or touches the trace worker.
+        let live = if limit < pin.extent.min(extent)
+            && pin.points.len().min(spots.len()) >= PARALLEL_HITS
+            && !pin.layer.cached(&pin.points, limit, viewport, t)
+            && !self.cached(spots, limit, viewport, t)
+            && std::thread::available_parallelism().is_ok_and(|n| n.get() > 1)
+        {
+            std::thread::scope(|scope| {
+                // The scope joins before paint. If thread creation failed,
+                // the same lookup below computes the missing frame inline.
+                let _ = std::thread::Builder::new().spawn_scoped(scope, || {
+                    pin.project(limit, viewport, t);
+                });
+                current(self)
+            })
+        } else {
+            current(self)
+        };
+        (live, Some(pin.project(limit, viewport, t)))
+    }
+
+    fn cached(
+        &self,
+        spots: &Arc<optics::Spots>,
+        limit: f64,
+        viewport: Rect,
+        t: &Transform,
+    ) -> bool {
+        self.source.as_ptr() == Arc::as_ptr(spots)
+            && self
+                .frame
+                .as_ref()
+                .is_some_and(|f| f.limit == limit && f.viewport == viewport && f.transform == *t)
+    }
+
     fn prepare(
         &mut self,
         spots: &Arc<optics::Spots>,
@@ -1708,16 +1768,9 @@ impl Layer {
     ) -> &Projected {
         // Results can share a revision and even the same exit bundle after
         // refocusing. Weak pointer identity distinguishes detector tables.
-        let source = Arc::downgrade(spots);
-        if !self.source.ptr_eq(&source) {
-            self.source = source;
+        if !self.cached(spots, limit, viewport, t) {
             self.frame = None;
-        }
-        if self
-            .frame
-            .as_ref()
-            .is_none_or(|f| f.limit != limit || f.viewport != viewport || f.transform != *t)
-        {
+            self.source = Arc::downgrade(spots);
             let mut grid = ScreenGrid::new(viewport);
             let mut mesh = egui::Mesh::default();
             let mut outside = 0;
@@ -2145,6 +2198,66 @@ mod tests {
         paint(&mut bench, events);
         assert!(bench.dialogs.pending());
         assert!(bench.plots.selected_ray.is_none());
+    }
+
+    #[test]
+    fn paired_resizes_match_independent_layers_including_cached_hits_and_picks() {
+        let table = |offset: u64| {
+            let rows = (0..512 * 512)
+                .map(|i| optics::Spot {
+                    id: 2 * i + offset,
+                    xy_um: [
+                        (i % 512) as f64 - 256. + offset as f64 * 0.25,
+                        (i / 512) as f64 - 256.,
+                    ],
+                })
+                .collect();
+            Arc::new(optics::Spots::new(rows, 256., &|| Ok(())).unwrap())
+        };
+        let current = table(0);
+        let original = table(1);
+        let mut pin = Reference {
+            revision: 1,
+            gap_mm: 49.,
+            points: original.clone(),
+            layer: Layer::default(),
+            extent: 256.,
+            radius_um: None,
+            centroid_um: None,
+        };
+        let mut live = Layer::default();
+        for (width, limit) in [(400., 128.), (401.5, 128.), (410., 8.), (410., 256.)] {
+            let rect = Rect::from_min_size(pos2(20.5, 35.), vec2(width, 309.25));
+            let t = fit(
+                &Bounds {
+                    min: [-limit; 2],
+                    max: [limit; 2],
+                },
+                rect,
+            );
+            let (a, b) = live.prepare_pair(Some(&mut pin), (&current, 256.), limit, rect, &t);
+            let (a, b) = (a.mesh.clone(), b.unwrap().mesh.clone());
+            let (now, baseline) =
+                live.prepare_pair(Some(&mut pin), (&current, 256.), limit, rect, &t);
+            let baseline = baseline.unwrap();
+            assert!(Arc::ptr_eq(&now.mesh, &a));
+            assert!(Arc::ptr_eq(&baseline.mesh, &b));
+            for (table, color, actual) in [
+                (&current, MINT, now),
+                (&original, GOLD.gamma_multiply(0.8), baseline),
+            ] {
+                let mut serial = Layer::default();
+                let expected = serial.prepare(table, 256., limit, rect, &t, color);
+                assert_eq!(actual.outside, expected.outside);
+                assert_eq!(actual.sampled, expected.sampled);
+                assert_eq!(actual.marks, expected.marks);
+                assert_eq!(actual.mesh, expected.mesh);
+                assert_eq!(
+                    actual.nearest(rect.center()),
+                    expected.nearest(rect.center())
+                );
+            }
+        }
     }
 
     #[test]

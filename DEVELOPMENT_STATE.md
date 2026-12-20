@@ -42,7 +42,12 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U84 (#181) on `development/accessible-study-results` exposes
+* U85 (#183) on `development/paired-spot-projection` prepares two
+  [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
+  concurrently when both need the large scan. U86 (#184) must separate
+  the offscreen counts in the sidebar. The current label adds both layers.
+* U84 (#181) in [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182)
+  on `development/accessible-study-results` exposes
   [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
   through chart names. Run the X11 study checks with AT-SPI enabled.
   Keep U23 open for listening tests and VoiceOver.
@@ -125,8 +130,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115),
-  `f108b73`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116),
+  `c6d80d1`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -205,7 +210,10 @@ GPU decision. The Lab rows remain parked.
   The [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116)
   [probe at `7b73f8d`](https://github.com/david-hoffman/meridian-optics/actions/runs/49761073182/job/153328407334)
   passed on the Mac, including the ninth frame,
-  both gap references and Save As. Check each new head separately.
+  both gap references and Save As.
+  [The integrated Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50600479581/job/156134037991)
+  passed again at `ef869ea`. PR #116 merged after independent review
+  and all six jobs passed. Its tree matches main at `c6d80d1`.
 * U54 (#114) and U56 (#118) on `development/surface-focus` restore
   [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
   Check [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
@@ -231,11 +239,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #115 is
-#116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #116 is
+#120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180 and
-`development/accessible-study-results`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182 and
+`development/paired-spot-projection`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1347,8 +1355,22 @@ scientific output.
    separately in release mode. The pinned million-ray clipped resize
    reached 22.519 ms p95 on this shared Linux host. The 11-frame
    control recomputed all five radii. Both workspace profiles passed
-   205 tests and the 57 Python checks passed. Next integrate #116
-   with `f108b73` and rerun its Mac and Linux workflows.
+   205 tests and the 57 Python checks passed. All six hosted jobs
+   passed on `08239f5`. Linux and Apple CI remain separate from
+   listening and VoiceOver tests.
+
+73. U85 passed independent review. At ±20 µm, the two-CPU median
+   of the 1,048,576-ray clipped resize medians fell from 18.146
+   to 11.770 ms over six pairs. The smaller case and single-CPU
+   control stayed serial. The 22 pairs retained their respective
+   optical results. Single- and two-CPU tests matched marks, meshes,
+   offscreen counts, cached frames and nearest picks. The dedicated
+   Linux X11 command matched the previous five captures pixel for
+   pixel. Ray 4110 remained selectable after resizing. Both profiles
+   passed 215 regular workbench tests with two optional skips.
+   Keep U04 open. Fix U86, then verify the exact row and visible
+   chart after refocus. Integrate #120 on main at `c6d80d1` and
+   verify the signed conic fixtures again before #122.
 
 ## Resume from a fresh checkout
 
