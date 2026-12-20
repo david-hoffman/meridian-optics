@@ -83,7 +83,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I14 | M3 | Done | I11,I12,I13,U50 | Export from the workbench | Background export, desktop cancellation, retry and preservation of the editable lens passed. See docs/imaging-study.md. #94. |
 | I15 | M3 | Done | I11,I12,I13,I14 | Reopen an exported study | Restored moved pairs and singles from embedded prescriptions, with cancellation, corrupted file and re-export checks. See docs/imaging-study.md. #98. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,D10,D11 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
-| I16 | M3 | Active | I03 | Independent ray records | Freeze expected rays separately from CLI results. Record signed differences, missing values, failures, paths and provenance. #99. |
+| I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Active | D03,D04 | Independent asphere reference | Verify signed conic and polynomial profiles, normals, skew refraction, interior clearance and multiple-root controls before W01. #105. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
@@ -97,6 +97,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
+| G05 | GPU | Active | G01,G04 | Hosted Metal parity | Check all eight device rows or explicit no-adapter CPU fallback. A virtual host cannot qualify hardware. #108. |
 | G02 | GPU | Blocked | G01,G04 | Device experiment | Software sweep passed in PR #31. Repeat on physical Vulkan and Metal hosts. No qualifying adapters available here. See prototypes/gpu. #6. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |

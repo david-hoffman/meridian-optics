@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106),
-  `807cda5`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107),
+  `639fe9d`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -34,10 +34,15 @@ GPU decision. The Lab rows remain parked.
   writes both roles to a new directory. The tree matches main at
   `807cda5`. I15 (#98) on `development/reopen-study` restores the
   [saved selection](docs/imaging-study.md#reopen-a-study) and retraces
-  both designs. The original #107 passed both native checks. Independent
-  review covered role order, invalid inputs and preserving the edited
-  lens. Check all jobs again on the integrated head before merging.
-  I16 (#99) in #109 compares individual rays.
+  both designs. PR #107 merged after independent review and six checks
+  on `c423244`. The tree matches `639fe9d`. The integration run on
+  Linux passed 126 workbench tests, 60 X11 captures and eight control
+  frames. The editable lens and its original save path stayed intact.
+* I16 (#99) on `development/trace-evidence` archives [the ray
+  comparison](docs/trace-evidence.md). Inspect the signed differences
+  and missing observations by sample and surface. Keep I05 open.
+  Check the integrated head of #109 separately before merging it.
+  The integration preserves the reviewed archive and all its sources.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -57,10 +62,10 @@ GPU decision. The Lab rows remain parked.
 ## Related development branches
 
 I13 through I16 extend the comparison to export, reopening and independent
-ray evidence. Subsequent changes are staged in #107, #109,
+ray evidence. Subsequent changes are staged in #109,
 #110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169 and #170 in order. Check live PR heads for additions and read the newest
+#167, #168, #169, #170 and #171 in order. Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
@@ -708,6 +713,22 @@ scientific output.
    profile, 60 X11 captures and eight Linux app-local probe frames.
    Two optional workbench checks were skipped. I14 had 54 X11 captures
    with the same path readback guard before opening or saving.
+
+37. I16 used clean revision `1fce3da` on Linux x86-64 for the v1 archive.
+   The Python reference freezes all expected values before running
+   the CLI or collecting actual CPU paths. Replaying the archive checks
+   the keyed differences, totals and missing cells and reruns both
+   calculations. The [manifest](data/validation/v1/manifest.json) records
+   host, source and observation digests and the worst signed errors.
+   A separate 64-digit Decimal ray reconstruction checked each of the
+   13,006 samples and each path. Against that calculation, stop, detector
+   and fan differences were at most 1.50 × 10⁻¹⁷ m for Python and
+   1.62 × 10⁻¹⁷ m for Rust. These observations apply to the specified
+   designs, shared glass data and loss controls. I05 remains open.
+   Debian 13 passed 178 ordinary workspace tests per profile, four
+   benchmark checks, 34 Python tests and a clean archive replay.
+   The path probe is skipped during normal workspace test discovery.
+   The replay runs it explicitly with all seven input files.
 
 ## Resume from a fresh checkout
 

@@ -9,6 +9,7 @@ check:
 	python3 data/glass/reference.py
 	python3 tools/field_reference.py > /dev/null
 	python3 -m unittest discover -s tools
+	python3 -B tools/trace_evidence.py
 	python3 tools/board.py --check
 	python3 tools/comparison.py --check
 
