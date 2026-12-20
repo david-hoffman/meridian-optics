@@ -187,7 +187,8 @@ preserved the saved lenses across downgrade and removal.
 
 [U124](docs/screen-reader.md#u124--identify-the-glass-after-unpinning)
 merged in [#281](https://github.com/david-hoffman/meridian-optics/pull/281)
-as `85b0247` with the reviewed `d0d304c` tree. Six checks passed.
+as `85b0247` with the reviewed `d0d304c` tree. Six PR checks and
+four post-merge checks passed.
 It keeps S2 N-F2 in the accessible chart name after unpinning and
 reopening a glass trial. The old chart spoke only the source title.
 At 0° the independent weighted calculation gave 714.136537 µm for
@@ -287,15 +288,25 @@ matched a settled sequence byte for byte in three million-ray trials.
   with a changed detector gap. All 2,070 ray records per export
   matched the independent trace within 10⁻¹² m.
 * [I20](docs/trace-evidence.md#i20--check-the-desktop-comparison)
-  on `development/desktop-pair-replay` ([#282](https://github.com/david-hoffman/meridian-optics/issues/282))
-  checks the 12,816 rays and 32 rows in the Crown and Achromat
-  export against the v1 archive. X11 export, re-export and the Linux
-  control of the Mac probe passed. A duplicate ray, incorrect d-line
-  coordinate and uniform spectral weighting passed the old scripts.
-  Both updated desktop paths rejected each mutation. Confirm both
-  Apple probes in CI, then repeat the pair on clean installed
-  desktops through rollback. Keep I04 and I05 open and separate
-  blocked, unresolved and physically lost rays.
+  merged in [#283](https://github.com/david-hoffman/meridian-optics/pull/283)
+  as `a507543`, matching the reviewed `c07c8de` tree. Six checks passed.
+  Both [Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/50690262406/job/156415670147)
+  and the X11 export and re-export checked 12,816 rays and 32 metric
+  rows for Crown and Achromat. The old scripts accepted a duplicate
+  ray, an incorrect d-line coordinate and uniform spectral weights.
+  Both updated scripts rejected each mutation.
+* [I21](docs/debian-pilot.md#i21--reopen-a-spectral-pair-after-rollback)
+  on `development/installed-pair-rollback` ([#284](https://github.com/david-hoffman/meridian-optics/issues/284))
+  reproduced all eight files in two offline Debian 13 trials. The
+  upgraded app and the earlier version reopened only study.json at
+  +6° F and displayed 89.363 and 56.981 µm. Each restored the saved
+  editor at 13.108 µm. The earlier I19 single-study workflow passed
+  again. Check physical input and a clean Mac installation separately.
+  [I22](https://github.com/david-hoffman/meridian-optics/issues/285)
+  should use the independent tracer to detect swapped focus axes and
+  conflated chief and centroid distortion even when both reports agree.
+  Keep I04 and I05 open. Distinguish blocked, unresolved and physically
+  lost rays.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

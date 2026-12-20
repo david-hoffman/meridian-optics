@@ -2,6 +2,7 @@
 
 Add --build-singlet for the U99 installed editor trial on the upgraded build.
 Use --study-rollback for the same trial plus I19 study checks on both builds.
+Use --pair-rollback for I21 multi-field export and replay on both builds.
 """
 
 import argparse
@@ -67,7 +68,7 @@ done
 dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
 mode=${3:-focus}
 deadline=90
-if test "$mode" = study; then deadline=140; fi
+if test "$mode" = study || test "$mode" = pair; then deadline=140; fi
 if test "$mode" != focus; then
     offline install """ + HARNESS + ' ' + ACCESSIBILITY + r"""
 else
@@ -82,6 +83,10 @@ cd "$projects"
 printf 'preserve\n' > unrelated
 chown tester:tester unrelated
 sha256sum unrelated > /pilot/saved
+remember() {
+    test ! -L "$1" && test -f "$1" && test "$(stat -c %U "$1")" = tester || exit 1
+    sha256sum "$1" >> /pilot/saved
+}
 exercise() {
     runuser -u tester -- env -i HOME=/home/tester PATH=/usr/bin:/bin LANG=C.UTF-8 \
         GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -91,19 +96,20 @@ exercise() {
         'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](*sys.argv[1:])' "$1" "$mode"
     sha256sum -c /pilot/saved
     if test "$1" != removed; then
-        saved="$1 focus.json"
-        test ! -L "$saved" && test -f "$saved" && test "$(stat -c %U "$saved")" = tester || exit 1
-        sha256sum "$saved" >> /pilot/saved
+        remember "$1 focus.json"
     fi
-    if test "$1" = upgrade && test "$mode" != focus; then
-        built='installed singlet.json'
-        test ! -L "$built" && test -f "$built" && test "$(stat -c %U "$built")" = tester || exit 1
-        sha256sum "$built" >> /pilot/saved
-        if test "$mode" = study; then
-            for file in Portable/study.json Portable/metrics.csv Portable/current/prescription.json \
-                        Portable/current/summary.json Portable/current/rays.csv; do
-                test ! -L "$file" && test -f "$file" && test "$(stat -c %U "$file")" = tester || exit 1
-                sha256sum "$file" >> /pilot/saved
+    if test "$1" = upgrade; then
+        if test "$mode" = singlet || test "$mode" = study; then
+            remember 'installed singlet.json'
+        fi
+        if test "$mode" = study || test "$mode" = pair; then
+            remember Portable/study.json
+            remember Portable/metrics.csv
+            for role in current reference; do
+                if test "$role" = reference && test "$mode" != pair; then continue; fi
+                remember "Portable/$role/prescription.json"
+                remember "Portable/$role/summary.json"
+                remember "Portable/$role/rays.csv"
             done
         fi
     fi
@@ -281,6 +287,84 @@ def installed_study(window, *, rollback):
     print(f'I19 {phase} verified original and changed study, restored editor', flush=True)
 
 
+def installed_pair(window, *, rollback):
+    """Read just the portable record and compare both designs at +6 degrees F."""
+    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
+    check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
+    wait, labels = smoke['await_label'], smoke['verify_labels']
+    chart = smoke['chart_label']
+    stage = 'rollback' if rollback else 'upgrade'
+    root = Path.cwd()
+    editor = root / f'{stage} focus.json'
+    raw = editor.read_bytes()
+    original = root / 'Portable'
+    crown, achromat = 'Crown singlet · 100 mm', 'Cemented achromat · 100 mm'
+    pair = ('Read-only', 'Unpin', 'Shared scale', 'Detector z  103.39 mm',
+            'F  486.1327 nm', '−2.453 µm', '+0.273 µm',
+            chart('Reference', crown, 3, 0, '89.363 µm', 200, 512),
+            chart('Current', achromat, 3, 0, '56.981 µm', 200, 512))
+
+    def export(folder):
+        check(not os.path.lexists(folder), 'Expected a fresh pair export destination')
+        window.key('ctrl+shift+e')
+        wait('Export imaging study')
+        labels(f'Reference   ·   {crown}', f'Current   ·   {achromat}')
+        window.submit_path(folder)
+        wait('Study exported')
+        labels('Study exported', 'Done')
+        window.key('Return')
+        smoke['check_study_export'](folder, True)
+
+    window.key('ctrl+shift+i')
+    wait(crown)
+    labels('Pin reference', '20.856 µm')
+    if rollback:
+        smoke['check_study_export'](original, True)
+    else:
+        window.key('ctrl+shift+r')
+        wait('Unpin')
+        tab_to(window, smoke['accessibility_snapshot'], 'button', 'Achromat')
+        window.key('space')
+        wait('1.026 µm')
+        labels('Shared scale', crown, achromat, '20.856 µm', '1.026 µm')
+        window.key('ctrl+Right')
+        wait('Field 3   3°   ·   All')
+        window.key('ctrl+Right')
+        wait('58.092 µm')
+        labels('61.419 µm', '58.092 µm')
+        window.key('ctrl+Down')
+        wait('56.981 µm')
+        labels(*pair)
+        export(original)
+        window.key('ctrl+Left', 'ctrl+Up')
+        wait('Field 3   3°   ·   All')
+
+    files = ['study.json', 'metrics.csv']
+    files.extend(f'{role}/{name}' for role in ('reference', 'current')
+                 for name in ('prescription.json', 'summary.json', 'rays.csv'))
+    before = {name: (original / name).read_bytes() for name in files}
+    isolated = root / f'{stage} · λ'
+    isolated.mkdir()
+    detached = isolated / 'study.json'
+    detached.write_bytes(before['study.json'])
+    window.path('ctrl+alt+o', detached)
+    wait('Recomputed from embedded prescriptions')
+    wait('56.981 µm')
+    labels(*pair, 'Recomputed from embedded prescriptions')
+    again = root / f'{stage} pair'
+    export(again)
+    window.key('Escape')
+    wait('RMS 13.108 µm')
+    labels('Saved', editor.name, 'RMS 13.108 µm')
+    check(editor.read_bytes() == raw, 'Study changed the focused editor')
+    check(list(isolated.iterdir()) == [detached] and detached.read_bytes() == before['study.json'],
+          'Opening changed the standalone study folder')
+    for name, data in before.items():
+        check((original / name).read_bytes() == data == (again / name).read_bytes(),
+              f'{stage} changed {name} in the original or re-exported pair')
+    print(f'I21 {stage} verified detached pair, eight files and focused editor', flush=True)
+
+
 def checked_launcher(stage):
     """Check the installed files as the disposable user before starting a workflow."""
     check(stage in ('fresh', 'upgrade', 'rollback', 'removed')
@@ -313,10 +397,11 @@ def checked_launcher(stage):
 
 def phase(stage, mode='focus'):
     name = checked_launcher(stage)
-    check(mode in ('focus', 'singlet', 'study'), 'Unknown installed workflow')
-    build = stage == 'upgrade' and mode != 'focus'
+    check(mode in ('focus', 'singlet', 'study', 'pair'), 'Unknown installed workflow')
+    build = stage == 'upgrade' and mode in ('singlet', 'study')
     study = mode == 'study' and stage in ('upgrade', 'rollback')
-    if build or study:
+    pair = mode == 'pair' and stage in ('upgrade', 'rollback')
+    if build or study or pair:
         os.environ['AT_SPI_PYTHON'] = '/usr/bin/python3'
         run('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path',
             '/org/a11y/bus', '--method', 'org.freedesktop.DBus.Properties.Set',
@@ -327,6 +412,8 @@ def phase(stage, mode='focus'):
                 installed_singlet(window)
             if study:
                 installed_study(window, rollback=stage == 'rollback')
+            if pair:
+                installed_pair(window, rollback=stage == 'rollback')
 
         PILOT['desktop']('/', stage, name, after_save=after_save)
     else:
@@ -356,11 +443,16 @@ def payload(tmp, sources, *, mode='focus'):
         check(len(binaries) == 2, 'Supply two different workbench builds for the upgrade test')
         add('records.json', json.dumps(records).encode())
         add('examples/singlet.json', (HERE.parents[1] / 'examples/singlet.json').read_bytes())
-        if mode != 'focus':
+        if mode in ('singlet', 'study'):
             add('examples/blank.json', (HERE.parents[1] / 'examples/blank.json').read_bytes())
         if mode == 'study':
             add('prototypes/workbench/verify_installed_study.py',
                 (HERE / 'verify_installed_study.py').read_bytes())
+        if mode == 'pair':
+            for name in ('examples/crown.json', 'examples/achromat.json', 'data/glass/records.csv',
+                         'data/validation/v1/manifest.json', 'data/validation/v1/reference.csv.gz',
+                         'tools/desktop_pair.py', 'tools/trace_differences.py', 'tools/pair_metrics.py'):
+                add(name, (HERE.parents[1] / name).read_bytes())
         for script in ('clean_debian.py', 'pilot-deb.py', 'smoke-x11.py'):
             add('prototypes/workbench/' + script, (HERE / script).read_bytes())
     return archive, checksums
@@ -393,6 +485,7 @@ def options(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--build-singlet', dest='mode', action='store_const', const='singlet')
     modes.add_argument('--study-rollback', dest='mode', action='store_const', const='study')
+    modes.add_argument('--pair-rollback', dest='mode', action='store_const', const='pair')
     parser.set_defaults(mode='focus')
     trial_args, builds = parser.parse_known_args(argv)
     return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.mode
