@@ -700,6 +700,8 @@ python3 -B tools/check_aperture.py
 ```
 
 On Debian 13 the following counts agreed with the oracle.
+[Linux and macOS CI](https://github.com/david-hoffman/meridian-optics/pull/242)
+reproduced the results.
 
 | Suite | Incident | Grazing | Clipped incident | Clipped grazing | Miss | Invalid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -777,6 +779,8 @@ python3 -B tools/check_asphere_aperture.py
 ```
 
 On Debian 13, Python 3.12 and 3.13 produced the same counts.
+[Linux and macOS CI](https://github.com/david-hoffman/meridian-optics/pull/242)
+also reproduced the counts and bounds.
 
 | Cases | Splits | Incident | Grazing | Clipped incident | Clipped grazing | Miss | Unresolved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

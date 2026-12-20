@@ -60,7 +60,7 @@ checks continue. The package pilot and manual picker checks are unchanged.
 
 ## U82 · Verify three study exports
 
-The automatic run now captures eleven frames. It keeps one unsaved
+The automatic run captures twelve frames. It keeps one unsaved
 two-surface lens through three visits to the imaging workspace. Each
 return must restore the same prescription, revision, current result,
 Undo state and empty file binding. The ordinary save then writes the
@@ -89,7 +89,7 @@ relative tolerance 10⁻¹⁰ and to the display within 0.0005 µm. The only
 combined result in this test has one line. Multi-line spots require
 spectral weights.
 
-Both the regular and private Foundation builds must capture all eleven
+Both the regular and private Foundation builds must capture all twelve
 frames. A Linux control verifies these events and exports locally. Require
 separate Apple execution before attributing the result to macOS.
 
@@ -110,6 +110,21 @@ of the tabulated reference. `row-200.png` captures the corrected gap
 and 3.769 µm result after redo. The final capture precedes Save As.
 The probe checks the saved copy, retained undo and unchanged original.
 
+## U106 · Scrub the detector
+
+After reopening the constructed singlet, the probe finds the detector
+handle and performs [two drags](../../../docs/linked-views.md#u106--preview-a-detector-move-cancel-and-commit).
+Read the five U106 lines in `probe.txt`. Check for the independent
+meridional verification in the command output. The displayed gaps
+depend on the native layout scale.
+
+## U105 · Follow a rejected ray
+
+After reopening the Unicode copy, the window opens the 4 mm front
+aperture fixture. Check the [linked selection and coordinates](../../../docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
+in `rejected-path.png`. Browsing with End must leave the rear row
+selected. Enter on ray 2047 must select S1 in the plots and grid.
+
 ## U103 · Recover the rejected gap in a new process
 
 The automated walkthrough also runs the [interruption check](../../../docs/recovery.md#u103--restore-the-last-gap-on-row-200).
@@ -117,7 +132,7 @@ It allows 30 seconds for a private checkpoint, interrupts only the
 test process that created it and gives a fresh process 45 seconds
 to open a copy, cancel the rejected draft, save and reopen the lens.
 Check for `U103 verified` in the command output. Only the original
-walkthrough writes the eleven archived frames.
+walkthrough writes the twelve archived frames.
 
 ## U93 · AppKit history shortcuts
 

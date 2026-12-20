@@ -480,6 +480,80 @@ mod tests {
     }
 
     #[test]
+    fn abrupt_replace_exit_keeps_both_schemas_and_allows_retry() {
+        const CHILD: &str = "MERIDIAN_TEST_INTERRUPT_REPLACE";
+        fn change_gap(lens: &Design, increment_mm: f64) -> Design {
+            let mut p = lens.prescription().clone();
+            p.surfaces.last_mut().unwrap().gap += increment_mm;
+            Design::compile(p, 2).unwrap()
+        }
+
+        if std::env::var_os(CHILD).is_some() {
+            let here = std::env::current_dir().unwrap();
+            assert!(
+                here.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("meridian-storage-")
+            );
+            let (mut file, lens) = ProjectFile::open(here.join("étalon.json"), 1).unwrap();
+            file.replace(&change_gap(&lens, 0.25), || {
+                // The stage and backup are durable to the extent of the
+                // local fsync calls. Exit before rename without running Drop.
+                std::process::exit(73);
+            })
+            .unwrap();
+            unreachable!("the replacement hook was not reached");
+        }
+
+        for source in [ORIGINAL, IMAGING] {
+            let dir = Fixture::new();
+            let path = dir.file();
+            let raw = source.replace('\n', "\r\n");
+            fs::write(&path, &raw).unwrap();
+            let original = File::open(&path).unwrap();
+            let lens = Design::load(&raw, 1).unwrap();
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "storage::tests::abrupt_replace_exit_keeps_both_schemas_and_allows_retry",
+                    "--nocapture",
+                ])
+                .current_dir(&dir.0)
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert_eq!(child.status.code(), Some(73), "{child:?}");
+            assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3);
+            let backup = dir.matching(".meridian-backup-");
+            let stage = dir.matching(".tmp");
+            assert!(same_file(&original, &File::open(&path).unwrap()).unwrap());
+            for file in [&path, &backup] {
+                assert_eq!(fs::read_to_string(file).unwrap(), raw);
+            }
+            assert_eq!(
+                fs::metadata(&stage).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            let pending = change_gap(&lens, 0.25);
+            assert_eq!(fs::read_to_string(&stage).unwrap(), pending.to_json());
+
+            // Retry a different edit. The original lock must be released.
+            let (mut retry, current) = ProjectFile::open(&path, 3).unwrap();
+            assert_eq!(current.to_json(), lens.to_json());
+            let replacement = change_gap(&current, 0.5);
+            let retry_backup = retry.save(&replacement).unwrap().unwrap();
+            assert_ne!(backup, retry_backup);
+            for file in [backup, retry_backup] {
+                assert_eq!(fs::read_to_string(file).unwrap(), raw);
+            }
+            let (_, reopened) = ProjectFile::open(&path, 4).unwrap();
+            assert_eq!(reopened.to_json(), replacement.to_json());
+            assert_eq!(fs::read_to_string(&stage).unwrap(), pending.to_json());
+        }
+    }
+
+    #[test]
     fn stale_documents_cannot_replace_an_external_save_or_an_identical_new_inode() {
         let dir = Fixture::new();
         let before = Design::load(ORIGINAL, 1).unwrap();

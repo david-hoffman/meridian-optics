@@ -197,7 +197,7 @@ class PrivateFoundation(unittest.TestCase):
         self.assertIn(f"U87 private launch, quit and payload verified  {sha256(b'app').hexdigest()}",
                       self.log.getvalue())
         self.assertEqual({p.stem for p in self.evidence.iterdir()}, set(pilot.FRAMES))
-        self.assertIn('U77 verified 11 native frames', self.log.getvalue())
+        self.assertIn('U77 verified 12 native frames', self.log.getvalue())
 
     def test_control_never_claims_apple_execution(self):
         self.trial(control=True)

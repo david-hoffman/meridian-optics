@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from copy import deepcopy
 import csv
+from decimal import Decimal, localcontext
 import json
 from math import fsum, isclose, sqrt
 import os
@@ -162,6 +163,37 @@ def check_composition(work, report, backend):
         raise RuntimeError('Composed filename did not preserve the edited lens')
 
 
+def check_detector(report, meridian):
+    # The ordinary singlet and the long fixture have identical powered
+    # faces. Use the ordinary beam radius and 128 equal-area rings here.
+    rows = [line.split() for line in report.splitlines() if line.startswith('U106 ')]
+    phases = ['preview', 'escape', 'preview', 'commit', 'undo']
+    if [row[1] for row in rows] != phases:
+        raise RuntimeError('Missing or reordered detector events')
+    with localcontext() as context:
+        context.prec = 70
+        rays = [meridian(5 * (Decimal(2*k + 1)/256).sqrt())[0] for k in range(128)]
+        gaps = []
+        for _, phase, mm, um in rows:
+            gap = Decimal(mm)
+            gaps.append(gap)
+            # Rotational symmetry puts the centroid on axis. All sixteen
+            # azimuths on one ring have the same squared sensor radius.
+            total = sum((c + slope*gap)**2 for c, slope in rays)
+            rms = 1000 * (total/128).sqrt()
+            if abs(rms - Decimal(um)) > Decimal('1e-6'):
+                raise RuntimeError(f'Detector RMS differs at {phase}')
+        first, escaped, second, committed, undone = gaps
+        if not (first < second == committed < escaped == undone
+                and abs(undone - Decimal(2900)/59) < Decimal('1e-8')):
+            raise RuntimeError('Expected two previews, a matching commit and full restoration')
+        # Both drags start from the same layout. A move of five points
+        # must change the gap by 5/3 times as much as a move of three.
+        if abs(3*(escaped-first) - 5*(undone-second)) > Decimal('1e-8'):
+            raise RuntimeError('Detector movement is inconsistent with the layout scale')
+    print('U106 verified five detector states against 128 independent meridional traces')
+
+
 def check_recovery(binary, work, long):
     # Both native processes use the same disposable profile. The application
     # selects its ordinary OS-specific store and checks the journal checksum.
@@ -260,6 +292,12 @@ def main():
         else:
             command.append('--construct')
             long = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))
+            front = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_bytes())
+            front['surfaces'][0]['semi_diameter'] = 4
+            clip = work / 'Front clip.json'
+            original_clip = json.dumps(front).encode('utf-8')
+            with clip.open('xb') as stream:
+                stream.write(original_clip)
             source = work / 'Long singlet.json'
             original = long['fixture'](long['INITIAL'])
             with source.open('xb') as stream:
@@ -286,6 +324,7 @@ def main():
             if [line for line in report.splitlines() if line.endswith(' down and up verified')] != shortcuts:
                 raise RuntimeError('Missing, duplicated or out-of-order row 200 shortcuts')
             check_constructed(work)
+            check_detector(report, long['meridian'])
             check_export(work)
             if source.read_bytes() != original:
                 raise RuntimeError('Editing row 200 changed the original fixture')
@@ -294,6 +333,9 @@ def main():
                 raise RuntimeError('Expected exactly the rear gap to change in the copy')
             long['verify_edited_bytes'](saved)
             check_composition(work, report, backend)
+            if clip.read_bytes() != original_clip:
+                raise RuntimeError('Inspecting a clipped ray changed the lens')
+            frames['rejected-path'] = capture(work, 'rejected-path')
             check_recovery(command[0], work, long)
             print('U100 verified the original and both canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')

@@ -230,3 +230,75 @@ as the gold outline. The centroid marker also stays inside the plot.
 The scale bar and **Sampled** label remain clear. Use **Fit both** to
 inspect the full circles. Clipping the drawing leaves all detector hits
 in the RMS calculation.
+
+## U105 · Check a rejected path in a native window
+
+The [automated window check](../prototypes/workbench/macos/README.md)
+opens a new copy of the singlet with only the front semi-diameter
+changed to 4 mm. Select the rear surface. Choose **736 rejected**
+and press **End**. Verify the final rejected row is visible, no ray
+is selected yet and the grid remains on the rear surface. Press
+**Enter**, then choose **Ray path**. Review the
+archived `rejected-path.png` frame alongside these probe checks.
+
+* The front surface is selected. Ray 2047 failed at S1.
+* Of 2,048 launched rays, 1,312 reached the sensor. The probe also checks the first failed
+  sample has ID 1312. The last is 2047.
+* The launch is at z = −1.000000 mm and S1 at z = 0.249647 mm. Both
+  have y = −1.909676 mm. The probe independently evaluates the ring,
+  azimuth and spherical sag [above](#follow-a-rejected-ray) and checks
+  both path rows to the six displayed decimal places. It also checks
+  the fixture bytes after the window closes.
+
+On Debian 13 the window control passed at 1× and 2× with 1,280 × 820
+logical points and at 1× with a 1,280 × 642 window. The short run
+requested the smaller initial height in the temporary probe. These
+events are local to the window. Physical input, detector scrubbing
+and cancellation during edits remain separate checks.
+
+## U106 · Preview a detector move, cancel and commit
+
+In the [same window check](../prototypes/workbench/macos/README.md),
+use the freshly constructed, saved and reopened singlet. Locate the
+painted circular handle on the detector line. Press it, move left two
+points, then three more. The status changes to **Preview** with the
+saved prescription intact. Press Escape before releasing. The original
+spot must return with no Undo entry. Repeat with moves of one and two
+points, then release. The committed lens must match the second preview
+exactly. One Undo must recover the original with Redo available.
+
+The driver checks the new detector target during each move. At each
+settled state it requires matching worker and plot revisions and the
+correct visible status and RMS. Recompute the centroid and RMS from
+all 2,048 equally weighted detector hits. Require agreement with the
+unrounded reported radius within 10⁻⁹ µm and with the three-decimal
+label after rounding. Compare the gap and the five-to-three ratio of
+the two displacements within 10⁻⁸ mm after cross multiplication.
+
+The independent [meridional calculation](../tools/long_prescription.py)
+uses the same two powered faces with the ordinary singlet's 5 mm
+pupil radius. In millimetres trace one ray per ring at
+5 √((k + 0.5) / 128), for k from 0 through 127. The 16 evenly spaced
+azimuths put the centroid on axis. At gap g the mean squared radius
+is the mean of (c + s g)² for rear-vertex intercept c and outgoing
+slope s. Evaluate with 70 decimal digits. The square root in
+micrometres must match the native result within 10⁻⁶ µm.
+
+These are the Linux control observations. At 1,280 × 820, 1× and 2×
+gave the same values. A shorter layout changes the physical distance
+per logical point. Use the observed gap for validation on other hosts.
+
+| State | 820 high, gap (mm) | RMS (µm) | 642 high, gap (mm) | RMS (µm) |
+| --- | ---: | ---: | ---: | ---: |
+| Five points left | 48.584361 | 13.421242 | 48.088713 | 39.896176 |
+| Escape | 49.152542 | 39.262813 | 49.152542 | 39.262813 |
+| Three points left | 48.811633 | 18.514225 | 48.514245 | 15.255771 |
+| Release | 48.811633 | 18.514225 | 48.514245 | 15.255771 |
+| Undo | 49.152542 | 39.262813 | 49.152542 | 39.262813 |
+
+These observations exercise pointer motion inside a native window.
+The [worker test](../crates/meridian-project/src/worker.rs)
+`stale_success_and_error_arriving_last_cannot_replace_a_current_completion`
+separately injects an old success and error after a newer completion
+at the same revision. Only the latest request may be returned.
+A physical pointing device and display timing still need desktop tests.
