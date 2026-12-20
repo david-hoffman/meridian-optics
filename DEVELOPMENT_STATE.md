@@ -14,8 +14,10 @@ GPU decision. The Lab rows remain parked.
   omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
   The stock workbench graph is unchanged. U69 (#143) in #151
   matches each private pilot release to its own notices. Keep U17 open.
-* The last merged change at this checkpoint is [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140),
-  `f2378d2`. The [new project tutorial](docs/build-singlet.md) covers construction,
+  All six checks passed at `05f809e` after independent review.
+  The reviewed tree matches main at `108a85c`.
+* The last merged change at this checkpoint is [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144),
+  `108a85c`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -137,12 +139,18 @@ GPU decision. The Lab rows remain parked.
   Independent review and all six jobs passed on `a64fd5b`. The
   merged tree at `bca5be0` matches that revision. Linux repeated
   the rapid-entry replay. The hosted Mac verified nine frames.
-* **Verify drafts before saving.** In this revision, typing 57 over
-  a 51 mm draft just before Open can leave 51 after Keep editing.
-  Escape in a menu can cancel a grid draft behind it. Provisional
-  input can enter the recovery journal. U66 (#139), U67 (#141)
-  and U68 (#142) in [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147)
-  address these risks. Recheck all three during integration.
+* **Review earlier saved prescriptions.** On `f3a77ef`, typing 57
+  over a 51 mm draft just before Open could leave 51 after Keep editing.
+  Escape in File or Trace details could cancel a draft behind it.
+  Provisional IME text could overwrite the recovery record. U66 (#139),
+  U67 (#141) and U68 (#142) in [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147)
+  on `development/queued-actions` cover
+  [draft ownership](docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
+  and [candidate confirmation](docs/ime.md#u68--compose-a-prescription-value).
+  Keep earlier originals until the entered values are checked.
+* Check the signed pupil shifts and transfer phase in #152 (W07).
+  Compare compiler inputs with the release link for the same
+  private Apple binary in #153 (U70). Keep U17 open.
 * On this branch verify earlier files after rapid Undo, Save or a
   change of focus by assistive technology (#161). Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
@@ -158,7 +166,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#144, #147, #151, #152, #153, #157, #161, #162,
+#147, #151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1088,6 +1096,27 @@ scientific output.
    documented hash. The audit found Wayland, X11 and AccessKit,
    with no Plasma, KWin blur or KDE server-decoration markers.
    The private X11 replay preserved separate cells and history.
+
+53. U65 passed the 63-capture X11 check on its private release.
+   For U66–U68 the workbench at `647ef9b` passed 164 enabled tests
+   in debug and release, with two optional tests skipped. Clippy,
+   format and notice checks passed. Eleven independent Linux trials
+   compared saved lenses, including five one-step undo checks. The
+   full X11 run captured 64 frames. The Linux control captured nine.
+   XIM passed at both window sizes. Native Sway preserved 51 through
+   both preedits and restored it after Undo. The radius rectangle
+   stayed fixed within each run, at 430 × 16 logical pixels at 1×
+   and 430 × 17 at 2×. The test waits for editor focus and the Fcitx
+   cursor update before typing. It samples settled recovery files.
+   Unobserved intermediate writes and physical hardware remain outside
+   this test. The independent reviewer checked both focus paths and
+   eight trace mutations. Workspace checks passed with 178 release
+   tests, 51 Python tests, 13,006 rays, 45,062 hits and the interactive
+   board at 1366 and 390 pixels.
+   The Linux integration run used the optimized workbench and
+   checked saved files after Backspace then New. Dismissing File
+   preserved the invalid zero draft, its error and Unsaved. Both
+   Wayland densities also preserved 51 through provisional input.
 
 ## Resume from a fresh checkout
 

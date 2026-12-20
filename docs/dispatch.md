@@ -5,6 +5,12 @@ under review.** The public sources establish MIT as the package's declared
 license and identify Steven Sheldon as its Cargo author. Review found no upstream
 copyright line or full MIT text for this release.
 
+The [hosted Apple Silicon link](apple-bindings.md#hosted-apple-silicon-results)
+at `e988ffc` attributes six live rows to dispatch 0.2.0 using lockfile
+SHA-256 `ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6`.
+Keep the attribution review open. The earlier feature inspection below
+used a different lockfile.
+
 ## Which build uses it
 
 From `prototypes/workbench` review used Cargo 1.90.0 and the lockfile with SHA-256

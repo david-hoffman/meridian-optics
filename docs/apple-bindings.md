@@ -1,6 +1,6 @@
 # U17 · macOS binding provenance and packaging evidence
 
-**Keep binary redistribution under review.** This engineering audit covers the workbench lockfile with SHA-256 `ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6`. Cargo 1.90.0 on Linux resolved both Apple architectures with `cargo tree --locked --offline --target aarch64-apple-darwin -e normal,build` and the corresponding x86_64 target. The active arm64 graph has 143 external packages. No Apple SDK was run, agreement accepted or binary inspected.
+**Keep binary redistribution under review.** This engineering audit covers the workbench lockfile with SHA-256 `ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6`. Cargo 1.90.0 on Linux resolved both Apple architectures with `cargo tree --locked --offline --target aarch64-apple-darwin -e normal,build` and the corresponding x86_64 target. The active arm64 graph has 143 external packages. That initial Linux resolution used no Apple SDK, accepted no agreement and inspected no binary. The later [Apple Silicon link](#hosted-apple-silicon-results) is recorded separately.
 
 ## Which source was shipped upstream
 
@@ -108,7 +108,7 @@ It can fall back to a hard link on EAGAIN. The pilot checks both
 regular files and compares every byte. The reported binary SHA-256
 comes from that same comparison. A different map, duplicate output,
 unexpected filename, symlink or changed byte still fails verification.
-The native run must also confirm the linker tables and tool versions.
+The pilot also records linker tables and tool versions.
 
 * `input=yes` means the archive appeared as a driver argument. `unknown`
   means that attribution could not be made.
@@ -150,7 +150,8 @@ The log contains each archive digest. It reports SHA-256
 for the binary and
 `6e14cbbd80b51cf0daf5aa3edcb2077fdca2a41283bfa4c7cd3cb7aa214a45b0`
 for the private map. These identify this run only. The U51 compiler
-records came from a separate development build. Keep all U17
+records came from a separate development build. U70 will check those
+inputs using the same release build as the link. Keep all U17
 distribution questions open.
 
 ## Public terms to match to the release
