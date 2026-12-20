@@ -88,3 +88,59 @@ text strip. AT-SPI confirmed the focused path and error wording.
 The Unicode path copied back exactly and the existing directory and
 its contents were unchanged. These checks cover these text roles and
 backgrounds only.
+
+## U57 and U58 · Pinyin on Wayland
+
+The workbench displays the current input method text beside the field
+label. In this example **lens** is confirmed and **guang xue** is still
+being composed. The first candidate is **光学**. Number 1 accepts the
+candidate. A separate Return saves the completed path.
+
+![The workbench keeps guang xue above the confirmed path and candidate list](screenshots/path-wayland.png)
+
+The earlier hint appeared beneath the field. The candidate list covered
+it and recentering the dialog moved the input rectangle by 12 logical
+pixels. One busy 2× trial showed only `ni ha` even after the engine sent
+`ni hao`. The [path widget](../prototypes/workbench/src/path_entry.rs)
+now uses the space to the right of the existing label. Long candidates
+can be truncated there. The accessibility tree keeps their full text.
+The operating system still controls the popup, which can temporarily
+cover instructions below the field.
+
+### Reproduce the check
+
+Build [the workbench](../prototypes/workbench/README.md) on Linux. The
+optional [Wayland test](../prototypes/workbench/smoke-wayland.py) uses
+Sway, wtype, grim, wl-clipboard, D-Bus, gdbus, PyGObject and the AT-SPI
+service and typelib. Install Fcitx 5 with its classic UI, keyboard,
+Pinyin, Wayland and D-Bus modules, a system Noto CJK font and Mesa
+software rendering. Use a regular user account. From
+`prototypes/workbench` run the two scales in sequence.
+
+```sh
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-wayland.py --scale 1
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-wayland.py --scale 2
+```
+
+The test starts a headless compositor without XWayland, a private bus,
+clipboard, virtual seat and fresh input method profile. Each run prints
+a private directory for its screenshots and protocol logs. The parser
+expects the libwayland debug format with `#` before object IDs. Inspect
+`nihao.png`, `guangxue.png` and the corresponding `after-` images to
+check the actual glyphs and placement.
+
+On Debian 13, Sway 1.10.1 and Fcitx 5.1.12 the workbench used
+`text-input-v3` and the engine used `input-method-v2`. At 1280 × 820
+and 2560 × 1640 physical pixels, the client reported the same rectangle
+(x 414, y 400, width 452, height 16) in logical pixels. The test waits
+for the first composition update before typing the remaining letters.
+Each candidate must have a live popup with an attached buffer, the
+exact reported composition and an accessible, focused path entry.
+Disabling the popup or omitting Escape failed independent negative tests.
+
+Escape after `nihao` left `lens`. Selecting 光学 and appending `.json`
+returned `lens光学.json` through the private clipboard. The test checks
+for premature writes, then requires a saved model equal to the original
+singlet, revision 1 and 39.263 µm RMS. The X11 path test also passed
+with Pinyin. These are virtual seats. Physical keyboards, other engines,
+macOS input methods and live density changes still need separate tests.

@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124),
-  `14a89b0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126),
+  `1ab4333`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -88,14 +88,19 @@ GPU decision. The Lab rows remain parked.
 * U54 (#114) and U56 (#118) in [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
   on `development/surface-focus` restore
   [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
-  Verify both native checks, including the new air002 name click.
+  After independent review all six checks passed on `be3ccc1`.
+  The [Apple Silicon probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50603032774/job/156142060271)
+  repeated all nine frames. The tree matches main at `1ab4333`.
   U59 (#125) is a separate clipboard defect. Clicking the Prescription
   heading before opening Save As can make Copy return the heading.
   Accessible text and the saved file retained the intended path.
-* U57 (#121) and U58 (#123) are checking Save As with a Wayland input
-  method at two scales. The candidate popup covered the hint and the
-  dialog moved during composition. Keep the field fixed and verify
-  the first preedit before sending the remaining characters.
+* U57 (#121) and U58 (#123) in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128)
+  on `development/wayland-composition`
+  verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
+  in Save As at two scales. Run the optional Sway test serially.
+  U60 (#127) in #133 adds libwayland-egl.so.1 and libdbus-1.so.3
+  to the runtime checks. Its clean Debian replay passed before
+  integration. Keep U05 open for clean desktop installation.
   Keep the isolated U10 grid checks, real input and speech gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
@@ -117,9 +122,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#126, #128, #130, #133,
+#128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186 and #188 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188 and #190 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -925,8 +930,23 @@ scientific output.
    and the separate U59 label selection case still need verification.
    The integration replay repeated the air002 name click, focused
    row 200 and copied 49.152542372881356 mm exactly on Linux X11.
-   The nine-frame Linux control checked both study exports. Require
-   the new Ubuntu and Apple Silicon results before merging.
+   The nine-frame Linux control checked both study exports. Both
+   integrated native jobs passed on `be3ccc1`.
+
+46. U54/U56 completed all 61 X11 captures. U57/U58 passed the two
+   Wayland scales, X11 Pinyin and the nine-frame Linux control. With
+   the older changing dialog geometry one 2× run stopped at ni ha.
+   The revised test observes the first preedit, complete candidate,
+   popup buffer, selection, field geometry and the saved prescription.
+   A 480-frame independent check covered long candidates and accessible
+   labels across themes and scales. The debug and release suites passed
+   138 ordinary tests. Two opt-in checks were skipped. U51 matched the
+   compiler input prediction on Apple Silicon.
+   During integration the Fcitx popup showed 光学 below the fixed
+   field and the full composition remained visible above it. Both
+   Sway trials reported (414, 400, 452, 16) in logical pixels, saved
+   lens光学.json at revision 1 and retained 39.263 µm RMS. X11
+   saved Étalon光学.json. No physical keyboard was exercised.
 
 ## Resume from a fresh checkout
 
