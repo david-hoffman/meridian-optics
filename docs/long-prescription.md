@@ -6,6 +6,31 @@ clear radius and a 0.125 mm gap. They transmit the entire 4 mm beam without
 changing direction. Both powered surfaces and the detector move forward by
 24.75 mm. The stop remains on the front lens surface at row 199.
 
+## U100 · Check a saved copy without a toolchain
+
+Open a local copy of [Desktop-check.html](../Desktop-check.html) in a
+browser with JavaScript enabled. The page includes both references.
+Use **Download long.json** and follow the steps in a running workbench.
+In the last gap, try zero, cancel the error and paste
+`48.93712567890123 mm`. Undo and redo once. Use **Save as by path**
+to create a new file. Open both files in the workbench before selecting
+them on the page. Neither Python nor Cargo is needed on the test desktop.
+
+The 41,457-byte input comes from the U36 generator. The expected
+42,266-byte copy comes from the CLI after the same edit. The page
+compares every byte, including whitespace. A mismatch can indicate
+a formatting change even if the displayed gap looks correct.
+Reselect the files to repeat the comparison. Keep originals for review.
+Only use these checks for this fixture.
+
+The [generator](../tools/desktop_check.py) runs the independent
+optical comparison below and checks the edited CLI output against the
+digest observed on Linux at 1× and 2×. The Mac probes check the same
+digest for the copy and compare the Unicode copy with it byte for byte.
+Record the OS, build, display scales, input device and any focus or
+speech issues separately. These files cannot establish keyboard access,
+screen reader behavior or installation on a clean desktop.
+
 ## Reproduce the optical check
 
 Run from the checkout root with Python 3 and a built CLI. Omitting `--cli`

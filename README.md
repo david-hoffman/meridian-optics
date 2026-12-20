@@ -10,6 +10,10 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
+For a longer prescription, download the [offline row 200 check](Desktop-check.html)
+and open it in a browser. It supplies a lens and compares the original and
+your saved copy locally. The editing steps require the workbench.
+
 Start with the example or [build the singlet from one plane](docs/build-singlet.md).
 Edit the prescription, pin the original spot and choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.

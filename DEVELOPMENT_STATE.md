@@ -9,6 +9,22 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* U100 (#225) on `development/desktop-check` supplies the
+  [offline row 200 walkthrough](Desktop-check.html) for U01 and U05.
+  The download and two comparisons need only a browser. The edit
+  needs the native workbench. On Debian 13 at 1× and 2×, the
+  browser download opened with 128 rays and 2.463 µm RMS. The
+  zero gap failed on row 200. Escape, the corrected gap, Undo,
+  Redo, Save As and both reopens gave the expected 2.463 or
+  3.769 µm. The 42,266-byte saved copies matched the CLI.
+  Offline Chromium at 1366 and 390 px rejected swapped files,
+  a one-byte change and an obsolete read after reselection.
+  Keep the F04 summary free of example IDs so that full-text
+  search for U100 returns this task alone. Both Linux controls
+  passed the eleven-frame sequence and the saved file check.
+  Check both hosted Mac logs for the U100 message and the two
+  eleven-frame runs. Keep physical input, speech and clean desktop
+  installation open. Integrate after F04 in #224.
 * F04 (#223) on `development/tracker-ids` preserves all earlier
   task IDs and extends each series from 99 to 999. The previous
   parser rejected U100 even when U99 was complete. Offline tests
@@ -16,9 +32,8 @@ GPU decision. The Lab rows remain parked.
   prerequisite labels at 390 and 1366 px. All 160 existing rows,
   nine stages and 129 CPU samples were unchanged. Rebuild with
   `make preview` after updating the tracker.
-  This branch follows #222. Check the current integration base
-  before merging. Next make the 200-row desktop fixture usable
-  on an offline test machine without Cargo or Python.
+  All four checks passed on `4df6a97`. This branch follows #222.
+  Check the current integration base before merging.
 * W11 (#221) on `development/asphere-clearance` checks
   [whole-aperture separation](docs/conics.md#w11--clearance-over-the-full-aperture).
   Repeat the three split budgets on Linux and macOS. Only a

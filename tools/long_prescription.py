@@ -3,6 +3,7 @@
 import argparse
 import csv
 from decimal import Decimal as D, localcontext
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -12,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INITIAL = D("49.152542372881356")
 EDITED = D("48.93712567890123")
 RINGS, AZIMUTHS = 16, 8
+# U100. The CLI and two native Linux Save As runs produced these bytes.
+EDITED_SHA256 = "82d6ddc191971ee1a1d218543fae84af823c3543f23dc4321fa1f858942d3c08"
 
 
 def fixture(gap):
@@ -154,6 +157,14 @@ def check(gap, cli=None, saved=None):
             raw = stream.read(limit + 1)
         require(len(raw) <= limit, "File exceeds the 8 MiB project limit")
     require(json.loads(raw) == json.loads(expected), "Unexpected prescription data")
+    result, canonical = analyze(raw, gap, cli)
+    if saved:
+        require(canonical == raw, "Save As bytes differ from the canonical CLI prescription")
+    return result
+
+
+def analyze(raw, gap, cli=None):
+    """Return independently checked metrics and the CLI's saved prescription."""
     command = ([str(cli.resolve())] if cli else
                ["cargo", "run", "--quiet", "--locked", "--offline", "-p", "meridian-cli", "--"])
     with TemporaryDirectory() as temp, localcontext() as ctx:
@@ -163,10 +174,16 @@ def check(gap, cli=None, saved=None):
         subprocess.run([*command, "analyze", source, "--out", export], cwd=ROOT,
                        stdout=subprocess.DEVNULL, check=True)
         require(source.read_bytes() == raw, "Analysis changed the input")
-        if saved:
-            require((export / "prescription.json").read_bytes() == raw,
-                    "Save As bytes differ from the canonical CLI prescription")
-        return verify_export(export, gap)
+        canonical = (export / "prescription.json").read_bytes()
+        require(json.loads(canonical) == json.loads(raw), "Canonical prescription changed the lens")
+        if gap == EDITED:
+            verify_edited_bytes(canonical)
+        return verify_export(export, gap), canonical
+
+
+def verify_edited_bytes(raw):
+    require(hashlib.sha256(raw).hexdigest() == EDITED_SHA256,
+            "Unexpected row 200 Save As bytes. Check the full gap and project encoding.")
 
 
 def main():

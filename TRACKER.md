@@ -7,7 +7,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F01 | M0 | Done | - | Local project foundation | Main branch, MIT license, Rust workspace, checked task graph and two-OS CI definition. |
 | F02 | M0 | Done | F01 | CPU reference trace | meridian-core tests cover the singlet, a plane and failed rays. See docs/optics.md for conventions. |
 | F03 | M0 | Done | F02 | Interactive focus experiment | CLI and Meridian.html project the same sampled rays. Compare paraxial and minimum RMS results. |
-| F04 | M0 | Done | F03 | Three-digit task IDs | Search and Ready distinguished U100 from dependent U101 at 390 and 1366 px. IDs through 999 retain the same graph checks. #223. |
+| F04 | M0 | Done | F03 | Three-digit task IDs | Search and Ready passed the transition from 99 to 100 at 390 and 1366 px. IDs through 999 retain the same graph checks. #223. |
 | D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
 | D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
 | D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |
@@ -118,6 +118,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U97 | M2 | Done | U89 | Hover after changing scale | Clear the old cell tooltip after a display change. Both virtual display orders preserved composition, the saved lens and intentional edits. #213. |
 | U98 | M2 | Done | U53,U93 | AppKit text composition | Both Mac builds verified the marked text, cancellation, commit and exact 200-row lens under a Unicode filename. #215. |
 | U99 | M2 | Done | U40,U60,U69 | Installed singlet | Used only the keyboard to build, pin, refocus and reopen the singlet in an offline Debian installation. Saved bytes survived rollback and removal. See docs/installed-singlet.md. #217. |
+| U100 | M2 | Active | F04,U36,U93 | Offline row 200 check | At 1× and 2× both Linux saves matched the CLI. Check both Mac probes. See Desktop-check.html. #225. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
