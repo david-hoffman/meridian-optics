@@ -3,6 +3,46 @@
 #import <dispatch/dispatch.h>
 #include <stdio.h>
 
+// U93 starts at the probe's own NSView. Never post to a system or application
+// queue, ask for focus or invoke menu actions. Let winit translate the keys.
+int meridian_history(int redo) {
+    if (![NSThread isMainThread]) return -1;
+    @autoreleasepool {
+        NSWindow *target = nil;
+        for (NSWindow *window in NSApp.windows) {
+            if (!window.isVisible || window.attachedSheet ||
+                ![window.title isEqualToString:@"Meridian Optics · Workbench smoke"]) continue;
+            if (target) return -2;
+            target = window;
+        }
+        NSView *view = target.contentView;
+        if (!view || view.window != target) return -3;
+        NSEventModifierFlags flags = NSEventModifierFlagCommand;
+        if (redo) flags |= NSEventModifierFlagShift;
+        NSString *key = redo ? @"Z" : @"z";
+        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+        NSEvent *(^event)(NSEventType, NSEventModifierFlags, unsigned short) =
+            ^(NSEventType type, NSEventModifierFlags modifiers, unsigned short code) {
+                return [NSEvent keyEventWithType:type location:NSZeroPoint
+                        modifierFlags:modifiers timestamp:now windowNumber:target.windowNumber
+                        context:nil characters:key charactersIgnoringModifiers:key
+                        isARepeat:NO keyCode:code];
+            };
+        NSEvent *down = event(NSEventTypeKeyDown, flags, 6); // ANSI Z
+        NSEvent *up = event(NSEventTypeKeyUp, flags, 6);
+        NSEvent *clear = event(NSEventTypeFlagsChanged, 0, 0);
+        if (!down || !up || !clear) return -4;
+        // Leave the current eframe callback before entering the input handler.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!target.isVisible || target.attachedSheet || view.window != target) return;
+            [view keyDown:down];
+            [view keyUp:up];
+            [view flagsChanged:clear];
+        });
+        return 1;
+    }
+}
+
 int meridian_cancel_sheet(int opening, int report) {
     if (![NSThread isMainThread]) return -1;
     @autoreleasepool {

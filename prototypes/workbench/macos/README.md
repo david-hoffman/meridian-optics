@@ -110,9 +110,28 @@ of the tabulated reference. `row-200.png` captures the corrected gap
 and 3.769 µm result after redo. The final capture precedes Save As.
 The probe checks the saved copy, retained undo and unchanged original.
 
-This exercise sends app-local keyboard and paste events. It leaves
-system clipboard delivery, native focus, physical input and actual
-display scaling for separate checks.
+## U93 · AppKit history shortcuts
+
+For the last row, the Mac probe sends **Command-Z** and then
+**Shift-Command-Z** through the visible smoke window’s content view.
+The [helper](panels.m) calls `keyDown:` and `keyUp:` with local
+ANSI Z events and clears the modifier state. It runs on the main
+queue outside the current frame. It never posts input, activates a
+window or reads the pasteboard.
+
+Check `probe.txt` for both `Row 200 AppKit` messages, once each in
+order. For each shortcut, winit and egui must deliver Z with the
+physical Z key, Command and the expected Shift state. A repeated
+press, an unexpected key, reordered events or a missing release
+fails the run. There is a five-second timeout. Undo must restore
+revision 3 and 2.463 µm RMS. Redo must reach revision 4 and
+3.769 µm RMS before Save As. The Linux control supplies the event
+pair at the egui boundary and prints `Row 200 Linux control`.
+
+Other keystrokes and paste still start inside the process at egui.
+First-responder and menu routing, physical keyboards, non-US
+layouts, system clipboard delivery, input methods and moving
+between physical displays need separate checks.
 
 ## U23 native accessibility
 

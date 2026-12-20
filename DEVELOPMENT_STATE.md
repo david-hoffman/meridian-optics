@@ -58,6 +58,16 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U93 (#203) in [PR #204](https://github.com/david-hoffman/meridian-optics/pull/204)
+  on `development/appkit-history` checks
+  [Command-Z and Shift-Command-Z](prototypes/workbench/macos/README.md#u93--appkit-history-shortcuts)
+  from the Mac content view on row 200. Check both Apple Silicon
+  builds for the ordered press and release reports, followed by the
+  matching gap, RMS and saved copy. Keep U01 open.
+  The Linux control at `99fb91b` repeated both pairs, all eleven
+  frames, three exports and five plotted RMS values. The original
+  [Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/50623036246/job/156204754671)
+  covered both AppKit pilots. Match the new revision separately.
 * U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202)
   on `development/gtk-portal` verifies [native Open
   and Save As](docs/path-entry.md#u92--native-gtk-dialogs) on
@@ -67,6 +77,8 @@ GPU decision. The Lab rows remain parked.
   the optimized binary and the private U91 binary. Each restored
   both gaps after two cancellations. The separate typed route
   rejected an invalid path and saved the corrected Unicode name.
+  Independent review and all six checks passed at `399ae7a`.
+  The reviewed tree matches main at `0adced1`.
 * U91 (#199) in [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200)
   on `development/xfce-menu` verifies [keyboard launch
   through Science](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
@@ -111,6 +123,11 @@ GPU decision. The Lab rows remain parked.
   Both [Vulkan](https://github.com/david-hoffman/meridian-optics/actions/runs/50632479449/job/156234227370)
   and [Metal](https://github.com/david-hoffman/meridian-optics/actions/runs/50632479449/job/156234227718)
   repeated their individual CPU records exactly on `151b1f9`.
+  In the [G07 replay](https://github.com/david-hoffman/meridian-optics/issues/219#issuecomment-7888266779)
+  at `e1d9de1` one native launch x differed by two binary64
+  steps. Sending identical launch bits to both hosts made all
+  36 hit coordinates match. Repeat both logs when integrating
+  [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220).
   The Metal sweep checked 2,236,928 rays on Apple Paravirtual.
   Physical qualification and routing remain open.
   Independent review and all six checks passed at `151b1f9`.
@@ -236,8 +253,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #200](https://github.com/david-hoffman/meridian-optics/pull/200),
-  `f560eb1`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202),
+  `0adced1`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -396,8 +413,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify the row 200 AppKit history shortcuts in #204.
-  Check both native runs and keep physical input open.
+* Next repeat all three private Orca routes in #206.
+  Check the F-line chart names and reject unordered logs.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -418,7 +435,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#202, #204, #206, #208, #210, #212, #214, #216 and #218 in order.
+#204, #206, #208, #210, #212, #214, #216, #218 and #220 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -442,6 +459,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Fixed CPU inputs | #220 `2d394c2` | Check all 12 launch pairs against the independent solver and compare the 36 S10 fixed hit words between hosts. |
 | Installed singlet | #218 `0ff69fc` | Use only keys in the installed Debian editor, compare the spots and check preservation through removal. |
 | Mac composition | #216 `5224342` | Check both five-phase reports, the edited copy and reopen. Keep physical input open. |
 | Scale hover | #214 `9ae8d06` | Verify the cleared tooltip, both display orders, actual click target and saved lens. |
@@ -1893,6 +1911,18 @@ scientific output.
    workbench tests with two optional skips. The separate [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
    verified interruption on Undo and a complete second announcement.
    Listener and VoiceOver checks remain open.
+
+82. U93 checked the event filter in a disposable Rust fixture. Six
+   partitions of the two key pairs passed. All 26 incomplete or
+   incorrect streams failed to yield a valid pair. The first Linux
+   run exposed a test bug when a label overwrote the source path.
+   Independent review caught the same error and verified the fix.
+   Both Linux controls then passed eleven frames including the last
+   row, three study exports and the source preservation check.
+   Undo restored 49.152542372881356 mm and 2.463196593810 µm RMS.
+   Redo restored 48.93712567890123 mm and 3.768847229153 µm RMS.
+   The Linux controls start at egui. Verify both AppKit runs
+   separately. Menu routing and physical keyboards remain open.
 
 ## Resume from a fresh checkout
 

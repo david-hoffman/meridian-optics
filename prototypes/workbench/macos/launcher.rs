@@ -36,6 +36,23 @@ fn check_gap(phase: meridian_workbench::probe::GapCheck, report: bool) -> i32 {
     }
 }
 
+fn history(redo: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn meridian_history(redo: i32) -> i32;
+        }
+        // SAFETY: Only an integer flag crosses the boundary. AppKit verifies
+        // the thread and sends events only to the disposable view.
+        assert_eq!(unsafe { meridian_history(redo.into()) }, 1);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = redo;
+        unreachable!("AppKit probe requested outside macOS");
+    }
+}
+
 fn main() -> eframe::Result {
-    meridian_workbench::probe::run(cancel_sheet, check_gap)
+    meridian_workbench::probe::run(cancel_sheet, check_gap, history)
 }

@@ -56,6 +56,8 @@ enum Step {
     PasteGap(&'static str),
     SelectedRow(usize),
     RearGap(u64),
+    Undo,
+    Redo,
     InvalidGap,
     Choose(Key),
     Verified(Key),
@@ -311,9 +313,9 @@ const CONSTRUCT: &[Step] = &[
     PasteGap("48.93712567890123 mm"),
     Press(Key::Enter),
     RearGap(2),
-    Command(Key::Z, Modifiers::NONE),
+    Undo,
     RearGap(3),
-    Command(Key::Z, Modifiers::SHIFT),
+    Redo,
     Capture("row-200"),
     Command(Key::S, Modifiers::ALT),
     Paste(EDITED),
@@ -346,6 +348,8 @@ struct Probe {
     picker: Dialogs,
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
+    history: fn(bool),
+    history_events: usize,
     pointer: Option<egui::Pos2>,
     lens: Option<Arc<super::Design>>,
     wide_size: Option<egui::Vec2>,
@@ -363,6 +367,55 @@ impl eframe::App for Probe {
         // Model an active editor without asking the OS to focus this window.
         raw.focused = true;
         raw.modifiers = Modifiers::NONE;
+        if let Some(step @ (Undo | Redo)) = self.steps.get(self.step) {
+            let redo = matches!(step, Redo);
+            if self.wait_since.is_none() {
+                raw.events.clear();
+                self.wait_since = Some(Instant::now());
+                if cfg!(target_os = "macos") {
+                    (self.history)(redo);
+                    return;
+                }
+                // Linux control only. Exercise the same validation and document
+                // history without pretending to test AppKit translation.
+                for pressed in [true, false] {
+                    raw.events.push(Event::Key {
+                        key: Key::Z,
+                        physical_key: Some(Key::Z),
+                        pressed,
+                        repeat: false,
+                        modifiers: Modifiers {
+                            mac_cmd: true,
+                            command: true,
+                            shift: redo,
+                            ..Modifiers::NONE
+                        },
+                    });
+                }
+            }
+            raw.events.retain(|event| {
+                let Event::Key {
+                    key,
+                    physical_key,
+                    pressed,
+                    repeat,
+                    modifiers,
+                } = event
+                else {
+                    return false;
+                };
+                assert_eq!((*key, *physical_key), (Key::Z, Some(Key::Z)));
+                assert!(
+                    modifiers.command && modifiers.mac_cmd && !modifiers.alt && !modifiers.ctrl
+                );
+                assert_eq!(modifiers.shift, redo);
+                assert!(!repeat && self.history_events < 2);
+                assert_eq!(*pressed, self.history_events == 0);
+                self.history_events += 1;
+                true
+            });
+            return;
+        }
         // Accept only the app-local focus response requested in the previous step.
         let gap = super::prescription::detector_gap_id(&self.bench.editor);
         raw.events.retain(|event| match event {
@@ -599,6 +652,31 @@ impl eframe::App for Probe {
                     return;
                 }
                 check_rear_gap(ctx, &self.bench, *revision, false);
+            }
+            Undo | Redo => {
+                if self.history_events != 2 {
+                    assert!(
+                        self.wait_since.unwrap().elapsed() < Duration::from_secs(5),
+                        "Timed out waiting for row 200 shortcut after {} events",
+                        self.history_events
+                    );
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                let redo = matches!(step, Redo);
+                assert_eq!(
+                    self.bench.editor.design().revision(),
+                    if redo { 4 } else { 3 }
+                );
+                let source = if cfg!(target_os = "macos") {
+                    "AppKit"
+                } else {
+                    "Linux control"
+                };
+                let command = if redo { "Shift-Command-Z" } else { "Command-Z" };
+                println!("Row 200 {source} {command} down and up verified");
+                self.history_events = 0;
+                self.wait_since = None;
             }
             InvalidGap => check_rear_gap(ctx, &self.bench, 1, true),
             PasteGap(value) => {
@@ -957,6 +1035,7 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
 pub fn run(
     cancel_sheet: fn(bool, bool) -> bool,
     check_gap: fn(GapCheck, bool) -> i32,
+    history: fn(bool),
 ) -> eframe::Result {
     let option = std::env::args_os().nth(1);
     let manual =
@@ -1004,6 +1083,8 @@ pub fn run(
                 picker: Dialogs::default(),
                 cancel_sheet,
                 check_gap,
+                history,
+                history_events: 0,
                 pointer: None,
                 lens: None,
                 wide_size: None,
