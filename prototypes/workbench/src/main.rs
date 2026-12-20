@@ -84,6 +84,7 @@ struct Bench {
     notice: String,
     error: bool,
     save_confirmation: bool,
+    file_announcement: Option<&'static str>,
     confirm: Option<Action>,
     quitting: bool,
     dark: bool,
@@ -137,6 +138,7 @@ impl Bench {
             notice: String::new(),
             error: false,
             save_confirmation: false,
+            file_announcement: None,
             confirm: None,
             quitting: false,
             dark: false,
@@ -207,6 +209,7 @@ impl Bench {
         self.notice = text.into();
         self.error = error;
         self.save_confirmation = false;
+        self.file_announcement = None;
     }
 
     fn submit(&mut self) {
@@ -360,18 +363,27 @@ impl Bench {
 
     fn collect(&mut self) {
         if let Some(result) = self.files.poll() {
-            match result {
-                Ok(FileEvent::Opened(design)) => self.load(design),
+            let announcement = match result {
+                Ok(FileEvent::Opened(design)) => {
+                    self.load(design);
+                    "Project opened"
+                }
                 Ok(FileEvent::Saved(text)) => {
                     self.saved = text;
                     self.message("Project saved", false);
                     self.save_confirmation = true;
+                    "Project saved"
                 }
                 Ok(FileEvent::Recovery(p)) => {
-                    self.message(format!("Recovery copy saved to {}", p.display()), false)
+                    self.message(format!("Recovery copy saved to {}", p.display()), false);
+                    "Recovery copy saved"
                 }
-                Err(e) => self.message(e, true),
-            }
+                Err(e) => {
+                    self.message(e, true);
+                    self.files.failure_announcement()
+                }
+            };
+            self.file_announcement = Some(announcement);
         }
         if let Some(job) = self.worker.poll() {
             // SpotWorker has already checked the unique request identity.
@@ -460,6 +472,22 @@ impl Bench {
 
     fn paint(&mut self, ctx: &Context) {
         self.paint_workbench(ctx);
+        // Keep the same status node mounted in every view. Removing it
+        // during a dialog or write leaves Orca ignoring the next result
+        // as a defunct object. Clear the label so identical saves repeat.
+        if self.blocked() {
+            self.file_announcement = None;
+        }
+        ctx.accesskit_node_builder(egui::Id::new("file-result"), |node| {
+            node.set_role(egui::accesskit::Role::Status);
+            if let Some(text) = self.file_announcement {
+                node.set_label(text);
+                // AccessKit on macOS announces the value.
+                #[cfg(target_os = "macos")]
+                node.set_value(text);
+                node.set_live(egui::accesskit::Live::Polite);
+            }
+        });
         // egui's label cursor survives keyboard focus changes. Its plugin
         // emits a pending copy after widgets, overriding the editor's copy.
         // Give fresh focus, edits and explicit clipboard writes priority,
@@ -1360,6 +1388,60 @@ mod tests {
             assert!(!b.editor.can_undo());
         }
 
+        fn check_file_status(b: &mut Bench, ctx: &Context, expected: Option<&str>) {
+            use egui::accesskit::{Live, Role};
+            let update = paint(b, ctx, true, vec![])
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            // Keep this ID through dialogs, errors and retries. Orca
+            // ignores repeated announcements on a removed and reused ID.
+            let id = egui::accesskit::NodeId(egui::Id::new("file-result").value());
+            let (_, node) = update.nodes.iter().find(|(key, _)| *key == id).unwrap();
+            assert_eq!(node.role(), Role::Status);
+            assert_eq!(node.label(), expected);
+            assert_eq!(node.live(), expected.map(|_| Live::Polite));
+            #[cfg(target_os = "macos")]
+            assert_eq!(node.value(), expected);
+        }
+
+        #[test]
+        fn file_results_report_only_the_completed_operation() {
+            let (mut b, ctx) = with_radius_selected();
+            ctx.enable_accesskit();
+            let path =
+                std::env::temp_dir().join(format!("meridian-private-{}.json", std::process::id()));
+            check_file_status(&mut b, &ctx, None);
+            b.files.open(&ctx, path.clone());
+            await_file(&mut b);
+            check_file_status(&mut b, &ctx, Some("Open failed"));
+            b.files.save_as(&ctx, path.clone(), b.editor.design());
+            await_file(&mut b);
+            check_file_status(&mut b, &ctx, Some("Project saved"));
+            study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+            check_file_status(&mut b, &ctx, None);
+            study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+            check_file_status(&mut b, &ctx, None);
+            study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND);
+            await_file(&mut b);
+            check_file_status(&mut b, &ctx, Some("Project saved"));
+
+            b.files.open(&ctx, path.clone());
+            await_file(&mut b);
+            check_file_status(&mut b, &ctx, Some("Project opened"));
+
+            b.files.save(&ctx, b.editor.design());
+            // The UI blocks normal edits until collection. Advance the
+            // model directly to simulate a late reply for an older snapshot.
+            b.editor.stage(1, Column::Gap, "48.625 mm").unwrap();
+            assert!(b.editor.commit().unwrap());
+            b.submit();
+            await_file(&mut b);
+            assert!(b.dirty());
+            check_file_status(&mut b, &ctx, None);
+            std::fs::remove_file(path).unwrap();
+        }
+
         #[test]
         fn keyboard_save_as_returns_to_the_exact_cell_and_keeps_path_input_local() {
             for (cancel, collision) in [(true, false), (false, false), (false, true)] {
@@ -1377,6 +1459,7 @@ mod tests {
                     std::fs::File::create_new(&path).unwrap();
                 }
                 study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+                check_file_status(&mut b, &ctx, None);
                 paint(&mut b, &ctx, true, vec![Event::Paste(text.into())]);
                 study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
                 let copy = paint(&mut b, &ctx, true, vec![Event::Copy]);
@@ -1409,6 +1492,14 @@ mod tests {
                     );
                 }
                 assert!(!b.table.editing() && !b.editor.can_undo());
+                let expected = if cancel {
+                    None
+                } else if collision {
+                    Some("Save As failed")
+                } else {
+                    Some("Project saved")
+                };
+                check_file_status(&mut b, &ctx, expected);
                 assert_cell_copy(&mut b, &ctx, cell, "49.152542372881356");
             }
         }
@@ -2908,7 +2999,10 @@ mod tests {
         let status = |tree: egui::accesskit::TreeUpdate| {
             tree.nodes
                 .into_iter()
-                .find(|(_, n)| n.role() == Role::Status)
+                .find(|(_, n)| {
+                    n.role() == Role::Status
+                        && n.label().is_some_and(|s| s.starts_with("Detector gap "))
+                })
                 .unwrap()
         };
         b.focus(FocusEdit::Commit(48.625));
@@ -2964,7 +3058,10 @@ mod tests {
             let (_, status) = tree
                 .nodes
                 .iter()
-                .find(|(_, n)| n.role() == Role::Status)
+                .find(|(_, n)| {
+                    n.role() == Role::Status
+                        && n.label().is_some_and(|s| s.starts_with("Detector gap "))
+                })
                 .unwrap();
             assert_eq!(status.live(), Some(Live::Polite));
             assert_eq!(

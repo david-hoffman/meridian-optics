@@ -96,6 +96,17 @@ impl Files {
         ))
     }
 
+    // Do not send an arbitrary IO error, filename or design text to a live region.
+    pub fn failure_announcement(&self) -> &'static str {
+        match self.last_failure.map(|(op, _)| op) {
+            Some(Operation::Open) => "Open failed",
+            Some(Operation::Save) => "Save failed",
+            Some(Operation::SaveAs) => "Save As failed",
+            Some(Operation::Recover) => "Recovery copy failed",
+            None => "File operation failed",
+        }
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

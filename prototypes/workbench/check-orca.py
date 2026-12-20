@@ -2,6 +2,7 @@
 import argparse
 from array import array
 from datetime import datetime
+import json
 from math import isfinite
 from pathlib import Path
 import re
@@ -10,7 +11,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -20,8 +21,12 @@ radius = ("Surface 1 · front · Stop · Radius mm.", "50. Press Enter to edit."
 entry = "Row 1 · Clear semi-diameter entry 10 selected."
 best = "Detector gap 48.62540776710226 mm"
 rear = ("Surface 2 · rear · Radius mm.", "-50. Press Enter to edit.")
+corrected = ("Surface 2 · rear · Radius mm.", "-51. Press Enter to edit.")
 pair = "Row 2 · Radius entry -8.125 mm 42.8e+ µm."
 rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells changed."
+saved = "Project saved"
+opened = "Project opened"
+open_failed = "Open failed"
 
 
 def chart(role, glass, rms):
@@ -49,6 +54,17 @@ route = {
     "paste": [
         ("Tab",), ("Down", *rear), ("ctrl+v", pair),
         ("Return", rejected), ("KP_Enter", pair, rejected), ("Escape", *rear),
+    ],
+    "files": [
+        ("Tab", *radius), ("Down", *rear), ("ctrl+v", pair), ("Return", rejected),
+        ("ctrl+a",), ("ctrl+v",), ("Return", *corrected),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *corrected, saved),
+        ("ctrl+s", saved), ("ctrl+s", saved),
+        ("ctrl+alt+o",), ("ctrl+v",), ("Return", opened),
+        *[("Tab",)] * 9, ("Tab", *radius),
+        ("Down", *corrected),
+        ("Right", "Surface 2 · rear · Gap mm.", "48. Press Enter to edit."),
+        ("ctrl+alt+o",), ("ctrl+v",), ("Return", open_failed),
     ],
     "charts": [
         ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
@@ -103,6 +119,18 @@ if max(offsets) - min(offsets) > 0.1 or not 0 <= times[0] - epoch < events[-2] <
 
 targets = [(i, text) for i, step in enumerate(steps) for text in step[1:]]
 messages = [text for _, text in targets]
+if args.route == "files":
+    project = root / "Corrected.json"
+    try:
+        actual = json.loads(project.read_text())
+        example_path = Path(__file__).resolve().parents[2] / "examples" / "singlet.json"
+        expected = json.loads(example_path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        sys.exit(f"Could not read saved project or example: {exc}")
+    expected["surfaces"][1]["shape"]["radius"] = -51
+    expected["surfaces"][1]["gap"] = 48
+    if actual != expected:
+        sys.exit("Saved JSON is not the exact corrected rear radius/gap pair")
 orca = (root / "orca.log").read_text()
 # On the desktop keymap Orca consumes unmodified keypad Enter. Require
 # the handler itself, so repeating Apply cannot count as a readback.
@@ -134,7 +162,7 @@ for line_number, line in enumerate((root / "speech.txt").read_text().splitlines(
             sys.exit("Incomplete playback for " + text)
         message = " ".join(line.split("|")[1].split())
         # Speech Dispatcher 0.12 substitutes Greek mu for the micro sign.
-        if args.route in ("charts", "paste"):
+        if args.route in ("charts", "paste", "files"):
             message = message.replace("μm", "µm")
         if message in messages:
             if not targets or targets[0][1] != message:
