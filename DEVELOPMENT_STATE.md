@@ -9,10 +9,17 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U98 (#215) on `development/appkit-composition` checks
+* U99 (#217) on `development/installed-singlet` checks
+  [construction in an installed application](docs/installed-singlet.md).
+  Use `--build-singlet` for the extended U60 trial. Keep the
+  original focus workflow available for older versions. U05 still
+  needs the clean desktops and keyboard-only operation.
+* U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
+  on `development/appkit-composition` checks
   [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
-  Require both Apple Silicon runs to show the five phases in
-  order. Real input sources and candidate placement remain open.
+  Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
+  showed the five phases in order. All six checks passed at
+  `5224342`. Real input sources and candidate placement remain open.
 * U97 (#213) in [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214)
   on `development/scale-hover` clears a
   [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
@@ -358,13 +365,15 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #192 the reviewed trees matched main after each squash.
+Through #196 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
 W09 passed eight checks on `c48efd8` and merged at `128112c`.
-Start with #194 on `development/wayland-display-change` at `db3b3b7`,
-then check #196, #198, #200, #202, #204, #206, #208, #210, #212,
-#214 and `development/appkit-composition`. These branches build on each
+U89 passed six checks on `db3b3b7` and merged at `d84cd7f`.
+G06 passed six checks on `151b1f9` and merged at `8d990e7`.
+Start with #198 on `development/compact-recovery` at `b4c5d03`,
+then check #200, #202, #204, #206, #208, #210, #212, #214,
+#216 and `development/installed-singlet`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1703,6 +1712,19 @@ scientific output.
    review identified that an empty preedit would skip the Mac
    unmark callback. The helper now requests unmark directly.
    Do not infer a physical keyboard or input method result.
+
+91. U99 uses the upgraded private Debian package in the same
+   non-root GIO process as the keyboard save. The installer verified
+   both executable identities, their notices and the installed
+   inventory without a development toolchain. The new archive
+   control first failed because it lacked the one-plane starter.
+   With that public fixture, the two-row paste, Undo and Redo
+   produced the expected lens. AT-SPI confirmed the 39.263 µm
+   baseline alongside 13.108 µm at best focus with 2,048 hits.
+   Undo restored the exact initial gap. Save As, a new project
+   and Open preserved the design and cleared the pin. The file
+   digest survived rollback and purge. The trial uses a virtual
+   screen, pointer and keyboard. Keep U05 and U17 open.
 
 ## Resume from a fresh checkout
 

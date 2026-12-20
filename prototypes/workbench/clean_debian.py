@@ -1,5 +1,9 @@
-"""U60. Opt-in local Debian 13 package test for two trusted Linux builds."""
+"""U60. Opt-in local Debian 13 package test for two trusted Linux builds.
 
+Add --build-singlet for the U99 installed editor trial on the upgraded build.
+"""
+
+import argparse
 import io
 import json
 import os
@@ -16,15 +20,17 @@ PILOT = runpy.run_path(str(HERE / 'pilot-deb.py'))
 check, run = PILOT['check'], PILOT['run']
 BASE = 'debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0'
 HARNESS = 'xvfb xauth dbus-daemon xdotool xclip python3-gi'
+ACCESSIBILITY = 'at-spi2-core gir1.2-atspi-2.0 libglib2.0-bin'
 CACHE = '-o Dir::Cache::archives=/var/cache/meridian --no-install-recommends'
 
 
-def dockerfile():
+def dockerfile(singlet=False):
     # Empty build context. The connected stage sees only public prerequisites.
+    tools = HARNESS + (' ' + ACCESSIBILITY if singlet else '')
     return f"""FROM {BASE}
 RUN mkdir -p /var/cache/meridian/partial && \\
     apt-get -o Acquire::Retries=1 -o APT::Update::Error-Mode=any update && \\
-    apt-get {CACHE} -y --download-only install {' '.join(PILOT['DESKTOP_LIBS'])} {HARNESS} && \\
+    apt-get {CACHE} -y --download-only install {' '.join(PILOT['DESKTOP_LIBS'])} {tools} && \\
     useradd -m tester && touch /etc/meridian-u60
 """.encode()
 
@@ -57,7 +63,12 @@ for lib in libEGL.so.1 libGL.so.1 libX11.so.6 libX11-xcb.so.1 libXcursor.so.1 li
     grep -Fq "$lib " cache || { echo "Missing runtime $lib" >&2; exit 1; }
 done
 dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
-offline install """ + HARNESS + r"""
+mode=${3:-focus}
+if test "$mode" = singlet; then
+    offline install """ + HARNESS + ' ' + ACCESSIBILITY + r"""
+else
+    offline install """ + HARNESS + r"""
+fi
 for name in cargo rustc cc gcc clang make; do
     if command -v "$name"; then exit 1; fi
 done
@@ -71,14 +82,19 @@ exercise() {
     runuser -u tester -- env -i HOME=/home/tester PATH=/usr/bin:/bin LANG=C.UTF-8 \
         GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
         WINIT_X11_SCALE_FACTOR=1 LP_NUM_THREADS=2 XDG_RUNTIME_DIR=/home/tester/runtime \
-        timeout 70 xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r' \
+        timeout 90 xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r' \
         dbus-run-session -- python3 -I -B -c \
-        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](sys.argv[1])' "$1"
+        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](sys.argv[1], sys.argv[2] == "singlet")' "$1" "$mode"
     sha256sum -c /pilot/saved
     if test "$1" != removed; then
         saved="$1 focus.json"
         test ! -L "$saved" && test -f "$saved" && test "$(stat -c %U "$saved")" = tester || exit 1
         sha256sum "$saved" >> /pilot/saved
+    fi
+    if test "$1" = upgrade && test "$mode" = singlet; then
+        built='installed singlet.json'
+        test ! -L "$built" && test -f "$built" && test "$(stat -c %U "$built")" = tester || exit 1
+        sha256sum "$built" >> /pilot/saved
     fi
 }
 exercise fresh
@@ -94,7 +110,66 @@ cat /pilot/saved
 """
 
 
-def phase(stage):
+def installed_singlet(window):
+    """Build a new design in the same installed app that saved the upgrade copy."""
+    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
+    check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
+    wait = smoke['await_label']
+    labels = smoke['verify_labels']
+    rays = '2048 / 2048 rays'
+    original, focused = 'RMS 39.263 µm', 'RMS 13.108 µm'
+    path = Path.cwd() / 'installed singlet.json'
+    check(not os.path.lexists(path), 'Expected a new singlet destination')
+    window.key('ctrl+n')
+    wait('Afocal')
+    labels('Afocal', 'RMS 3535.534 µm', rays)
+    window.click(*smoke['RADIUS_CELL'])
+    window.expect('Plane')
+    window.click(54, 161)  # Insert a second plane while still in air.
+    window.click(*smoke['RADIUS_CELL'])
+    window.paste('50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10')
+    window.key('Return')
+    wait(original)
+    labels(original, rays, 'Revision 3')
+    window.key('ctrl+z')
+    wait('Afocal')
+    labels('Afocal', rays, absent=(original,))
+    window.key('ctrl+shift+z')
+    wait(original)
+    labels(original, rays, 'Revision 5')
+    window.path('ctrl+alt+s', path)
+    wait(path.name)
+    labels('Saved', original, rays)
+    raw = path.read_bytes()
+    examples = HERE.parents[1] / 'examples'
+    blank = json.loads((examples / 'blank.json').read_bytes())
+    expected = json.loads((examples / 'singlet.json').read_bytes())
+    expected.update(name=blank['name'], source=blank['source'], stop='s1')
+    for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
+        row['id'] = identifier
+    check(json.loads(raw) == expected, 'Installed construction differs from the singlet')
+    window.click(1020, 446)  # Lock scale before adding the reference.
+    wait('Locked')
+    window.click(1152, 446)
+    wait('Unpin')
+    window.key('ctrl+shift+f')
+    wait(focused)
+    labels('Unpin', 'Locked', 'Pinned 5 · 39.263 µm', focused, rays)
+    window.gap(smoke['BEST'])
+    window.key('ctrl+z')
+    wait(original)
+    window.gap(smoke['INITIAL'])
+    window.key('ctrl+n')
+    wait('Afocal')
+    window.path('ctrl+alt+o', path)
+    wait(path.name)
+    labels('Saved', original, rays, 'Revision 1', absent=('Unpin', 'Afocal'))
+    window.gap(smoke['INITIAL'])
+    check(path.read_bytes() == raw, 'Reopening changed the constructed singlet')
+    print('Installed singlet constructed, compared, undone and reopened', flush=True)
+
+
+def phase(stage, singlet=False):
     """Read-only package checks and desktop launch as the disposable user."""
     check(stage in ('fresh', 'upgrade', 'rollback', 'removed')
           and HERE == Path('/pilot/prototypes/workbench') and os.geteuid() == os.getuid() != 0
@@ -120,10 +195,17 @@ def phase(stage):
             check(item.is_file() and not item.is_symlink() and meta.st_uid == meta.st_gid == 0
                   and meta.st_mode & 0o7777 == mode and PILOT['digest'](item.read_bytes()) == digest,
                   'Unexpected package file, ownership or permissions')
-    PILOT['desktop']('/', stage, name)
+    if stage == 'upgrade' and singlet:
+        os.environ['AT_SPI_PYTHON'] = '/usr/bin/python3'
+        run('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path',
+            '/org/a11y/bus', '--method', 'org.freedesktop.DBus.Properties.Set',
+            'org.a11y.Status', 'IsEnabled', '<true>')
+        PILOT['desktop']('/', stage, name, after_save=installed_singlet)
+    else:
+        PILOT['desktop']('/', stage, name)
 
 
-def payload(tmp, sources):
+def payload(tmp, sources, *, singlet=False):
     # Stream only these regular files. No checkout, build caches or user projects.
     archive = tmp / 'private.tar'
     records = []
@@ -146,12 +228,14 @@ def payload(tmp, sources):
         check(len(binaries) == 2, 'Supply two different workbench builds for the upgrade test')
         add('records.json', json.dumps(records).encode())
         add('examples/singlet.json', (HERE.parents[1] / 'examples/singlet.json').read_bytes())
+        if singlet:
+            add('examples/blank.json', (HERE.parents[1] / 'examples/blank.json').read_bytes())
         for script in ('clean_debian.py', 'pilot-deb.py', 'smoke-x11.py'):
             add('prototypes/workbench/' + script, (HERE / script).read_bytes())
     return archive, checksums
 
 
-def trial(tmp, archive, checksums):
+def trial(tmp, archive, checksums, *, singlet=False):
     # Keep user Docker contexts and credentials out of both calls. Pass proxy
     # names only to the networked prerequisite build. Never print their values.
     docker = ['docker', '--host=unix:///var/run/docker.sock']
@@ -163,23 +247,30 @@ def trial(tmp, archive, checksums):
     flags = [arg for key in proxies for arg in ('--build-arg', key)]
     iid = empty / 'image.id'
     subprocess.run([*docker, 'build', *flags, '--iidfile', iid, '-'],
-                   cwd=empty, env=build_env, input=dockerfile(), check=True)
+                   cwd=empty, env=build_env, input=dockerfile(singlet), check=True)
     image = iid.read_text().strip()
     check(re.fullmatch(r'sha256:[0-9a-f]{64}', image), 'Invalid local image ID')
     with archive.open('rb') as stream:
         subprocess.run([*docker, 'run', '-i', '--rm', '--pull=never', '--init', '--network', 'none',
                         '--security-opt=no-new-privileges', image, '/bin/sh', '-euc', INSTALL,
-                        'pilot', *checksums],
+                        'pilot', *checksums, *(['singlet'] if singlet else [])],
                        cwd=empty, env=env, stdin=stream, check=True)
 
 
+def options(argv=None):
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument('--build-singlet', action='store_true')
+    trial_args, builds = parser.parse_known_args(argv)
+    return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.build_singlet
+
+
 def main():
-    args = PILOT['parse'](clean=True, description=__doc__)
+    args, singlet = options()
     check(os.getuid() == os.geteuid() != 0 and run('dpkg', '--print-architecture') == 'amd64',
           'Use an ordinary user on Debian amd64')
     with tempfile.TemporaryDirectory(prefix='meridian-clean-') as directory:
         tmp = Path(directory)
-        trial(tmp, *payload(tmp, PILOT['sources'](*args)))
+        trial(tmp, *payload(tmp, PILOT['sources'](*args), singlet=singlet), singlet=singlet)
 
 
 if __name__ == '__main__':

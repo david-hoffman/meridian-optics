@@ -14,6 +14,22 @@ import clean_debian as pilot
 
 
 class CleanDebian(unittest.TestCase):
+    def test_installed_editor_is_opt_in(self):
+        builds = ['--previous', 'old', '--binary', 'current']
+        paths = (Path('old'), Path('current'), False)
+        self.assertEqual(pilot.options(builds), (paths, False))
+        self.assertEqual(pilot.options(builds + ['--build-singlet']), (paths, True))
+        self.assertNotIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile())
+        self.assertIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile(True))
+        with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
+            pilot.options(['--build-singlet', '--binary', 'current'])
+
+    def test_missing_accessibility_cannot_pass_the_editor_trial(self):
+        with patch.dict(os.environ):
+            os.environ.pop('AT_SPI_PYTHON', None)
+            with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
+                pilot.installed_singlet(None)
+
     def test_host_refuses_container_phase(self):
         with patch.dict(pilot.PILOT, desktop=self.fail), self.assertRaises(RuntimeError):
             pilot.phase('fresh')
@@ -29,6 +45,11 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
+        for singlet in (False, True):
+            with self.subTest(singlet=singlet):
+                self._transport(singlet)
+
+    def _transport(self, singlet):
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root)
             archive = tmp / 'input.tar'
@@ -50,14 +71,17 @@ class CleanDebian(unittest.TestCase):
                     self.assertNotIn(b'private-proxy', options['input'])
                     self.assertEqual(list(options['cwd'].iterdir()), [])
                     self.assertEqual(args[-1], '-')
-                    self.assertEqual(options['input'], pilot.dockerfile())
+                    self.assertEqual(options['input'], pilot.dockerfile(singlet))
                     self.assertNotIn(b'private package', options['input'])
                     self.assertNotIn('-t', args)
                     Path(args[args.index('--iidfile') + 1]).write_text('sha256:' + 'a' * 64)
                 else:
                     self.assertEqual(set(options['env']), {'HOME', 'PATH'})
                     self.assertEqual(options['stdin'].read(), b'private package')
-                    self.assertEqual(args[-3:], ['pilot', *checksums])
+                    suffix = ['pilot', *checksums]
+                    if singlet:
+                        suffix.append('singlet')
+                    self.assertEqual(args[-len(suffix):], suffix)
                     self.assertEqual(args[args.index('--network') + 1], 'none')
                     for flag in ('--rm', '--init', '--security-opt=no-new-privileges', '--pull=never'):
                         self.assertIn(flag, args)
@@ -67,7 +91,7 @@ class CleanDebian(unittest.TestCase):
             with patch.dict(os.environ, DOCKER_CONFIG=str(tmp), DOCKER_HOST='tcp://invalid',
                             HTTP_PROXY='private-proxy', HTTPS_PROXY='private-proxy', NO_PROXY='local'):
                 with patch('subprocess.run', side_effect=capture):
-                    pilot.trial(tmp, archive, checksums)
+                    pilot.trial(tmp, archive, checksums, singlet=singlet)
             self.assertEqual(len(commands), 2)
             self.assertIn('sha256:' + 'a' * 64, commands[-1])
 
@@ -89,10 +113,17 @@ class CleanDebian(unittest.TestCase):
             with patch.dict(pilot.PILOT, build=build):
                 with self.assertRaises(RuntimeError):
                     pilot.payload(tmp, (stock, stock))
-                archive, _ = pilot.payload(tmp, (stock, stock._replace(binary=tmp / 'candidate')))
+                inputs = stock, stock._replace(binary=tmp / 'candidate')
+                archive, _ = pilot.payload(tmp, inputs)
+                with tarfile.open(archive) as stream:
+                    self.assertNotIn('examples/blank.json', stream.getnames())
+                archive, _ = pilot.payload(tmp, inputs, singlet=True)
             with tarfile.open(archive) as stream:
+                expected = pilot.HERE.parents[1] / 'examples/blank.json'
+                self.assertEqual(stream.extractfile('examples/blank.json').read(), expected.read_bytes())
                 self.assertEqual(sorted(stream.getnames()), sorted([
                     'previous.deb', 'candidate.deb', 'records.json', 'examples/singlet.json',
+                    'examples/blank.json',
                     'prototypes/workbench/clean_debian.py', 'prototypes/workbench/pilot-deb.py',
                     'prototypes/workbench/smoke-x11.py',
                 ]))

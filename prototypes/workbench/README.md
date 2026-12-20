@@ -64,6 +64,8 @@ toolchain and remove the test installations on completion. The separate
 [clean Debian trial](../../docs/debian-pilot.md#u60--clean-debian-13-runtime)
 installs two different private builds offline in a disposable container
 without a compiler. It requires local Docker access on the build host.
+Add `--build-singlet` to [construct a lens in the installed
+app](../../docs/installed-singlet.md), pin its spot, refocus and reopen it.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
 tests a build without the unused KDE blur and server-decoration clients. The default
