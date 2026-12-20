@@ -24,6 +24,8 @@ use std::{
 pub(crate) enum Source {
     Example(&'static str),
     File(PathBuf),
+    /// Frozen, committed 1.0 design. Only an explicit editor command sets this.
+    Lens(Arc<Design>),
     /// Frozen base and zero-based surface index. Retrying never reopens a file.
     Trial {
         base: Arc<Design>,
@@ -145,6 +147,9 @@ fn trial_error(base: &Design, surface: usize, glass: &Glass, error: DesignError)
 
 fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
     let input = match source {
+        // Opening a 1.0 file still fails below. Only an in-memory lens
+        // from the editor opts in to a checked copy on the CPU worker.
+        Source::Lens(design) => return Ok((design, Trace::Current(None))),
         Source::Example(text) => StudyInput::Project(Arc::new(
             Design::load(text, 1).map_err(StudyError::Example)?,
         )),
@@ -232,7 +237,7 @@ impl StudyJob {
     ) -> io::Result<Self> {
         let (signal, notifications) = mpsc::sync_channel(1);
         let ping = signal.clone();
-        let mut worker = ComparisonWorker::with_snapshot(
+        let mut worker = ComparisonWorker::with_study_copies(
             move || {
                 let _ = ping.try_send(());
             },
@@ -552,6 +557,50 @@ mod tests {
         let retried = finish(&mut job, &wakes).unwrap().current.snapshot();
         assert_eq!(retried.design().to_json(), old.to_json());
         assert!(!Arc::ptr_eq(retried.design(), &old));
+    }
+
+    #[test]
+    fn retrying_a_lens_study_cancels_the_old_copy_before_plot_publication() {
+        let (wake, wakes) = mpsc::channel();
+        let (enter, entered) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let (cancel, cancelled) = mpsc::channel();
+        let mut first = true;
+        let mut job = StudyJob::with_workers(
+            move || wake.send(()).unwrap(),
+            load,
+            move |snapshot, check| {
+                if std::mem::take(&mut first) {
+                    enter.send(snapshot.design().clone()).unwrap();
+                    gate.recv_timeout(WAIT).unwrap();
+                    cancel.send(check().is_err()).unwrap();
+                }
+                Study::prepare(snapshot, check)
+            },
+        )
+        .unwrap();
+        let lens = Arc::new(Design::load(SINGLET, 17).unwrap());
+        let source = Source::Lens(lens.clone());
+        job.start(source.clone());
+        let old = entered.recv_timeout(WAIT).unwrap();
+        wakes.recv_timeout(WAIT).unwrap();
+        assert!(job.poll().is_none());
+        assert_eq!(job.phase(), Some(Phase::Comparing));
+        job.cancel();
+        assert!(job.poll().is_none() && job.phase().is_none());
+        job.start(source);
+        // The loader has submitted the replacement while the first plot is held.
+        wakes.recv_timeout(WAIT).unwrap();
+        release.send(()).unwrap();
+        assert!(cancelled.recv_timeout(WAIT).unwrap());
+        let retried = finish(&mut job, &wakes).unwrap();
+        assert!(retried.saved.is_none());
+        let current = retried.current.snapshot();
+        assert!(!Arc::ptr_eq(current.design(), &old));
+        assert_eq!(current.design().to_json(), old.to_json());
+        assert_eq!(current.report().revision, 17);
+        assert_eq!(current.design().prescription().schema.minor, 1);
+        assert_eq!(lens.prescription().schema.minor, 0);
     }
 
     #[test]

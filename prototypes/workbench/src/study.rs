@@ -40,6 +40,15 @@ pub(super) struct Workspace {
 
 impl Bench {
     pub(super) fn open_study(&mut self, ctx: &Context) {
+        self.enter_study(ctx, Source::Example(CROWN));
+    }
+
+    pub(super) fn study_lens(&mut self, ctx: &Context) {
+        // The last displayed plot can belong to an earlier lens revision.
+        self.enter_study(ctx, Source::Lens(Arc::new(self.editor.design().clone())));
+    }
+
+    fn enter_study(&mut self, ctx: &Context, source: Source) {
         if self.blocked()
             || self.preview.is_some()
             || self.editor.has_draft()
@@ -80,7 +89,7 @@ impl Bench {
         study.start_on_axis = true;
         study.line = None;
 
-        study.load(Source::Example(CROWN));
+        study.load(source);
         ctx.request_repaint();
     }
 
@@ -259,7 +268,9 @@ impl Bench {
                             scroll = scroll.vertical_scroll_offset(0.);
                         }
                         scroll.show(ui, |ui| {
-                                if study.restored {
+                                if matches!(study.source, Source::Lens(_)) {
+                                    ui.label("Checked copy of the edited lens");
+                                } else if study.restored {
                                     ui.label("Recomputed from embedded prescriptions");
                                 }
                                 if let Some(reference) = &study.reference {
@@ -461,6 +472,9 @@ impl Workspace {
                     ui.spinner();
                     ui.label(match phase {
                         Phase::Loading => "Loading project…",
+                        Phase::Comparing if matches!(self.source, Source::Lens(_)) => {
+                            "Checking both pupil traces…"
+                        }
                         Phase::Comparing => "Tracing fields and wavelengths…",
                     });
                     if ui.button("Cancel").clicked() {

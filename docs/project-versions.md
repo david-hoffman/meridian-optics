@@ -18,7 +18,11 @@ or use the CLI for exports.
 
 ## U80 · Create a checked study copy
 
-On Linux or macOS, choose an unused file name under a local directory.
+For an unsaved edit, use [File → Study this lens](imaging-study.md#study-this-lens)
+to check a copy in memory. Exporting that study leaves the editable
+1.0 project and its save destination intact.
+
+For the CLI, choose an unused file name under a local directory.
 Keep the original editable project. From the repository root run
 
 ```sh

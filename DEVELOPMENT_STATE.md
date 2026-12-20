@@ -58,6 +58,11 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U81 (#174) in [PR #177](https://github.com/david-hoffman/meridian-optics/pull/177)
+  on `development/study-this-lens` adds
+  [Study this lens](docs/imaging-study.md#study-this-lens) to the
+  File menu. Check the source under the study toolbar. A committed
+  edit can be studied and exported without saving the source.
 * U80 (#172) in [PR #175](https://github.com/david-hoffman/meridian-optics/pull/175)
   on `development/checked-study-copy` adds an explicit
   [study copy](docs/project-versions.md#u80--create-a-checked-study-copy)
@@ -65,6 +70,8 @@ GPU decision. The Lab rows remain parked.
   v1.0 source remains editable. Open the new v1.1 file in the
   imaging study. Keep the cross-version save guards. U03 and R02
   remain open for the full project workflow and compatibility policy.
+  U80 passed independent review and all six checks on `38bdefd`.
+  The reviewed tree matches main at `200af17`.
 * I17 (#165) in [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171)
   on `development/glass-trial` checks a
   [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
@@ -100,8 +107,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #173](https://github.com/david-hoffman/meridian-optics/pull/173),
-  `c4f1832`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #175](https://github.com/david-hoffman/meridian-optics/pull/175),
+  `200af17`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -260,14 +267,14 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify the unsaved study transfer and return to the same
-  edited lens in #177. Then compare the native exports in #178.
+* Next verify the three study exports in #178. Check both the
+  standard and private native runs before #180.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
   again on rollback. Repeat the Xfce and clean container trials
   after changes to the package or runtime dependencies.
-* U92 (#201) extends the [full GTK chooser replay](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
+* U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202) extends the [full GTK chooser replay](https://github.com/david-hoffman/meridian-optics/issues/29#issuecomment-7885939090)
   on Linux at `ae2869f`. Test both cancellations, Undo, Redo
   and two native opens. The [Orca replay](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7885940000)
   on that build verified speech interruption and completion.
@@ -282,7 +289,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
+#177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198, #200 and #202 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -306,6 +313,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Native chooser | #202 `52fc2e4` | Exercise native GTK Save As, Open, cancellation, history and the exact files on X11. Repeat typed paths separately. |
 | Linux launcher | #200 `945dade` | Verify the private U69 builds from the Xfce menu, the default GIO prefix and the offline Debian container. Keep U05 and U17 open. |
 | Compact recovery | #198 `a7c48c2` | Repeat the two interruptions with AT-SPI. Verify the focus, draft error, copied text, checkpoint and full saved models. |
 | Display changes | #194 `0f61a75` | Require both buffer submissions while moving between virtual outputs during provisional input. Test cancellation and commit in both directions. |
@@ -1495,6 +1503,32 @@ scientific output.
    10⁻¹⁸ and 10¹⁸. In 20 trials with two different projects
    targeting the same unused path, one complete copy won each
    time. Both source files remained byte-for-byte unchanged.
+
+68. U81 passed independent workflow review. On Linux, File and
+   Ctrl + Alt + I both opened the 51.125 mm unsaved radius with
+   2,048 detector hits at 13.389 µm RMS. The exported 1.1 design
+   included the edit. Reopening left the original file unchanged.
+   Undo restored 50 mm. Redo and Save wrote 51.125 mm to the 1.0
+   file. A rear stop failed at both widths without moving the stop.
+   A separate 1,024 × 1,024 run cancelled during the check, retried
+   and returned to the unchanged file. The plot drew 4,096 marks
+   and reported 1,048,576 hits. An injected pause before plotting
+   verified that the cancelled result cannot publish on retry.
+   Both workbench profiles passed 212 tests with two optional skips.
+   The Linux control passed nine frames. The workspace passed 205
+   Rust tests in each profile and 57 Python tests. Both board sizes
+   passed. Next extend the app-local Mac checks to the edited lens
+   and glass trial in U82 (#176). Physical input and
+   clean installation remain open.
+   Repeat the 17 × 13 example from U80 with a 10 mm rear
+   semi-diameter. Enter 4000 µm in that cell and study the unsaved
+   edit. On Linux the original returned 221 hits at 39.228 µm.
+   The edit returned 156 at 23.089 µm with 65 clips, before and
+   after reopening. The 243 exported launches and the checked
+   prescription matched the separate CLI output byte for byte.
+   Undo and Redo switched between the two transmitted counts
+   while leaving the source intact. Keep the editable v1.0 lens
+   and exported v1.1 study separate.
 
 ## Resume from a fresh checkout
 

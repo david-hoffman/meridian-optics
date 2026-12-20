@@ -5,6 +5,34 @@ or press **Ctrl + Shift + I**. On macOS use Command in place of Ctrl and
 Option in place of Alt. Finish any active cell edit first. A committed but
 unsaved lens can stay open while you inspect another design.
 
+## Study this lens
+
+1. Open the [default singlet](../examples/singlet.json) in the prescription
+   editor. Set the front radius to **51.125 mm**, press Enter and leave
+   the detector at its original gap. You can keep the change unsaved.
+2. Choose **File → Study this lens** or press **Ctrl + Alt + I**.
+   On macOS use **Command + Option + I**. Finish a draft or detector
+   preview first. The worker checks the committed prescription even
+   if the editor still shows a previous spot.
+3. Look for **Checked copy of the edited lens**. The on-axis field has
+   **2,048 hits** and a geometric RMS radius of **13.389 µm** at the
+   original detector. **Cancel** stops a pending check. **Retry** starts
+   again from the same values.
+4. Choose **Export…** to keep the study in a fresh directory. The
+   [portable record](study-export.md) includes the checked 1.1 copy.
+   Reopening it recomputes the results. Choose **Back to lens** to
+   resume editing the 1.0 source. Undo returns the radius to 50 mm,
+   and Redo restores 51.125 mm. Use Save in the editor to keep the edit.
+
+![Checked 51.125 mm singlet at the original detector with all 2048 hits](screenshots/lens-study.png)
+
+The [two CPU traces](project-versions.md#u80--create-a-checked-study-copy)
+must agree on the common area rays. This requires one wavelength and
+a beam that fits a stop at the first surface. With a later stop,
+refraction before the stop can change which rays enter the lens.
+The [message for a rear stop](screenshots/lens-study-stop.png) leaves
+the stop in place. Use **Back to lens** to inspect the original.
+
 ## Compare the two examples
 
 1. Start with **Crown**, **0°**, **All**. The detector receives 1,536
