@@ -442,14 +442,14 @@ impl Table {
                 }
                 if let Some(error) = &self.error {
                     if !inline_error {
-                        ui.colored_label(alert(ui), error);
+                        ui.colored_label(ui.visuals().error_fg_color, error);
                     }
                     if let Some(d) = editor.draft()
                         && d.diagnostics.len() > 1
                     {
                         ui.collapsing(format!("{} more errors", d.diagnostics.len() - 1), |ui| {
                             for issue in &d.diagnostics[1..] {
-                                ui.colored_label(alert(ui), issue.to_string());
+                                ui.colored_label(ui.visuals().error_fg_color, issue.to_string());
                             }
                         });
                     }
@@ -665,7 +665,11 @@ impl Table {
                     .any(|e| e.row == Some(row) && e.column == Some(column))
             });
             if active || failed {
-                let color = if failed { alert(ui) } else { blue(ui) };
+                let color = if failed {
+                    ui.visuals().error_fg_color
+                } else {
+                    blue(ui)
+                };
                 p.rect_filled(cell.shrink(1.), 3., color.linear_multiply(0.09));
                 p.rect_stroke(cell.shrink(1.), 3., (1.5, color), StrokeKind::Inside);
             } else if response.hovered() && !self.editing() {
@@ -780,7 +784,10 @@ impl Table {
         let label = format!("Row {}   ·   {}", row + 1, col.label());
         ui.horizontal(|ui| {
             if inline_error && let Some(error) = &self.error {
-                ui.add(egui::Label::new(RichText::new(error).color(alert(ui))).wrap());
+                ui.add(
+                    egui::Label::new(RichText::new(error).color(ui.visuals().error_fg_color))
+                        .wrap(),
+                );
                 return;
             }
             ui.label(RichText::new(&label).strong());
@@ -903,14 +910,6 @@ fn muted(ui: &Ui) -> Color32 {
         Color32::from_rgb(173, 193, 211)
     } else {
         Color32::from_rgb(77, 99, 120)
-    }
-}
-
-fn alert(ui: &Ui) -> Color32 {
-    if ui.visuals().dark_mode {
-        Color32::from_rgb(255, 158, 143)
-    } else {
-        Color32::from_rgb(172, 43, 27)
     }
 }
 

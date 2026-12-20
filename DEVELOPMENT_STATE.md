@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110),
-  `d703708`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112),
+  `5bca563`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -53,8 +53,16 @@ GPU decision. The Lab rows remain parked.
   on `development/metal-sweep` checks [all eight cases](prototypes/gpu/README.md#hosted-metal-parity)
   on Metal. The original [Apple Paravirtual run](https://github.com/david-hoffman/meridian-optics/actions/runs/49758968948/job/153314297787)
   covered 2,236,928 rays and retried 12 on CPU. See #140 for the
-  transcript. Require fresh CI after integration, then check #115.
-  Automatic routing remains disabled pending G02 and G03.
+  transcript. The [integrated Metal job](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
+  matched every archived row apart from timing. PR #112 merged after
+  independent review and all six jobs passed on `ef49f3e`. The tree
+  matches main at `5bca563`. Automatic routing remains disabled.
+* U52 (#111) in [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115)
+  on `development/dialog-contrast` fixes [dialog error and
+  selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
+  Check the integrated head before merging. U53 (#113) in #116
+  tests the 200-row lens in the native Mac window next. Keep real
+  keyboard input, speech and physical display changes as separate gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -75,9 +83,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
+#115, #116, #120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177 and #178 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178 and #180 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -780,6 +788,33 @@ scientific output.
    five transcript tests, the full Mesa sweep and four no-adapter
    CPU controls. The 12 retries were rim cases on the dense three-
    doublet model. These figures cannot establish physical device speed.
+
+40. U52 confirmed low contrast in the Linux export collision frame
+   from PR #106. Dialog errors now use the prescription error colors.
+   A separate regression reproduced a system appearance change replacing
+   the selected palette and restoring the blinking caret. Selecting the
+   application theme explicitly keeps both settings. Linux X11 clipboard
+   and AT-SPI checks passed on an occupied Unicode path in both themes.
+   The weakest measured contrast among the four text samples was 5.60:1.
+   Hosted PR #106 passed the Mac workbench check, including export and
+   recovery of the unsaved edit. Ubuntu PR #107 restored the two designs
+   and then the single at +6° F. The [hosted Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49757923657)
+   opened the pair after switching to +3° and all wavelengths. Its eighth
+   frame showed the restored +6° F pair, both RMS radii and the origin
+   note at 1024 × 642. Both hosted jobs used the earlier colors.
+   The [PR #110 checks](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651705)
+   on Ubuntu and Apple Silicon reproduced the I16 archive with the same
+   largest stop, detector or fan difference of 2.602 × 10⁻¹⁷ m.
+   Check every individual PR and commit before merging. With the U52
+   palette pinned, 127 ordinary debug tests, 60 X11 captures and eight
+   Linux app-local frames passed. The two optional checks were skipped.
+   During the U53 trial clicking a surface name moved selection without
+   restoring keyboard focus. Track the fix separately as U54 (#114).
+   After #112 merged, independent review and a fresh Linux run
+   confirmed 6.345 and 5.603 for light error and path contrast,
+   8.644 and 5.886 for dark. The Unicode destination and marker
+   remained unchanged. All 127 ordinary workbench tests, eight
+   app-local frames, both board sizes and workspace checks passed.
 
 ## Resume from a fresh checkout
 
