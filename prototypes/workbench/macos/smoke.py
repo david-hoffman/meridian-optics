@@ -168,6 +168,9 @@ def main():
             frames['paired-study'] = capture(work, 'paired-study')
             if frames['paired-study'] == frames['study']:
                 raise RuntimeError('Pinning the crown did not change the study frame')
+            restored = 'Imaging study · Recomputed from embedded prescriptions · '
+            if not any(line.startswith(restored) for line in report.splitlines()):
+                raise RuntimeError('Missing the reopened pair and saved selection')
             if 'Imaging study returned to unsaved lens' not in report.splitlines():
                 raise RuntimeError('Imaging study did not return to the constructed lens')
         if frames['initial'] == frames['best-rms']:

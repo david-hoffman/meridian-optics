@@ -5,7 +5,7 @@ use crate::spectral_plot::{self, Spots};
 use meridian_project::{
     Design, DesignError,
     job::JobError,
-    storage::ProjectFile,
+    storage::StudyInput,
     worker::{ComparisonWorker, ImagingSnapshot},
 };
 use std::{
@@ -54,11 +54,25 @@ impl Study {
     }
 }
 
+/// A plain project leaves the caller's pin policy intact. A saved record
+/// replaces both roles and the selection, even when it contains no reference.
+pub(crate) struct LoadedStudy {
+    pub current: Study,
+    pub saved: Option<Restored>,
+}
+
+pub(crate) struct Restored {
+    pub reference: Option<Study>,
+    pub field: usize,
+    pub line: Option<usize>,
+}
+
 #[derive(Debug)]
 pub(crate) enum StudyError {
     Open(io::Error),
     Example(DesignError),
     WrongVersion,
+    Reference(JobError),
     Comparison(JobError),
     Interrupted,
     Stopped,
@@ -70,6 +84,7 @@ impl fmt::Display for StudyError {
             Self::Open(e) => write!(f, "Could not open the study. {e}"),
             Self::Example(e) => write!(f, "Could not load the example. {e}"),
             Self::WrongVersion => f.write_str("Choose a version 1.1 imaging project. Open version 1.0 in the prescription editor."),
+            Self::Reference(e) => write!(f, "Could not trace the saved reference. {e}"),
             Self::Comparison(e) => write!(f, "Comparison failed. {e}"),
             Self::Interrupted => f.write_str("Study loading was interrupted. Try again."),
             Self::Stopped => f.write_str("The study worker stopped. Restart the workbench to reopen studies."),
@@ -79,23 +94,54 @@ impl fmt::Display for StudyError {
 
 impl std::error::Error for StudyError {}
 
-fn load(source: Source) -> Result<Arc<Design>, StudyError> {
-    let design = match source {
-        Source::Example(text) => Design::load(text, 1).map_err(StudyError::Example)?,
-        // The storage reader checks regular files, rejects symbolic links
-        // and bounds the read. Drop the private handle on this thread.
-        Source::File(path) => ProjectFile::open(path, 1).map_err(StudyError::Open)?.1,
+// Use the same comparison worker for both roles. The loader holds the
+// reference privately until the current design has also succeeded.
+enum Trace {
+    Reference {
+        current: Arc<Design>,
+        selection: Restored,
+    },
+    Current(Option<Restored>),
+}
+
+fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
+    let input = match source {
+        Source::Example(text) => StudyInput::Project(Arc::new(
+            Design::load(text, 1).map_err(StudyError::Example)?,
+        )),
+        Source::File(path) => StudyInput::open(path).map_err(StudyError::Open)?,
     };
-    let version = design.prescription().schema;
-    if (version.major, version.minor) != (1, 1) || design.imaging().is_none() {
-        return Err(StudyError::WrongVersion);
+    match input {
+        StudyInput::Project(design) => {
+            let version = design.prescription().schema;
+            if (version.major, version.minor) != (1, 1) || design.imaging().is_none() {
+                return Err(StudyError::WrongVersion);
+            }
+            Ok((design, Trace::Current(None)))
+        }
+        StudyInput::Saved(saved) => {
+            let selection = Restored {
+                reference: None,
+                field: saved.field,
+                line: saved.line,
+            };
+            Ok(match saved.reference {
+                Some(reference) => (
+                    reference,
+                    Trace::Reference {
+                        current: saved.current,
+                        selection,
+                    },
+                ),
+                None => (saved.current, Trace::Current(Some(selection))),
+            })
+        }
     }
-    Ok(Arc::new(design))
 }
 
 enum Event {
     Comparing,
-    Finished(Result<Study, StudyError>),
+    Finished(Result<LoadedStudy, StudyError>),
 }
 
 enum Command {
@@ -114,12 +160,18 @@ pub(crate) struct StudyJob {
 
 impl StudyJob {
     pub fn new(wake: impl Fn() + Send + 'static) -> io::Result<Self> {
-        Self::with_loader(wake, load)
+        Self::with_workers(wake, load, Study::prepare)
     }
 
-    fn with_loader(
+    fn with_workers(
         wake: impl Fn() + Send + 'static,
-        mut open: impl FnMut(Source) -> Result<Arc<Design>, StudyError> + Send + 'static,
+        mut open: impl FnMut(Source) -> Result<(Arc<Design>, Trace), StudyError> + Send + 'static,
+        prepare: impl FnMut(
+            ImagingSnapshot,
+            &dyn Fn() -> Result<(), JobError>,
+        ) -> Result<Study, JobError>
+        + Send
+        + 'static,
     ) -> io::Result<Self> {
         let (signal, notifications) = mpsc::sync_channel(1);
         let ping = signal.clone();
@@ -127,7 +179,7 @@ impl StudyJob {
             move || {
                 let _ = ping.try_send(());
             },
-            Study::prepare,
+            prepare,
         )?;
         let next = Arc::new(Mutex::new(None));
         let commands = next.clone();
@@ -148,12 +200,12 @@ impl StudyJob {
                                 let result = catch_unwind(AssertUnwindSafe(|| open(source)))
                                     .unwrap_or(Err(StudyError::Interrupted));
                                 match result {
-                                    Ok(design) => {
+                                    Ok((design, trace)) => {
                                         if reply.send(Event::Comparing).is_err() {
                                             continue;
                                         }
                                         worker.submit_shared(design);
-                                        active = Some(reply);
+                                        active = Some((reply, trace));
                                     }
                                     Err(error) => {
                                         if reply.send(Event::Finished(Err(error))).is_err() {
@@ -164,9 +216,26 @@ impl StudyJob {
                             }
                         }
                     } else if let Some(done) = worker.poll()
-                        && let Some(reply) = active.take()
+                        && let Some((reply, trace)) = active.take()
                     {
-                        let result = done.result.map_err(StudyError::Comparison);
+                        let result = match (trace, done.result) {
+                            (
+                                Trace::Reference {
+                                    current,
+                                    mut selection,
+                                },
+                                Ok(reference),
+                            ) => {
+                                selection.reference = Some(reference);
+                                worker.submit_shared(current);
+                                active = Some((reply, Trace::Current(Some(selection))));
+                                continue; // No partial result or second phase transition.
+                            }
+                            (Trace::Reference { .. }, Err(e)) => Err(StudyError::Reference(e)),
+                            (Trace::Current(saved), result) => result
+                                .map(|current| LoadedStudy { current, saved })
+                                .map_err(StudyError::Comparison),
+                        };
                         if reply.send(Event::Finished(result)).is_err() {
                             continue;
                         }
@@ -208,7 +277,7 @@ impl StudyJob {
         self.post(Command::Cancel);
     }
 
-    pub fn poll(&mut self) -> Option<Result<Study, StudyError>> {
+    pub fn poll(&mut self) -> Option<Result<LoadedStudy, StudyError>> {
         let (phase, events) = self.active.as_mut()?;
         let result = loop {
             match events.try_recv() {
@@ -243,7 +312,7 @@ mod tests {
     const SINGLET: &str = include_str!("../../../examples/singlet.json");
     const WAIT: Duration = Duration::from_secs(5);
 
-    fn finish(job: &mut StudyJob, wakes: &Receiver<()>) -> Result<Study, StudyError> {
+    fn finish(job: &mut StudyJob, wakes: &Receiver<()>) -> Result<LoadedStudy, StudyError> {
         let deadline = Instant::now() + WAIT;
         loop {
             if let Some(result) = job.poll() {
@@ -257,17 +326,46 @@ mod tests {
         }
     }
 
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let root =
+                std::env::temp_dir().join(format!("meridian-study-{name}-{}", std::process::id()));
+            fs::create_dir(&root).unwrap();
+            Self(root)
+        }
+
+        fn manifest(&self, paired: bool) -> Source {
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let snapshot = |text| {
+                ImagingSnapshot::compute(Arc::new(Design::load(text, 7).unwrap()), &cancel).unwrap()
+            };
+            let current = snapshot(ACHROMAT);
+            let reference = paired.then(|| snapshot(CROWN));
+            let output = self.0.join("Study export");
+            current
+                .export_study(&output, reference.as_ref(), 3, paired.then_some(0), &cancel)
+                .unwrap();
+            // Only the selected record may be needed by the loader.
+            let file = self
+                .0
+                .join(if paired { "Pinned.json" } else { "Single.json" });
+            fs::rename(output.join("study.json"), &file).unwrap();
+            fs::remove_dir_all(output).unwrap();
+            Source::File(file)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn studies_are_read_only_and_invalid_files_do_not_prevent_retry() {
-        struct Folder(PathBuf);
-        impl Drop for Folder {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let root = std::env::temp_dir().join(format!("meridian-study-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
-        let dir = Folder(root);
+        let dir = Folder::new("project");
         let path = dir.0.join("Cemented doublet.json");
         let (wake, wakes) = mpsc::channel();
         let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
@@ -300,7 +398,9 @@ mod tests {
         let root = std::env::current_dir().unwrap();
         let crown = Source::File(fixture.strip_prefix(root).unwrap_or(&fixture).to_owned());
         for (source, expected) in [(crown, 35.1025530551294), (file, 27.67230833962997)] {
-            let study = open(source).unwrap();
+            let loaded = open(source).unwrap();
+            assert!(loaded.saved.is_none());
+            let study = loaded.current;
             assert_eq!(study.design().revision(), study.spots.report.revision);
             assert!((study.spots.report.rms_radius_m.unwrap() * 1e6 - expected).abs() < 1e-8);
         }
@@ -315,7 +415,7 @@ mod tests {
         let (enter, entered) = mpsc::channel();
         let (release, gate) = mpsc::channel();
         let mut count = 0;
-        let mut job = StudyJob::with_loader(
+        let mut job = StudyJob::with_workers(
             move || wake.send(()).unwrap(),
             move |source| {
                 count += 1;
@@ -325,6 +425,7 @@ mod tests {
                 }
                 load(source)
             },
+            Study::prepare,
         )
         .unwrap();
         job.start(Source::Example(CROWN));
@@ -338,7 +439,7 @@ mod tests {
         assert!(job.poll().is_none());
         job.start(Source::Example(ACHROMAT));
         release.send(()).unwrap();
-        let current = finish(&mut job, &wakes).unwrap();
+        let current = finish(&mut job, &wakes).unwrap().current;
         assert_eq!(
             current.design().to_json(),
             Design::load(ACHROMAT, 1).unwrap().to_json()
@@ -372,7 +473,7 @@ mod tests {
         job.cancel();
         assert!(job.poll().is_none() && job.phase().is_none());
         job.start(Source::Example(CROWN));
-        let current = finish(&mut job, &wakes).unwrap();
+        let current = finish(&mut job, &wakes).unwrap().current;
         assert_eq!(
             current.design().to_json(),
             Design::load(CROWN, 1).unwrap().to_json()
@@ -385,7 +486,7 @@ mod tests {
         let (release, gate) = mpsc::channel();
         let (closed, returned) = mpsc::channel();
         let (finished, stopped) = mpsc::channel::<()>();
-        let mut job = StudyJob::with_loader(
+        let mut job = StudyJob::with_workers(
             || {},
             move |source| {
                 let _keep_alive = &finished;
@@ -393,6 +494,7 @@ mod tests {
                 gate.recv_timeout(2 * WAIT).unwrap();
                 load(source)
             },
+            Study::prepare,
         )
         .unwrap();
         job.start(Source::Example(CROWN));
@@ -422,5 +524,126 @@ mod tests {
         job.start(Source::Example(CROWN));
         assert!(matches!(job.poll(), Some(Err(StudyError::Stopped))));
         assert!(job.phase().is_none());
+    }
+
+    #[test]
+    fn reopening_a_record_retraces_the_embedded_designs_and_restores_the_selection() {
+        let dir = Folder::new("restore");
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        for paired in [true, false] {
+            job.start(dir.manifest(paired));
+            let loaded = finish(&mut job, &wakes).unwrap();
+            let saved = loaded.saved.unwrap();
+            assert_eq!((saved.field, saved.line), (3, paired.then_some(0)));
+            let verify = |study: &Study, text, expected_um: f64| {
+                assert_eq!(study.design().revision(), 1);
+                assert_eq!(
+                    study.design().to_json(),
+                    Design::load(text, 1).unwrap().to_json()
+                );
+                assert!(Arc::ptr_eq(&study.spots.report, study.snapshot().report()));
+                let spot = study.spots.report.fields[3].lines[0].metrics.unwrap().spot;
+                assert_eq!(spot.transmitted, 512);
+                assert!((spot.current.unwrap().rms_radius_m * 1e6 - expected_um).abs() < 0.0005);
+            };
+            verify(&loaded.current, ACHROMAT, 56.981);
+            assert_eq!(saved.reference.is_some(), paired);
+            if let Some(reference) = saved.reference {
+                verify(&reference, CROWN, 89.363);
+            }
+        }
+    }
+
+    #[test]
+    fn cancelling_or_replacing_either_trace_discards_the_whole_pair() {
+        let dir = Folder::new("cancel-pair");
+        let pair = dir.manifest(true);
+        for blocked in 1..=2 {
+            for replace in [false, true] {
+                let (wake, wakes) = mpsc::channel();
+                let (enter, entered) = mpsc::channel();
+                let (discard, dropped) = mpsc::channel();
+                let mut call = 0;
+                let mut job = StudyJob::with_workers(
+                    move || wake.send(()).unwrap(),
+                    load,
+                    move |snapshot, check| {
+                        call += 1;
+                        let study = Study::prepare(snapshot, check)?;
+                        if call == blocked {
+                            enter.send(study.design().to_json().to_owned()).unwrap();
+                            let deadline = Instant::now() + WAIT;
+                            while check().is_ok() {
+                                assert!(Instant::now() < deadline, "worker missed cancellation");
+                                thread::sleep(Duration::from_millis(1));
+                            }
+                            discard.send(()).unwrap();
+                            // Neither a late error nor a late success should reach the UI.
+                            if replace {
+                                return Err("superseded failure".into());
+                            }
+                        }
+                        Ok(study)
+                    },
+                )
+                .unwrap();
+                job.start(pair.clone());
+                let expected = if blocked == 1 { CROWN } else { ACHROMAT };
+                assert_eq!(
+                    entered.recv_timeout(WAIT).unwrap(),
+                    Design::load(expected, 1).unwrap().to_json()
+                );
+                assert!(job.poll().is_none());
+                assert_eq!(job.phase(), Some(Phase::Comparing));
+                if replace {
+                    job.start(Source::Example(CROWN));
+                } else {
+                    job.cancel();
+                    assert!(job.phase().is_none());
+                }
+                dropped.recv_timeout(WAIT).unwrap();
+                if !replace {
+                    assert!(job.poll().is_none());
+                    job.start(Source::Example(CROWN));
+                }
+                let loaded = finish(&mut job, &wakes).unwrap();
+                assert!(loaded.saved.is_none());
+                assert_eq!(
+                    loaded.current.design().to_json(),
+                    Design::load(CROWN, 1).unwrap().to_json()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn either_failure_is_terminal_and_the_whole_pair_can_be_retried() {
+        let dir = Folder::new("retry-pair");
+        let pair = dir.manifest(true);
+        for fail in 1..=2 {
+            let (wake, wakes) = mpsc::channel();
+            let mut call = 0;
+            let mut job = StudyJob::with_workers(
+                move || wake.send(()).unwrap(),
+                load,
+                move |snapshot, check| {
+                    call += 1;
+                    if call == fail {
+                        return Err("forced failure".into());
+                    }
+                    Study::prepare(snapshot, check)
+                },
+            )
+            .unwrap();
+            job.start(pair.clone());
+            assert!(matches!(
+                (fail, finish(&mut job, &wakes)),
+                (1, Err(StudyError::Reference(_))) | (2, Err(StudyError::Comparison(_)))
+            ));
+            job.start(pair.clone());
+            let loaded = finish(&mut job, &wakes).unwrap();
+            assert!(loaded.saved.unwrap().reference.is_some());
+        }
     }
 }

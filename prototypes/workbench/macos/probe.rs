@@ -15,6 +15,7 @@ use std::{
 const COPY: &str = "Bench 01.json";
 const BUILT: &str = "Constructed singlet.json";
 const PAIR: &str = "Pinned pair";
+const RECORD: &str = "Pinned pair/study.json";
 const TSV: &str = "50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10";
 
 #[derive(Clone, Copy, Debug)]
@@ -152,7 +153,6 @@ const CONSTRUCT: &[Step] = &[
         "89.363 µm",
         "56.981 µm",
     ]),
-    Capture("paired-study"),
     // Exercise the real modal, keyboard submission and asynchronous writer
     // in the probe's private working directory. Never open a native picker.
     Command(Key::E, Modifiers::SHIFT),
@@ -179,6 +179,29 @@ const CONSTRUCT: &[Step] = &[
         "F  486.1327 nm",
         "56.981 µm",
     ]),
+    // Change both selectors after unpinning. A successful open must
+    // restore the saved pair and its selection, not reuse these controls.
+    Command(Key::ArrowLeft, Modifiers::NONE),
+    Command(Key::ArrowUp, Modifiers::NONE),
+    Study(&["Pin reference", "Field 3   3°   ·   All"]),
+    Command(Key::O, Modifiers::ALT),
+    Paste(RECORD),
+    Study(&[RECORD]),
+    Submit(RECORD),
+    Study(&[
+        "Recomputed from embedded prescriptions",
+        "Unpin",
+        "Reference",
+        "Crown singlet · 100 mm",
+        "Current",
+        "Cemented achromat · 100 mm",
+        "±200 µm on both axes",
+        "Field 4   6°   ·   F",
+        "F  486.1327 nm",
+        "89.363 µm",
+        "56.981 µm",
+    ]),
+    Capture("paired-study"),
     Find("Back to lens"),
     Pointer(true),
     Pointer(false),

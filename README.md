@@ -18,8 +18,9 @@ pending cell and beam text, in a private local directory in plaintext.
 Use **File → Imaging study** to [inspect color correction](docs/imaging-study.md)
 without replacing the lens you are editing. Pin **Crown** and switch to
 **Achromat** to compare [both spots at one scale](docs/screenshots/study-pair-axis.png).
-The editor supports on-axis
-constant-index projects. Spectral projects open read-only. A packaged
+[Export the pair and reopen it](docs/imaging-study.md#reopen-a-study)
+from one portable file to recompute both designs at the same selection.
+The editor supports on-axis constant-index projects. Spectral projects open read-only. A packaged
 alpha is still in development.
 
 ```sh

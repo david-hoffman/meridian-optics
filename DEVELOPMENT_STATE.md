@@ -1,4 +1,4 @@
-# Development state · 16 December 2026
+# Development state · 19 December 2026
 
 ## Current checkpoint
 
@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103),
-  `41cf4e5`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106),
+  `807cda5`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -29,11 +29,15 @@ GPU decision. The Lab rows remain parked.
 * I13 (#93) merged after six checks on `14f4bbf`. Use the
   [portable study record](docs/study-export.md) to retain the
   complete inputs for each role.
-* I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
-  to a new directory in [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106).
-  Both native platforms passed on `7dfd3cc`. Recheck the integrated
-  head. I15 (#98) in #107 reopens the embedded inputs and restores
-  the selection by retracing both roles. I16 (#99) reviews ray data.
+* I14 (#94) merged after independent review and six checks on
+  `671c130`. The [native export](docs/imaging-study.md#export-a-comparison)
+  writes both roles to a new directory. The tree matches main at
+  `807cda5`. I15 (#98) on `development/reopen-study` restores the
+  [saved selection](docs/imaging-study.md#reopen-a-study) and retraces
+  both designs. The original #107 passed both native checks. Independent
+  review covered role order, invalid inputs and preserving the edited
+  lens. Check all jobs again on the integrated head before merging.
+  I16 (#99) in #109 compares individual rays.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -53,9 +57,10 @@ GPU decision. The Lab rows remain parked.
 ## Related development branches
 
 I13 through I16 extend the comparison to export, reopening and independent
-ray evidence. Subsequent changes are staged in #106, #107, #109,
+ray evidence. Subsequent changes are staged in #107, #109,
 #110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
-#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162 and #167 in order. Check live PR heads for additions and read the newest
+#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
+#167, #168, #169 and #170 in order. Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
@@ -686,6 +691,23 @@ scientific output.
    The Linux app-local probe passed eight frames and recomputed both F
    radii from the exported rays. The native Mac picker still needs a
    human selection.
+
+36. I15 identifies a saved study or a project by content after a bounded
+   read of one regular file. It never loads paths from a study. One
+   worker processes a reference and current study in order, publishing
+   only a complete pair. A single clears the previous pin on success.
+   Failed opens leave the previous pin available for retry. With a pin
+   and two large incoming designs, three reports can coexist briefly.
+   Private checks covered two full 8 MiB projects, terminal links,
+   named pipes, errors in either role, replacement and cancellation.
+   X11 reopened moved, renamed single and paired records at +6° F,
+   verified roles by the marks in the upper part of each plot and
+   checked new exports. Bad reference and line inputs cleared the
+   old plots. The original edited lens stayed untouched. Debian 13
+   passed 178 workspace and 126 ordinary workbench tests in each
+   profile, 60 X11 captures and eight Linux app-local probe frames.
+   Two optional workbench checks were skipped. I14 had 54 X11 captures
+   with the same path readback guard before opening or saving.
 
 ## Resume from a fresh checkout
 
