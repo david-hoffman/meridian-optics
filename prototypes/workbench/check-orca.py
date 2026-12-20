@@ -117,9 +117,21 @@ events = [t - epoch for t in times[-len(keys):]]
 if max(offsets) - min(offsets) > 0.1 or not 0 <= times[0] - epoch < events[-2] <= duration:
     sys.exit("Unstable or out-of-range recorder timestamps")
 
-targets = [(i, text) for i, step in enumerate(steps) for text in step[1:]]
-messages = [text for _, text in targets]
+# After each Ctrl+S, Orca may read back the restored radius before
+# speaking the outcome. Keep the entire pair in that key's time window.
+target_variants = [[]]
+for i, step in enumerate(steps):
+    choices = [step[1:]]
+    if args.route == "files" and step[0] == "ctrl+s":
+        choices.append(corrected + step[1:])
+    target_variants = [prefix + [(i, text) for text in choice]
+                       for prefix in target_variants for choice in choices]
+messages = {text for variant in target_variants for _, text in variant}
 if args.route == "files":
+    # Recognize all file outcomes so an unexpected failure/success cannot
+    # be silently ignored as unrelated speech.
+    messages |= {"Save failed", "Save As failed", "Recovery copy saved",
+                 "Recovery copy failed", "File operation failed"}
     project = root / "Corrected.json"
     try:
         actual = json.loads(project.read_text())
@@ -139,8 +151,12 @@ if args.route == "paste" and orca.count(
     sys.exit("Expected one basic Where Am I command")
 requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'", orca)
 spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
-if [s for s in spoken if s in messages] != messages:
-    sys.exit("Unexpected Orca requests or order")
+observed = [s for s in spoken if s in messages]
+matching = [variant for variant in target_variants
+            if [text for _, text in variant] == observed]
+if len(matching) != 1:
+    sys.exit("Unexpected, duplicate or incomplete Orca requests")
+targets = matching[0]
 
 # Pair each target with the triggering key and the dispatcher begin and end or stop.
 text = start = None

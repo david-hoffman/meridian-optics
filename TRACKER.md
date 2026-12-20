@@ -140,6 +140,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U116 | M2 | Done | U105,U112 | Reorder a clipped surface | The previous plot names S2 rear after Move up. Retry clears the ray. A fresh pick finds S1. See docs/linked-views.md. #265. |
 | U117 | M2 | Done | U115 | Focused paste diagnostic | Orca announced the gap error and No cells changed on submission and readback. Escape restored the radius. See docs/screen-reader.md. #266. |
 | U118 | M2 | Done | U117,U50 | Spoken file results | Orca confirmed three saves, a successful Open, both corrected cells and a failed Open. See docs/screen-reader.md. #268. |
+| U119 | M2 | Done | U69 | Private Linux source check | Rejected three changed files, reproduced the earlier executable and repeated both package trials. See docs/debian-pilot.md. #270. |
+| U120 | M2 | Done | U118 | Repeated save readback | Orca read the restored radius and save confirmation twice. All 25 messages passed with two controlled delays. See docs/screen-reader.md. #271. |
+| U121 | M2 | Active | U118 | Identify the open project | Distinguish two projects with the same filename on request and verify the destination after a failed Save As. #272. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

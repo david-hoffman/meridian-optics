@@ -38,6 +38,12 @@ BUILD_FILES = {
     "crates/meridian-core/Cargo.toml": "7020411a0f0b53ba526146e6b415c2d1861d14e11152eaf40ec40bb6c531c906",
     "crates/meridian-project/Cargo.toml": "63ff682828f61be25cfc7f53a23c81fb24123573f915351325f24ed55922b8b9",
 }
+APPLICATION_FILES = (
+    *map(Path, BUILD_FILES), Path("data/glass/records.csv"), SHARED / "system_fonts.rs",
+    Path("examples/blank.json"), Path("examples/crown.json"), Path("examples/singlet.json"),
+    Path("examples/achromat.json"),
+)
+APPLICATION_TREES = (Path("crates/meridian-core/src"), Path("crates/meridian-project/src"), APP / "src")
 WAYLAND = "src/platform_impl/linux/wayland"
 CHANGES = f"""Meridian U49 private Linux build. Modified winit 0.30.13.
 Source: https://static.crates.io/crates/winit/{CRATE}.crate
@@ -217,10 +223,8 @@ def verify(root):
 def stage(root, archive, misc_archive):
     # Only the local sources needed for this application, its tests and
     # the U30 dependency. Never copy a Cargo target, configuration or binary.
-    files = [*BUILD_FILES, "data/glass/records.csv", SHARED / "system_fonts.rs",
-             "examples/blank.json", "examples/crown.json", "examples/singlet.json",
-             "examples/achromat.json"]
-    for folder in ("crates/meridian-core/src", "crates/meridian-project/src", APP / "src", ATSPI):
+    files = list(APPLICATION_FILES)
+    for folder in (*APPLICATION_TREES, ATSPI):
         directory = ROOT / folder
         if directory.resolve() != directory or not directory.is_dir():
             raise ValueError(f"Expected source directory {directory}")

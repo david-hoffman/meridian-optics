@@ -140,31 +140,33 @@ elif test "$MODE" = paste; then
 elif test "$MODE" = files; then
     # Repair both cells, save a new JSON copy, reopen it, read both cells,
     # then exercise a failed Open. Leave time for each Orca utterance.
-    key 12 Down
+    key 8 Down
     printf -- '-8.125 mm\t42.8e+ µm' | xclip -selection clipboard -in
     key 6 ctrl+v
-    key 12 Return
+    key 10 Return
     key 2 ctrl+a
     printf -- '-51 mm\t48 mm' | xclip -selection clipboard -in
     key 6 ctrl+v
-    key 14 Return
+    key 10 Return
     path_choice() {
-        key 10 "$1"
+        key 5 "$1"
         printf '%s' "$2" | xclip -selection clipboard -in
-        key 6 ctrl+v
-        key 14 Return
+        key 5 ctrl+v
+        key 10 Return
     }
     path_choice ctrl+alt+s Corrected.json
     for i in {1..100}; do test -s Corrected.json && break; sleep .1; done
     test -s Corrected.json
     # Keep the same status object alive between identical completions.
-    key 6 ctrl+s
-    key 6 ctrl+s
+    # A focus readback plus the confirmation can take over six seconds.
+    # Keep quiet gaps elsewhere short to limit recorder clock drift.
+    key 12 ctrl+s
+    key 12 ctrl+s
     path_choice ctrl+alt+o Corrected.json
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-    key 12 Down
-    key 12 Right
+    key 8 Down
+    key 8 Right
     path_choice ctrl+alt+o Absent.json
 elif test "$MODE" = focus; then
     key .7 Right

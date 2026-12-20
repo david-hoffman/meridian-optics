@@ -245,6 +245,56 @@ archives and directories. A digest alone cannot prove how a copied ELF
 was built. An abrupt host termination can leave temporary archives.
 The U17 distribution hold remains in force.
 
+### U119 · Check the application source before comparing packages
+
+During a repeat of the U69 trial, a retained test copy had the expected
+executable and notices. Three files beside them came from a later
+revision. Checking the dependency graph and executable alone missed the
+difference. In a Git checkout with both commits available locally,
+set `PRIOR` and `CURRENT` to the prepared source directories. From
+`prototypes/workbench` run the following before the package tests.
+
+```sh
+python3 -B audit_linux.py "$PRIOR" \
+  "$PRIOR/prototypes/workbench/target/release/meridian-workbench" \
+  --source-commit 3c2b250f06694c7a8cba3cfe5f5a58822c0614bd
+python3 -B audit_linux.py "$CURRENT" \
+  "$CURRENT/prototypes/workbench/target/release/meridian-workbench" \
+  --source-commit e3041bfadde9418074e26347c650dd931d80f074
+```
+
+Use the full commit IDs for the builds under review. The optional check
+reads local Git objects and applies the pinned private manifest and
+lockfile changes to the expected bytes. It compares Rust sources, data,
+fixtures, manifests, the toolchain file and license. It rejects missing,
+extra, redirected and changed files. The existing audit handles the three
+private dependency trees and checks the executable under `target`.
+Without the option, the audit still works from a source archive.
+
+The mixed copy failed at `main.rs`, `prescription.rs` and `shell.rs`.
+The original preparation matched 53 inputs. Rebuilding it from an empty
+release directory reproduced the previous executable byte for byte.
+The current preparation matched 60 inputs and passed 225 release tests
+with two opt-in tests skipped. Matching the adjacent source cannot prove
+which source built an arbitrary binary. Keep the build records and
+repeat the build when that origin is in doubt.
+
+| Current private build on Debian 13 amd64, 20 December 2026 | SHA-256 |
+| --- | --- |
+| Executable | `817f857574ffd3faa94c0cbe8301f90c432d2cdea9990ffe94d72223803ed4ea` |
+| Complete notices | `ea24f2afacb2af82b475c7294d445b1f4627484e9af64873179be2fd4b90c2c5` |
+| Prefix archive | `e6507b5b208448e22149b45eb8c4fcaccd2db1af2b6c7c2b9d80cc4840ed573c` |
+| Container archive | `c7646cccbc7f8b859d5ad22c8f242ef39e14587236e693035430cb0fce30c2dc` |
+
+Both [Xfce](#u91--launch-from-the-xfce-applications-menu) and the
+[offline container](installed-singlet.md#repeat-in-a-disposable-debian-13-container)
+repeated the same archive hashes with the rebuilt previous version.
+Fresh install, upgrade and rollback produced six identical focus files.
+The upgraded app built the singlet, pinned its 39.263 µm spot, refocused
+to 13.108 µm, undid the change and reopened the saved design. The singlet,
+three focus files and unrelated document survived removal in the container.
+Both trials used virtual displays. The U17 distribution hold remains.
+
 ## U91 · Launch from the Xfce Applications menu
 
 On Debian 13 the private package appears under **Applications → Science**
