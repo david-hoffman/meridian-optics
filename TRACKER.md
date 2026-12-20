@@ -66,7 +66,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U50 | M2 | Done | U11 | Confirm file paths | Typed paths passed undo isolation, candidate and multiline rejection, cancellation and retry. See docs/path-entry.md. #97. |
 | U51 | M2 | Done | U06 | Audit Apple bindings | Apple Silicon CI matched 146 generated compiler inputs in seven crates. Intel prediction only. See docs/apple-bindings.md. #104. |
 | U52 | M2 | Done | U50,I14 | Error and selection contrast | Both themes exceed 4.5:1 for shared errors and path selection after a system theme change. See docs/path-entry.md. #111. |
-| U53 | M2 | Active | U10,U36,U43 | Row 200 on macOS | Verify the integrated 200-surface singlet and last-row error, correction, undo and redo in the compact workbench. #113. |
+| U53 | M2 | Done | U10,U36,U43 | Row 200 on macOS | Hosted Mac passed the ninth frame at 770 × 600, both gap references, undo, redo and Save As. See docs/long-prescription.md. #113. |
 | U54 | M2 | Active | U36,U46 | Surface name keyboard focus | After a surface name click, keep cell focus and allow End then Right to reach the last gap. #114. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |

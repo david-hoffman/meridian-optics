@@ -110,3 +110,24 @@ cell and prescription revision in addition to the configured double-click
 interval. Test this with `cargo test --locked click` from
 `prototypes/workbench`. The tests include adjacent cells, an intervening
 toolbar action, an intentionally shortened interval and keyboard entry.
+
+## U53 integrated window check
+
+The [app-local probe](../prototypes/workbench/macos/README.md#u53-long-prescription)
+uses this same fixture and two independent gap references. After opening
+the long lens it clicks the first **Plane** radius, sends End and Right
+and resizes to 770 × 600. It requires the whole selected cell to be
+visible. It enters a zero gap, confirms a row 200 error, presses Escape
+and applies the edit above. Each undo and redo must preserve the
+expected revision, detector gap and RMS for all 128 transmitted rays.
+
+![Row 200 and the edited gap after redo in a compact Linux control](screenshots/row-200-compact.png)
+
+The screenshot shows the ninth frame of the Linux control. Both the
+exact value below the table and the rounded status at bottom right
+remain visible. The harness checks the original file byte for byte,
+the corrected copy against the expected model, and undo history after
+Save As. Initial 1280 × 820 runs at scales 1, 1.25 and 2 and 1024 × 642
+runs at scales 1 and 2 passed on Linux. The Mac workflow repeats this
+in its own native window. Events are injected inside the application.
+Physical keyboard input and mixed-density monitor tests remain open.

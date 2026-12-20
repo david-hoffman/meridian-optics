@@ -1,4 +1,4 @@
-# Development state · 19 December 2026
+# Development state · 20 December 2026
 
 ## Current checkpoint
 
@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112),
-  `5bca563`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115),
+  `f108b73`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -60,9 +60,13 @@ GPU decision. The Lab rows remain parked.
 * U52 (#111) in [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115)
   on `development/dialog-contrast` fixes [dialog error and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
-  Check the integrated head before merging. U53 (#113) in #116
-  tests the 200-row lens in the native Mac window next. Keep real
-  keyboard input, speech and physical display changes as separate gates.
+  After independent review all six jobs passed on `61efac6`.
+  The tree matches main at `f108b73`.
+* U53 (#113) in [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116)
+  on `development/mac-long-lens` extends the [window check](docs/long-prescription.md#u53-integrated-window-check)
+  to the last gap of a 200-surface prescription. Recheck the integrated
+  head on Linux and macOS before merging. Next recheck W04 in #120.
+  Keep physical keyboard input and display changes as separate gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -83,9 +87,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#115, #116, #120, #122, #124, #126, #128, #130, #133,
+#116, #120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178 and #180 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180 and #182 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -815,6 +819,25 @@ scientific output.
    8.644 and 5.886 for dark. The Unicode destination and marker
    remained unchanged. All 127 ordinary workbench tests, eight
    app-local frames, both board sizes and workspace checks passed.
+
+41. U53 uses the generated 200-surface prescription in the real
+   workbench. Debian 13 passed the nine-frame harness, including the
+   restored study, invalid draft, exact final gap, undo, redo and save.
+   At 770 × 600 the worker returned 2.463196593810 and 3.768847229153 µm
+   RMS for the two gaps. An independent Linux replay at five viewport
+   and scale combinations checked the same values. Edited and original
+   bytes and the temporary file guard were reviewed independently.
+   The integrated test uses app-local events.
+   [Apple Silicon at `7b73f8d`](https://github.com/david-hoffman/meridian-optics/actions/runs/49761073182/job/153328407334)
+   verified the ninth frame at 770 × 600 and Save As. New independent
+   review checked draft rollback, all 128 rays and the saved copy.
+   The integration with `f108b73` changes only checkpoint and evidence
+   files relative to the reviewed head. On Linux the nine frames
+   and 127 ordinary workbench tests passed. Separate X11 input at
+   770 × 600 confirmed zero-gap rejection, Escape, the full
+   48.93712567890123 mm edit, Undo, Redo and Save As. AT-SPI
+   reported 2.463 and 3.769 µm, matching the two CLI checks.
+   The original bytes were unchanged. Check all six jobs again.
 
 ## Resume from a fresh checkout
 

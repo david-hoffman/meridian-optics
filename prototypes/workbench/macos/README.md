@@ -58,6 +58,27 @@ and both radii return. It then chooses **Back to lens**. The prescription,
 revision, undo and dirty state must survive before the save and reopen
 checks continue. The package pilot and manual picker checks are unchanged.
 
+## U53 long prescription
+
+The final step of the automated run opens an independently generated
+[200-surface singlet](../../../docs/long-prescription.md) after the
+constructed project and comparison checks. The default five-frame
+package probe and manual picker procedure do not load this fixture.
+
+The test clicks a **Plane** radius, sends End and Right, then resizes
+to 770 × 600. It checks that the last gap stays entirely visible and
+has keyboard focus. An edit of zero must report a positive-length
+error on row 200 without changing the current trace. Escape, a paste
+of 48.93712567890123 mm, undo and redo exercise both traces. Each
+must have all 128 rays and the expected RMS radius within 10⁻¹¹ µm
+of the tabulated reference. `row-200.png` captures the corrected gap
+and 3.769 µm result after redo. The ninth capture precedes Save As.
+The probe checks the saved copy, retained undo and unchanged original.
+
+This exercise sends app-local keyboard and paste events. It leaves
+system clipboard delivery, native focus, physical input and actual
+display scaling for separate checks.
+
 ## U23 native accessibility
 
 After the five frames, the Mac probe reads `accessibilityChildren` on its own content view. The first read can return a placeholder while AccessKit requests a tree from egui. The probe waits up to five seconds per phase. It requires eight native cell roles and checks the rear gap title, help and full value of 49.152542372881356 mm.
@@ -91,8 +112,9 @@ The test uses a separate instance of the production `Dialogs` picker. It compare
 The probe has four minutes after building. Check `target/macos-manual/probe.txt` for `Native Save As verified` and `Native Open verified`. The temporary projects are deleted on exit. This procedure needs no Accessibility, Automation or Screen Recording permission. It leaves actual app shortcut translation, desktop focus, clipboard, IME and VoiceOver for separate checks.
 
 The automatic probe checks every picker handoff before forwarding it
-to a file worker. Only the expected typed Enter may submit the fixture for that step,
-either `Bench 01.json` or `Constructed singlet.json`.
+to a file worker. A typed Enter must match the exact fixture for that
+step. The automated run uses `Bench 01.json`, `Constructed singlet.json`,
+`Pinned pair/study.json`, `Long singlet.json` and `Long copy.json`.
 A temporary test library inserts the guard at the production dispatch
 point and rejects a missing or ambiguous insertion site. The installed
 application contains no probe code. Private Linux tests with a synthetic
