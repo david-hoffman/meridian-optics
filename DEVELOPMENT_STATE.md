@@ -8,8 +8,9 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-[F07](https://github.com/david-hoffman/meridian-optics/issues/256)
-adds [README progress](README.md) from the accepted
+[F07](https://github.com/david-hoffman/meridian-optics/pull/257)
+merged as `a895c30` with the same tree as reviewed commit `0cc7163`.
+All four checks passed. [README progress](README.md) uses the accepted
 [roadmap gates](ROADMAP.md#milestones-and-exit-tests) and the current
 milestone’s tracker rows. Run `make preview` when either changes.
 The seven gates advance on acceptance, independently of task counts.
@@ -46,12 +47,19 @@ successful Open cleared it. Repeat this on a Mac. Study exports,
 automatic recovery, trace failures and crashes have no such report.
 Keep local errors and journal contents out of support issues.
 
-**Next for U01 and U04** — Repeat the [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
-in a Mac window. With a controlled worker delay, verify the provisional
-grid, previous plot label and current ray selection through Undo and Redo.
-Compare the final result with the settled sequence. Keep physical input
-separate from app-local events. Inspect live pull requests, issues and
-CI before starting another branch.
+[U112](docs/foreground.md#u112--keep-the-previous-ray-during-history)
+held the first plot through Insert, Undo, Redo and Undo. The Linux
+control passed at both sizes and rejected an early result and a lost
+selection in separate builds. Check both AppKit sequences and the
+settled 2,048 rays at 39.263 µm in
+[#258](https://github.com/david-hoffman/meridian-optics/issues/258).
+
+**Next for U01 and U04** — Select a failed ray by pointer, edit the
+lens while tracing and verify that a new result cannot retarget the
+old selection. Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
+with a physical keyboard and a dense trace on Mac. Keep app-local input
+and controlled delays separate from desktop timing. Inspect live pull
+requests, issues and CI before starting another branch.
 
 ## Check existing work first
 
@@ -80,7 +88,7 @@ CI before starting another branch.
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
 | U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, mixed-unit paste, invalid draft correction and Undo. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The worker checks revisions and cancellation. | Repeat rapid edits in a Mac window. Confirm old results cannot replace the latest trace or retarget a selected ray. Check physical detector moves and cancellation. |
+| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The native probe checks the previous plot during four edits. | Combine failed-ray picking and edits. Check physical detector moves, cancellation and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the

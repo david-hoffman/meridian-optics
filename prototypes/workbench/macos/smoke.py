@@ -45,6 +45,12 @@ def build(tmp):
     if original.count('self.dialogs.poll()') != 1 or original.count(handoff) != 1:
         raise ValueError('Review the probe guard before testing changed dialog dispatch')
     original = original.replace(handoff, handoff + '\n            probe::guard_shell_choice(&choice);')
+    # Pause prepared results only in the dedicated history process. Keep the
+    # production worker and its normal cancellation check intact.
+    prepared = 'let paraxial_gap_m = design.paraxial_gap_m();'
+    if original.count(prepared) != 1:
+        raise ValueError('Review the history probe before changing spot preparation')
+    original = original.replace(prepared, prepared + '\n                probe::hold_history(design.revision(), check)?;')
     (src / 'lib.rs').write_text(
         '#![allow(dead_code)]\n' + original + '\npub mod probe;\n', encoding='utf-8')
     (src / 'probe.rs').symlink_to(ROOT / 'macos/probe.rs')
@@ -194,6 +200,31 @@ def check_detector(report, meridian):
     print('U106 verified five detector states against 128 independent meridional traces')
 
 
+def check_history(binary, work, backend):
+    run = subprocess.run([binary, '--rapid-history'], cwd=work, stdout=subprocess.PIPE,
+                         text=True, timeout=30)
+    print(run.stdout, end='')
+    run.check_returncode()
+    check_history_report(run.stdout, backend)
+
+
+def check_history_report(report, backend):
+    expected = [
+        'U112 lens=2 row=2 id=s3 plot=1',
+        f'U112 {backend} Command-Z down and up',
+        'U112 lens=3 row=2 id=rear plot=1',
+        f'U112 {backend} Shift-Command-Z down and up',
+        'U112 lens=4 row=3 id=rear plot=1',
+        f'U112 {backend} Command-Z down and up',
+        'U112 lens=5 row=2 id=rear plot=1',
+        'U112 settled lens=5 plot=5 rays=2048 rms_um=39.263',
+    ]
+    lines = report.splitlines()
+    if ([line for line in lines if line.startswith('U112 ')] != expected
+            or lines.count('Workbench probe complete') != 1):
+        raise RuntimeError('Incomplete or out-of-order history during tracing')
+
+
 def check_recovery(binary, work, long):
     # Both native processes use the same disposable profile. The application
     # selects its ordinary OS-specific store and checks the journal checksum.
@@ -337,6 +368,7 @@ def main():
                 raise RuntimeError('Inspecting a clipped ray changed the lens')
             frames['rejected-path'] = capture(work, 'rejected-path')
             check_recovery(command[0], work, long)
+            check_history(command[0], work, backend)
             print('U100 verified the original and both canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')
             if frames['row-200'] == frames['narrow']:

@@ -1,10 +1,10 @@
-"""U106. Negative controls for the native detector report."""
+"""U106 and U112. Negative controls for the native detector and history reports."""
 from contextlib import redirect_stdout
 from io import StringIO
 import runpy
 import unittest
 
-from smoke import ROOT, check_detector
+from smoke import ROOT, check_detector, check_history_report
 
 
 MERIDIAN = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))['meridian']
@@ -45,6 +45,34 @@ class DetectorReport(unittest.TestCase):
         rows[0] = 'U106 preview 48.088712585647315 39.896176033754'
         with self.assertRaisesRegex(RuntimeError, 'layout scale'):
             check_detector('\n'.join(rows), MERIDIAN)
+
+
+class HistoryReport(unittest.TestCase):
+    # Expected sequence for the Linux control at 1,280 × 820.
+    report = """U112 lens=2 row=2 id=s3 plot=1
+U112 Linux control Command-Z down and up
+U112 lens=3 row=2 id=rear plot=1
+U112 Linux control Shift-Command-Z down and up
+U112 lens=4 row=3 id=rear plot=1
+U112 Linux control Command-Z down and up
+U112 lens=5 row=2 id=rear plot=1
+U112 settled lens=5 plot=5 rays=2048 rms_um=39.263
+Workbench probe complete"""
+
+    def test_history_report_rejects_wrong_backend_or_missing_key(self):
+        check_history_report(self.report, 'Linux control')
+        with self.assertRaises(RuntimeError):
+            check_history_report(self.report, 'AppKit')
+        with self.assertRaises(RuntimeError):
+            check_history_report(self.report.replace('Shift-', ''), 'Linux control')
+
+    def test_history_report_rejects_stale_or_incomplete_results(self):
+        changes = [('row=3', 'row=2'), ('plot=1', 'plot=2'), ('plot=5', 'plot=1'),
+                   ('39.263', '95.249'), ('Workbench probe complete', ''),
+                   ('U112 lens=4', 'U112 unexpected\nU112 lens=4')]
+        for before, after in changes:
+            with self.subTest(before=before), self.assertRaises(RuntimeError):
+                check_history_report(self.report.replace(before, after), 'Linux control')
 
 
 if __name__ == '__main__':

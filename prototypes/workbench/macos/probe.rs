@@ -5,10 +5,14 @@ use super::{
     egui,
 };
 use egui::{Context, Event, Key, Modifiers, ViewportCommand};
+use meridian_project::job::JobError;
 use std::{
     fs,
     path::Path,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::SeqCst},
+    },
     time::{Duration, Instant},
 };
 
@@ -99,6 +103,9 @@ enum Step {
     RearGap(u64),
     Undo,
     Redo,
+    HistoryStart,
+    Pending(u64),
+    HistoryEnd,
     InvalidGap,
     AwaitInterruption,
     OpenCopy,
@@ -114,6 +121,45 @@ enum Step {
     Verified(Key),
 }
 use Step::*;
+
+// One dedicated probe process owns this latch. Zero disables it. The UI
+// arms it at 1 and releases it at 6. For revisions 2–4 the real worker's
+// cancellation check is the only way it can prepare the next result.
+static HISTORY: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn hold_history(
+    revision: u64,
+    check: &dyn Fn() -> Result<(), JobError>,
+) -> Result<(), JobError> {
+    if revision == 1 || HISTORY.load(SeqCst) == 0 {
+        return Ok(());
+    }
+    assert_eq!(HISTORY.swap(revision, SeqCst), revision - 1);
+    let started = Instant::now();
+    while HISTORY.load(SeqCst) == revision {
+        check()?;
+        if started.elapsed() >= Duration::from_secs(8) {
+            return Err("Timed out holding a history result".into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Ok(())
+}
+
+const RAPID_HISTORY: &[Step] = &[
+    HistoryStart,
+    Find("+ Insert"),
+    Pointer(true),
+    Pointer(false),
+    Pending(2),
+    Undo,
+    Pending(3),
+    Redo,
+    Pending(4),
+    Undo,
+    Pending(5),
+    HistoryEnd,
+];
 
 const FRAMES: &[Step] = &[
     Capture("initial"),
@@ -1026,21 +1072,75 @@ impl eframe::App for Probe {
                 if self.history_events != 2 {
                     assert!(
                         self.wait_since.unwrap().elapsed() < Duration::from_secs(5),
-                        "Timed out waiting for row 200 shortcut after {} events",
+                        "Timed out waiting for history shortcut after {} events",
                         self.history_events
                     );
                     ctx.request_repaint_after(Duration::from_millis(40));
                     return;
                 }
                 let redo = matches!(step, Redo);
-                assert_eq!(
-                    self.bench.editor.design().revision(),
-                    if redo { 4 } else { 3 }
-                );
                 let command = if redo { "Shift-Command-Z" } else { "Command-Z" };
-                println!("Row 200 {INPUT} {command} down and up verified");
+                if let Some(Pending(revision)) = self.steps.get(self.step + 1) {
+                    assert_eq!(self.bench.editor.design().revision(), *revision);
+                    println!("U112 {INPUT} {command} down and up");
+                } else {
+                    assert_eq!(
+                        self.bench.editor.design().revision(),
+                        if redo { 4 } else { 3 }
+                    );
+                    println!("Row 200 {INPUT} {command} down and up verified");
+                }
                 self.history_events = 0;
                 self.wait_since = None;
+            }
+            HistoryStart => {
+                let b = &mut self.bench;
+                if !b.current() {
+                    return;
+                }
+                check_result(b, "initial");
+                assert_eq!(b.table.selected_surface, Some(0));
+                let shown = b.display.as_ref().unwrap();
+                self.lens = Some(shown.design.clone());
+                // Seed a known path before the edit. Verify its actual label
+                // while the grid and plot refer to different prescriptions.
+                b.plots.selected_ray = Some(shown.views.rays[0].id);
+                assert_eq!(HISTORY.swap(1, SeqCst), 0);
+            }
+            Pending(rev) => {
+                let b = &self.bench;
+                assert!(b.worker.is_busy() && !b.current());
+                assert_eq!(b.requested, *rev);
+                if HISTORY.load(SeqCst) != *rev || ctx.will_discard() {
+                    ctx.request_repaint_after(Duration::from_millis(10));
+                    return;
+                }
+                check_pending(ctx, b, *rev, self.lens.as_ref().unwrap());
+                if *rev == 5 {
+                    HISTORY.store(6, SeqCst);
+                }
+            }
+            HistoryEnd => {
+                let b = &self.bench;
+                if !b.current() || ctx.will_discard() {
+                    ctx.request_repaint_after(Duration::from_millis(10));
+                    return;
+                }
+                assert_eq!(b.requested, 5);
+                assert_eq!(b.table.selected_surface, Some(1));
+                let shown = b.display.as_ref().unwrap();
+                assert_eq!(shown.design.to_json(), b.editor.design().to_json());
+                assert_eq!(
+                    b.editor.design().to_json(),
+                    self.lens.as_ref().unwrap().to_json()
+                );
+                assert!(!b.dirty() && !b.editor.can_undo() && b.editor.can_redo());
+                assert!(b.plots.selected_ray.is_none());
+                assert!(visible_text(ctx, "Revision 5").is_some());
+                assert!(visible_text(ctx, "Tracing  ·  previous plots").is_none());
+                let rms = check_detector_frame(ctx, b, false);
+                assert!((rms - 39.262813488).abs() < 1e-6);
+                println!("U112 settled lens=5 plot=5 rays=2048 rms_um={rms:.3}");
             }
             InvalidGap => check_rear_gap(ctx, &self.bench, 1, true),
             OpenCopy => {
@@ -1261,6 +1361,40 @@ impl eframe::App for Probe {
         }
         ctx.request_repaint();
     }
+}
+
+fn check_pending(ctx: &Context, b: &Bench, revision: u64, initial: &Arc<super::Design>) {
+    let lens = b.editor.design();
+    let shown = b.display.as_ref().unwrap();
+    assert_eq!(lens.revision(), revision);
+    assert!(Arc::ptr_eq(&shown.design, initial));
+    assert_eq!(shown.frame.report.revision, 1);
+    assert_eq!(shown.views.revision, 1);
+    let (row, id, count) = match revision {
+        2 => (2, "s3", 3),
+        3 | 5 => (2, "rear", 2),
+        4 => (3, "rear", 3),
+        _ => unreachable!(),
+    };
+    assert_eq!(lens.prescription().surfaces.len(), count);
+    assert_eq!(lens.prescription().surfaces[row - 1].id, id);
+    assert_eq!(b.table.selected_surface, Some(row - 1));
+    let ray = shown.views.rays[0].id;
+    assert_eq!(b.plots.selected_ray, Some(ray));
+    for label in [
+        id,
+        "Tracing  ·  previous plots",
+        &format!("Lens revision {revision}  ·  Plot revision 1"),
+        "2048 / 2048 rays",
+        "RMS 39.263 µm",
+        &format!("Ray {ray}"),
+    ] {
+        assert!(
+            visible_text(ctx, label).is_some(),
+            "missing {label} at revision {revision}"
+        );
+    }
+    println!("U112 lens={revision} row={row} id={id} plot=1");
 }
 
 // Find the painted label without assuming a font, scale or screen origin.
@@ -1592,6 +1726,7 @@ pub fn run(
 ) -> eframe::Result {
     let option = std::env::args_os().nth(1);
     let (steps, recovery) = match option.as_ref().and_then(|arg| arg.to_str()) {
+        Some("--rapid-history") => (RAPID_HISTORY.to_vec(), false),
         Some("--checkpoint") => {
             let mut steps = vec![Command(Key::D, Modifiers::ALT)];
             steps.extend_from_slice(OPEN_LONG);
