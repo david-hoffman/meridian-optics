@@ -58,6 +58,16 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U97 (#213) in [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214)
+  on `development/scale-hover` clears a
+  [stale tooltip](docs/path-entry.md#u97--hover-after-a-display-change)
+  after a scale change. Preserve U89 composition and test held
+  buttons and new input. Physical checks remain open in U01.
+  A further Debian 13 regression check paired the optimized fix
+  with the U90 editor. Both recovered the rejected paste and
+  saved identical copies. All eight X11 window captures with
+  1,048,576 rays matched U88 pixel for pixel, including
+  selection of ray 4110, the compact counts and Unpin.
 * W10 (#211) in [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212)
   on `development/stationary-sag` tests [stationary
   sag](docs/conics.md#w10--stationary-sag) after rounding the
@@ -68,6 +78,8 @@ GPU decision. The Lab rows remain parked.
   The largest differences were one ulp in sag and two ulps
   in each transverse normal component. The axial component
   matched exactly. Keep W01 open for tracing and root selection.
+  Independent review and all four checks passed at `c54cb27`.
+  The reviewed tree matches main at `d6735ed`.
 * U96 (#209) in [PR #210](https://github.com/david-hoffman/meridian-optics/pull/210)
   on `development/recovery-compatibility` checks [recovery
   in both directions](docs/recovery.md#u96--recover-in-another-linux-build)
@@ -305,8 +317,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #210](https://github.com/david-hoffman/meridian-optics/pull/210),
-  `65d74cd`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212),
+  `d6735ed`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -465,8 +477,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next verify hover on both Wayland outputs in #214.
-  Check both intentional clicks and the saved lens.
+* Next verify both AppKit composition runs in #216. Check
+  the saved files and both five-phase reports.
 * G07 (#219) passed all six checks on `2d394c2` in #220.
   Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
   matched their archived 46 lines exactly. W11 (#221) in
@@ -477,8 +489,11 @@ GPU decision. The Lab rows remain parked.
   unresolved. No crossing or touch was admitted. Keep W01 open.
 * After #222, integrate [F04 in #224](https://github.com/david-hoffman/meridian-optics/pull/224)
   before adding three-digit task IDs to the tracker. All four
-  checks passed on `4df6a97`. U100 (#225) uses the new format
-  for an offline check of the original and edited 200-row files.
+  checks passed on `4df6a97`. [U100 in #226](https://github.com/david-hoffman/meridian-optics/pull/226)
+  uses the new format for an offline check of the original and
+  edited 200-row files. All six checks passed at `af0d8ef`.
+  [Both Mac probes](https://github.com/david-hoffman/meridian-optics/issues/225#issuecomment-7889004902)
+  verified the saved bytes under both filenames. Repeat after #224.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -499,7 +514,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#212, #214, #216, #218, #220 and #222 in order.
+#214, #216, #218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2036,6 +2051,19 @@ scientific output.
    control tests check the closed forms and reject sign loss,
    false zeros and excess rounding error. Both Python 3.12 and
    3.13 passed. No change to production arithmetic.
+
+87. U97 fixes an idle front-radius tooltip that obscured the rear
+   cell after returning from a second display. The compositor
+   moved the pointer to (640, 410) but the previous hover at
+   (180, 230) persisted. The prior build reproduced the stale
+   hover in the frame test and on Sway. No wrong edit was observed.
+   After the fix the saved frames differed only inside the old
+   tooltip at 1× and 2×. Each matched the old cleared frame pixel
+   for pixel. Both candidate windows, the saved lens and the
+   explicit radius editor matched. The additional click checks
+   used a separate virtual pointer. Both workbench profiles passed
+   220 tests with two opt-in tests skipped. The Linux control
+   checked eleven frames, three exports and five RMS radii.
 
 ## Resume from a fresh checkout
 
