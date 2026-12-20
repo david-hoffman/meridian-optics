@@ -84,7 +84,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U67 | M2 | Done | U61 | Scope draft commands to focus | File, Trace details and plot focus preserve valid drafts and rejected zero. See docs/long-prescription.md. #141. |
 | U68 | M2 | Done | U22,U61 | Keep composition provisional | Wayland at both scales kept Pinyin candidates out of recovery until accepted. Tested cancellation and local undo. See docs/ime.md. #142. |
 | U69 | M2 | Done | U60,U65 | Private Linux package notices | Prefix and clean Debian installs verified both release notice files through rollback. Purge preserved projects. See docs/debian-pilot.md. #143. |
-| U70 | M2 | Active | U51,U55 | Release compiler inputs | 26 portable checks passed. Verify 146 inputs from the same private Mac link and confirm the staged binary. See docs/apple-bindings.md. #146. |
+| U70 | M2 | Done | U51,U55 | Release compiler inputs | Apple Silicon verified 146 generated inputs and eight archives on one release link and matched the staged binary. See docs/apple-bindings.md. #146. |
 | U71 | M2 | Done | U66 | History before Save | Queued Copy, Undo, Redo and Save preserve event order. Eight independent Linux sessions verified clipboard, history and disk. #148. |
 | U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
 | U73 | M2 | Done | U67 | Accessible focus before paste | Verify the target before paste. Tested all four frame splits, real AT-SPI actions, cell focus, saved values and Undo. #150. |
@@ -121,7 +121,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
 | W08 | M4 | Done | W04,D12 | Local asphere geometry | Checked 5,448 signed sag, normal, domain and range cases including 546 bitwise controls. Point evaluation only. See docs/conics.md. #156. |
-| W01 | M4 | Open | I05,W04,W08 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W09 | M4 | Active | W08 | Opposing sag terms | Recheck fourth-order terms that nearly cancel the base. Verify the separate correction in #192. #191. |
+| W01 | M4 | Open | I05,W04,W08,W09 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
