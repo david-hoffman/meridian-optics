@@ -1,4 +1,4 @@
-# Development state · 16 December 2026
+# Development state · 19 December 2026
 
 ## Current checkpoint
 
@@ -9,53 +9,62 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #96](https://github.com/david-hoffman/meridian-optics/pull/96),
-  `e8123ca`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106),
+  `807cda5`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
 * U49 (#91) verified a separate [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
   without the unused KDE blur client. The original dependency graph
   and all three distribution holds remain.
-* I12 (#88) on `development/comparison-inputs` checks
-  [sampling compatibility](docs/imaging.md#matching-two-projects).
-  [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100)
-  follows U49. Check its base and CI before integrating the paired view.
-* U50 (#97) on `development/path-entry` isolates input and history for
-  [typed paths](docs/path-entry.md). Reuse this field for I14.
-  Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
-  after #100. The hosted Mac queue has experienced capacity delays.
-  Check each head SHA and wait for success before merging into main.
-* I16 (#99) prepares the independent per-ray reference and differences
-  for I05. Keep this evidence separate from the Rust calculation. Include
-  status, identity, first failed surface, signed field reversal and missing
-  values. Check the full validation workflow on Linux and macOS before I05.
-* I11 (#87) on `development/paired-spots` links the two [native
-  plots](docs/imaging-study.md) at a common scale. Use the [independent
-  checks](docs/achromat.md) for energy radii, RMS and color shifts.
-  The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49755335471)
-  in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102)
-  passed. Both F plots and all paired readings fit at 1024 × 642.
-  The single-study view needs scrolling to see its sampling footer.
-* I13 (#93) on `development/study-records` provides a [portable
-  record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
-* I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
-  with a background job and typed or selected parent directories.
-  Check [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
-  for the hosted Mac export and cancellation tests.
-* I15 (#98) on `development/reopen-study` restores [one saved
-  record](docs/imaging-study.md#reopen-a-study). Recheck both
-  platforms, including the hosted Mac paired-study.png after reopening.
-  I04 still depends on the U05 installation checks.
-* U51 (#104) is checking the Apple bindings selected for the private
-  workbench against actual compiler inputs. Preserve all three U17
-  holds pending distribution review. W04 (#105) prepares independent
-  asphere references. Keep W01 and W02 gated on I05.
+* I12 (#88) merged with all six checks passing. Use its exact
+  [sampling comparison](docs/imaging.md#matching-two-projects)
+  before linking two results.
+* U50 (#97) merged after six successful checks. The [typed path
+  editor](docs/path-entry.md) owns its composition and undo history.
+  Confirm the full path in the input before sending Enter in X11 tests.
+* I11 (#87) merged after six checks passed on `aa36e42`. The [paired
+  plots](docs/imaging-study.md) share field, line and scale. See the
+  [reference](docs/achromat.md) for energy radii and signed shifts.
+* I13 (#93) merged after six checks on `14f4bbf`. Use the
+  [portable study record](docs/study-export.md) to retain the
+  complete inputs for each role.
+* I14 (#94) merged after independent review and six checks on
+  `671c130`. The [native export](docs/imaging-study.md#export-a-comparison)
+  writes both roles to a new directory. The tree matches main at
+  `807cda5`. I15 (#98) on `development/reopen-study` restores the
+  [saved selection](docs/imaging-study.md#reopen-a-study) and retraces
+  both designs. The original #107 passed both native checks. Independent
+  review covered role order, invalid inputs and preserving the edited
+  lens. Check all jobs again on the integrated head before merging.
+  I16 (#99) in #109 compares individual rays.
+* U61 (#131) is a priority editor defect in this checkout. Rapid input
+  can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
+  for the first radius. Verify previous projects against the intended
+  values. See #138 for the fix, and #147 for draft focus, file commands
+  and input method candidates.
+* On this branch verify earlier files after rapid Undo, Save or a
+  change of focus by assistive technology (#161). Recheck designs
+  sensitive to a ray on an aperture boundary (#162). Do not edit
+  using stale plot links (#157) or mistake them for the new trace
+  (#167). The latest development branch contains these fixes.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
   G02 needs physical Vulkan and Metal devices. The scalar CPU remains the
   authority. Do not publish or sign any release.
+
+## Related development branches
+
+I13 through I16 extend the comparison to export, reopening and independent
+ray evidence. Subsequent changes are staged in #107, #109,
+#110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
+#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
+#167, #168, #169 and #170 in order. Check live PR heads for additions and read the newest
+branch for its own evidence before working on later items. After each
+squash verify that main matches the parent, retarget the next PR and
+integrate main without rewriting history. Require independent review
+and CI for the current revision. The board covers this branch.
 
 ## Working and verified locally
 
@@ -646,7 +655,8 @@ scientific output.
    Input is applied before collecting a completed load so a queued
    shortcut cannot alter a new selection before its first paint.
    Linux verification included 49 X11 captures and eight app-local
-   probe frames. Repeat the latter on the Mac runner.
+   probe frames. Hosted macOS passed on `dee03c9` and again on
+   `aa36e42` after integration with #101.
 
 34. I13 binds each design to its report inside ImagingSnapshot, writes
    CLI-compatible role folders and 24 columns of metrics and records
