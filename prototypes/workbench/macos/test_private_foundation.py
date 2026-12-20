@@ -175,13 +175,18 @@ class PrivateFoundation(unittest.TestCase):
                 patch.object(subprocess, 'run', side_effect=command), \
                 patch.dict(os.environ, CARGO_TARGET_DIR=str(external), CARGO_HOME='relative cache',
                            RUSTUP_TOOLCHAIN='override'), redirect_stdout(self.log):
-            pilot.run(work, control)
+            release = pilot.run(work, control)
             prepare.assert_called_once_with(root)
             verify.assert_called_once_with(root)
             if control:
+                self.assertIsNone(release)
                 body.assert_not_called()
                 inspect.assert_not_called()
             else:
+                self.assertEqual(release, local_app.Release(
+                    binary, '0.1.0', {'LICENSE': license_text,
+                                     'THIRD-PARTY-NOTICES.txt': expected_notice},
+                    sha256(b'app').hexdigest()))
                 inspect.assert_called_once_with(binary)
                 body.assert_called_once_with(root)
                 self.assertIn(sha256(expected_notice).hexdigest(), self.log.getvalue())

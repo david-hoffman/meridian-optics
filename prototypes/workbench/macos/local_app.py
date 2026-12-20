@@ -1,6 +1,7 @@
 """U33. Stage and test disposable local macOS applications. Never publish them."""
 
 import argparse
+from dataclasses import dataclass
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -22,6 +23,15 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = 'aarch64-apple-darwin'
 APP = 'Meridian Optics'
 ID = 'local.meridian-optics.workbench'
+
+
+@dataclass(frozen=True)
+class Release:
+    """Inputs already checked by one of the two private link and launch pilots."""
+    source: Path
+    version: str
+    files: dict[str, bytes]
+    digest: str
 
 
 def inspect_commands(loads, linked):
@@ -194,6 +204,7 @@ def main():
         launch_release(directory, source, package['version'], files, digest)
         exercise(directory, package['version'], files)
     print('Removed test applications. No distributable produced.')
+    return Release(source, package['version'], files, digest)
 
 
 if __name__ == '__main__':

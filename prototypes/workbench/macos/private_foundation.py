@@ -75,7 +75,7 @@ def exercise(directory, root):
     local_app.launch_release(directory, binary, version, files, expected)
     verify(paths)
     print(f'U87 private launch, quit and payload verified  {expected}', flush=True)
-    return paths
+    return paths, local_app.Release(binary, version, files, expected)
 
 
 def render(root, target, control):
@@ -105,7 +105,7 @@ def render(root, target, control):
 
 def run(directory, control):
     root = prep.prepare(directory / 'source')
-    paths = {} if control else exercise(directory, root)
+    paths, release = ({}, None) if control else exercise(directory, root)
     target = directory / 'frames'
     if control and 'CARGO_TARGET_DIR' in os.environ:
         target = Path(os.environ['CARGO_TARGET_DIR']).resolve()
@@ -123,6 +123,7 @@ def run(directory, control):
         with (evidence / f'{name}.png').open('xb') as stream:
             stream.write(png)
     print(f'U77 verified {len(frames)} native frames. Private experiment only.')
+    return release
 
 
 if __name__ == '__main__':

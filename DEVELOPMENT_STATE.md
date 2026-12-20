@@ -9,7 +9,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U94 (#205) on `development/orca-charts` checks [Orca flat
+* U95 (#207) on `development/apple-replacement` rehearses
+  [local replacement and rollback](docs/macos-local-install.md#u95--replace-and-restore-a-local-mac-build)
+  in the same process as both existing Mac pilots. Inspect the
+  stock, private and restored launch results on Apple Silicon.
+  Keep U05, U17 and the cross-version release checks open.
+* U94 (#205) in [PR #206](https://github.com/david-hoffman/meridian-optics/pull/206)
+  on `development/orca-charts` checks [Orca flat
   review](docs/screen-reader.md#u94--hear-both-f-line-charts-with-orca)
   for both F-line plots. Keep the editor trials separate. Check
   spoken units with a listener and test VoiceOver under U23.
@@ -324,12 +330,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #178 the reviewed trees matched main after each squash.
+Through #182 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #180 on `development/private-apple-notices`, then check
-#182, #185, #186, #188, #190, #192, #194, #196, #198, #200, #202,
-#204 and `development/orca-charts`. These branches build on each
+Start with #185 on `development/paired-spot-projection`, then check
+#186, #188, #190, #192, #194, #196, #198, #200, #202, #204,
+#206 and `development/apple-replacement`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1606,6 +1612,19 @@ scientific output.
    the detector reading after 54 active blocks. The second
    announcement completed with 288. Independent review passed.
    The test does not establish intelligibility.
+
+86. U95 retains both release links in one process. The standard
+   graph and private graph have different notices. Verify both
+   payloads before launch and after exit at each step. Also check
+   the two adjacent fixture files. Each launch retains U33’s
+   independent fresh home requirement. Both builds share version
+   0.1.0. Do not infer migration or crash safety from this test.
+   Independent review and 53 portable tests passed with Python
+   3.12 and 3.13. The tests reject altered payloads, a replaced
+   backup, a failed quit and modified or linked project fixtures.
+   A failed second rename restored the original fixture. The
+   Linux control passed eleven frames. Require the three native
+   launches before closing U95.
 
 ## Resume from a fresh checkout
 
