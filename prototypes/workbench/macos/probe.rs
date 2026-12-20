@@ -14,6 +14,7 @@ use std::{
 
 const COPY: &str = "Bench 01.json";
 const LONG: &str = "Long singlet.json";
+const RECOVERED: &str = "Recovered copy.json";
 const EDITED: &str = "Long copy.json";
 const COMPOSED: &str = "Lens光学.json";
 const BUILT: &str = "Constructed singlet.json";
@@ -98,6 +99,9 @@ enum Step {
     Undo,
     Redo,
     InvalidGap,
+    AwaitInterruption,
+    OpenCopy,
+    RecoveredDraft,
     Choose(Key),
     Verified(Key),
 }
@@ -329,6 +333,9 @@ const CONSTRUCT: &[Step] = &[
     Paste(BUILT),
     Submit(BUILT),
     Reopened(BUILT),
+];
+
+const OPEN_LONG: &[Step] = &[
     // Open the 200-surface fixture in the actual workbench. Navigate while
     // wide, then exercise the last row across a switch to compact mode.
     Command(Key::O, Modifiers::ALT),
@@ -343,6 +350,9 @@ const CONSTRUCT: &[Step] = &[
     Press(Key::ArrowRight),
     Resize,
     RearGap(1),
+];
+
+const EDIT_LONG: &[Step] = &[
     Press(Key::Enter),
     PasteGap("0"),
     Press(Key::Enter),
@@ -373,6 +383,33 @@ const CONSTRUCT: &[Step] = &[
     Paste(COMPOSED),
     Submit(COMPOSED),
     Reopened(COMPOSED),
+];
+
+const CHECKPOINT: &[Step] = &[
+    PasteGap("48.93712567890123 mm"),
+    Press(Key::Enter),
+    RearGap(2),
+    PasteGap("0 mm"),
+    Press(Key::Enter),
+    AwaitInterruption,
+];
+
+const RESTORE: &[Step] = &[
+    Resize,
+    OpenCopy,
+    Pointer(true),
+    Pointer(false),
+    RecoveredDraft,
+    Press(Key::Escape),
+    RearGap(1),
+    Command(Key::S, Modifiers::ALT),
+    Paste(RECOVERED),
+    Submit(RECOVERED),
+    Saved(RECOVERED),
+    Command(Key::O, Modifiers::ALT),
+    Paste(RECOVERED),
+    Submit(RECOVERED),
+    Reopened(RECOVERED),
 ];
 
 // The temporary library calls this before the application dispatches any
@@ -416,6 +453,10 @@ struct Probe {
 }
 
 impl eframe::App for Probe {
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.bench.on_exit(gl);
+    }
+
     fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
         self.handled = false;
         // Model an active editor without asking the OS to focus this window.
@@ -597,7 +638,12 @@ impl eframe::App for Probe {
         }
         assert!(self.bench.failed.is_none(), "{:?}", self.bench.failed);
         let Some(step) = self.steps.get(self.step) else {
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+            if self.bench.recovery.is_some() {
+                assert!(!self.bench.dirty() && !self.bench.blocked());
+                self.bench.execute(ctx, super::Action::Quit);
+            } else {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
             return;
         };
         match step {
@@ -779,6 +825,51 @@ impl eframe::App for Probe {
                 self.wait_since = None;
             }
             InvalidGap => check_rear_gap(ctx, &self.bench, 1, true),
+            OpenCopy => {
+                // Wait for the asynchronous scan and a stable painted modal.
+                let button = visible_text(ctx, "Open a copy");
+                if button.is_none() || self.pointer != button {
+                    self.pointer = button;
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                    return;
+                }
+                assert!(visible_text(ctx, "Recover a session").is_some());
+            }
+            AwaitInterruption | RecoveredDraft => {
+                let bench = &self.bench;
+                let restoring = matches!(step, RecoveredDraft);
+                if !restoring && self.wait_since.is_some() {
+                    return;
+                }
+                if restoring {
+                    // The restoration reply can arrive after the disabled
+                    // document was painted. Wait for the restored grid and
+                    // its matching metrics to reach the same visible frame.
+                    if bench.untitled != super::Untitled::Recovered
+                        || !bench.current()
+                        || visible_text(ctx, "RMS 3.769 µm").is_none()
+                        || visible_text(ctx, "rear").is_none()
+                    {
+                        let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
+                        assert!(elapsed < Duration::from_secs(5), "Missing recovered lens");
+                        ctx.request_repaint_after(Duration::from_millis(40));
+                        return;
+                    }
+                    self.wait_since = None;
+                }
+                assert_eq!(bench.files.path().is_none(), restoring);
+                check_rear_gap(ctx, bench, if restoring { 1 } else { 2 }, true);
+                let draft = bench.editor.draft().unwrap();
+                assert_eq!((draft.row, draft.column), (199, super::Column::Gap));
+                assert_eq!(draft.text, "0 mm");
+                if !restoring {
+                    // Stay in the event loop until Python sees the published record.
+                    println!("U103 draft rejected");
+                    self.wait_since = Some(Instant::now());
+                    return;
+                }
+                println!("U103 draft recovered");
+            }
             PasteGap(value) => {
                 let draft = self.bench.editor.draft().expect("Missing detector draft");
                 assert_eq!((draft.row, draft.column), (199, super::Column::Gap));
@@ -975,7 +1066,8 @@ fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
 
 // docs/long-prescription.md derives both radii independently of this worker.
 fn check_rear_gap(ctx: &Context, bench: &Bench, revision: u64, invalid: bool) {
-    let edited = matches!(revision, 2 | 4);
+    let recovered = bench.untitled == super::Untitled::Recovered;
+    let edited = recovered || matches!(revision, 2 | 4);
     let (gap, rms) = if edited {
         ("48.93712567890123", 3.768847229154)
     } else {
@@ -984,7 +1076,8 @@ fn check_rear_gap(ctx: &Context, bench: &Bench, revision: u64, invalid: bool) {
     let design = bench.editor.design();
     let display = bench.display.as_ref().unwrap();
     let report = &display.frame.report;
-    assert!(bench.current() && bench.dark && !bench.show_plots);
+    assert!(bench.current() && !bench.show_plots);
+    assert_eq!(bench.dark, !recovered);
     assert_eq!(design.prescription().surfaces.len(), 200);
     assert_eq!(design.stop(), 198);
     assert_eq!(design.revision(), revision);
@@ -999,7 +1092,7 @@ fn check_rear_gap(ctx: &Context, bench: &Bench, revision: u64, invalid: bool) {
     assert!((actual - rms).abs() < 1e-11);
     assert!(visible_text(ctx, &format!("RMS {rms:.3} µm")).is_some());
     assert_eq!(bench.dirty(), edited || invalid);
-    assert_eq!(bench.editor.can_undo(), edited);
+    assert_eq!(bench.editor.can_undo(), edited && !recovered && !invalid);
     assert_eq!(bench.editor.can_redo(), revision == 3);
     assert_eq!(bench.table.editing(), invalid);
     assert_eq!(bench.table.selected_surface, Some(199));
@@ -1143,15 +1236,7 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     fs::write(format!("{name}-{w}-{h}.rgb"), rgb).unwrap();
 }
 
-pub fn run(
-    cancel_sheet: fn(bool, bool) -> bool,
-    check_gap: fn(GapCheck, bool) -> i32,
-    history: fn(bool),
-    compose: fn(Composition),
-) -> eframe::Result {
-    let option = std::env::args_os().nth(1);
-    let manual =
-        cfg!(target_os = "macos") && option.as_ref().is_some_and(|arg| arg == "--manual-native");
+fn walkthrough(manual: bool, construct: bool) -> Vec<Step> {
     let mut steps = FRAMES.to_vec();
     if cfg!(target_os = "macos") {
         steps.extend([
@@ -1176,8 +1261,45 @@ pub fn run(
             Verified(Key::O),
         ]);
     }
-    if option.is_some_and(|arg| arg == "--construct") {
+    if construct {
         steps.extend_from_slice(CONSTRUCT);
+        steps.extend_from_slice(OPEN_LONG);
+        steps.extend_from_slice(EDIT_LONG);
+    }
+    steps
+}
+
+pub fn run(
+    cancel_sheet: fn(bool, bool) -> bool,
+    check_gap: fn(GapCheck, bool) -> i32,
+    history: fn(bool),
+    compose: fn(Composition),
+) -> eframe::Result {
+    let option = std::env::args_os().nth(1);
+    let (steps, recovery) = match option.as_ref().and_then(|arg| arg.to_str()) {
+        Some("--checkpoint") => {
+            let mut steps = vec![Command(Key::D, Modifiers::ALT)];
+            steps.extend_from_slice(OPEN_LONG);
+            steps.extend_from_slice(CHECKPOINT);
+            (steps, true)
+        }
+        Some("--restore-checkpoint") => (RESTORE.to_vec(), true),
+        other => (
+            walkthrough(
+                cfg!(target_os = "macos") && other == Some("--manual-native"),
+                other == Some("--construct"),
+            ),
+            false,
+        ),
+    };
+    if recovery {
+        // Never scan a user's recovery directory, even if launched by hand.
+        let home = std::env::current_dir().unwrap().join("Home");
+        assert_eq!(std::env::home_dir().as_ref(), Some(&home));
+        assert_eq!(home.canonicalize().unwrap(), home);
+        let data = home.join("Data");
+        assert_eq!(std::env::var_os("XDG_DATA_HOME").unwrap(), data.as_os_str());
+        assert_eq!(data.canonicalize().unwrap(), data);
     }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -1189,8 +1311,12 @@ pub fn run(
         "Meridian Optics · Workbench smoke",
         options,
         Box::new(move |cc| {
+            let mut bench = Bench::new(&cc.egui_ctx)?;
+            if recovery {
+                bench.recovery = Some(super::restore::Recovery::start(&cc.egui_ctx)?);
+            }
             Ok(Box::new(Probe {
-                bench: Bench::new(&cc.egui_ctx)?,
+                bench,
                 steps,
                 picker: Dialogs::default(),
                 cancel_sheet,

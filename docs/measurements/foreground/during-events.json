@@ -1,0 +1,323 @@
+[
+  {
+    "name": "open",
+    "state": "presented",
+    "ms": 1262.98,
+    "events": [
+      [
+        0.72,
+        "6a4ffb93",
+        "7103a3ff"
+      ],
+      [
+        28.57,
+        "7547bf35",
+        "676149ac"
+      ],
+      [
+        1262.98,
+        "457ace14",
+        "61713580"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "calibrate-dark",
+    "state": "presented",
+    "ms": 1215.51,
+    "events": [
+      [
+        15.83,
+        "20b06ae3",
+        "783f7b6c"
+      ],
+      [
+        36.82,
+        "a2d875f6",
+        "783f7b6c"
+      ],
+      [
+        1215.51,
+        "20b06ae3",
+        "3dca3085"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "restore-dark",
+    "state": "presented",
+    "ms": 843.89,
+    "events": [
+      [
+        0.48,
+        "20b06ae3",
+        "3dca3085"
+      ],
+      [
+        20.77,
+        "a2d875f6",
+        "3dca3085"
+      ],
+      [
+        843.89,
+        "20b06ae3",
+        "dc593da4"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "calibrate-light",
+    "state": "presented",
+    "ms": 972.62,
+    "events": [
+      [
+        14.86,
+        "457ace14",
+        "9281a99d"
+      ],
+      [
+        123.93,
+        "d17fd0b2",
+        "9281a99d"
+      ],
+      [
+        972.62,
+        "457ace14",
+        "ffd3a821"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "restore-light",
+    "state": "presented",
+    "ms": 1202.81,
+    "events": [
+      [
+        0.43,
+        "457ace14",
+        "ffd3a821"
+      ],
+      [
+        27.97,
+        "d17fd0b2",
+        "ffd3a821"
+      ],
+      [
+        1202.81,
+        "457ace14",
+        "962c1923"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "during-trace",
+    "trial": 0,
+    "state": "verified",
+    "previous": {
+      "dark": "95d0a18a",
+      "light": "962c1923"
+    },
+    "cpu": {
+      "dark": "20b06ae3",
+      "light": "457ace14"
+    },
+    "tracing": {
+      "dark": "a2d875f6",
+      "light": "d17fd0b2"
+    },
+    "observations": [
+      {
+        "palette": "light",
+        "ms": 43.43,
+        "footer": [
+          "d17fd0b2",
+          "962c1923"
+        ]
+      },
+      {
+        "palette": "dark",
+        "ms": 80.07,
+        "footer": [
+          "a2d875f6",
+          "95d0a18a"
+        ]
+      },
+      {
+        "palette": "light",
+        "ms": 64.18,
+        "footer": [
+          "d17fd0b2",
+          "962c1923"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "undo-busy-0",
+    "state": "presented",
+    "ms": 1008.79,
+    "events": [
+      [
+        0.32,
+        "457ace14",
+        "20840776"
+      ],
+      [
+        24.67,
+        "d17fd0b2",
+        "20840776"
+      ],
+      [
+        1008.79,
+        "457ace14",
+        "abe97e91"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "during-trace",
+    "trial": 1,
+    "state": "verified",
+    "previous": {
+      "dark": "6e1fc789",
+      "light": "abe97e91"
+    },
+    "cpu": {
+      "dark": "20b06ae3",
+      "light": "457ace14"
+    },
+    "tracing": {
+      "dark": "a2d875f6",
+      "light": "d17fd0b2"
+    },
+    "observations": [
+      {
+        "palette": "light",
+        "ms": 62.16,
+        "footer": [
+          "d17fd0b2",
+          "abe97e91"
+        ]
+      },
+      {
+        "palette": "dark",
+        "ms": 67.6,
+        "footer": [
+          "a2d875f6",
+          "6e1fc789"
+        ]
+      },
+      {
+        "palette": "light",
+        "ms": 60.56,
+        "footer": [
+          "d17fd0b2",
+          "abe97e91"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "undo-busy-1",
+    "state": "presented",
+    "ms": 751.6,
+    "events": [
+      [
+        8.71,
+        "457ace14",
+        "46537c7f"
+      ],
+      [
+        95.92,
+        "d17fd0b2",
+        "46537c7f"
+      ],
+      [
+        751.6,
+        "457ace14",
+        "df026a82"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "during-trace",
+    "trial": 2,
+    "state": "verified",
+    "previous": {
+      "dark": "42caf157",
+      "light": "df026a82"
+    },
+    "cpu": {
+      "dark": "20b06ae3",
+      "light": "457ace14"
+    },
+    "tracing": {
+      "dark": "a2d875f6",
+      "light": "d17fd0b2"
+    },
+    "observations": [
+      {
+        "palette": "light",
+        "ms": 38.19,
+        "footer": [
+          "d17fd0b2",
+          "df026a82"
+        ]
+      },
+      {
+        "palette": "dark",
+        "ms": 116.35,
+        "footer": [
+          "a2d875f6",
+          "42caf157"
+        ]
+      },
+      {
+        "palette": "light",
+        "ms": 91.41,
+        "footer": [
+          "d17fd0b2",
+          "df026a82"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "undo-busy-2",
+    "state": "presented",
+    "ms": 729.22,
+    "events": [
+      [
+        0.67,
+        "457ace14",
+        "efe5ce3f"
+      ],
+      [
+        20.47,
+        "d17fd0b2",
+        "efe5ce3f"
+      ],
+      [
+        729.22,
+        "457ace14",
+        "d698bf73"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  }
+]

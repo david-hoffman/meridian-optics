@@ -1,0 +1,57 @@
+{
+  "started_utc": "2026-12-20T16:43:52.008516+00:00",
+  "quick": false,
+  "binary_sha256": "4ea42786d64172999b578ab3395170266980bbb349bf52db7246461ebf5dbe56",
+  "machine": "x86_64",
+  "kernel": "6.18.64",
+  "python": "3.12.14",
+  "cpu_before": {
+    "usage_usec": 24421904188,
+    "user_usec": 21095639585,
+    "system_usec": 3326264602,
+    "nice_usec": 149975,
+    "nr_periods": 200674,
+    "nr_throttled": 14693,
+    "throttled_usec": 839670459,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "cases": [
+    {
+      "peak_kib": 594012,
+      "rays": 1048576,
+      "actions_with_stale_samples": 0,
+      "longest_observed_stale_ms": 0,
+      "open_ms": 1262.98,
+      "state": "verified",
+      "verified_pairs_ms": [
+        [
+          80.07,
+          64.18
+        ],
+        [
+          67.6,
+          60.56
+        ],
+        [
+          116.35,
+          91.41
+        ]
+      ]
+    }
+  ],
+  "cpu.max": "400000 100000",
+  "memory.max": "17179869184",
+  "cpu_after": {
+    "usage_usec": 24444136018,
+    "user_usec": 21113019609,
+    "system_usec": 3331116408,
+    "nice_usec": 153975,
+    "nr_periods": 200858,
+    "nr_throttled": 14694,
+    "throttled_usec": 839675739,
+    "nr_bursts": 0,
+    "burst_usec": 0
+  },
+  "finished_utc": "2026-12-20T16:44:12.305182+00:00"
+}

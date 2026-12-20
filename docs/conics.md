@@ -603,6 +603,8 @@ python3 -B tools/check_asphere.py
 ```
 
 On Debian 13 both Python 3.12 and 3.13 gave the following counts.
+[Ubuntu and macOS](https://github.com/david-hoffman/meridian-optics/pull/236)
+reproduced these counts and the skew results below.
 
 | Total splits allowed | Incident | Grazing | Miss | Unresolved |
 | ---: | ---: | ---: | ---: | ---: |

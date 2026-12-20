@@ -110,6 +110,15 @@ of the tabulated reference. `row-200.png` captures the corrected gap
 and 3.769 µm result after redo. The final capture precedes Save As.
 The probe checks the saved copy, retained undo and unchanged original.
 
+## U103 · Recover the rejected gap in a new process
+
+The automated walkthrough also runs the [interruption check](../../../docs/recovery.md#u103--restore-the-last-gap-on-row-200).
+It allows 30 seconds for a private checkpoint, interrupts only the
+test process that created it and gives a fresh process 45 seconds
+to open a copy, cancel the rejected draft, save and reopen the lens.
+Check for `U103 verified` in the command output. Only the original
+walkthrough writes the eleven archived frames.
+
 ## U93 · AppKit history shortcuts
 
 For the last row, the Mac probe sends **Command-Z** and then

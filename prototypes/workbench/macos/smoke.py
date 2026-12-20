@@ -11,9 +11,11 @@ from pathlib import Path
 import platform
 import runpy
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,6 +162,74 @@ def check_composition(work, report, backend):
         raise RuntimeError('Composed filename did not preserve the edited lens')
 
 
+def check_recovery(binary, work, long):
+    # Both native processes use the same disposable profile. The application
+    # selects its ordinary OS-specific store and checks the journal checksum.
+    source = work / 'Long singlet.json'
+    original = source.read_bytes()
+    home = work / 'Home'
+    home.mkdir(mode=0o700)
+    data = home / 'Data'
+    data.mkdir(mode=0o700)
+    env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(data))
+    if sys.platform == 'darwin':
+        data = home / 'Library/Application Support'
+    store = data / 'meridian-optics/recovery-v1'
+
+    def published():
+        paths = list(store.glob('meridian-*.draft'))
+        if len(paths) != 1:
+            return None
+        journal, = paths
+        raw = journal.read_bytes()
+        magic, metadata, body = raw.split(b'\n', 2)
+        header = json.loads(metadata)
+        end = header['model_len']
+        # An earlier checkpoint may contain just the valid edit.
+        if header['draft'] != [199, 1, 4] or body[end:-8] != b'0 mm':
+            return None
+        if (magic != b'MERIDIAN-RECOVERY-1' or not header['stamp']
+                or header['source'] != list(os.fsencode(source))
+                or (journal.stat().st_mode | store.stat().st_mode) & 0o077):
+            raise RuntimeError('Unexpected checkpoint format, source or permissions')
+        long['verify_edited_bytes'](body[:end])
+        return journal, raw, body[:end]
+
+    log = work / 'checkpoint.txt'
+    with log.open('xb') as stream, subprocess.Popen(
+            [binary, '--checkpoint'], cwd=work, env=env, stdout=stream) as child:
+        try:
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if child.poll() is not None:
+                    raise RuntimeError('Checkpoint probe exited before interruption')
+                if b'U103 draft rejected' in log.read_bytes().splitlines():
+                    record = published()
+                    if record:
+                        break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError('Rejected draft was never published')
+        finally:
+            child.kill()
+            child.wait(timeout=5)
+        if child.returncode != -signal.SIGKILL:
+            raise RuntimeError('Expected an interrupted process')
+    journal, saved, model = record
+    if journal.read_bytes() != saved or source.read_bytes() != original:
+        raise RuntimeError('Journal or original changed during interruption')
+
+    result = subprocess.run([binary, '--restore-checkpoint'], cwd=work, env=env,
+                            stdout=subprocess.PIPE, text=True, timeout=45, check=True)
+    if not {'U103 draft recovered', 'Workbench probe complete'}.issubset(result.stdout.splitlines()):
+        raise RuntimeError('Probe did not restore, save and reopen the copy')
+    if (work / 'Recovered copy.json').read_bytes() != model or source.read_bytes() != original:
+        raise RuntimeError('Unexpected recovered copy or changed source')
+    if list(store.glob('meridian-*.draft')) != [journal] or journal.read_bytes() != saved:
+        raise RuntimeError('Recovery changed the interrupted journal or left a second record')
+    print('U103 verified the rejected row 200 draft, recovered copy and original files')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -224,6 +294,7 @@ def main():
                 raise RuntimeError('Expected exactly the rear gap to change in the copy')
             long['verify_edited_bytes'](saved)
             check_composition(work, report, backend)
+            check_recovery(command[0], work, long)
             print('U100 verified the original and both canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')
             if frames['row-200'] == frames['narrow']:
