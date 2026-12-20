@@ -150,9 +150,58 @@ The log contains each archive digest. It reports SHA-256
 for the binary and
 `6e14cbbd80b51cf0daf5aa3edcb2077fdca2a41283bfa4c7cd3cb7aa214a45b0`
 for the private map. These identify this run only. The U51 compiler
-records came from a separate development build. U70 will check those
-inputs using the same release build as the link. Keep all U17
+records came from a separate development build. Keep all U17
 distribution questions open.
+
+## U70 · Match release inputs to the private application
+
+Run the [private pilot](macos-local-install.md#run-on-an-apple-silicon-mac)
+on Apple Silicon. U51 still checks the debug build independently. In
+the release pilot look for a line beginning `U70 release` in the same
+log as the U55 binary digest and eight archive entries. Expect 146
+generated inputs from seven crates, prediction records SHA-256
+`06f51dbe8df32ff92bcd50eada039b0991a0dde9d779153707c99cb1d353cda1`.
+
+One Cargo invocation supplies the release compiler records and final
+link. Its unique map path forces a new application link. Dependencies
+may be cached. The [input check](../prototypes/workbench/verify_apple_inputs.py)
+compares the seven library paths, versions and targets directly with
+the release inventory. The eighth archive is dispatch 0.2.0, which
+has no generated bindings in this inventory. Every reviewed output
+must have one owner. The pilot checks distinct archive and metadata
+files, release settings, the application package ID, source path and
+executable. It checks file hashes again after the input audit and
+verifies the same executable digest when staging the application.
+
+For portable checks from `prototypes/workbench`, run
+
+```sh
+python3 -B test_apple_bindings.py -v
+python3 -B test_verify_apple_inputs.py -v
+python3 -B macos/test_local_app.py -v
+```
+
+On Debian 13 all 26 controls passed under Python 3.12 and optimized
+3.13. A separate synthetic Cargo trace matched the seven real locked
+archives, then rejected an altered generated file in each crate.
+Independent checks rejected duplicate file ownership, mixed profiles
+and changed executables.
+
+The [hosted Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
+on `9c90bee` passed the combined check. Rust and Cargo 1.90.0, Xcode
+26.6, clang 21.0.0, SDK 26.5 and ld 1267.0 produced a match for the
+146 inputs and all eight archive identities. The pilot validated
+the staged application, launched it, then verified five bundled probe
+frames and the file workflow. The standard build still has six live
+link-map rows for dispatch 0.2.0.
+
+| Evidence from this job | SHA-256 |
+| --- | --- |
+| Staged executable | `7d0319e1a74ac3d4904cc73c06d66fb3c7385e51d79b62c7494b2e207f038f92` |
+| Link map | `5ea7191037ded6550ec706269620b10b46a85b52ddc5394fd87ad864a2344516` |
+
+A match cannot identify which generated source lines survived
+optimization or resolve the rights to redistribute the binary.
 
 ## Public terms to match to the release
 

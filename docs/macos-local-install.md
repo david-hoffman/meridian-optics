@@ -43,7 +43,9 @@ an executable or a bundle.
 1. The offline, locked release build uses the workbench manifest.
    The [link map check](apple-bindings.md#u55--interpret-the-private-release-link)
    matches the application and eight library identities to the Cargo
-   release build. It records live and discarded symbol rows where the
+   release build. The [release input check](apple-bindings.md#u70--match-release-inputs-to-the-private-application)
+   matches seven binding archives and their compiler inputs in that
+   same invocation. The map records live and discarded symbol rows where the
    linker provides attribution. Unattributed code remains unresolved.
    The collector verifies the locked sources, terms, assets and notice
    digest. The bundle contains exactly a property list, a byte-identical

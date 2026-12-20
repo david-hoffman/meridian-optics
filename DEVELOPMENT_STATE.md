@@ -31,8 +31,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151),
-  `ec316aa`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152),
+  `4efe6d4`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -170,8 +170,13 @@ GPU decision. The Lab rows remain parked.
   phase](docs/tilt-reference.md) with independent pupil integration.
   Keep W03 open for a traced pupil, spectral weights on physical axes,
   sampling warnings and comparison with this signed fixture.
-  Compare compiler inputs with the release link for the same
-  private Apple binary in #153 (U70). Keep U17 open.
+  All four checks passed at `daaf3a8` after independent review.
+  The reviewed tree matches main at `4efe6d4`.
+* U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
+  on `development/apple-release-inputs` matched the
+  [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
+  for the same private link. Keep U17 open. The next integrations
+  address stale result links (#157) and rapid history edits (#161).
 * Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
   using stale plot links (#157) or mistake them for the new trace
@@ -186,7 +191,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#152, #153, #157, #161, #162,
+#153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1191,6 +1196,18 @@ scientific output.
    The [symmetry replay](https://github.com/david-hoffman/meridian-optics/issues/145#issuecomment-7884439312)
    matched all 3,600 samples at 225 settings on both Python versions.
    Reversing both slopes mirrored the field and conjugated the OTF.
+
+56. U70 passed four prediction, eight compiler-input and fourteen
+   application controls in normal and optimized Python on Debian.
+   The synthetic release transcript used seven actual locked source
+   archives. One change in each failed as intended. Independent checks
+   rejected 51 duplicate owner cases and 22 other input and staging
+   faults. The Linux release control confirmed the Cargo package ID
+   and default profile shape. These checks cannot replace native
+   release records.
+   The [hosted Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
+   on `9c90bee` matched 146 generated inputs and all eight archives,
+   staged the same binary and verified five bundled frames.
 
 ## Resume from a fresh checkout
 

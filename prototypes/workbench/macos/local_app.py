@@ -100,13 +100,15 @@ def stage(bundle, source, version, minimum, files, probe=False):
     return info
 
 
-def verify(bundle, source, info, files):
+def verify(bundle, source, info, files, *, release_hash=None):
     contents = bundle / 'Contents'
     executable = contents / 'MacOS' / source.name
     plist = contents / 'Info.plist'
     expected = {contents / 'Resources' / name: data for name, data in files.items()}
     expected[plist] = plistlib.dumps(info)
     expected[executable] = source.read_bytes()
+    if release_hash is not None and sha256(expected[executable]).hexdigest() != release_hash:
+        raise ValueError('Workbench changed after release verification')
     entries = set(bundle.rglob('*'))
     if (entries != set(expected) | {contents, contents / 'MacOS', contents / 'Resources'}
             or any(path.is_symlink() for path in entries)
@@ -117,10 +119,10 @@ def verify(bundle, source, info, files):
             raise ValueError(f'Bundle contents changed at {path.relative_to(bundle)}')
 
 
-def bundle_at(directory, source, version, files, probe=False):
+def bundle_at(directory, source, version, files, *, probe=False, release_hash=None):
     bundle = directory / (APP + (' Probe' if probe else '') + '.app')
     info = stage(bundle, source, version, inspect(source), files, probe)
-    verify(bundle, source, info, files)
+    verify(bundle, source, info, files, release_hash=release_hash)
     subprocess.run(['/usr/bin/plutil', '-lint', bundle / 'Contents/Info.plist'], check=True)
     print(f'Validated {bundle.name}  {info["CFBundleIdentifier"]}  {version}', flush=True)
     return bundle
@@ -180,8 +182,8 @@ def main():
     target = Path(os.environ.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve()
     with tempfile.TemporaryDirectory(prefix='Meridian Local Install ') as tmp:
         directory = Path(tmp).resolve()
-        source = link_map.release(target, HOST, package['name'], directory)
-        bundle = bundle_at(directory, source, package['version'], files)
+        source, digest = link_map.release(target, HOST, package['name'], directory)
+        bundle = bundle_at(directory, source, package['version'], files, release_hash=digest)
         launch(directory, bundle)
         exercise(directory, package['version'], files)
     print('Removed test applications. No distributable produced.')
