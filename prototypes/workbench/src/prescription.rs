@@ -92,7 +92,7 @@ fn accent(ui: &Ui) -> Color32 {
     if ui.visuals().dark_mode {
         Color32::from_rgb(93, 218, 200)
     } else {
-        Color32::from_rgb(8, 119, 109)
+        Color32::from_rgb(6, 82, 78)
     }
 }
 
@@ -1243,10 +1243,14 @@ impl Table {
                 Align2::RIGHT_CENTER,
                 text,
                 font,
-                if active {
+                if !active {
+                    ui.visuals().text_color()
+                } else if ui.visuals().dark_mode {
                     blue(ui)
                 } else {
-                    ui.visuals().text_color()
+                    // Keep the number legible over both the selected row
+                    // and the blue or red cell highlight.
+                    Color32::from_rgb(14, 83, 151)
                 },
             );
             let unit = if column == Column::Medium {

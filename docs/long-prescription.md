@@ -398,3 +398,42 @@ A keyboard **Save** on a named project also returns to its originating
 cell. A new pointer target, another dialog, a replacement lens or a
 pending edit takes precedence. Check the save status separately.
 Cell focus alone does not confirm that the file was written.
+
+## U101 · Read the selected radius in both themes
+
+Open the U100 example. In the radius column press **End** to reach
+the rear surface. Copy the value. It should be `-50`. Change to dark
+mode and back with **Ctrl+Alt+D** on Linux, checking the selection
+each time. Press **Enter**, **0**, **Enter**. The editor retains
+the invalid zero. The cell above still shows the committed value
+with a red outline. Check both themes again. **Escape** restores
+focus to the radius. **Up** reaches the stop on the front surface.
+
+In the light theme, the blue text over the selected row and cell
+measured 4.442:1. The error fill lowered it to 4.358:1. A darker
+blue for the number preserves the existing focus outline. The STOP
+label now uses a darker teal in light mode. The row number and dark
+palette are unchanged.
+
+| Selected value | Light | Dark |
+| --- | ---: | ---: |
+| Valid radius | 5.879:1 | 4.946:1 |
+| Invalid draft, committed radius visible | 5.768:1 | 5.055:1 |
+
+These measurements use the brightest or darkest glyph interior and
+the most common background pixel, with the [U52 relative luminance
+calculation](path-entry.md#u52-error-and-selection-contrast).
+Antialiased edges have intermediate colors. On Debian 13, Xvfb
+at 1× and 2× gave the same ratios. AT-SPI followed the radius,
+the draft and the stop row. At each scale the two light captures
+before editing were identical.
+
+Run `AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --blank-only`
+from the [workbench](../prototypes/workbench/README.md) after a
+locked build. The Linux check uses ImageMagick on 1280 × 820
+screenshots at scale 1. It checks the blue or red outline separately,
+then looks inside it for a 4.5:1 peak ratio and at least 12 pixels
+at 3:1. Opening the editor moves row 200 up by 52 pixels in this
+fixture. Recheck the frames and cell bounds after layout changes.
+These measurements cover one value on a virtual display. Physical
+scaling, other text roles and speech still need separate checks.

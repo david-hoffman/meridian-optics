@@ -479,7 +479,8 @@ cargo test --locked --offline -p meridian-core --lib conic::intersection
 python3 -B tools/check_segment.py --stress
 ```
 
-On Debian 13 the standard 3,189 cases gave 891 incident hits, 103
+On [Linux and macOS](https://github.com/david-hoffman/meridian-optics/pull/231)
+the standard 3,189 cases gave 891 incident hits, 103
 grazing contacts and 2,195 misses. Of the 994 contacts, 861 needed
 two adjacent bounds. The extended sweep adds 7,500 large-range
 cases and three launches at each of 2,200 rims. Its 4,777 hits and
