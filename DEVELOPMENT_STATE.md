@@ -73,6 +73,10 @@ minimum before refocusing and identified the unapplied paste. Keyboard
 and pointer focus both gave 13.108 µm. Recovery kept the last valid lens
 on Escape. Another copy applied both corrections, giving 78.481 µm at
 a 48 mm gap. Independent meridional traces matched both results.
+The first [Linux CI run](https://github.com/david-hoffman/meridian-optics/actions/runs/50667817098/job/156344808607)
+at `786e5a9` missed **736 rejected** after a second prediction line
+moved the button. The same failure reproduced locally. A single line
+restored the original click and the test selected ray 2047 on S1 again.
 Check [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
 for designer feedback. Keep U111 open until the designer has reviewed
 the changes.
@@ -152,8 +156,10 @@ matched a settled sequence byte for byte in three million-ray trials.
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
   exports and [independent replay](docs/trace-evidence.md) of 13,006
-  records with 45,062 surface hits. Check both saved designs in the
-  installed workflow before closing I04 and I05. Keep blocked,
+  records with 45,062 surface hits. A private Debian installation at
+  `786e5a9` passed the study, lens study and glass trial walkthroughs
+  before rollback and removal. See the [installed study trial](docs/installed-singlet.md#i04--reopen-a-study-after-installation).
+  Repeat on clean installed desktops before closing I04 and I05. Keep blocked,
   unresolved and physically lost rays distinct.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).

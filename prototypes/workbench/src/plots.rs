@@ -968,19 +968,23 @@ impl Plots {
         } else if matches!(self.state, PlotState::Current)
             && let Some(best) = run.report.spot.best
         {
-            data.label(
-                RichText::new(format!(
-                    "Min RMS {} µm",
-                    concise(best.rms_radius_m * 1e6, 3)
-                ))
-                .size(13.)
-                .color(c.muted),
-            );
-            data.label(
-                RichText::new(format!("Best gap  {} mm", concise(best.gap_m * 1e3, 3)))
-                    .size(13.)
-                    .color(c.muted),
-            );
+            // Keep the prediction on one line so it cannot push the
+            // rejected-ray button down when a new result arrives.
+            let radius = format!("Min RMS {} µm", concise(best.rms_radius_m * 1e6, 3));
+            let both = format!("{radius} at {} mm", concise(best.gap_m * 1e3, 3));
+            let font = FontId::proportional(13.);
+            let width = data
+                .painter()
+                .layout_no_wrap(both.clone(), font.clone(), c.muted)
+                .size()
+                .x;
+            let label = if width <= data.available_width() {
+                both
+            } else {
+                radius
+            };
+            data.add(egui::Label::new(RichText::new(label).font(font).color(c.muted)).truncate())
+                .on_hover_text(format!("Best gap {} mm", concise(best.gap_m * 1e3, 6)));
         }
         if !tight {
             data.separator();
@@ -3003,7 +3007,7 @@ mod tests {
         visible_text(&initial, "Transmission");
         let prediction = "Min RMS 13.108 µm at 48.625408 mm";
         visible_text(&initial, prediction);
-        visible_text(&initial, "Min RMS 13.108 µm");
+        visible_text(&initial, "Min RMS 13.108 µm at 48.625 mm");
         let mut last = b.editor.design().prescription().surfaces[1].clone();
         last.id = "inserted".into();
         last.shape = meridian_project::schema::Shape::Plane {};

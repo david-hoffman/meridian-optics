@@ -72,6 +72,9 @@ In the compact **Lens** view, find it in the footer.
 The minimum is unavailable for the starting plane. A pending edit,
 previous trace or detector preview hides the prediction. Wait for the
 committed lens to finish tracing before comparing it with the result.
+The spot panel keeps the minimum on one line to leave room for the
+rejected-ray button. When only the radius fits, hover over it for
+the gap or read **Detector** in the **Lens** view.
 
 ## Compare and reopen
 
