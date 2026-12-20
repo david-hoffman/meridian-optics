@@ -8,6 +8,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F02 | M0 | Done | F01 | CPU reference trace | meridian-core tests cover the singlet, a plane and failed rays. See docs/optics.md for conventions. |
 | F03 | M0 | Done | F02 | Interactive focus experiment | CLI and Meridian.html project the same sampled rays. Compare paraxial and minimum RMS results. |
 | F04 | M0 | Done | F03 | Three-digit task IDs | Search and Ready passed the transition from 99 to 100 at 390 and 1366 px. IDs through 999 retain the same graph checks. #223. |
+| F05 | M0 | Done | F04 | Current handoff | Archived the previous handoff and roadmap checkpoint. Verified local links and unchanged milestone exit tests. #227. |
 | D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
 | D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
 | D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |
