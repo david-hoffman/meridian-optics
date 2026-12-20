@@ -58,11 +58,18 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U86 (#184) in [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186)
+  on `development/separate-clip-counts` shows [offscreen
+  counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
+  for the displayed and pinned traces separately. Rerun the release
+  X11 test with `--dense-pair-only` and AT-SPI.
 * U85 (#183) in [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185)
   on `development/paired-spot-projection` prepares two
   [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
-  concurrently when both need the large scan. U86 (#184) must separate
-  the offscreen counts in the sidebar. The current label adds both layers.
+  concurrently when both need the large scan. The two counts now
+  have separate labels under U86.
+  Independent review and all six checks passed at `f995b24`.
+  The reviewed tree matches main at `b1ae729`.
 * U84 (#181) in [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182)
   on `development/accessible-study-results` exposes
   [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
@@ -137,8 +144,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182),
-  `8ef1ade`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185),
+  `b1ae729`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -297,8 +304,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check each offscreen count in #186 with the same
-  clipped spots before and after unpinning.
+* Next verify the private release launch in #188 against
+  the exact binary and notices before and after quitting.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -319,7 +326,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#185, #186, #188, #190, #192, #194, #196, #198, #200, #202, #204 and #206 in order.
+#186, #188, #190, #192, #194, #196, #198, #200, #202, #204, #206 and #208 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -343,6 +350,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Local Mac replacement | #208 `0ab0ac2` | Check both pilots and the original, private and restored launches. Keep cross-version upgrades open. |
 | Orca speech | #206 `472fa86` | Use flat review to read both F-line names. Check the private playback and both editor routes. |
 | Mac shortcuts | #204 `99fb91b` | Check both Command-Z pairs in the AppKit probes and the full gap and RMS on row 200. Keep physical input open. |
 | Native chooser | #202 `52fc2e4` | Exercise native GTK Save As, Open, cancellation, history and the exact files on X11. Repeat typed paths separately. |
@@ -1646,6 +1654,26 @@ scientific output.
    short axis. The [independent detector calculation](https://github.com/david-hoffman/meridian-optics/issues/184#issuecomment-7886757010)
    confirmed the separate counts expected in U86. Keep U04 open.
    Check both totals after resizing and the single total on Unpin.
+
+73. U86 passed independent review. At 52 mm the original sidebar
+   reported 1,346,728 hits outside beside 1,048,576 received. Trace
+   details separated the pin from the shown trace. Keep the labels
+   distinct even if one count is zero. The first 510 × 570 test
+   caught a clipped label. The compact sidebar now groups the RMS
+   and its value. Linux X11 and AT-SPI verified the 49.375 and 52 mm
+   views, selection of ray 4110, the two counts after resize and
+   the single count on Unpin. Both profiles passed 216 ordinary
+   workbench tests with two optional skips. The eleven-frame Linux
+   control passed.
+   At integration the [independent calculation](https://github.com/david-hoffman/meridian-optics/issues/184#issuecomment-7886757010)
+   used signed ring heights from 55- and 84-digit Snell solves.
+   Every ray reached the detector. At 52 mm the 1280 × 820 window
+   showed 1,019,578 outside and 327,150 outside for the pin.
+   All twelve paired counts, the single count after Unpin and
+   the coordinates of ray 4110 matched the ordinary release build.
+   All eight captured frames matched the instrumented window pixel
+   for pixel. Both optional tests also passed on Linux.
+   Keep U04 open for the complete editor workflow.
 
 ## Resume from a fresh checkout
 
