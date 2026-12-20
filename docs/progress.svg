@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="634" height="128" viewBox="0 0 634 128" role="img" aria-labelledby="title">
+<title id="title">Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 101 of 111 tasks done</title>
+<rect width="634" height="128" rx="12" fill="#102637"/>
+<g font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#f1f7fc">
+  <text x="20" y="31">Meridian 1.0</text>
+  <text x="614" y="31" text-anchor="end">2 of 7 milestones passed</text>
+  <g transform="translate(20 47)">
+    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="30" y="23" text-anchor="middle" fill="#102637">M0</text>
+    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
+<g transform="translate(106 47)">
+    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="30" y="23" text-anchor="middle" fill="#102637">M1</text>
+    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
+<g transform="translate(192 47)">
+    <rect width="78" height="32" rx="5" fill="#233e55" stroke="#87cfff" stroke-width="2"/>
+    <text x="30" y="23" text-anchor="middle" fill="#e8f1f9">M2</text>
+    <circle cx="59" cy="16" r="5" fill="#87cfff"/></g>
+<g transform="translate(278 47)">
+    <rect width="78" height="32" rx="5" fill="#233e55" stroke="#233e55" stroke-width="2"/>
+    <text x="39" y="23" text-anchor="middle" fill="#e8f1f9">M3</text>
+    </g>
+<g transform="translate(364 47)">
+    <rect width="78" height="32" rx="5" fill="#233e55" stroke="#233e55" stroke-width="2"/>
+    <text x="39" y="23" text-anchor="middle" fill="#e8f1f9">M4</text>
+    </g>
+<g transform="translate(450 47)">
+    <rect width="78" height="32" rx="5" fill="#233e55" stroke="#233e55" stroke-width="2"/>
+    <text x="39" y="23" text-anchor="middle" fill="#e8f1f9">M5</text>
+    </g>
+<g transform="translate(536 47)">
+    <rect width="78" height="32" rx="5" fill="#233e55" stroke="#233e55" stroke-width="2"/>
+    <text x="39" y="23" text-anchor="middle" fill="#e8f1f9">M6</text>
+    </g>
+  <text x="20" y="111" fill="#9cdaff">M2 · Desktop alpha</text>
+  <text x="614" y="111" text-anchor="end" fill="#d2e4f3" font-weight="400">101 of 111 tasks done</text>
+</g>
+</svg>

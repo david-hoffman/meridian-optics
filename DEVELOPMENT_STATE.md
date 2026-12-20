@@ -8,6 +8,13 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
+[F07](https://github.com/david-hoffman/meridian-optics/issues/256)
+adds [README progress](README.md) from the accepted
+[roadmap gates](ROADMAP.md#milestones-and-exit-tests) and the current
+milestone’s tracker rows. Run `make preview` when either changes.
+The seven gates advance on acceptance, independently of task counts.
+CI checks the SVG and its Markdown alternative text together.
+
 **Designer review** — Check [U111 · feedback on the workbench](https://github.com/david-hoffman/meridian-optics/issues/254)
 for comments before changing focus controls, plot revision labels or
 recovered drafts. Link each actionable finding to a task and show the
@@ -23,7 +30,10 @@ views counted 37,951 of 41,088 header pixels. The original failure in
 remains unexplained. Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
 open and record the frame and counts on recurrence.
 
-[F06](docs/development.md) adds an opt-in pre-commit hook and Python
+[F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
+merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
+Linux and Mac checks passed. The [developer guide](docs/development.md)
+covers an opt-in pre-commit hook and Python
 lint checks. Local Linux tests exercised both directions of partial
 staging. In six paired runs nextest reduced the median from 3.297 to
 2.947 seconds. Keep Cargo for doctests and shared-process races.

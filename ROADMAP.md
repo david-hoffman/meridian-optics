@@ -26,17 +26,22 @@ and [earlier results](DEVELOPMENT_HISTORY.md) for details.
 
 ## Milestones and exit tests
 
-| Stage | Demonstration | Release condition |
-| --- | --- | --- |
-| M0 · Feasibility | Move the image plane on a fixed singlet. | CLI, interactive study and independent calculations agree to the stated precision on Linux. |
-| M1 · Headless design | Edit a text prescription, trace, refocus and export a bundle of results. | A clean Linux and macOS checkout reproduces the reference file and reports a deliberately invalid design precisely. |
-| M2 · Desktop alpha | Build that singlet without writing code. | Install, edit, undo, compare spots, save and reopen on both platforms without a development toolchain. |
-| M3 · Imaging beta | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
-| M4 · Image quality | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
-| M5 · Design tools | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
-| M6 · Distribution | A new user installs, follows the tutorial, exports results and upgrades safely. | Both platform smoke tests, compatibility fixtures and numerical release report pass. |
-| GPU · Parallel track | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
-| Lab · Longer term | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
+The README bar counts the M0–M6 gates marked **Passed** below.
+Update a gate only after verifying its release condition. The first
+pending gate shows its own task count from [the tracker](TRACKER.md).
+Tasks vary in scope. The count does not estimate time remaining.
+
+| Stage | Gate | Demonstration | Release condition |
+| --- | --- | --- | --- |
+| M0 · Feasibility | Passed | Move the image plane on a fixed singlet. | CLI, interactive study and independent calculations agree to the stated precision on Linux. |
+| M1 · Headless design | Passed | Edit a text prescription, trace, refocus and export a bundle of results. | A clean Linux and macOS checkout reproduces the reference file and reports a deliberately invalid design precisely. |
+| M2 · Desktop alpha | Pending | Build that singlet without writing code. | Install, edit, undo, compare spots, save and reopen on both platforms without a development toolchain. |
+| M3 · Imaging beta | Pending | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
+| M4 · Image quality | Pending | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
+| M5 · Design tools | Pending | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
+| M6 · Distribution | Pending | A new user installs, follows the tutorial, exports results and upgrades safely. | Both platform smoke tests, compatibility fixtures and numerical release report pass. |
+| GPU · Parallel track | Parallel | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
+| Lab · Longer term | Parked | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
 
 ## Working rules
 
