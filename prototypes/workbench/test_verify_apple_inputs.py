@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import verify_apple_inputs as verify
 
@@ -90,6 +91,76 @@ class AppleInputs(unittest.TestCase):
         payload = b"".join(json.dumps(row).encode() + b"\n" for row in
                            (artifact | (library or {}), app | (workbench or {}), self.done))
         return verify.compare([self.prediction], payload, self.app, profile or root, release=True)
+
+    def test_private_dispatch2_requires_the_actual_callback(self):
+        crate = self.src.with_name("dispatch2-0.3.1")
+        shutil.copytree(self.src, crate)
+        (crate / "src/lib.rs").write_text("mod generated; mod main_thread_bound; mod queue; mod utils;\n")
+        for stem in ("main_thread_bound", "queue", "utils"):
+            (crate / f"src/{stem}.rs").write_bytes(b"// implementation\n")
+        files = {p.relative_to(crate): p.read_bytes() for p in crate.rglob("*") if p.is_file()}
+        deps = self.release_dir / "deps"
+        stem = "dispatch2-0123456789abcdef"
+        subprocess.run(["rustc", "--crate-name", "dispatch2", "--crate-type", "lib",
+                        "--emit=dep-info,metadata,link", "--out-dir", deps,
+                        "-Cextra-filename=-0123456789abcdef", crate / "src/lib.rs"], check=True)
+        event = dict(self.binding, manifest_path=str(crate / "Cargo.toml"), fresh=False,
+                     target=dict(name="dispatch2", kind=["lib"], src_path=str(crate / "src/lib.rs")),
+                     filenames=[str(deps / f"lib{stem}.{ext}") for ext in ("rlib", "rmeta")])
+        record = dict(self.prediction, crate="dispatch2", version="0.3.1")
+        with patch.object(verify, "archive", return_value=files.items()):
+            self.assertEqual(verify.binding(event, record, deps, self.app), event["filenames"][0])
+            helper = crate / "src/main_thread_bound.rs"
+            helper.write_bytes(b"// replaced\n")
+            with self.assertRaisesRegex(verify.Drift, "locked archive"):
+                verify.binding(event, record, deps, self.app)
+            helper.write_bytes(files[Path("src/main_thread_bound.rs")])
+            dep = deps / f"{stem}.d"
+            dep.write_bytes(dep.read_bytes().replace(b"src/utils.rs", b"Cargo.toml"))
+            with self.assertRaisesRegex(verify.Drift, "dispatch2"):
+                verify.binding(event, record, deps, self.app)
+
+    def test_private_foundation_requires_exact_sources_and_thread_input(self):
+        # Use real rustc dep-info. The pinned archive and tree hashes are
+        # replaced by small offline fixtures only in this test.
+        prep = verify.prep
+        root = self.app / "private, study"
+        crate = root / prep.FOUNDATION
+        shutil.copytree(self.src, crate)
+        (crate / "src/lib.rs").write_text("mod generated;\nmod thread;\n")
+        thread = crate / "src/thread.rs"
+        thread.write_text("// Modified thread source\n")
+        source = {p.relative_to(crate).as_posix(): p.read_bytes()
+                  for p in crate.rglob("*") if p.is_file()}
+        cache = root / "registry/cache/sample"
+        cache.mkdir(parents=True)
+        (cache / f"{prep.CRATE}.crate").write_bytes(b"archive")
+        deps = self.release_dir / "deps"
+        stem = "objc2_foundation-0011223344556677"
+        subprocess.run(["rustc", "--crate-name", "objc2_foundation", "--crate-type", "lib",
+                        "--emit=dep-info,metadata,link", "--out-dir", deps,
+                        "-Cextra-filename=-0011223344556677", crate / "src/lib.rs"], check=True)
+        event = dict(self.binding, manifest_path=str(crate / "Cargo.toml"), fresh=False,
+                     target=dict(name="objc2_foundation", kind=["lib"], src_path=str(crate / "src/lib.rs")),
+                     filenames=[str(deps / f"lib{stem}.{ext}") for ext in ("rlib", "rmeta")])
+        record = dict(self.prediction, crate="objc2-foundation", archive_sha256=prep.ARCHIVE_SHA256)
+        with patch.object(prep, "cargo_home", return_value=root), \
+                patch.object(prep, "patched", return_value=source), \
+                patch.object(prep, "FOUNDATION_SHA256", prep.tree_digest(crate)):
+            self.assertEqual(verify.binding(event, record, deps, root), event["filenames"][0])
+            for private in (None, root.parent):
+                with self.assertRaises(verify.Drift):
+                    verify.binding(event, record, deps, private)
+            for path in [thread, crate / "src/generated/One.rs", crate / "Cargo.toml"]:
+                original = path.read_bytes()
+                path.write_bytes(original + b" ")
+                with self.assertRaises(verify.Drift):
+                    verify.binding(event, record, deps, root)
+                path.write_bytes(original)
+            dep = deps / f"{stem}.d"
+            dep.write_bytes(dep.read_bytes().replace(b"src/thread.rs", b"src/generated/Other.rs"))
+            with self.assertRaisesRegex(verify.Drift, "thread implementation"):
+                verify.binding(event, record, deps, root)
 
     def test_release_dep_info_and_exact_identities(self):
         lib = self.release_dir / "deps" / Path(self.binding["filenames"][0]).name

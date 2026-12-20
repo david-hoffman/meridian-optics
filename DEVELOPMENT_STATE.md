@@ -1,4 +1,4 @@
-# Development state · 16 December 2026
+# Development state · 19 December 2026
 
 ## Current checkpoint
 
@@ -45,7 +45,8 @@ GPU decision. The Lab rows remain parked.
   imaging design. Preserve other inputs and verify the exported
   record and independent F, d and C reference values. I18 (#166)
   should expose it in the study without changing the editable lens.
-* W08 (#156) on `development/conic-profile` verifies [local
+* W08 (#156) in [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168)
+  on `development/conic-profile` verifies [local
   sag and normals](docs/conics.md#w08--local-cpu-profile) without
   adding surface types. Use the same rounded height for each domain
   decision. Keep W01 intersections and W02 integration gated on I05.
@@ -65,8 +66,9 @@ GPU decision. The Lab rows remain parked.
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. The normal build graph
-  stays intact. U17 remains open. U77 (#159) is testing a separate
-  Foundation 0.2.2 change for the legacy dispatch dependency.
+  stays intact. U17 remains open. U77 (#159) on
+  `development/private-foundation` is testing a [private Foundation
+  0.2.2 change](docs/dispatch-updates.md#u77--private-foundation-build).
   Offline Cargo graph comparisons kept the Linux packages and
   removed only dispatch 0.2.0 on both Mac targets. Require pinned
   inputs, native behavior and release linker evidence before drawing
@@ -74,9 +76,9 @@ GPU decision. The Lab rows remain parked.
 * U70 (#146) in [PR #153](https://github.com/david-hoffman/meridian-optics/pull/153)
   on `development/apple-release-inputs` checks the
   [compiler inputs and staged executable](docs/apple-bindings.md#u70--match-release-inputs-to-the-private-application)
-  for the same private link. Verify all 146 files, seven binding
-  archives, eight linker records and the staged digest on hosted
-  Apple Silicon. W07 (#145) in [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152)
+  for the same private link. Hosted Apple Silicon verified all 146
+  files, seven binding archives, eight linker records and the staged
+  digest on `9c90bee`. W07 (#145) in [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152)
   on `development/tilt-reference` checks [signed shifts and transfer
   phase](docs/tilt-reference.md) with independent pupil integration.
 * In [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138) on `development/rapid-cell-entry`, U61 (#131) preserves [rapid
@@ -186,8 +188,8 @@ GPU decision. The Lab rows remain parked.
 
 The current development sequence following #103 is
 #106, #107, #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
-#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167 and
-`development/conic-profile`. These branches build on each
+#133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
+#168 and `development/private-foundation`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -196,7 +198,7 @@ check. The native job passed on #124 at `e988ffc`. The file comparison
 is now on #126 (`71237b6`), #128 (`d4288d3`), #130 (`2c93508`), #133
 (`fe4f819`) and #134 (`2e6060a`). Each passed the 12 local application
 tests and board checks. The merged tree of #134 into #138 matches
-#138. Confirm fresh Apple runs on the updated heads.
+#138. Apple jobs passed on those five corrected heads.
 
 The repository allows squash merges. After each parent lands, check
 its final tree against main, retarget the next PR to main and merge
@@ -1177,6 +1179,16 @@ scientific output.
    return Numerical in narrow ambiguity intervals. A separate review
    exercised 23,670 signed radius and domain classifications and
    46,200 near-limit cases. No tracing or file behavior changed.
+
+64. U70 on [Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
+   matched compiler and linker inputs and verified the staged
+   executable. Six live rows still refer to dispatch 0.2.0. U77
+   prepares a separate unpublished variant. All 40 portable
+   checks and the nine-frame Linux control passed. The Linux
+   control does not exercise Apple dispatch. Verify the private
+   release records, callback, main-thread destruction, run-loop
+   exit and all nine frames in the hosted Mac log before closing
+   U77. Keep distribution on hold.
 
 ## Resume from a fresh checkout
 

@@ -17,3 +17,57 @@ Only dependency resolution was tested with Rust 1.90.0 on Linux. No application 
 2. **Last resort, private adapter.** The sole use in [Foundation](https://github.com/madsmtm/objc2/blob/e282618be4c3a3b9542957e0c8540e9588472ce8/framework-crates/objc2-foundation/src/thread.rs#L107-L121) is `Queue::main().exec_sync(work)`. A private, unpublished, original Cargo path patch exposing only these methods could forward the closure through [dispatch2::run_on_main](https://github.com/madsmtm/objc2/blob/8852b424193ca41602281b3d7540d7c8ed51e49a/crates/dispatch2/src/main_thread_bound.rs#L29-L46), preserving its return value and borrowing. In a separate scratch graph, explicit lock update to `dispatch 0.2.0+meridian.1` changed only that entry. Other feature sets were identical. This option masquerades under another package name and offers no general queue API. Require strict source pinning, consumer checks and a removal plan if pursued.
 
 For any replacement re-audit provenance, notices and target graph. Exercise synchronous return and borrowed closures from workers with an active event loop, reentrant main-thread handling, window teardown, keyboard layouts, display scaling, accessibility, clipboard and native sheets on a Mac. Graph resolution provides no native execution evidence.
+
+## U77 · Private Foundation build
+
+This optional experiment changes the one synchronous call in the
+locked Foundation 0.2.2 source. The production manifest and lockfile
+are unchanged. Nothing from the temporary build is installed or
+distributed.
+
+[Preparation](../prototypes/workbench/prepare_apple.py) verifies the
+upstream archive and stages an unpublished build. It preserves the
+public feature and method signatures and all 168 generated Foundation
+files. The callback runs through the already locked dispatch2 0.3.1.
+Inside the closure Foundation checks its own main-thread marker before
+calling the user function. The two objc2 generations retain their own
+types. A missing marker fails after return from the dispatch callback.
+
+The package and feature sets must match the originals on Linux and
+remove exactly dispatch 0.2.0 on both Apple targets. The release audit
+checks Cargo identity, compiler inputs, linker arguments and map
+membership. It checks active dispatch2 source files against the locked
+archive, including the callback implementation. Unhashed duplicate
+archives and references to the legacy Rust library fail the private
+check. System dispatch in macOS remains necessary.
+
+From `prototypes/workbench` on Apple Silicon, first fill the cache.
+The remaining commands run offline with Rust 1.90.0 and Python 3.11+.
+
+```sh
+cargo fetch --locked --target x86_64-unknown-linux-gnu \
+  --target aarch64-apple-darwin --target x86_64-apple-darwin
+python3 -B test_prepare_apple.py
+python3 -B test_verify_apple_inputs.py
+python3 -B macos/test_local_app.py
+python3 -B macos/test_private_foundation.py
+python3 -B macos/private_foundation.py
+```
+
+Use a fresh output directory for the nine PNGs in
+`target/private-foundation-smoke`. The [runner](../prototypes/workbench/macos/private_foundation.py)
+requires a fresh release target and builds the [thread probe](../prototypes/workbench/macos/foundation_probe.rs)
+against the exact Foundation archive from that release. It checks
+a borrowed callback on a worker, reentry from the main thread, bound
+object destruction and explicit run-loop termination. A missing
+result, timeout or changed input fails the run. A separate debug
+build exercises the prepared sources with the existing native window
+checks, including the 200-row lens, saved files and paired study.
+Only the rendered frames are retained from this experiment.
+
+The Linux control runs the same source preparation and window checks
+on a private X11 display with `--linux-control`. It cannot exercise
+the Apple link or dispatch behavior. Keep U17 open for source and
+notice review, native input, teardown, and SDK redistribution terms.
+Remove the private patch when the upstream stable dependencies no
+longer require the legacy dispatch crate.

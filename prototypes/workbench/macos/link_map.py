@@ -3,6 +3,7 @@
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -29,11 +30,13 @@ def require(valid, message):
         raise Invalid(message)
 
 
-def inventory():
+def inventory(private_root=None):
     audit = runpy.run_path(str(ROOT / 'notices.py'))
     watched = {'dispatch', 'dispatch2', 'objc2-app-kit', 'objc2-foundation',
                'objc2-core-foundation', 'objc2-core-graphics'}
-    return {f"{audit['REGISTRY']}#{name}@{version}": f'{name} {version}'
+    if private_root is not None:
+        watched.remove('dispatch')
+    return {inputs.package_id(name, version, private_root): f'{name} {version}'
             for name, version in audit['locked_sources']() if name in watched}
 
 
@@ -43,13 +46,14 @@ def unique(entries):
     return obj
 
 
-def libraries(stream, binary):
+def libraries(stream, binary, *, private_root=None):
     """Use this release's Cargo IDs and filenames, including fresh dependencies."""
     require(binary.is_file() and not binary.is_symlink()
             and binary.parent.parts[-2:] == (inputs.TARGET, 'release')
             and (binary.parent / 'deps').resolve() == binary.parent / 'deps',
             'Expected the native release executable and Cargo directory')
-    pending = inventory()
+    project = ROOT if private_root is None else private_root / inputs.prep.APP
+    pending = inventory(private_root)
     found = {}
     owners = Counter()
     app = done = False
@@ -70,7 +74,7 @@ def libraries(stream, binary):
             if name == binary.name:
                 require(not app and event['fresh'] is False and target['kind'] == ['bin']
                         and event['executable'] == str(binary)
-                        and event['manifest_path'] == str(ROOT / 'Cargo.toml'),
+                        and event['manifest_path'] == str(project / 'Cargo.toml'),
                         'Expected one fresh application link')
                 app = True
             elif name in ('dispatch', 'dispatch2') or (
@@ -92,7 +96,8 @@ def libraries(stream, binary):
             require(inputs.release_profile(event['profile']), 'Unexpected Cargo release profile')
         else:
             require(kind in ('compiler-message', 'build-script-executed'), 'Unknown Cargo event')
-    require(done and app and not pending and len(found) == 8, 'Incomplete release artifacts')
+    require(done and app and not pending and len(found) == (8 if private_root is None else 7),
+            'Incomplete release artifacts')
     files = [Path(path).with_suffix(suffix) for path in found for suffix in ('.rlib', '.rmeta')]
     require(all(owners[p] == 1 for p in [binary, *files]), 'Ambiguous Cargo artifact ownership')
     for path in files:
@@ -103,9 +108,15 @@ def libraries(stream, binary):
     return found
 
 
-def release_inputs(stream, binary, libs):
+def release_inputs(stream, binary, libs, *, private_root=None):
     # Reuse the very same compiler-artifact messages, including cached libraries.
     records = inputs.predictions(inputs.TARGET)
+    if private_root is not None:
+        checked = inputs.compare(records, stream, private_root / inputs.prep.APP, binary.parent,
+                                 release=True, private_root=private_root)
+        require(len(checked) == 7 and checked == libs, 'Private binding inventory mismatch')
+        return ('U77 private release ' + inputs.summary(inputs.TARGET, records)
+                + f'\nFoundation 0.2.2 modified tree SHA-256 {inputs.prep.FOUNDATION_SHA256}')
     checked = inputs.compare(records, stream, ROOT, binary.parent, release=True)
     # The original dispatch 0.2.0 crate has no generated bindings.
     require(len(libs) == 8 and len(checked) == 7 and checked == {
@@ -118,7 +129,7 @@ def digests(binary, libs):
     return {path: sha256(path.read_bytes()).hexdigest() for path in (binary, *map(Path, libs))}
 
 
-def report(raw, args, log, binary, libs, *, expected=None):
+def report(raw, args, log, binary, libs, *, expected=None, private=False):
     # rustc prints its driver command for this link only. Never execute it.
     # Apple targets clear mobile deployment variables before invoking clang.
     prefix = args[:args.index('/usr/bin/clang')]
@@ -167,8 +178,21 @@ def report(raw, args, log, binary, libs, *, expected=None):
 
     objects, members, application = {}, {}, set()
     watched = tuple(Path(p).stem.rsplit('-', 1)[0] + '-' for p in libs)
+    if private:
+        # Keep the original Rust dispatch archive on the watch list even
+        # though it must be absent from Cargo's seven private libraries.
+        watched += ('libdispatch-',)
+        require(len(libs) == 7 and all(path in args for path in libs)
+                and 'dispatch 0.2.0' not in libs.values(), 'Incomplete private linker inputs')
+
+    def audited(path):
+        # Cargo normally includes a hash. An additional bare .rlib must
+        # never be mistaken for an unrelated linker input in U77.
+        name = Path(path).name
+        return name.startswith(watched) or (private and name.removesuffix('.rlib') + '-' in watched)
+
     for arg in args:
-        if Path(arg).name.startswith(watched):
+        if audited(arg):
             require(arg in libs and args.count(arg) == 1, 'Ambiguous release linker input')
     for line in lines[3:sections]:
         row = re.fullmatch(r'\[\s*([0-9]+)\]\s+(.+)', line)
@@ -182,7 +206,7 @@ def report(raw, args, log, binary, libs, *, expected=None):
                     'Unexpected workbench object')
             application.add(text)
             owner = 'application'
-        elif Path(text.rsplit('.rlib', 1)[0]).name.startswith(watched):
+        elif audited(text.rsplit('.rlib', 1)[0]):
             # Apple ld may include an archive member ordinal before the name.
             member = re.fullmatch(r'(.+\.rlib)(?:\[[0-9]+\])?\(([^/()]+\.o)\)', text)
             require(member and member[1] in libs and member[1] in args,
@@ -209,6 +233,9 @@ def report(raw, args, log, binary, libs, *, expected=None):
     stripped = counts(lines[dead + 2:], '<<dead>>')
     require(live['application'] and stripped and members,
             'Missing workbench code, audited archives or dead-strip evidence')
+    if private:
+        require(any(libs[p] == 'objc2-foundation 0.2.2' for p in members),
+                'Missing private Foundation linker object')
     entries = Counter(objects.values())
     hashes = {binary: sha256(executable).hexdigest()}
     output = [f'U55 binary SHA-256 {hashes[binary]}',
@@ -223,8 +250,9 @@ def report(raw, args, log, binary, libs, *, expected=None):
     return '\n'.join(output)
 
 
-def command(*args):
-    return subprocess.check_output(args, cwd=ROOT, stderr=subprocess.PIPE)
+def command(*args, cwd=ROOT):
+    env = None if cwd == ROOT else dict(os.environ, CARGO_HOME=str(inputs.prep.cargo_home()))
+    return subprocess.check_output(args, cwd=cwd, stderr=subprocess.PIPE, env=env)
 
 
 def versions(binary):
@@ -242,7 +270,7 @@ def versions(binary):
     return f'rustc {rust}  Cargo {cargo}  Xcode {xcode}  clang {clang}  SDK {sdk}  ld {ld}'
 
 
-def release(target, host, name, directory):
+def release(target, host, name, directory, *, private_root=None):
     # A unique map path forces the binary to relink and leaves dependencies reusable.
     log, driver = directory / 'release.map', directory / 'link-args'
     binary = target / host / 'release' / name
@@ -250,19 +278,41 @@ def release(target, host, name, directory):
         require(host == inputs.TARGET and name == inputs.APP, 'Expected the Apple Silicon workbench')
         require(all(not p.exists() and not p.is_symlink() for p in (log, driver)),
                 'Expected a new private map directory')
+        private = private_root is not None
+        options = {}
+        if private:
+            require(private_root.resolve() == private_root and directory.resolve() == directory
+                    and directory.is_dir() and target.resolve() == target
+                    and (not target.exists() or not any(target.iterdir())),
+                    'Use canonical private sources, map directory and fresh target')
+            require(sys.platform == 'darwin' and inputs.platform.machine() == 'arm64'
+                    and command('rustc', '--print', 'host-tuple').decode().strip() == host,
+                    'Expected a native Apple Silicon release')
+            inputs.prep.verify(private_root)
+            options['cwd'] = private_root / inputs.prep.APP
         stream = command('cargo', 'rustc', '--locked', '--offline', '--release',
                          '--target', host, '--target-dir', target, '--bin', name,
                          '--message-format=json', '--', f'--print=link-args={driver}',
                          '-C', 'linker=/usr/bin/clang', '-C', 'link-arg=-Xlinker',
-                         '-C', 'link-arg=-map', '-C', 'link-arg=-Xlinker', '-C', f'link-arg={log}')
+                         '-C', 'link-arg=-map', '-C', 'link-arg=-Xlinker', '-C', f'link-arg={log}',
+                         **options)
         require(all(p.is_file() and not p.is_symlink() for p in (log, driver)),
                 'Missing private link records')
-        libs = libraries(stream, binary)
+        raw, args = log.read_bytes(), driver.read_bytes()
+        libs = libraries(stream, binary, private_root=private_root)
         expected = digests(binary, libs)
-        sources = release_inputs(stream, binary, libs)
-        summary = report(log.read_bytes(), shlex.split(driver.read_text()), log, binary, libs,
-                         expected=expected)
-        print(versions(binary), sources, summary, sep='\n', flush=True)
+        sources = release_inputs(stream, binary, libs, private_root=private_root)
+        tools = versions(binary)
+        if private:
+            inputs.prep.verify(private_root)
+        summary = report(raw, shlex.split(args.decode()), log, binary, libs,
+                         expected=expected, private=private)
+        require(raw == inputs.prep.read(log) and args == inputs.prep.read(driver),
+                'Link records changed during verification')
+        print(tools, sources, summary, sep='\n', flush=True)
+        if private:
+            foundation, = (Path(p) for p, label in libs.items() if label == 'objc2-foundation 0.2.2')
+            return binary, expected[binary], foundation
         return binary, expected[binary]
     except (Invalid, inputs.Drift) as error:
         raise SystemExit(str(error)) from None

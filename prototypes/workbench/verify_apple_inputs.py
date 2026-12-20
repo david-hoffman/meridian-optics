@@ -14,8 +14,10 @@ import re
 import subprocess
 import sys
 import tarfile
+from urllib.parse import quote
 
 import apple_bindings
+import prepare_apple as prep
 from notices import HERE, REGISTRY, archive, locked_sources
 
 
@@ -96,18 +98,39 @@ def prerequisites(dep, library, metadata, root):
                 "Duplicate or redirected rustc input")
         names.add(relative)
     require("src/lib.rs" in names, "Missing library input")
-    return sorted(name for name in names if name.startswith("src/generated/"))
+    return names
 
 
-def binding(event, predicted, deps):
+def package_id(name, version, private_root=None):
+    # Cargo's path URLs preserve e.g. commas in a temporary directory name.
+    if private_root is not None and name in (APP, "objc2-foundation"):
+        if name == APP or version == "0.2.2":
+            path = private_root / (prep.APP if name == APP else prep.FOUNDATION)
+            return f"path+file://{quote(str(path), safe='/,+')}#{name}@{version}"
+    return f"{REGISTRY}#{name}@{version}"
+
+
+def binding(event, predicted, deps, private_root=None):
     name, version = predicted["crate"], predicted["version"]
     target = name.replace("-", "_")
     manifest = Path(event["manifest_path"])
     root = manifest.parent
+    private = private_root is not None and (name, version) == ("objc2-foundation", "0.2.2")
+    if private:
+        require(root == private_root / prep.FOUNDATION and root.resolve() == root
+                and predicted["archive_sha256"] == prep.ARCHIVE_SHA256
+                and prep.tree_digest(root) == prep.FOUNDATION_SHA256,
+                "Unexpected private Foundation sources")
+        cached, = prep.cargo_home().glob(f"registry/cache/*/{prep.CRATE}.crate")
+        source = prep.patched(prep.read(cached))
+        entries = ((Path(name), data) for name, data in source.items())
+    else:
+        require(root.parents[1].name == "src" and root.parents[2].name == "registry",
+                "Expected an Apple registry source")
+        entries = archive(event, predicted["archive_sha256"])
     require(manifest.is_file() and not manifest.is_symlink() and str(manifest) == event["manifest_path"]
             and root.is_absolute() and not root.is_symlink() and root.name == f"{name}-{version}"
-            and manifest.name == "Cargo.toml" and root.parents[1].name == "src"
-            and root.parents[2].name == "registry"
+            and manifest.name == "Cargo.toml"
             and event["target"]["src_path"] == str(root / "src/lib.rs")
             and event["target"]["kind"] == ["lib"]
             and event["profile"]["test"] is False
@@ -125,17 +148,26 @@ def binding(event, predicted, deps):
     regular(lib)
     regular(meta)
     dep = deps / (lib.stem[3:] + ".d")
-    files = prerequisites(dep, lib, meta, root)
+    names = prerequisites(dep, lib, meta, root)
+    if private:
+        require("src/thread.rs" in names, "Missing private Foundation thread implementation")
+    files = sorted(n for n in names if n.startswith("src/generated/"))
     require(files == predicted["paths"], "Generated binding inputs differ from prediction")
 
-    # Match the unpacked module bytes to the checksum-locked Cargo archive.
+    # U77 uses handwritten dispatch2 callbacks. Require that route and
+    # verify every reported dispatch2 source against the locked archive.
+    sources = {"src/lib.rs"}
+    if private_root is not None and name == "dispatch2":
+        sources = names.difference(files)
+        require({"src/main_thread_bound.rs", "src/queue.rs", "src/utils.rs"} <= sources,
+                "Missing private dispatch2 callback implementation")
     members = {}
-    for path, data in archive(event, predicted["archive_sha256"]):
-        if path == Path("src/lib.rs") or path.is_relative_to("src/generated"):
+    for path, data in entries:
+        if path.as_posix() in sources or path.is_relative_to("src/generated"):
             require(path not in members, "Duplicate binding archive member")
             members[path] = data
-    require(len(members) == predicted["packaged"] + 1, "Generated package count changed")
-    for filename in ["src/lib.rs", *files]:
+    require(len(members) == predicted["packaged"] + len(sources), "Generated package count changed")
+    for filename in [*sorted(sources), *files]:
         require((root / filename).read_bytes() == members.get(Path(filename)),
                 "Binding source differs from its locked archive")
     return str(lib)
@@ -152,7 +184,12 @@ def release_profile(profile):
             and profile.get("debug_assertions") is False and profile.get("overflow_checks") is False)
 
 
-def compare(records, stream, project, profile, *, release=False):
+def compare(records, stream, project, profile, *, release=False, private_root=None):
+    app_id = f"path+{project.as_uri()}#{APP}@0.1.0"
+    if private_root is not None:
+        require(release and project == private_root / prep.APP and project.resolve() == project,
+                "Unexpected private workbench project")
+        app_id = package_id(APP, "0.1.0", private_root)
     if release:
         require(profile.parts[-2:] == (TARGET, "release")
                 and (profile / "deps").resolve() == profile / "deps",
@@ -160,7 +197,7 @@ def compare(records, stream, project, profile, *, release=False):
     else:
         require(profile.name == "debug", "Expected the native debug artifact directory")
     verified = {}
-    expected = {REGISTRY + "#" + c["crate"] + "@" + c["version"]: c for c in records}
+    expected = {package_id(c["crate"], c["version"], private_root): c for c in records}
     require(len(expected) == len(records) > 0, "Ambiguous Apple predictions")
     app = finished = False
     for raw in stream.splitlines():
@@ -175,6 +212,11 @@ def compare(records, stream, project, profile, *, release=False):
             name = target["name"]
             require(isinstance(name, str) and name, "Malformed Cargo target name")
             binding_target = name == "dispatch2" or (name.startswith("objc2_") and name != "objc2_encode")
+            if private_root is not None:
+                require(name != "dispatch" and "#dispatch@" not in message["package_id"],
+                        "Unexpected original dispatch package")
+                if binding_target:
+                    require(message["fresh"] is False, "Expected newly compiled Apple bindings")
             if release and (name == APP or binding_target):
                 require(release_profile(message["profile"]), "Wrong compiler profile for release inputs")
             if name == APP:
@@ -186,7 +228,7 @@ def compare(records, stream, project, profile, *, release=False):
                 if release:
                     regular(project / "src/main.rs")
                     require(message["fresh"] is False and message["filenames"] == [str(binary)]
-                            and message["package_id"] == f"path+{project.as_uri()}#{APP}@0.1.0"
+                            and message["package_id"] == app_id
                             and target["src_path"] == str(project / "src/main.rs")
                             and not (project / "Cargo.toml").is_symlink(),
                             "Unexpected release workbench identity")
@@ -196,7 +238,7 @@ def compare(records, stream, project, profile, *, release=False):
                 prediction = expected.pop(message["package_id"], None)
                 require(prediction and name == prediction["crate"].replace("-", "_"),
                         "Missing, duplicate or unexpected Apple package identity")
-                lib = binding(message, prediction, profile / "deps")
+                lib = binding(message, prediction, profile / "deps", private_root)
                 require(lib not in verified, "Duplicate Apple archive")
                 verified[lib] = f"{prediction['crate']} {prediction['version']}"
         else:

@@ -185,10 +185,25 @@ On Debian 13 all 26 controls passed under Python 3.12 and optimized
 3.13. A separate synthetic Cargo trace matched the seven real locked
 archives, then rejected an altered generated file in each crate.
 Independent checks rejected duplicate file ownership, mixed profiles
-and changed executables. Native verification of the combined check
-is pending. U55's earlier result predates it. Even a match cannot
-identify which generated source lines survived optimization or
-resolve the rights to redistribute the binary.
+and changed executables.
+
+The [hosted Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/49776283066/job/153347617121)
+on `9c90bee` passed the combined check. Rust and Cargo 1.90.0, Xcode
+26.6, clang 21.0.0, SDK 26.5 and ld 1267.0 produced a match for the
+146 inputs and all eight archive identities. The pilot validated
+the staged application, launched it, then verified five bundled probe
+frames and the file workflow. The standard build still has six live
+link-map rows for dispatch 0.2.0.
+
+| Evidence from this job | SHA-256 |
+| --- | --- |
+| Staged executable | `7d0319e1a74ac3d4904cc73c06d66fb3c7385e51d79b62c7494b2e207f038f92` |
+| Link map | `5ea7191037ded6550ec706269620b10b46a85b52ddc5394fd87ad864a2344516` |
+
+A match cannot identify which generated source lines survived
+optimization or resolve the rights to redistribute the binary.
+The [private change](dispatch-updates.md#u77--private-foundation-build)
+requires its own evidence.
 
 ## Public terms to match to the release
 

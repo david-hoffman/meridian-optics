@@ -84,14 +84,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U67 | M2 | Done | U61 | Scope draft commands to focus | File, Trace details and plot focus preserve valid drafts and rejected zero. See docs/long-prescription.md. #141. |
 | U68 | M2 | Done | U22,U61 | Keep composition provisional | Wayland at both scales kept Pinyin candidates out of recovery until accepted. Tested cancellation and local undo. See docs/ime.md. #142. |
 | U69 | M2 | Done | U60,U65 | Private Linux package notices | Prefix and clean Debian installs verified both release notice files through rollback. Purge preserved projects. See docs/debian-pilot.md. #143. |
-| U70 | M2 | Active | U51,U55 | Release compiler inputs | 26 portable checks passed. Verify 146 inputs from the same private Mac link and confirm the staged binary. See docs/apple-bindings.md. #146. |
+| U70 | M2 | Done | U51,U55 | Release compiler inputs | Apple Silicon verified 146 generated inputs and eight archives on one release link and matched the staged binary. See docs/apple-bindings.md. #146. |
 | U71 | M2 | Done | U66 | History before Save | Queued Copy, Undo, Redo and Save preserve event order. Eight independent Linux sessions verified clipboard, history and disk. #148. |
 | U72 | M2 | Done | U44 | Stale plot interaction | Only matching revisions exchange selections. Tested cancellation, a detector press across retrace and compact Undo. See docs/linked-views.md. #149. |
 | U73 | M2 | Done | U67 | Accessible focus before paste | Verify the target before paste. Tested all four frame splits, real AT-SPI actions, cell focus, saved values and Undo. #150. |
 | U74 | M2 | Done | U71,U73 | History after row removal | Undo can remove a focused row and continue. Verified named Save at 55 and 50 mm. An ambiguous target requires a repeat. #154. |
 | U75 | M2 | Done | U72 | Identify the plotted trace | Pin kept revision 5 at 39.263 µm while Retry traced revision 6. Checked 510 and 770 px layouts. See docs/linked-views.md. #155. |
 | U76 | M2 | Done | U54,U74 | Keyboard focus after Insert | Copy and Enter reach the selected cell after row commands. Checked keyboard activation and AT-SPI on Linux. #158. |
-| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Test a pinned private build without dispatch 0.2.0. Verify unchanged bindings, native behavior, target graphs and link evidence. #159. |
+| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Prepared a private build without dispatch 0.2.0. Check the hosted release link, main-thread probe and native workflow. See docs/dispatch-updates.md. #159. |
 | U78 | M2 | Active | U76 | Cell focus after Save | After a keyboard Save or Cancel the frame can retain focus. Restore the originating cell without overriding a newer input target. #163. |
 | U79 | M2 | Active | U75 | Show the pinned RMS circle | A dense new spot can cover every mark in the baseline. Keep the pinned size visible on shared axes. #164. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |

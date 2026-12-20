@@ -34,6 +34,10 @@ apply to ordinary builds. Both modes retain the release check. The [Apple
 binding inventory](apple-bindings.md) records the upstream source checks.
 The [dispatch dependency review](dispatch-updates.md) identifies the
 remaining legacy windowing dependency and the options for its removal.
+The [U77 experiment](dispatch-updates.md#u77--private-foundation-build)
+builds a modified Foundation only in a temporary directory. Its source
+and notice inventory differ from the standard application. No U77
+binary or package is approved for distribution.
 
 ## Open redistribution questions
 
