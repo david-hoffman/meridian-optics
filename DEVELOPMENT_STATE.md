@@ -58,6 +58,18 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U94 (#205) in [PR #206](https://github.com/david-hoffman/meridian-optics/pull/206)
+  on `development/orca-charts` checks [Orca flat
+  review](docs/screen-reader.md#u94--hear-both-f-line-charts-with-orca)
+  for both F-line plots. Keep the editor trials separate. Check
+  spoken units with a listener and test VoiceOver under U23.
+  On the repeated Debian 13 trial, Orca read 37.431 and
+  782.604 µm. The two chart messages completed with 920 and
+  926 active 20 ms blocks. Undo interrupted the first detector
+  announcement after 55 blocks. The next completed with 291.
+  Both chart messages, four focus and eight keyboard messages
+  matched the recorded checks. All three routes rejected
+  reordered dispatcher timestamps. Keep recordings local.
 * U93 (#203) in [PR #204](https://github.com/david-hoffman/meridian-optics/pull/204)
   on `development/appkit-history` checks
   [Command-Z and Shift-Command-Z](prototypes/workbench/macos/README.md#u93--appkit-history-shortcuts)
@@ -67,7 +79,10 @@ GPU decision. The Lab rows remain parked.
   The Linux control at `99fb91b` repeated both pairs, all eleven
   frames, three exports and five plotted RMS values. The original
   [Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/50623036246/job/156204754671)
-  covered both AppKit pilots. Match the new revision separately.
+  covered both AppKit pilots. The [integrated Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50636367323/job/156246414953)
+  repeated both pairs at revisions 3 and 4 on both builds.
+  Independent review and all six checks passed at `d964207`.
+  The reviewed tree matches main at `b8aa713`.
 * U92 (#201) in [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202)
   on `development/gtk-portal` verifies [native Open
   and Save As](docs/path-entry.md#u92--native-gtk-dialogs) on
@@ -253,8 +268,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #202](https://github.com/david-hoffman/meridian-optics/pull/202),
-  `0adced1`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #204](https://github.com/david-hoffman/meridian-optics/pull/204),
+  `b8aa713`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -413,8 +428,13 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next repeat all three private Orca routes in #206.
-  Check the F-line chart names and reject unordered logs.
+* Next inspect both full Mac pilots and all three launches
+  at the same path in #208. Keep cross-version testing open.
+* G07 (#219) passed all six checks on `2d394c2` in #220.
+  Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
+  matched their archived 46 lines exactly. W11 (#221) in
+  [PR #222](https://github.com/david-hoffman/meridian-optics/pull/222)
+  tests 1,190 exact pair minima. Keep W01 open.
 * All six checks passed on the initial hover fix in #214 at
   `9ae8d06` and the Mac text client check in #216 at `5224342`.
   Both [Apple Silicon runs](https://github.com/david-hoffman/meridian-optics/issues/215#issuecomment-7887787221)
@@ -435,7 +455,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#204, #206, #208, #210, #212, #214, #216, #218 and #220 in order.
+#206, #208, #210, #212, #214, #216, #218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -459,6 +479,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Asphere clearance | #222 `f1876ed` | Check the 1,190 exact pairs, split budgets and all 251,745 radius checks. Keep W01 open. |
 | Fixed CPU inputs | #220 `2d394c2` | Check all 12 launch pairs against the independent solver and compare the 36 S10 fixed hit words between hosts. |
 | Installed singlet | #218 `0ff69fc` | Use only keys in the installed Debian editor, compare the spots and check preservation through removal. |
 | Mac composition | #216 `5224342` | Check both five-phase reports, the edited copy and reopen. Keep physical input open. |
@@ -1923,6 +1944,20 @@ scientific output.
    Redo restored 48.93712567890123 mm and 3.768847229153 µm RMS.
    The Linux controls start at egui. Verify both AppKit runs
    separately. Menu routing and physical keyboards remain open.
+
+83. U94 verified the two F-line chart requests on Debian 13 using
+   Orca flat review. The first full attempt and two editor runs
+   failed the timestamp order check. Keep that check and repeat
+   affected captures. The new chart run reported 906 and 916
+   active blocks through the virtual sink. The checker rejected
+   eight altered copies including a changed measurement,
+   a changed role, interrupted playback,
+   silence and a short signal. Keep all logs and recordings local.
+   The prior U47 captures and a fresh repeat each passed all
+   twelve editor checks. In the fresh focus trial Undo stopped
+   the detector reading after 54 active blocks. The second
+   announcement completed with 288. Independent review passed.
+   The test does not establish intelligibility.
 
 ## Resume from a fresh checkout
 

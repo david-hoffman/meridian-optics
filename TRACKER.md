@@ -111,6 +111,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
 | U93 | M2 | Done | U53,U71 | AppKit history shortcuts | Standard and private Apple Silicon probes verified Command-Z and Shift-Command-Z through the saved gap on row 200. #203. |
+| U94 | M2 | Done | U47,U84 | Orca chart review | Flat review reached both F-line charts. The complete requests and private playback passed. Human listening remains open. See docs/screen-reader.md. #205. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus) ;; *) echo "usage: $0 keyboard|focus executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts) ;; *) echo "usage: $0 keyboard|focus|charts executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -106,11 +106,13 @@ key() {
     xdotool key --delay 90 "$2"
     sleep "$1"
 }
-for i in {1..24}; do
-    key .75 Tab
-    if grep -q 'SPEECH: .*Radius mm' orca.log; then break; fi
-done
-grep -q 'SPEECH: .*Radius mm' orca.log
+if test "$MODE" != charts; then
+    for i in {1..24}; do
+        key .75 Tab
+        if grep -q 'SPEECH: .*Radius mm' orca.log; then break; fi
+    done
+    grep -q 'SPEECH: .*Radius mm' orca.log
+fi
 if test "$MODE" = keyboard; then
     sleep 7
     key 4 Return
@@ -120,7 +122,7 @@ if test "$MODE" = keyboard; then
     key .65 Right
     key 10 Down
     key 10 ctrl+shift+f
-else
+elif test "$MODE" = focus; then
     key .7 Right
     key .7 Right
     key 6 Right
@@ -131,6 +133,19 @@ else
     key 1.35 ctrl+shift+f
     key 4 ctrl+z
     key 12 ctrl+shift+f
+else
+    # Pin the Crown glass swap and isolate F. Start flat review at
+    # the top of the study. Leave time for both full chart names.
+    key 2 ctrl+shift+i
+    key 1 ctrl+shift+g
+    key 2 Return
+    key 1 ctrl+Down
+    key 1 Tab
+    key 1 Insert+KP_Home
+    for i in {1..8}; do key .5 KP_Page_Up; done
+    key 27 KP_Page_Up
+    key .7 KP_Page_Up
+    key 27 KP_Page_Up
 fi
 mark finish
 kill "$rec"

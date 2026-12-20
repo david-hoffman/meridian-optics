@@ -37,6 +37,52 @@ These checks establish what the application exposes. They do not test
 automatic speech, pronunciation, VoiceOver or independent navigation
 by a screen-reader user.
 
+## U94 · Hear both F-line charts with Orca
+
+Use the [isolated Debian setup](#repeat-on-an-isolated-linux-machine)
+below. Run each capture separately and leave the evidence local.
+From `prototypes/workbench` with the release executable built,
+run the Bash command first. Set `chart_dir` to the evidence
+directory it prints before running the Python check.
+
+```sh
+bash smoke-orca.sh charts target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py charts "$chart_dir"
+```
+
+As with the editor routes, a private package root can be the last
+argument to the Bash command.
+
+The trial opens the Crown study with Ctrl+Shift+I, opens **Glass**
+with Ctrl+Shift+G, confirms the comparison with Enter and selects F
+with Ctrl+Down. Tab focuses **Back to lens**. With Orca’s desktop
+layout and Num Lock off, Insert plus keypad 7 moves flat review to
+the top. Keypad 9 advances a line. On the 1× test display, stops
+9 and 11 are the two images. The test allows 27 seconds for each
+chart name. Other layouts can change the stop numbers.
+
+| Chart in field 2 at 0° | RMS radius at 486.1327 nm | Playback | Active 20 ms blocks |
+| --- | ---: | ---: | ---: |
+| Reference · S2 N-BK7 | 37.431 µm | 20.88 s | 906 |
+| Current · S2 N-F2 | 782.604 µm | 21.21 s | 916 |
+
+The two requests also identified the ±1250 µm axes and 512 marks
+from 512 detector hits. Match Orca’s full request, the dispatcher's
+message, start and completion before the next key, and at least 500
+active blocks per chart. This ten-second minimum applies only to
+the long names at this speech rate. Speech Dispatcher recorded the
+Greek letter μ in μm where Orca requested the micro sign µ. The
+checker accepts that substitution only in the dispatcher’s chart
+units. Some captures had dispatcher timestamps that moved backwards
+near a second boundary. For example, a Tab request at 33.002377 s
+followed a completion at 33.709150 s within the same minute.
+Discard such captures and repeat without modifying the logs.
+
+This demonstrates keyboard navigation through Orca flat review and
+activity on a private virtual output. It does not establish a human
+listener’s understanding of the glass, decimal values or units.
+Automatic announcements and VoiceOver still need separate tests.
+
 ## Initial silent probe
 
 - Debian 13 x86-64, Orca 48.1, AT-SPI 2.56.2 and Speech Dispatcher 0.12.0. The native debug workbench ran at 1280 × 820, 1× scale, with Mesa software rendering. The repeated runs used a build with the through-focus plot. Its SHA-256 was `1087b0d633d094ebb231ae33a80d9cb3689687bd132d6f3fb6e84d1547fad377`.
@@ -181,7 +227,7 @@ env -u TZ python3 -B check-orca.py keyboard "$keyboard_dir"
 env -u TZ python3 -B check-orca.py focus "$focus_dir"
 ```
 
-The optional checker expects this build’s exact keystrokes, including ten
+For editor runs the checker expects this build’s exact keystrokes, including ten
 initial Tab presses. It matches Orca’s SSML requests to dispatcher messages
 in order and verifies which key triggered each target. It requires the
 first detector-gap announcement to stop during undo and the next to
