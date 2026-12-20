@@ -436,6 +436,16 @@ def wait_for(probe, reason):
     raise RuntimeError(reason)
 
 
+def pair_chart_label(role, name, field, line, rms, scale, hits):
+    angles = (-3, 0, 3, 6)
+    angle = f'{angles[field]:g}°'
+    spectrum = ('All 3 wavelengths (F, d, C)' if line is None else
+                ('F 486.1327 nm', 'd 587.5618 nm', 'C 656.2725 nm')[line])
+    return (f'{role}. {name}. Field {field + 1}, {angle}. {spectrum}. '
+            f'RMS radius {rms}. ±{scale} µm on both axes. '
+            f'{hits} marks from {hits} detector hits.')
+
+
 def activate_and_paste(action):
     # The service and X11 can deliver these commands on separate frames.
     # The Rust tests also deliver Focus, Paste and Enter in the same frame.
@@ -1081,7 +1091,8 @@ def study_session(w):
     w.key('ctrl+shift+i')
     study('study-crown', 'Crown singlet · 100 mm', '35.1026 µm', '20.856 µm')
 
-    def pair(name, scale, count, crown_rms, achromat_rms, *line, compact=False):
+    def pair(name, field, line, scale, count, crown_rms, achromat_rms,
+             *line_details, compact=False):
         size = (510, 570) if compact else (1280, 820)
         left, right, top = (52, 278, 344) if compact else (129, 751, 432)
 
@@ -1095,23 +1106,27 @@ def study_session(w):
             return True
 
         wait_for(rendered, f'Missing, identical or unchanged spot charts in {name}')
+        names = ('Crown singlet · 100 mm', 'Cemented achromat · 100 mm')
+        chart = (
+            pair_chart_label('Reference', names[0], field, line,
+                             crown_rms, scale, count),
+            pair_chart_label('Current', names[1], field, line,
+                             achromat_rms, scale, count),
+        )
         axes = f'±{scale} µm on both axes'
-        info = f'{axes}. {count} marks from {count} detector hits.'
         verify_labels('Read-only', 'Unpin', 'Shared scale', axes, 'Detector z  103.39 mm',
-                      'Crown singlet · 100 mm', f'Reference. {info}', crown_rms,
-                      'Cemented achromat · 100 mm', f'Current. {info}', achromat_rms,
-                      *line)
+                      *names, *chart, crown_rms, achromat_rms, *line_details)
 
     w.key('ctrl+shift+r')  # Pin the on-axis crown as reference.
     w.click(348, 67)
-    pair('study-pair-axis', 80, 1536, '20.856 µm', '1.026 µm')
+    pair('study-pair-axis', 1, None, 80, 1536, '20.856 µm', '1.026 µm')
     w.key('ctrl+Right')
     w.key('ctrl+Right')
-    pair('study-pair-six', 200, 1536, '61.419 µm', '58.092 µm')
+    pair('study-pair-six', 3, None, 200, 1536, '61.419 µm', '58.092 µm')
     w.key('ctrl+Down')  # F stays on the all-lines scale.
     six_f = ('89.363 µm', '56.981 µm', 'F  486.1327 nm',
              'Δy vs all lines', '−2.453 µm', '+0.273 µm')
-    pair('study-pair-six-f', 200, 512, *six_f)
+    pair('study-pair-six-f', 3, 0, 200, 512, *six_f)
 
     def export(path, paired, prefix='study-export'):
         w.submit_path(path)
@@ -1132,7 +1147,7 @@ def study_session(w):
                   entry=('New output folder', ''))
     export(both, True)
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
-    pair('study-pair-compact', 200, 512, *six_f, compact=True)
+    pair('study-pair-compact', 3, 0, 200, 512, *six_f, compact=True)
     w.click(226, 23)  # Export… at the minimum width
     abandoned = Path('Cancelled output')
     w.paste(str(abandoned))
@@ -1196,7 +1211,7 @@ def study_session(w):
         original[record] = snapshot(record)
         w.path('ctrl+alt+o', record)
         if folder == both:
-            pair('study-reopen-pair', 200, 512, *six_f, recomputed, selection)
+            pair('study-reopen-pair', 3, 0, 200, 512, *six_f, recomputed, selection)
             # At +6° the crown F spot extends farther above the axis. Check
             # the marks in the upper strip of each chart to catch swapped roles.
             left, right = [fingerprint('study-reopen-pair', f'88x44+{x}+385')[0]
@@ -1305,7 +1320,13 @@ def glass_trial_session(w):
     w.key('Return')
     await_label(current)
     w.capture('glass-comparison')
-    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    all_lines = (
+        'Read-only', 'Unpin', reference, current,
+        '20.856 µm', '714.137 µm',
+        pair_chart_label('Reference', reference, 1, None, '20.856 µm', 1250, 1536),
+        pair_chart_label('Current', current, 1, None, '714.137 µm', 1250, 1536),
+    )
+    verify_labels(*all_lines)
     w.key('ctrl+shift+e')
     verify_labels('Export imaging study', f'Reference   ·   {reference}',
                   f'Current   ·   {current}')
@@ -1328,7 +1349,7 @@ def glass_trial_session(w):
     check(manifest['reference'] == 'reference/summary.json'
           and manifest['current'] == 'current/summary.json', 'Glass trial export is not a pair')
     w.key('Escape')
-    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    verify_labels(*all_lines)
     w.key('ctrl+shift+r')
     verify_labels('Pin reference', 'Trial · S2 N-F2', '714.137 µm', absent=('Unpin',))
     w.capture('glass-unpinned')
@@ -1338,17 +1359,23 @@ def glass_trial_session(w):
     w.key('Escape')
     w.path('ctrl+alt+o', export / 'study.json')
     await_label('Recomputed from embedded prescriptions')
-    verify_labels('Read-only', 'Unpin', reference, current, '20.856 µm', '714.137 µm')
+    verify_labels(*all_lines)
     w.capture('glass-reopened')
-    # On-axis, fixed detector. The independent I17 trace gives the three
-    # trial RMS radii in F/d/C order, rounded only for the displayed labels.
-    for tag, rms in [('F  486.1327 nm', 782.603758452867), ('d  587.5618 nm', 700.929958566625),
-                     ('C  656.2725 nm', 667.000536909697)]:
+    # Independent I17 trial radii in µm at the unchanged detector.
+    for line, (tag, ref_rms, trial) in enumerate([
+        ('F  486.1327 nm', '37.431 µm', 782.603758452867),
+        ('d  587.5618 nm', '3.381 µm', 700.929958566625),
+        ('C  656.2725 nm', '17.773 µm', 667.000536909697),
+    ]):
         w.key('ctrl+Down')
-        shown = f'{rms:.3f}'.rstrip('0').rstrip('.')
-        verify_labels(reference, current, tag, f'{shown} µm')
+        trial_rms = f'{trial:.3f}'.rstrip('0').rstrip('.') + ' µm'
+        verify_labels(
+            'Read-only', 'Unpin', reference, current, tag, ref_rms, trial_rms,
+            pair_chart_label('Reference', reference, 1, line, ref_rms, 1250, 512),
+            pair_chart_label('Current', current, 1, line, trial_rms, 1250, 512),
+        )
     w.key('ctrl+Down')  # Back to the combined spectrum.
-    verify_labels('714.137 µm')
+    verify_labels(*all_lines)
     w.key('ctrl+shift+r')
     w.click(350, 67)  # Achromat
     await_label('Cemented achromat · 100 mm')
@@ -1417,8 +1444,13 @@ def lens_study_session(w):
     w.key('ctrl+alt+i')
     await_label('Checked copy of the edited lens')
     w.capture('lens-study')
-    verify_labels('Checked copy of the edited lens', 'Focus a singlet', '13.389 µm',
-                  '2048 of 2048 hits shown')
+    verify_labels(
+        'Checked copy of the edited lens', 'Focus a singlet', '13.389 µm',
+        '2048 of 2048 hits shown',
+        'Geometric spot. Focus a singlet. Field 1, 0°. All (d 587.5618 nm). '
+        'RMS radius 13.389 µm. ±25 µm on both axes. '
+        '2048 marks from 2048 detector hits.',
+    )
 
     w.key('ctrl+shift+e')
     verify_labels('Export imaging study', 'All fields and wavelengths',

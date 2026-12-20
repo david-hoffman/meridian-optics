@@ -660,11 +660,7 @@ fn render(
 // Keep the selection visible even when the controls scroll off screen.
 fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
     let angle = s.design().imaging().unwrap().fields[field].angle_deg;
-    let angle = if angle.to_string().len() > 7 {
-        format!("{angle:.3e}")
-    } else {
-        angle.to_string()
-    };
+    let angle = spectral_plot::field_angle(angle);
     let tag = line.map_or_else(
         || "All".to_owned(),
         |i| spectral_plot::line_label(s.design(), i),

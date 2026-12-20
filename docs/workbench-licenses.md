@@ -74,6 +74,11 @@ It prepends the executable SHA-256 to the reviewed body, creates
 and rechecks both files through callback and window testing. The log
 reports both notice digests. The combined digest depends on the
 executable. A Linux control cannot establish a native executable match.
+
+The [Apple Silicon run at `884741a`](https://github.com/david-hoffman/meridian-optics/actions/runs/50599138874/job/156129869859)
+matched the body above. The executable-bound file had SHA-256
+`8fb5d1eb42ce249fc6c4dec38ec63dca4c5421ba14760aa3fd80b7360d5cfb69`
+for that build. Both variants passed eleven window checks.
 The experiment grants no distribution approval. The standard application
 keeps the original notices and all three review items below.
 

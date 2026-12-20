@@ -1,4 +1,4 @@
-# Development state · 19 December 2026
+# Development state · 20 December 2026
 
 ## Current checkpoint
 
@@ -42,15 +42,19 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U83 (#179) on `development/private-apple-notices` checks
+* U84 (#181) on `development/accessible-study-results` exposes
+  [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
+  through chart names. Run the X11 study checks with AT-SPI enabled.
+  Keep U23 open for listening tests and VoiceOver.
+* U83 (#179) in [PR #180](https://github.com/david-hoffman/meridian-optics/pull/180)
+  on `development/private-apple-notices` checks
   [private notices](docs/workbench-licenses.md#u83--private-apple-silicon-notices)
-  against the U77 build. Require both U83 digest lines in the hosted
-  Apple log. Retain all three U17 distribution holds.
+  against the U77 build. The hosted Apple job verified both digests. Retain all three U17 distribution holds.
 * U82 (#176) in [PR #178](https://github.com/david-hoffman/meridian-optics/pull/178)
   on `development/study-window-checks` extends the
   [native window test](prototypes/workbench/macos/README.md#u82--verify-three-study-exports)
-  to the edited lens and single-glass trial. Verify eleven frames in
-  both hosted Mac builds. The private Foundation branch still needs
+  to the edited lens and single-glass trial. Both hosted Mac
+  builds passed eleven frames. The private Foundation branch still needs
   redistribution review. No pilot is a release.
 * U81 (#174) in [PR #177](https://github.com/david-hoffman/meridian-optics/pull/177)
   on `development/study-this-lens` adds
@@ -121,8 +125,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103),
-  `41cf4e5`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115),
+  `f108b73`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -194,11 +198,13 @@ GPU decision. The Lab rows remain parked.
   sampling warnings and the comparison with the signed W07 fixture.
 * U52 (#111) on `development/dialog-contrast` fixes [errors and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
-  Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
+  Both theme frames passed. [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115)
+  merged after six checks at `61efac6`. Its tree matches `f108b73`.
   U53 (#113) on `development/mac-long-lens` extends the integrated
   window check to [row 200](docs/long-prescription.md#u53-integrated-window-check).
   The [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116)
-  probe passed on the Mac at `e988ffc`, including the ninth frame,
+  [probe at `7b73f8d`](https://github.com/david-hoffman/meridian-optics/actions/runs/49761073182/job/153328407334)
+  passed on the Mac, including the ninth frame,
   both gap references and Save As. Check each new head separately.
 * U54 (#114) and U56 (#118) on `development/surface-focus` restore
   [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
@@ -225,10 +231,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #112 is
-#115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #115 is
+#116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178 and `development/private-apple-notices`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180 and
+`development/accessible-study-results`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1312,7 +1319,9 @@ scientific output.
    verifier rejected eight changes to selection, roles, geometry,
    a detector hit and missing or duplicated records. All 40 Apple
    preparation, compiler-input, link and package checks passed on
-   Linux. Inspect both hosted builds before closing U82.
+   Linux. [Hosted Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/50598599787/job/156128200224)
+   repeated all eleven frames and five radii on each build at
+   `5ced0e5`. All six checks passed.
 
 71. U83 passed independent inventory review. The 142 private package
    identities match stock macOS minus dispatch 0.2.0. Foundation is
@@ -1321,8 +1330,25 @@ scientific output.
    original digest. All 64 audit and packaging tests passed, including
    altered credits, graph drift and substitutions before and after
    rendering. The Linux control verified eleven window frames.
-   Require the actual Apple release link and confirm the guarded
-   notice hashes before closing U83. Next integrate #115 on main.
+   [Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/50599138874/job/156129869859)
+   at `884741a` verified the ARM64 link, both notice digests and both
+   sets of eleven frames. All six checks passed. Keep U17 open.
+
+72. U84 reproduced identical AT-SPI names for the F, d and C charts
+   even though their RMS radii differed. After independent review
+   each name includes its role, bounded project title, field, spectrum,
+   RMS, scale and hit counts. Short combined spectra list the markers.
+   The full Linux replay passed with 78 captures. Optimized X11
+   runs checked the 51.125 mm edit and the fixed-detector
+   glass trial after export and reopening. N-F2 yielded 782.604,
+   700.93 and 667.001 µm for F, d and C. The blocked and unresolved
+   tests retained distinct reasons. Each workbench profile passed
+   214 tests with two optional skips. Both optional tests passed
+   separately in release mode. The pinned million-ray clipped resize
+   reached 22.519 ms p95 on this shared Linux host. The 11-frame
+   control recomputed all five radii. Both workspace profiles passed
+   205 tests and the 57 Python checks passed. Next integrate #116
+   with `f108b73` and rerun its Mac and Linux workflows.
 
 ## Resume from a fresh checkout
 

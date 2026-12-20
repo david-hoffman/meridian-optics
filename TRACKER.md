@@ -96,8 +96,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U79 | M2 | Done | U75 | Show the pinned RMS circle | Shared axes keep both radii visible after Retry. Checked 16 and 1,048,576 rays, clipping and selection on Linux. #164. |
 | U80 | M2 | Done | U31,I03 | Check a study copy | The CLI preserved 4,096 common area records in two 1.0 to 1.1 conversions. Reject unsupported sampling, numerical failure and collisions. See docs/project-versions.md. #172. |
 | U81 | M2 | Done | U80,I15 | Study this lens | Linux verified the unsaved radius, export, reopen, history, rear stop rejection and a million-ray cancellation and retry. See docs/imaging-study.md. #174. |
-| U82 | M2 | Active | U81,I18 | Native study window checks | Both Linux controls verified eleven frames and five RMS radii from three study exports. Check both builds on hosted Apple Silicon. #176. |
-| U83 | M2 | Active | U77,U70,U69 | Private Apple notices | Verified 142 private Mac packages and 108 distinct texts offline. Check the notices against the native link. See docs/workbench-licenses.md. #179. |
+| U82 | M2 | Done | U81,I18 | Native study window checks | Standard and private Apple Silicon builds each verified eleven frames, three study exports and five RMS radii. #176. |
+| U83 | M2 | Done | U77,U70,U69 | Private Apple notices | Apple Silicon matched the 142-package inventory and executable-bound notices. Distribution review remains open. See docs/workbench-licenses.md. #179. |
+| U84 | M2 | Done | U81,I18 | Accessible study results | Linux AT-SPI distinguished study identity, field, spectrum, RMS and sampling after reopen. Blocked and unresolved fields lack numeric radii. See docs/screen-reader.md. #181. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
@@ -117,7 +118,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I15 | M3 | Done | I11,I12,I13,I14 | Reopen an exported study | Restored moved pairs and singles from embedded prescriptions, with cancellation, corrupted file and re-export checks. See docs/imaging-study.md. #98. |
 | I17 | M3 | Done | I01,I03,I13 | Single glass substitution | Verified two fixed-detector substitutions against independent rays. Reject an incorrect digest or a line outside the new glass range. See docs/glass.md. #165. |
 | I18 | M3 | Done | I11,I14,I15,I17 | Native glass comparison | Compared one changed surface at fixed focus. Verified F, d, C, cancellation, unsupported glass, export, reopen and the original edited lens on Linux. #166. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
