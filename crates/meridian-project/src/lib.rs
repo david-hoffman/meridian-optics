@@ -18,6 +18,13 @@ use meridian_core::{Surface, System, spot::MAX_SAMPLES};
 use schema::{Imaging, Prescription, Shape, Wavelength};
 use std::{collections::HashSet, fmt};
 
+// U108. Spawning a child can briefly duplicate other tests' open file
+// descriptions and keep their advisory locks alive past the final local
+// close. Take exclusive access for the two process-exit tests. The other
+// storage and recovery tests can still run together and race their writers.
+#[cfg(all(test, unix))]
+static FILE_TESTS: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// Bound the quadratic geometry check and deserialization of untrusted files.
 pub const MAX_SURFACES: usize = 4096;
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;

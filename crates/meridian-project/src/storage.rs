@@ -355,6 +355,7 @@ mod tests {
 
     #[test]
     fn study_input_uses_the_content_of_one_selected_file() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let path = dir.0.join("study.json");
         for text in [ORIGINAL, IMAGING] {
@@ -390,6 +391,7 @@ mod tests {
 
     #[test]
     fn study_input_bounds_both_formats_and_preserves_project_errors() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let path = dir.file();
         let malformed = IMAGING.replace("\"azimuths\": 16", "\"azimuths\": false");
@@ -433,6 +435,7 @@ mod tests {
 
     #[test]
     fn successive_saves_preserve_handwritten_bytes_and_optical_values() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let raw = ORIGINAL.replace('\n', "\r\n");
         fs::write(dir.file(), &raw).unwrap();
@@ -455,6 +458,7 @@ mod tests {
 
     #[test]
     fn standalone_recovery_and_interruption_never_overwrite_the_last_good_design() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         fs::write(dir.file(), ORIGINAL).unwrap();
         let (mut file, _) = ProjectFile::open(dir.file(), 1).unwrap();
@@ -481,6 +485,7 @@ mod tests {
 
     #[test]
     fn abrupt_replace_exit_keeps_both_schemas_and_allows_retry() {
+        let _files = crate::FILE_TESTS.write().unwrap();
         const CHILD: &str = "MERIDIAN_TEST_INTERRUPT_REPLACE";
         fn change_gap(lens: &Design, increment_mm: f64) -> Design {
             let mut p = lens.prescription().clone();
@@ -555,6 +560,7 @@ mod tests {
 
     #[test]
     fn stale_documents_cannot_replace_an_external_save_or_an_identical_new_inode() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let before = Design::load(ORIGINAL, 1).unwrap();
         for identical in [false, true] {
@@ -578,6 +584,7 @@ mod tests {
 
     #[test]
     fn recheck_stage_backup_and_source_permissions_before_replacing() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         for fault in ["short stage", "other stage", "backup", "permissions"] {
             let dir = Fixture::new();
             fs::write(dir.file(), ORIGINAL).unwrap();
@@ -604,6 +611,7 @@ mod tests {
 
     #[test]
     fn save_as_rechecks_the_stage_before_linking() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let stage = Stage::write(&dir.file(), ORIGINAL).unwrap();
         let alternative = dir.0.join("other.json");
@@ -616,6 +624,7 @@ mod tests {
 
     #[test]
     fn refuse_overwrite_links_nonfiles_missing_or_invalid_documents() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let file = dir.file();
         assert!(ProjectFile::create(file.join(""), &edited()).is_err());
@@ -637,6 +646,7 @@ mod tests {
 
     #[test]
     fn save_as_race_has_one_winner_and_long_names_support_recovery() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         let dir = Fixture::new();
         let file = dir.0.join("x".repeat(240));
         let mut winners: Vec<_> = std::thread::scope(|s| {
@@ -661,6 +671,7 @@ mod tests {
 
     #[test]
     fn cross_version_saves_require_a_separate_destination() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         for (source, other) in [(ORIGINAL, IMAGING), (IMAGING, ORIGINAL)] {
             let dir = Fixture::new();
             let raw = source.replace('\n', "\r\n");
@@ -701,6 +712,7 @@ mod tests {
 
     #[test]
     fn same_version_edits_preserve_the_prescription_and_exact_backup() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         for data in [ORIGINAL, IMAGING] {
             let dir = Fixture::new();
             fs::write(dir.file(), data).unwrap();
@@ -721,6 +733,7 @@ mod tests {
 
     #[test]
     fn unsupported_or_relabelled_versions_remain_untouched() {
+        let _files = crate::FILE_TESTS.read().unwrap();
         for (data, major, minor) in [
             (ORIGINAL, 2, 0),
             (ORIGINAL, 1, 2),

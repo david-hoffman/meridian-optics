@@ -16,6 +16,10 @@ schemas on both hosts and the detector and ray reports in both Mac runs.
 At 1,024 × 642 the [first U105 capture](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
 failed on macOS and Linux because the path covered the spot. Review
 the three pairs of text pixel counts per capture on the corrected head.
+A separate Mac failure exposed [U108](docs/recovery.md#u108--keep-crash-tests-independent-of-file-locks)
+in the parallel recovery suite. With child launches isolated, 100 of
+100 Linux runs passed all 26 recovery and storage tests. Verify both
+process exits and concurrent renames on both hosts before merging #244.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
