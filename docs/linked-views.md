@@ -147,3 +147,28 @@ The tests control result arrival between press and release. They
 also cover a different document at the same revision, an independent
 slider preview and Undo while only **Plots** is visible. For the
 native cancellation and retry workflow see [the X11 trial](foreground.md).
+
+## U75 · Compare the shown and edited revisions
+
+Read **Lens revision** as the committed grid and **Plot revision**
+as the result on screen. During a draft both numbers can agree
+because the edit is still pending. A preview can have its own
+revision. Until the display matches the committed design, look for
+the shown gap under **Detector** and in **Details**. If no calculation
+has finished, the status says **no plots** after a failure or cancellation.
+
+In the [cancellation example](#u72--inspect-a-previous-trace-safely),
+the third surface is a plane added *after* the old rear surface.
+Choose **Pin baseline** while revision 6 is cancelled. This keeps
+revision 5, the trace you can see, with a 49.152542 mm detector gap.
+The pin stays on that revision even in the compact **Plots** view.
+
+![Compact layout and spot show revision 5 while the footer identifies lens revision 6](screenshots/previous-compact.png)
+
+Choose **Retry**. The 5 mm air gap after the added plane moves the
+detector away from focus. The RMS radius changes from 39.263 µm to
+388.281 µm. **Δ RMS** shows the new value minus the pin, +349.018 µm.
+The plots sample the dense bundle. The metrics include all 1,048,576
+transmitted rays.
+
+![New detector result with the pinned revision unchanged after Retry](screenshots/previous-retried.png)

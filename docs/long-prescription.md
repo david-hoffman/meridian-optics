@@ -345,3 +345,17 @@ target is ambiguous or a new dialog is required, look for **Project
 not saved**. Check which cell is selected, finish any pending edit
 and repeat Save. A concurrent trace error stays visible alongside
 the warning.
+
+## U76 · Edit after a row command
+
+Choose a radius, then **+ Insert**. The blue outline moves to the
+new plane. **Copy** now reads `Plane` immediately. **Enter** edits
+the new radius. To use the keyboard alone, press **Shift+Tab** until
+**+ Insert** has focus, activate it with **Space**, then press **Enter**.
+An earlier build could insert another plane with that last key.
+
+After **Move up**, **Move down**, **Set stop** or **Delete**, check
+the selected surface before editing. Keyboard focus follows the
+resulting cell in the same column. An unsuccessful command leaves
+the original selection intact. If Save or cancelling Save As leaves
+the outline without keyboard focus, click the cell again (U78).

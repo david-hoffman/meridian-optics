@@ -250,7 +250,8 @@ def walkthrough(w):
     w.click(1074, 588)  # 736 rejected
     w.key('End', 'Return')
     failed_at_front('rejected-end', 2047)
-    w.click(855, 340)  # Ray path
+    verify_labels('Shown revision 2  ·  Gap 49.152542 mm')
+    w.click(855, 364)  # Ray path
     verify_labels('Ray 2047   ·   failed at S1   ·   Projected layout coordinates')
     w.click(920, 126)  # Close Details
 
@@ -332,6 +333,11 @@ def build_singlet(w):
     w.click(*RADIUS_CELL)
     w.expect('Plane')
     w.click(54, 161)  # + Insert
+    w.expect('Plane')
+    verify_labels(cell=('Surface 2 · s2 · Radius mm', 'Plane. Press Enter to edit'))
+    w.key('Return', 'ctrl+a')
+    w.expect('Plane')
+    w.key('Escape')
     w.click(*RADIUS_CELL)
 
     def replace(before, after):

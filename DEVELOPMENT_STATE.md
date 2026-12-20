@@ -22,7 +22,9 @@ GPU decision. The Lab rows remain parked.
   old calculation returned 0.03125 m. The correct value is one
   binary64 step higher. An axial ray formerly admitted through a
   plane at this aperture must be clipped. Preserve the exact
-  interval checks when integrating W08.
+  interval checks when integrating W08. Independent review and
+  all eight checks passed at `90332e8`. The reviewed tree matches
+  main at `b8c25a7`.
 * **Check earlier saved values.** U71 (#148) in [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161)
   on `development/history-order`
   fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
@@ -31,10 +33,14 @@ GPU decision. The Lab rows remain parked.
   action](docs/long-prescription.md#select-a-cell-through-accessibility)
   that could set the front gap instead of the rear. U74 (#154)
   covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
-  U76 (#158) in #167 checks the focused control and the blue outline
-  after Insert. Click the highlighted cell to give it keyboard focus.
   Independent review and all six checks passed at `d412053`.
   The reviewed tree matches main at `a76d3f0`.
+* U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
+  on `development/trace-labels` returns focus to the
+  [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
+  U78 (#163) in #170 restores focus on keyboard Save and cancellation
+  without taking it from a new control. Click the cell again if the
+  frame retains focus.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
@@ -42,8 +48,15 @@ GPU decision. The Lab rows remain parked.
   grid. Retry before using the old plot values for a new lens.
   All six checks passed on `c9c3276` after independent review.
   The tree matches main at `c9f2452`.
-  U75 (#155) in #167 distinguishes these values on the detector card
-  and in Details, including the compact layout.
+  U75 (#155) in #167 on `development/trace-labels` identifies the
+  [displayed and pinned results](docs/linked-views.md#u75--compare-the-shown-and-edited-revisions)
+  in compact and wide windows. In the [retry frame](docs/screenshots/previous-retried.png)
+  the new spot covers all the gold points. U79 (#164) in #170 draws
+  the pinned RMS above the dense spot without changing hit tests.
+* I17 (#165) is checking a one-glass substitution in a disposable
+  imaging design. Preserve other inputs and verify the exported
+  record and independent F, d and C reference values. I18 (#166)
+  should expose it in the study without changing the editable lens.
 * W08 (#156) in #168 evaluates local sag and normals against W04 without
   changing surfaces or file formats. Check the rim on both sides
   of the domain and derive a separate numerical reference. W01
@@ -54,8 +67,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161),
-  `a76d3f0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162),
+  `b8c25a7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -205,8 +218,9 @@ GPU decision. The Lab rows remain parked.
   normal build still linked six live rows from dispatch 0.2.0.
   U77 (#159) in #169 tests a private Foundation build
   without dispatch 0.2.0. Check the native link independently.
-* Next verify the plotted revision and row focus in #167. Check
-  the independent local profile fixtures in #168 before using W08.
+* Next verify the local conic profiles in #168 and preserve the
+  later cancellation evidence (#191, #192) before using the profiles
+  in a tracer. Then check the private Foundation pilot in #169.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -217,7 +231,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#162, #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196 and #198 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196 and #198 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1301,6 +1315,22 @@ scientific output.
    results. W08 still needs its own independent checks.
    A separate integer-ratio comparison covered 185,469 additional
    inputs including 10,226 ties. No radius mismatches were found.
+
+61. U75 and U76 passed independent review. All 191 ordinary workbench
+   tests passed in debug and release. The X11 run retained 66 native
+   captures and passed 71 AT-SPI checks. The nine Linux control frames
+   included the long lens and an invalid gap draft. The measured
+   compact footer keeps the shown RMS where it fits. A native
+   1,048,576-ray trial pinned revision 5 during cancellation and
+   retained it through Retry at revision 6. Reviewed frames at
+   1280 × 820, 770 × 600 and 510 × 570. An X11 keyboard trial
+   reached the new radius entry after Space on Insert and Enter.
+   All five successful row commands put the AT-SPI focus on the
+   selected cell. Separate tests with no refocus click after Insert
+   saved the expected 55 and 50 mm versions after Undo. U78 remains
+   open for keyboard Save and cancellation.
+   During integration the rapid-entry and AT-SPI trials checked
+   the saved designs and that pasted rear values stayed on row 2.
 
 ## Resume from a fresh checkout
 

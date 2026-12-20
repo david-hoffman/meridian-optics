@@ -244,7 +244,7 @@ impl Curve {
         label(
             pos2(current_x + 9., top),
             Align2::LEFT_CENTER,
-            "Current",
+            if ui.is_enabled() { "Current" } else { "Shown" },
             blue,
         );
         if best.is_some() {
@@ -271,6 +271,7 @@ impl Curve {
             None if chart.limited => "Optics limit · no valid minimum",
             None => "No reachable minimum",
             Some(_) if chart.limited => "Range limited by optics",
+            Some(_) if !ui.is_enabled() => "Read only",
             Some(_) => "Click to set gap",
         };
         let readout = hover.map(|(g, y)| format!("{} mm   ·   {} µm", number(g * 1e3), number(y)));
