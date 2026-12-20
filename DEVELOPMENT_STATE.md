@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102),
-  `547f3c8`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103),
+  `41cf4e5`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -26,15 +26,24 @@ GPU decision. The Lab rows remain parked.
 * I11 (#87) merged after six checks passed on `aa36e42`. The [paired
   plots](docs/imaging-study.md) share field, line and scale. See the
   [reference](docs/achromat.md) for energy radii and signed shifts.
-* I13 (#93) on `development/study-records` provides a [portable
-  record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
-  Verify that head against main, then integrate #106 for the desktop
-  command. Preserve the design and report together for each role.
+* I13 (#93) merged after six checks on `14f4bbf`. Use the
+  [portable study record](docs/study-export.md) to retain the
+  complete inputs for each role.
+* I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
+  to a new directory in [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106).
+  Both native platforms passed on `7dfd3cc`. Recheck the integrated
+  head. I15 (#98) in #107 reopens the embedded inputs and restores
+  the selection by retracing both roles. I16 (#99) reviews ray data.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
   values. See #138 for the fix, and #147 for draft focus, file commands
   and input method candidates.
+* On this branch verify earlier files after rapid Undo, Save or a
+  change of focus by assistive technology (#161). Recheck designs
+  sensitive to a ray on an aperture boundary (#162). Do not edit
+  using stale plot links (#157) or mistake them for the new trace
+  (#167). The latest development branch contains these fixes.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -44,9 +53,9 @@ GPU decision. The Lab rows remain parked.
 ## Related development branches
 
 I13 through I16 extend the comparison to export, reopening and independent
-ray evidence. Subsequent changes are staged in #103, #106, #107, #109,
+ray evidence. Subsequent changes are staged in #106, #107, #109,
 #110, #112, #115, #116, #120, #122, #124, #126, #128, #130, #133,
-#134, #138, #140, #144 and #147 in order. Check live PR heads for additions and read the newest
+#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162 and #167 in order. Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
@@ -660,6 +669,23 @@ scientific output.
    are in [the study format](docs/study-export.md). Debian 13 passed
    176 workspace tests in each profile, 118 ordinary workbench tests,
    19 X11 study frames and eight Linux app-local frames.
+
+35. I14 exports the displayed result and an optional compatible pin from
+   shared immutable snapshots. It holds the dialog through cancellation
+   and reports a completed write even if Escape races with the last sync.
+   A Linux X11 trial moved both source files, stopped during the second
+   ray table and verified removal of the partial export. Retry to the
+   same destination wrote 196,872 launches per role, all 32 metrics rows
+   and the +6° F selection. A late Escape left success visible. The
+   original unsaved 51.125 mm edit and untouched file were verified.
+   Tests include spawn errors, duplicate submission and modal input.
+   A deliberately delayed X11 redraw reproduced a missed submission.
+   A paste and Enter arriving together correctly leave the dialog open.
+   The test now requires a matching clipboard readback before Enter.
+   Both profiles passed 176 workspace and 123 ordinary workbench tests.
+   The Linux app-local probe passed eight frames and recomputed both F
+   radii from the exported rays. The native Mac picker still needs a
+   human selection.
 
 ## Resume from a fresh checkout
 

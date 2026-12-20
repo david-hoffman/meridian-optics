@@ -35,7 +35,7 @@ RMS. The harness saves the new prescription, starts another project and
 reopens the saved one. It checks each optical input and the recomputed
 result. The package pilot and manual acceptance keep the original five frames.
 
-## I10 and I11 imaging study
+## I10, I11 and I14 imaging study
 
 Before saving the constructed lens, the automated probe sends
 Command + Shift + I. It waits for the crown singlet's on-axis RMS
@@ -48,7 +48,10 @@ blue samples in `study.png`. It pins the crown at +6°, switches to
 the achromat and checks 61.419 and 58.092 µm at ±200 µm. Selecting F
 keeps that scale. The eighth capture, `paired-study.png`, requires two
 separate visible groups of blue samples. The probe checks 89.363 and
-56.981 µm, unpins and returns with **Back to lens**. The prescription,
+56.981 µm. It exports the pair by typed path into the private test area.
+The Python check verifies the selected indices, prescriptions and counts,
+and reduces the F-line ray coordinates independently to check both RMS
+radii. The probe unpins and returns with **Back to lens**. The prescription,
 revision, undo and dirty state must survive before the save and reopen
 checks continue. The package pilot and manual picker checks are unchanged.
 

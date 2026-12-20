@@ -1,7 +1,10 @@
 """Run the workbench in a native window. No desktop input or desktop capture."""
 
 import argparse
+from collections import Counter
+import csv
 import json
+from math import fsum, isclose, sqrt
 import os
 from pathlib import Path
 import platform
@@ -67,6 +70,52 @@ def check_constructed(work):
         raise RuntimeError('Constructed prescription differs from the reference singlet')
 
 
+def check_export(work):
+    # Read only fixed paths in the disposable fixture, never paths from JSON.
+    folder = work / 'Pinned pair'
+    manifest = json.loads((folder / 'study.json').read_bytes())
+    expected = dict(format='meridian-study-1', index_base=0, field=3, line=0,
+                    reference='reference/summary.json', current='current/summary.json',
+                    metrics='metrics.csv')
+    if any(manifest.get(k) != v for k, v in expected.items()):
+        raise RuntimeError('Expected the pinned pair at +6° on the F line')
+    with (folder / 'metrics.csv').open(encoding='utf-8', newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    roles = [('reference', 'crown', 89.363), ('current', 'achromat', 56.981)]
+    keys = {(role, str(i), line) for role, _, _ in roles
+            for i in range(4) for line in ('', '0', '1', '2')}
+    metrics = {(r['role'], r['field'], r['line']): r for r in rows}
+    if len(rows) != len(keys) or metrics.keys() != keys:
+        raise RuntimeError('Incomplete or duplicate field and wavelength metrics')
+    for role, example, displayed in roles:
+        source = ROOT.parents[1] / 'examples' / f'{example}.json'
+        project = json.loads((folder / role / 'prescription.json').read_bytes())
+        report = json.loads((folder / role / 'summary.json').read_bytes())
+        if (project != json.loads(source.read_bytes()) or manifest['inputs'][role] != project
+                or report['project'] != project['name']):
+            raise RuntimeError(f'Wrong {role} prescription or summary')
+
+        # Independently recompute the plotted F spot from equal-area hits.
+        counts, hits = Counter(), []
+        with (folder / role / 'rays.csv').open(encoding='utf-8', newline='') as stream:
+            for ray in csv.DictReader(stream):
+                key = (ray['field'], ray['line'], ray['kind'])
+                counts[key] += 1
+                if key == ('3', '0', 'area'):
+                    hits.append((float(ray['sensor_x_m']), float(ray['sensor_y_m'])))
+        if counts != {(str(i), str(j), kind): n for i in range(4) for j in range(3)
+                      for kind, n in [('area', 512), ('chief', 1), ('fan', 21)]}:
+            raise RuntimeError(f'Incorrect {role} ray counts')
+        cx, cy = (fsum(axis) / len(hits) for axis in zip(*hits))
+        rms = sqrt(fsum((x - cx)**2 + (y - cy)**2 for x, y in hits) / len(hits))
+        current = report['fields'][3]['lines'][0]['metrics']['current']
+        if (not isclose(rms, current['rms_radius_m'], rel_tol=1e-10)
+                or not isclose(rms, float(metrics[role, '3', '0']['rms_radius_m']), rel_tol=1e-10)
+                or not isclose(rms * 1e6, displayed, abs_tol=0.0005)):
+            raise RuntimeError(f'Inconsistent {role} F-line RMS at +6°')
+    print('Verified both exported studies and the plotted F-line radii')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -113,6 +162,7 @@ def main():
         frames = {name: capture(work, name) for name in FRAMES}
         if not args.manual_native:
             check_constructed(work)
+            check_export(work)
             frames['constructed'] = capture(work, 'constructed')
             frames['study'] = capture(work, 'study')
             frames['paired-study'] = capture(work, 'paired-study')

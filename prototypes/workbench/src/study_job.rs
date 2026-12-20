@@ -3,7 +3,10 @@
 //! lifetime and cancel the current request when leaving the study screen.
 use crate::spectral_plot::{self, Spots};
 use meridian_project::{
-    Design, DesignError, job::JobError, storage::ProjectFile, worker::ComparisonWorker,
+    Design, DesignError,
+    job::JobError,
+    storage::ProjectFile,
+    worker::{ComparisonWorker, ImagingSnapshot},
 };
 use std::{
     fmt, io,
@@ -29,8 +32,26 @@ pub(crate) enum Phase {
 }
 
 pub(crate) struct Study {
-    pub design: Arc<Design>,
+    snapshot: ImagingSnapshot,
     pub spots: Spots,
+}
+
+impl Study {
+    pub fn prepare(
+        snapshot: ImagingSnapshot,
+        check: &dyn Fn() -> Result<(), JobError>,
+    ) -> Result<Self, JobError> {
+        let spots = spectral_plot::prepare(snapshot.report().clone(), check)?;
+        Ok(Self { snapshot, spots })
+    }
+
+    pub fn design(&self) -> &Design {
+        self.snapshot.design()
+    }
+
+    pub fn snapshot(&self) -> ImagingSnapshot {
+        self.snapshot.clone()
+    }
 }
 
 #[derive(Debug)]
@@ -102,11 +123,11 @@ impl StudyJob {
     ) -> io::Result<Self> {
         let (signal, notifications) = mpsc::sync_channel(1);
         let ping = signal.clone();
-        let mut worker = ComparisonWorker::with_output(
+        let mut worker = ComparisonWorker::with_snapshot(
             move || {
                 let _ = ping.try_send(());
             },
-            |_, report, check| spectral_plot::prepare(report, check),
+            Study::prepare,
         )?;
         let next = Arc::new(Mutex::new(None));
         let commands = next.clone();
@@ -145,13 +166,7 @@ impl StudyJob {
                     } else if let Some(done) = worker.poll()
                         && let Some(reply) = active.take()
                     {
-                        let result = done
-                            .result
-                            .map(|spots| Study {
-                                design: done.design,
-                                spots,
-                            })
-                            .map_err(StudyError::Comparison);
+                        let result = done.result.map_err(StudyError::Comparison);
                         if reply.send(Event::Finished(result)).is_err() {
                             continue;
                         }
@@ -286,7 +301,7 @@ mod tests {
         let crown = Source::File(fixture.strip_prefix(root).unwrap_or(&fixture).to_owned());
         for (source, expected) in [(crown, 35.1025530551294), (file, 27.67230833962997)] {
             let study = open(source).unwrap();
-            assert_eq!(study.design.revision(), study.spots.report.revision);
+            assert_eq!(study.design().revision(), study.spots.report.revision);
             assert!((study.spots.report.rms_radius_m.unwrap() * 1e6 - expected).abs() < 1e-8);
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), ACHROMAT);
@@ -325,7 +340,7 @@ mod tests {
         release.send(()).unwrap();
         let current = finish(&mut job, &wakes).unwrap();
         assert_eq!(
-            current.design.to_json(),
+            current.design().to_json(),
             Design::load(ACHROMAT, 1).unwrap().to_json()
         );
         assert_eq!(entered.recv_timeout(WAIT).unwrap(), 3);
@@ -359,7 +374,7 @@ mod tests {
         job.start(Source::Example(CROWN));
         let current = finish(&mut job, &wakes).unwrap();
         assert_eq!(
-            current.design.to_json(),
+            current.design().to_json(),
             Design::load(CROWN, 1).unwrap().to_json()
         );
     }

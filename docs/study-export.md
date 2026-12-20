@@ -6,6 +6,11 @@ can hold a single project or a [compatible pair](imaging.md#matching-two-project
 The detector stays at its prescribed position. A chart can draw a sample
 of a dense spot. The files include **every** configured launch.
 
+Choose [Export… in the native study](imaging-study.md#export-a-comparison)
+to write the files in the background. The visible selection is saved
+alongside results for every field and wavelength. The selection alone
+does not filter the export.
+
 ## Inspect the files
 
 * **study.json** is written last. It contains the current prescription,

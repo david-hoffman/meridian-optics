@@ -128,6 +128,31 @@ handle, checkpoint or Save command. A failed load clears the old
 diagram. Use **Retry** after repairing a file or choose another project.
 **Cancel** invalidates pending work. An operating-system file read
 already in progress can delay the next load. Closing the window still
-checks the original lens for unsaved changes. Use the [CLI](prescriptions.md)
-for reproducible exports. Editing spectral projects, restoring view
-settings and native paired reports remain open.
+checks the original lens for unsaved changes.
+
+## Export a comparison
+
+1. Pin **Crown**, choose **Achromat**, then select **6°** and **F**.
+   Choose **Export…** or press **Ctrl + Shift + E** (Command on Mac).
+2. Check the designs listed in the dialog. A linked pair exports both
+   roles. If only **Current** appears, the export contains one design.
+   This includes a mismatched pin or a pin awaiting a second project.
+3. Type a new folder name under an existing directory. Relative paths
+   start in the working directory. **Choose parent…** fills in the
+   directory and keeps the last part of a typed name. With an empty
+   field it suggests `Meridian study`. Check the path, then click
+   **Export** or press Enter.
+4. Wait for **Study exported**. Choose **Done** to return to the pair.
+   In **metrics.csv**, find field 3 and line 0. The reference and
+   current RMS radii should round to 89.363 and 56.981 µm. The table
+   uses metres. See [the format and CLI replay](study-export.md)
+   for all 32 rows and 12,816 launch records.
+
+![The export dialog lists both designs before a path is entered](screenshots/study-export-entry.png)
+
+An existing folder stays untouched. Correct the path and retry in the
+same dialog. **Cancel** or Escape requests cancellation during writing.
+Wait for the result before closing. A write that has already completed
+can still report success. Export uses the inputs you inspected.
+Reload a changed source file to include its new values.
+The study cannot edit spectral projects or reopen exports yet.
