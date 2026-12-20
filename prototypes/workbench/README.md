@@ -94,7 +94,8 @@ to the built-in example. Save your work before discarding any edits.
    [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
    gives each committed value its own undo step. [Undo before saving](../../docs/long-prescription.md#u71-and-u73--undo-before-saving)
    checks both the clipboard and the saved lens. **Unsaved** also covers
-   a draft. [Dismiss a menu](../../docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
+   a draft. [Save by keyboard](../../docs/long-prescription.md#u78--resume-editing-after-save)
+   to resume at the selected cell. [Dismiss a menu](../../docs/long-prescription.md#u66-and-u67--keep-a-draft-while-changing-focus)
    without losing a pending value. Finish the edit before issuing a file
    or beam shortcut. A [composition preview](../../docs/ime.md#u68--compose-a-prescription-value)
    stays separate from the recoverable value until you accept it.
@@ -105,7 +106,8 @@ to the built-in example. Save your work before discarding any edits.
    says [previous plots](../../docs/linked-views.md#u72--inspect-a-previous-trace-safely),
    [compare the revision numbers](../../docs/linked-views.md#u75--compare-the-shown-and-edited-revisions).
    **Pin baseline** keeps the displayed result. Wait for the new trace
-   or choose **Retry** after cancellation.
+   or choose **Retry** after cancellation. Compare the [gold circle
+   and white dashes](../../docs/linked-views.md#u79--read-the-two-rms-radii).
    With a current result, the prescription
    highlights the surface where the ray failed. Follow its
    [path to the front aperture](../../docs/linked-views.md). A skew ray is

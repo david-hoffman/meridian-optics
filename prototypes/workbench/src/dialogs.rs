@@ -149,13 +149,21 @@ fn path_modal(ctx: &Context, action: Action, path: &mut PathEntry) -> Option<Dia
         ui.add_space(8.);
         ui.horizontal(|ui| {
             let accept = ui.add_enabled(pass.ready, egui::Button::new(action.title()));
-            if ui.button("Cancel").clicked() {
+            let cancel = ui.button("Cancel");
+            let result = if cancel.clicked() {
                 Some(DialogResult::Cancelled)
             } else if pass.ready && (pass.enter || accept.clicked()) {
                 Some(action.selected(PathBuf::from(path.text())))
             } else {
                 None
+            };
+            // Assistive technology can click either button while the other
+            // holds keyboard focus. Neither owns the pass after dismissal.
+            if result.is_some() {
+                accept.surrender_focus();
+                cancel.surrender_focus();
             }
+            result
         })
         .inner
     });

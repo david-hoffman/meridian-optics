@@ -32,6 +32,7 @@ struct Reference {
     revision: u64,
     gap_mm: f64,
     radius_um: Option<f64>,
+    centroid_um: Option<[f64; 2]>,
     points: Arc<optics::Spots>,
     layer: Layer,
     extent: f64,
@@ -75,6 +76,7 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
 }
 
 const MINT: Color = rgb(105, 242, 209);
+const MARK_SIDE: f32 = 2.1;
 const GOLD: Color = rgb(255, 192, 101);
 const SKY: Color = rgb(199, 222, 240);
 const SCOPE: Color = rgb(13, 34, 52);
@@ -243,6 +245,43 @@ fn cross(p: &Painter, at: Pos2, color: Color) {
     for delta in [vec2(3.5, 3.5), vec2(3.5, -3.5)] {
         p.line_segment([at - delta, at + delta], (1.9, color));
     }
+}
+
+// Measure from the saved centroid, even when the live trace is off-center.
+fn pinned_rms(
+    p: &Painter,
+    view: Rect,
+    t: &Transform,
+    center: [f64; 2],
+    radius_um: f64,
+) -> &'static str {
+    let at = project(t, center);
+    let radius = (radius_um * t.px_per_unit) as f32;
+    let p = p.with_clip_rect(view);
+    let far = (at - view.center()).abs() + view.size() * 0.5;
+    if !at.is_finite()
+        || !radius.is_finite()
+        || (radius < 2.5 && !view.contains(at))
+        || radius > far.length()
+        || radius < view.distance_to_pos(at)
+        || radius > 2. * view.width().max(view.height())
+    {
+        return "Pinned RMS beyond view";
+    }
+    if radius < 2.5 {
+        // A fixed dot marks the centroid. Never inflate a subpixel RMS.
+        p.circle_filled(at, 5., SCOPE);
+        p.circle_filled(at, 4., GOLD);
+        return "Pinned centroid · gold dot";
+    }
+    // CircleShape strokes extend outward. Center both strokes on the
+    // measured radius using the same angles as the live RMS dashes.
+    let ring: Vec<_> = (0..96)
+        .map(|i| at + Vec2::angled(i as f32 * std::f32::consts::TAU / 96.) * radius)
+        .collect();
+    p.add(Shape::closed_line(ring.clone(), (4.5, SCOPE)));
+    p.add(Shape::closed_line(ring, (2.5, GOLD)));
+    "Solid gold · pinned RMS"
 }
 
 fn extent(v: &Views) -> f64 {
@@ -780,6 +819,7 @@ impl Plots {
                             revision: v.revision,
                             gap_mm: d.gap_m() * 1000.,
                             radius_um: rms,
+                            centroid_um: v.centroid_um,
                             points: v.spots.clone(),
                             layer: Layer::default(),
                             extent: extent(v),
@@ -826,7 +866,7 @@ impl Plots {
             .range_um
             .or_else(|| self.drag.as_ref().map(|g| g.spot_limit))
             .unwrap_or_else(|| self.fit_limit(v));
-        let outside = self.scatter(ui, v, chart, limit, rms);
+        let (outside, legend) = self.scatter(ui, v, chart, limit, rms);
         let mut data = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(side)
@@ -839,13 +879,22 @@ impl Plots {
                 .size(12.)
                 .color(c.muted),
         );
-        let value = rms.map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
-        data.label(
-            RichText::new(value)
-                .size(if narrow || h < 215. { 21. } else { 29. })
-                .strong()
-                .color(c.accent),
-        );
+        if rms.is_none() && legend.is_some() {
+            // Keep the no-hit warning off the pinned image.
+            data.label(
+                RichText::new("Shown trace · no hits")
+                    .size(12.)
+                    .color(c.error),
+            );
+        } else {
+            let value = rms.map_or_else(|| "—".to_owned(), |r| format!("{} µm", concise(r, 3)));
+            data.label(
+                RichText::new(value)
+                    .size(if narrow || h < 215. { 21. } else { 29. })
+                    .strong()
+                    .color(c.accent),
+            );
+        }
         if let Some(b) = &self.reference {
             let value = b
                 .radius_um
@@ -856,6 +905,9 @@ impl Plots {
                     .color(c.amber),
             )
             .on_hover_text(format!("Revision {} · Gap {:.5} mm", b.revision, b.gap_mm));
+            if let Some(label) = legend {
+                data.label(RichText::new(label).size(12.).color(c.amber));
+            }
             if let (Some(now), Some(before)) = (rms, b.radius_um) {
                 data.label(
                     RichText::new(format!("Δ RMS  {:+.3} µm", now - before))
@@ -902,9 +954,13 @@ impl Plots {
             );
         } else if h > 231. && rms.is_some() {
             data.label(
-                RichText::new("Dashed circle = RMS radius")
-                    .color(c.muted)
-                    .size(12.),
+                RichText::new(if legend.is_some() {
+                    "White dashes · shown RMS"
+                } else {
+                    "Dashed circle = RMS radius"
+                })
+                .color(c.muted)
+                .size(12.),
             );
         }
         if data.available_height() > 74. {
@@ -946,7 +1002,14 @@ impl Plots {
         }
     }
 
-    fn scatter(&mut self, ui: &mut Ui, v: &Views, r: Rect, limit: f64, rms: Option<f64>) -> usize {
+    fn scatter(
+        &mut self,
+        ui: &mut Ui,
+        v: &Views,
+        r: Rect,
+        limit: f64,
+        rms: Option<f64>,
+    ) -> (usize, Option<&'static str>) {
         let response = ui.interact(
             r,
             ui.id().with(("scatter", self.first_pass, v.revision)),
@@ -983,7 +1046,26 @@ impl Plots {
             .prepare(&v.spots, extent(v), limit, viewport, &t, MINT);
         outside += frame.outside;
         sampled |= frame.sampled;
-        frame.paint(&p);
+        // Dense clouds can hide the entire pin. Sparse hits can instead
+        // disappear under both outlines when they lie on a single ring.
+        // Prefer live hits on top if their combined diagonal lengths
+        // would cover less than half the circumference of the pin.
+        let coverage = frame.marks.len() as f32 * MARK_SIDE * std::f32::consts::SQRT_2;
+        let hits_on_top = self
+            .reference
+            .as_ref()
+            .and_then(|b| b.radius_um)
+            .is_some_and(|r| {
+                let radius = (r * t.px_per_unit) as f32;
+                radius >= 2.5 && coverage < std::f32::consts::PI * radius
+            });
+        if !hits_on_top {
+            frame.paint(&p);
+        }
+        let legend = self
+            .reference
+            .as_ref()
+            .and_then(|b| Some(pinned_rms(&p, viewport, &t, b.centroid_um?, b.radius_um?)));
         if let (Some(center), Some(radius)) = (v.centroid_um, rms) {
             let at = project(&t, center);
             let size = (radius * t.px_per_unit) as f32;
@@ -991,11 +1073,18 @@ impl Plots {
                 let ring: Vec<_> = (0..=96)
                     .map(|i| at + Vec2::angled(i as f32 * std::f32::consts::TAU / 96.) * size)
                     .collect();
+                if legend.is_some() {
+                    // White dashes cut across an overlapping solid gold ring.
+                    p.extend(Shape::dashed_line(&ring, (3., SCOPE), 4., 3.));
+                }
                 p.extend(Shape::dashed_line(&ring, (1.25, Color::WHITE), 4., 3.));
             }
             p.circle_filled(at, 2.1, Color::WHITE);
         }
-        if v.spots.is_empty() {
+        if hits_on_top {
+            frame.paint(&p);
+        }
+        if v.spots.is_empty() && legend.is_none() {
             p.rect_filled(
                 Rect::from_center_size(r.center(), vec2(196., 32.)),
                 6.,
@@ -1029,6 +1118,9 @@ impl Plots {
             && let Some(s) = v.spot_by_id(id)
             && visible(viewport, project(&t, s.xy_um))
         {
+            if legend.is_some() {
+                p.circle_stroke(project(&t, s.xy_um), 5., (4., SCOPE));
+            }
             p.circle_stroke(project(&t, s.xy_um), 5., (2., GOLD));
         }
         text(
@@ -1075,7 +1167,7 @@ impl Plots {
             SKY,
         );
         scale_bar(&p, r, &t, "µm", SKY);
-        outside
+        (outside, legend)
     }
 
     fn show_details(&mut self, ui: &mut Ui, d: &Design, run: &Frame, v: &Views) {
@@ -1637,7 +1729,10 @@ impl Layer {
                     return;
                 }
                 if spots.len() <= 4096 || grid.first(at) {
-                    mesh.add_colored_rect(Rect::from_center_size(at, Vec2::splat(2.1)), color);
+                    mesh.add_colored_rect(
+                        Rect::from_center_size(at, Vec2::splat(MARK_SIDE)),
+                        color,
+                    );
                     marks.push((at, s.id));
                 }
             };
@@ -2283,7 +2378,7 @@ mod tests {
                     egui::CentralPanel::default()
                         .frame(egui::Frame::NONE)
                         .show(ctx, |ui| {
-                            assert_eq!(p.scatter(ui, &v, rect, extent(&v), None), 0);
+                            assert_eq!(p.scatter(ui, &v, rect, extent(&v), None).0, 0);
                         });
                 },
             )
@@ -2331,7 +2426,7 @@ mod tests {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| {
-                        assert!(plots.scatter(ui, &v, rect, extent(&v) / 4., None) > 0);
+                        assert!(plots.scatter(ui, &v, rect, extent(&v) / 4., None).0 > 0);
                     });
             },
         );
@@ -2381,6 +2476,192 @@ mod tests {
                 _ => None,
             })
             .unwrap_or_else(|| panic!("missing {value}"))
+    }
+
+    #[test]
+    fn dense_pinned_rms_survives_coincident_spots_and_refocus() {
+        let (mut b, ctx) = navigation_bench(false);
+        let mut lens = b.editor.design().prescription().clone();
+        lens.analysis.rings = 257;
+        lens.analysis.azimuths = 257;
+        b.load(Design::compile(lens, 5).unwrap());
+        ready(&mut b);
+        let shown = b.display.as_ref().unwrap();
+        let centroid = shown.views.centroid_um.unwrap();
+        let radius = shown.frame.report.spot.current.unwrap().rms_radius_m * 1e6;
+        let pin = visible_text(&panels(&mut b, &ctx, vec![]), "Pin baseline").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(pin), primary(pin, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(pin, false)]);
+
+        for refocus in [false, true] {
+            if refocus {
+                b.focus(FocusEdit::Commit(54.152542));
+                ready(&mut b);
+            }
+            let out = panels(&mut b, &ctx, vec![]);
+            let live = b.plots.live.frame.as_ref().unwrap();
+            assert!(live.sampled);
+            let mesh = out
+                .shapes
+                .iter()
+                .position(|s| matches!(&s.shape, Shape::Mesh(m) if Arc::ptr_eq(m, &live.mesh)))
+                .unwrap();
+            let expected = (radius * live.transform.px_per_unit) as f32;
+            let center = project(&live.transform, centroid);
+            let ring = out
+                .shapes
+                .iter()
+                .position(|s| {
+                    matches!(&s.shape, Shape::Path(c) if c.closed && c.stroke.color == egui::epaint::ColorMode::Solid(GOLD)
+                    && c.stroke.kind == egui::StrokeKind::Middle && c.points.len() >= 96 && c.points.iter().all(|pt| (pt.distance(center) - expected).abs() < 0.001))
+                })
+                .expect("the pin needs its own calibrated RMS ring");
+            assert!(ring > mesh);
+            assert!(out.shapes[ring + 1..].iter().any(
+                |s| matches!(&s.shape, Shape::LineSegment{stroke, ..} if stroke.color == Color::WHITE)
+            ));
+            visible_text(&out, "Solid gold · pinned RMS");
+        }
+        let live = b.plots.live.frame.as_ref().unwrap();
+        let hit = live.marks[0].0;
+        let expected = live.nearest(hit).unwrap();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(hit), primary(hit, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(hit, false)]);
+        assert_eq!(b.plots.selected_ray, Some(expected));
+        let out = panels(&mut b, &ctx, vec![]);
+        visible_text(&out, &format!("Ray {expected}"));
+        assert!(out.shapes.iter().any(|s| {
+            matches!(&s.shape, Shape::Circle(c) if c.center == hit && c.radius == 5. && c.stroke.color == GOLD)
+        }));
+    }
+
+    #[test]
+    fn one_pupil_ring_keeps_the_live_hits_visible_on_both_rms_outlines() {
+        let (mut b, ctx) = navigation_bench(false);
+        let mut lens = b.editor.design().prescription().clone();
+        lens.analysis.rings = 1;
+        lens.analysis.azimuths = 16;
+        b.load(Design::compile(lens, 5).unwrap());
+        ready(&mut b);
+        let pin = visible_text(&panels(&mut b, &ctx, vec![]), "Pin baseline").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(pin), primary(pin, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(pin, false)]);
+        let out = panels(&mut b, &ctx, vec![]);
+        let live = b.plots.live.frame.as_ref().unwrap();
+        assert_eq!(live.marks.len(), 16);
+        let ring = out
+            .shapes
+            .iter()
+            .position(|s| matches!(&s.shape, Shape::Path(c) if c.closed && c.stroke.color == egui::epaint::ColorMode::Solid(GOLD)))
+            .unwrap();
+        let mesh = out
+            .shapes
+            .iter()
+            .position(|s| matches!(&s.shape, Shape::Mesh(m) if Arc::ptr_eq(m, &live.mesh)))
+            .unwrap();
+        assert!(ring < mesh);
+        assert!(out.shapes[ring + 1..mesh].iter().any(
+            |s| matches!(&s.shape, Shape::LineSegment{stroke, ..} if stroke.color == Color::WHITE)
+        ));
+        let (hit, id) = live.marks[0];
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(hit), primary(hit, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(hit, false)]);
+        assert_eq!(b.plots.selected_ray, Some(id));
+    }
+
+    #[test]
+    fn pin_preserves_offset_and_handles_tiny_clipped_or_missing_rms() {
+        let (mut b, ctx) = navigation_bench(false);
+        b.show_plots = true;
+        let points = b.display.as_ref().unwrap().views.spots.clone();
+        b.plots.reference = Some(Reference {
+            revision: 1,
+            gap_mm: 49.,
+            points,
+            layer: Layer::default(),
+            extent: 100.,
+            radius_um: None,
+            centroid_um: None,
+        });
+        b.plots.lock_range_for_test(100.);
+        let center = [20., 90.];
+        for (radius, label) in [
+            (None, "Pinned 1 · —"),
+            (Some(0.), "Pinned centroid · gold dot"),
+            (Some(1e-12), "Pinned centroid · gold dot"),
+            (Some(2000.), "Pinned RMS beyond view"),
+            (Some(35.), "Solid gold · pinned RMS"),
+        ] {
+            let pin = b.plots.reference.as_mut().unwrap();
+            pin.radius_um = radius;
+            pin.centroid_um = radius.map(|_| center);
+            let out = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(510., 570.))),
+                    ..Default::default()
+                },
+                |ctx| b.panels(ctx, false),
+            );
+            visible_text(&out, label);
+            let frame = b.plots.live.frame.as_ref().unwrap();
+            let at = project(&frame.transform, center);
+            let ring = out.shapes.iter().find_map(|s| match &s.shape {
+                Shape::Path(c)
+                    if c.closed && c.stroke.color == egui::epaint::ColorMode::Solid(GOLD) =>
+                {
+                    Some((c, s.clip_rect))
+                }
+                _ => None,
+            });
+            if radius == Some(35.) {
+                let (circle, clip) = ring.unwrap();
+                assert!(frame.viewport.contains_rect(clip));
+                assert_eq!(clip.top(), frame.viewport.top());
+                let radius = (35. * frame.transform.px_per_unit) as f32;
+                assert!(
+                    circle
+                        .points
+                        .iter()
+                        .all(|pt| (pt.distance(at) - radius).abs() < 0.001)
+                );
+                assert!(at.y - radius < clip.top());
+            } else {
+                assert!(ring.is_none());
+            }
+            assert_eq!(
+                out.shapes.iter().any(
+                    |s| matches!(&s.shape, Shape::Circle(c) if c.fill == GOLD && c.center == at)
+                ),
+                radius.is_some_and(|r| r < 1.)
+            );
+        }
+
+        b.editor
+            .stage(0, crate::Column::SemiDiameter, "0.01")
+            .unwrap();
+        b.editor.commit().unwrap();
+        b.submit();
+        ready(&mut b);
+        let dark = panels(&mut b, &ctx, vec![]);
+        let message = visible_text(&dark, "Shown trace · no hits");
+        assert!(message.left() > b.plots.live.frame.as_ref().unwrap().viewport.right());
+        visible_text(&dark, "Solid gold · pinned RMS");
     }
 
     #[test]
@@ -2789,7 +3070,7 @@ mod tests {
                     egui::CentralPanel::default()
                         .frame(egui::Frame::NONE)
                         .show(ctx, |ui| {
-                            assert_eq!(plots.scatter(ui, &v, rect, limit, None), 2);
+                            assert_eq!(plots.scatter(ui, &v, rect, limit, None).0, 2);
                         });
                 },
             );

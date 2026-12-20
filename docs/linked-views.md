@@ -172,3 +172,23 @@ The plots sample the dense bundle. The metrics include all 1,048,576
 transmitted rays.
 
 ![New detector result with the pinned revision unchanged after Retry](screenshots/previous-retried.png)
+
+## U79 · Read the two RMS radii
+
+The solid gold circle shows the pinned RMS radius about its own
+centroid. The white dashes show the displayed result. In the
+[retry example](screenshots/previous-retried.png), look inside
+the bright patch for a small gold ring. Both sizes use the same
+µm scale. **Fit both** brings a clipped pin back into view.
+
+When both results coincide, the gold line appears in the gaps
+between the white dashes. The 16 individual rays below remain
+selectable. The ring itself has no ray ID. **Unpin** removes the
+comparison and keeps the displayed trace.
+
+![Dark appearance with 16 rays and coincident radii of 27.527 µm](screenshots/pin-sparse.png)
+
+If the radius projects to less than 2.5 display points, a gold dot
+marks the centroid only. Read the numerical value beside the plot.
+A pin beyond the view or without a usable RMS has its own message.
+The full trace supplies both statistics even when the marks are sampled.

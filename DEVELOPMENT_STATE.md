@@ -38,11 +38,12 @@ GPU decision. The Lab rows remain parked.
 * U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
   on `development/trace-labels` returns focus to the
   [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
-  U78 (#163) in #170 restores focus on keyboard Save and cancellation
-  without taking it from a new control. Click the cell again if the
-  frame retains focus.
   U75 and U76 passed independent review and all six checks at
   `4c524e8`. The reviewed tree matches main at `bf99818`.
+* U78 (#163) in [PR #170](https://github.com/david-hoffman/meridian-optics/pull/170)
+  on `development/return-and-pin` restores the
+  [originating cell](docs/long-prescription.md#u78--resume-editing-after-save)
+  on keyboard Save and cancellation without taking focus from a new control.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
@@ -52,9 +53,9 @@ GPU decision. The Lab rows remain parked.
   The tree matches main at `c9f2452`.
   U75 (#155) in #167 on `development/trace-labels` identifies the
   [displayed and pinned results](docs/linked-views.md#u75--compare-the-shown-and-edited-revisions)
-  in compact and wide windows. In the [retry frame](docs/screenshots/previous-retried.png)
-  the new spot covers all the gold points. U79 (#164) in #170 draws
-  the pinned RMS above the dense spot without changing hit tests.
+  in compact and wide windows. U79 (#164) in #170 keeps
+  the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
+  visible after a dense retrace without changing ray selection.
 * I17 (#165) is checking a one-glass substitution in a disposable
   imaging design. Preserve other inputs and verify the exported
   record and independent F, d and C reference values. I18 (#166)
@@ -77,8 +78,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168),
-  `7a876c9`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #169](https://github.com/david-hoffman/meridian-optics/pull/169),
+  `f729a30`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -232,10 +233,13 @@ GPU decision. The Lab rows remain parked.
   without dispatch 0.2.0. The [second Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/50595753555/job/156119310680)
   at `62f325f` passed the callback probe, input and link checks
   and nine native frames. Keep the normal dependency graph unchanged
-  and the U17 redistribution review open.
-* Next check row focus after Save or cancellation and review both
-  RMS circles in #170. Then recheck the fixed detector comparison
-  in #171.
+  and the U17 redistribution review open. All six checks passed
+  on `289f475` after independent review. The tree matches main at
+  `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
+  repeated both 146-input checks, the main-thread and worker
+  callbacks, object destruction, exit and both nine-frame tests.
+* Next check the fixed detector and original project in #171.
+  Then verify both roles and study reopening in #173.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -251,7 +255,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
+#170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1385,6 +1389,25 @@ scientific output.
    frames. The release input check matched 146 files in seven crates.
    The private debug frames do not establish release launch or
    redistribution rights. See #180 and #188 for the later pilots.
+
+64. U78 and U79 passed independent review. Linux X11 and AT-SPI
+   confirmed Copy on the original gap, named Save after editing a
+   radius to 53 mm and the rear −50 mm cell after activating Save
+   or Cancel with Space and Return. Earlier builds left focus on
+   the frame. A 1,048,576-ray cancellation and retry kept the
+   39.263 µm pin visible inside the 388.281 µm spot. The 16-ray
+   test covered coincident rings and Unpin in both appearances.
+   The 96-segment closed stroke is centered at the measured radius.
+   A small dot means centroid only. Debug and release each passed
+   200 tests with two optional checks skipped. The nine-frame
+   Linux control also passed. Confirm native CI on the new head.
+   The integration run reproduced the [retry image](docs/screenshots/previous-retried.png)
+   byte for byte. The older build had no solid gold pixels in
+   the central 100 × 93 px. This build showed 82 distributed
+   around the pin. Save As on the old build left the frame focused.
+   The integrated build restored the 5 mm gap and copied it.
+   Space and Return both restored the −50 mm radius after Save
+   or Cancel, with no additional click.
 
 ## Resume from a fresh checkout
 

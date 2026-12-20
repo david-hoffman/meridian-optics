@@ -336,6 +336,13 @@ impl Bench {
         }
     }
 
+    fn keyboard_save(&mut self, ctx: &Context, copy: bool, typed: bool) {
+        self.save(ctx, copy, typed);
+        if self.files.busy() || self.dialogs.pending() {
+            self.table.remember_save_cell(ctx, &self.editor);
+        }
+    }
+
     fn save(&mut self, ctx: &Context, copy: bool, typed: bool) {
         if self.blocked() {
             return;
@@ -492,6 +499,12 @@ impl Bench {
             self.paint_study(ctx);
             return;
         }
+        // Resolve the old Save before another shortcut can open a dialog.
+        if !self.dialogs.pending() {
+            let enabled = !self.blocked() && (!self.show_plots || !Self::narrow(ctx));
+            self.table
+                .resume_save_cell(ctx, &self.editor, self.files.busy(), enabled);
+        }
         // A cancelled drag may report drag_stopped in the very same frame.
         // Suppress all resulting edits through the matching pointer release.
         let (aborted, held) = ctx.input(|i| {
@@ -597,7 +610,7 @@ impl Bench {
                 && !self.blocked()
                 && self.preview.is_none()
             {
-                self.save(ctx, false, false);
+                self.keyboard_save(ctx, false, false);
             } else {
                 self.message(RETRY_SAVE, true);
             }
@@ -1164,6 +1177,256 @@ mod tests {
                 b.collect();
                 assert!(std::time::Instant::now() < deadline);
                 std::thread::yield_now();
+            }
+        }
+
+        fn assert_cell_copy(b: &mut Bench, ctx: &Context, expected: egui::Id, value: &str) {
+            let frame = paint(b, ctx, true, vec![]);
+            let tree = frame.platform_output.accesskit_update.unwrap();
+            assert_eq!(tree.focus, egui::accesskit::NodeId(expected.value()));
+            assert!(tree.nodes.iter().any(|(id, cell)| {
+                *id == tree.focus && cell.is_selected() == Some(true) && cell.value() == Some(value)
+            }));
+            let copy = paint(b, ctx, true, vec![Event::Copy]);
+            assert!(
+                copy.platform_output
+                    .commands
+                    .iter()
+                    .any(|c| matches!(c, egui::OutputCommand::CopyText(text) if text == value))
+            );
+        }
+
+        #[test]
+        fn keyboard_save_as_returns_to_the_exact_cell_and_keeps_path_input_local() {
+            for (cancel, collision) in [(true, false), (false, false), (false, true)] {
+                let (mut b, ctx) = with_radius_selected();
+                ctx.enable_accesskit();
+                study_key(&mut b, &ctx, Key::End, Modifiers::NONE);
+                study_key(&mut b, &ctx, Key::ArrowRight, Modifiers::NONE);
+                let cell = ctx.memory(|m| m.focused()).unwrap();
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-keyboard-{}-{cancel}-{collision}.json",
+                    std::process::id()
+                ));
+                let text = path.to_str().unwrap();
+                if collision {
+                    std::fs::File::create_new(&path).unwrap();
+                }
+                study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+                paint(&mut b, &ctx, true, vec![Event::Paste(text.into())]);
+                study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+                let copy = paint(&mut b, &ctx, true, vec![Event::Copy]);
+                assert!(
+                    copy.platform_output
+                        .commands
+                        .iter()
+                        .any(|c| matches!(c, egui::OutputCommand::CopyText(s) if s == text))
+                );
+                study_key(
+                    &mut b,
+                    &ctx,
+                    if cancel { Key::Escape } else { Key::Enter },
+                    Modifiers::NONE,
+                );
+                assert!(!b.dialogs.pending());
+                await_file(&mut b);
+                if cancel {
+                    assert!(!path.exists());
+                } else {
+                    let disk = std::fs::read_to_string(&path).unwrap();
+                    std::fs::remove_file(path).unwrap();
+                    assert_eq!(
+                        disk,
+                        if collision {
+                            ""
+                        } else {
+                            b.editor.design().to_json()
+                        }
+                    );
+                }
+                assert!(!b.table.editing() && !b.editor.can_undo());
+                assert_cell_copy(&mut b, &ctx, cell, "49.152542372881356");
+            }
+        }
+
+        #[test]
+        fn keyboard_save_returns_to_the_cell_after_writing_the_edited_lens() {
+            let (mut b, ctx) = with_radius_selected();
+            ctx.enable_accesskit();
+            let path = std::env::temp_dir()
+                .join(format!("meridian-named-focus-{}.json", std::process::id()));
+            b.files.save_as(&ctx, path.clone(), b.editor.design());
+            await_file(&mut b);
+            change_radius(&mut b, &ctx, "55");
+            let cell = ctx.memory(|m| m.focused()).unwrap();
+            study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND);
+            await_file(&mut b);
+            let disk = std::fs::read_to_string(&path).unwrap();
+            std::fs::remove_file(path).unwrap();
+            assert_eq!(disk, b.editor.design().to_json());
+            assert_cell_copy(&mut b, &ctx, cell, "55");
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+            assert_eq!(b.editor.draft().unwrap().text, "55");
+        }
+
+        #[test]
+        fn keyboard_save_never_claims_another_control_or_a_replaced_lens() {
+            for case in [
+                "elsewhere",
+                "changed",
+                "revision",
+                "new",
+                "blur",
+                "transfer",
+            ] {
+                let (mut b, ctx) = with_radius_selected();
+                let focus = focus_second_radius(&mut b, &ctx);
+                let original = ctx.memory(|m| m.focused()).unwrap();
+                if case == "elsewhere" {
+                    ctx.memory_mut(|m| m.surrender_focus(original));
+                }
+                study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+                study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+                assert!(!b.dialogs.pending());
+                let mut input = vec![];
+                match case {
+                    "changed" => b.table.selected_surface = Some(1),
+                    "revision" => {
+                        b.editor.stage(0, Column::Radius, "52").unwrap();
+                        b.editor.commit().unwrap();
+                    }
+                    "new" => b.load(Design::load(STARTER, 1).unwrap()),
+                    "transfer" => input.push(focus),
+                    _ => {}
+                }
+                paint(&mut b, &ctx, case != "blur", input);
+                let out = paint(&mut b, &ctx, true, vec![Event::Copy]);
+                assert!(!ctx.memory(|m| m.has_focus(original)), "{case}");
+                if case == "transfer" {
+                    assert!(
+                        out.platform_output
+                            .commands
+                            .iter()
+                            .any(|c| matches!(c, egui::OutputCommand::CopyText(s) if s == "-50"))
+                    );
+                } else {
+                    assert!(
+                        out.platform_output
+                            .commands
+                            .iter()
+                            .all(|c| !matches!(c, egui::OutputCommand::CopyText(_))),
+                        "{case}"
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn keyboard_save_does_not_restore_across_a_new_dialog_or_pointer_target() {
+            for next in ["open", "pointer", "tab", "toolbar", "queued tab"] {
+                let (mut b, ctx) = with_radius_selected();
+                let cell = ctx.memory(|m| m.focused()).unwrap();
+                if next == "queued tab" {
+                    let mut input = stroke(Key::Tab, Modifiers::NONE).to_vec();
+                    input.extend(stroke(Key::S, Modifiers::COMMAND | Modifiers::ALT));
+                    paint(&mut b, &ctx, true, input);
+                    assert!(b.dialogs.pending());
+                } else if next == "toolbar" {
+                    b.save(&ctx, true, true);
+                    paint(&mut b, &ctx, true, vec![]);
+                } else {
+                    study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+                }
+                study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+                match next {
+                    "open" => {
+                        study_key(&mut b, &ctx, Key::O, Modifiers::COMMAND | Modifiers::ALT);
+                        assert!(b.dialogs.pending());
+                        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+                    }
+                    "pointer" => {
+                        let p = pos2(670., 650.);
+                        let button = |pressed| Event::PointerButton {
+                            pos: p,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        };
+                        paint(
+                            &mut b,
+                            &ctx,
+                            true,
+                            vec![Event::PointerMoved(p), button(true)],
+                        );
+                        paint(&mut b, &ctx, true, vec![button(false)]);
+                    }
+                    "tab" => study_key(&mut b, &ctx, Key::Tab, Modifiers::NONE),
+                    _ => {}
+                }
+                paint(&mut b, &ctx, true, vec![]);
+                assert!(!ctx.memory(|m| m.has_focus(cell)), "{next}");
+            }
+        }
+
+        #[test]
+        fn keyboard_save_while_editing_keeps_the_invalid_draft_focused() {
+            let (mut b, ctx) = radius_draft("0");
+            let draft = ctx.memory(|m| m.focused()).unwrap();
+            study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+            assert!(!b.blocked());
+            assert!(ctx.memory(|m| m.has_focus(draft)));
+            assert_eq!(b.editor.draft().unwrap().text, "0");
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "50");
+        }
+
+        #[test]
+        fn keyboard_save_as_releases_the_activated_dialog_button() {
+            for (cancel, key) in [
+                (false, Key::Enter),
+                (false, Key::Space),
+                (true, Key::Enter),
+                (true, Key::Space),
+            ] {
+                let (mut b, ctx) = with_radius_selected();
+                ctx.enable_accesskit();
+                let cell = ctx.memory(|m| m.focused()).unwrap();
+                study_key(&mut b, &ctx, Key::S, Modifiers::COMMAND | Modifiers::ALT);
+                let path = std::env::temp_dir().join(format!(
+                    "meridian-button-{}-{key:?}.json",
+                    std::process::id()
+                ));
+                if !cancel {
+                    paint(
+                        &mut b,
+                        &ctx,
+                        true,
+                        vec![Event::Paste(path.to_str().unwrap().to_owned())],
+                    );
+                }
+                paint(&mut b, &ctx, true, vec![]);
+                study_key(&mut b, &ctx, Key::Tab, Modifiers::NONE);
+                let tree = paint(&mut b, &ctx, true, vec![])
+                    .platform_output
+                    .accesskit_update
+                    .unwrap();
+                let button = if cancel { "Cancel" } else { "Save project as" };
+                assert!(
+                    tree.nodes
+                        .iter()
+                        .any(|(id, n)| *id == tree.focus && n.label() == Some(button))
+                );
+                let mut input = stroke(key, Modifiers::NONE).to_vec();
+                if key == Key::Space {
+                    input.insert(1, Event::Text(" ".into()));
+                }
+                paint(&mut b, &ctx, true, input);
+                assert!(!b.dialogs.pending());
+                await_file(&mut b);
+                if !cancel {
+                    assert_eq!(b.files.path(), Some(path.canonicalize().unwrap().as_path()));
+                    std::fs::remove_file(path).unwrap();
+                }
+                assert_cell_copy(&mut b, &ctx, cell, "50");
             }
         }
 

@@ -42,6 +42,7 @@ pub struct Table {
     preedit: String,
     ime_frame: Option<u64>,
     focus_restored: bool,
+    save_focus: Option<(u64, Id)>,
     error: Option<String>,
 }
 
@@ -255,6 +256,64 @@ impl Table {
         self.begin_text(ctx, value);
         // Send typing or paste to the editor in this very input pass.
         ctx.memory_mut(|m| m.request_focus(self.draft_id()));
+    }
+
+    fn other_input(ctx: &Context) -> bool {
+        ctx.input(|i| {
+            !i.focused
+                || i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        Event::PointerButton { .. }
+                            | Event::MouseWheel { .. }
+                            | Event::AccessKitActionRequest(_)
+                            | Event::Key { pressed: true, .. }
+                    )
+                })
+        })
+    }
+
+    // A Save disables the document and egui releases the focused cell.
+    // Preserve keyboard ownership only for the lifetime of this table.
+    pub(super) fn remember_save_cell(&mut self, ctx: &Context, editor: &Editor) {
+        // A history command can already have resolved a transfer in this
+        // pass. Otherwise a pending click or Tab may supersede the old cell.
+        let revision = editor.design().revision();
+        let resolved = self.history_save == Some((ctx.cumulative_pass_nr(), revision));
+        self.save_focus = self
+            .selected_surface
+            .filter(|_| resolved || !Self::other_input(ctx))
+            .map(|row| cell_id(row, self.col))
+            .filter(|&id| ctx.memory(|m| m.has_focus(id)))
+            .map(|id| (revision, id));
+    }
+
+    pub(super) fn resume_save_cell(
+        &mut self,
+        ctx: &Context,
+        editor: &Editor,
+        writing: bool,
+        visible: bool,
+    ) {
+        let Some((revision, id)) = self.save_focus.take() else {
+            return;
+        };
+        if revision != editor.design().revision()
+            || self.selected_surface.map(|row| cell_id(row, self.col)) != Some(id)
+            || self.editing()
+            || editor.has_draft()
+            || ctx.memory(|m| m.focused().is_some_and(|other| other != id))
+            || Self::other_input(ctx)
+        {
+            return;
+        }
+        if writing {
+            self.save_focus = Some((revision, id));
+        } else if visible {
+            // Defer focus until the end of the first enabled grid pass.
+            // No trailing input from the dialog may edit this cell.
+            self.return_to_lens();
+        }
     }
 
     pub(super) fn return_to_lens(&mut self) {
