@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115),
-  `f108b73`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116),
+  `c6d80d1`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -64,9 +64,18 @@ GPU decision. The Lab rows remain parked.
   The tree matches main at `f108b73`.
 * U53 (#113) in [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116)
   on `development/mac-long-lens` extends the [window check](docs/long-prescription.md#u53-integrated-window-check)
-  to the last gap of a 200-surface prescription. Recheck the integrated
-  head on Linux and macOS before merging. Next recheck W04 in #120.
-  Keep physical keyboard input and display changes as separate gates.
+  to the last gap of a 200-surface prescription. [Apple Silicon](https://github.com/david-hoffman/meridian-optics/actions/runs/50600479581/job/156134037991)
+  repeated all nine native frames. The reviewed tree at `ef869ea`
+  passed all six checks and matches main at `c6d80d1`. Physical
+  keyboard input and display changes remain open.
+* W04 (#105) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120)
+  on `development/conic-reference` publishes [reference cases](docs/conics.md)
+  for conic and even polynomial surfaces. Production tracing remains
+  limited to spheres and planes. Verify the integrated head on both
+  platforms. Next recheck W05 (#119) in #122.
+* U55 (#117) checks the pilot link in #124. U54 (#114) and U56
+  (#118) in #126 address surface-name focus and text delivered in
+  the same frame as a pointer release.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -87,9 +96,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#116, #120, #122, #124, #126, #128, #130, #133,
+#120, #122, #124, #126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180 and #182 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182 and #185 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -837,7 +846,23 @@ scientific output.
    770 × 600 confirmed zero-gap rejection, Escape, the full
    48.93712567890123 mm edit, Undo, Redo and Save As. AT-SPI
    reported 2.463 and 3.769 µm, matching the two CLI checks.
-   The original bytes were unchanged. Check all six jobs again.
+   The original bytes were unchanged. The six hosted jobs passed.
+
+42. W04 verified the [published examples](data/validation/conic-reference.json)
+   with an 80-digit Decimal reference. An independent direct-sag
+   calculation at 102 digits checked 39 entries, three polynomial
+   intersections and 305 ideal focusing paths including optical length.
+   Both computer algebra and explicit examples distinguish tangent,
+   wrong-sheet and multiple incident hits. Mutating the skew A4
+   coefficient failed the independent detector checks. Seven reference
+   tests passed on Python 3.12 and 3.13. This is validation preparation.
+   No project file or production ray path accepts an asphere yet.
+   The integration review independently solved the three ray
+   fixtures with 112-digit arithmetic and checked every published
+   ray value. Across 305 exactly focused rays, the optical path
+   from z = −1 mm to the detector was 32.25 mm. The skew detector
+   point was (5.214082332099, 4.655328601933) mm. Only the skew
+   and polynomial bump roots use hand-selected brackets.
 
 ## Resume from a fresh checkout
 
