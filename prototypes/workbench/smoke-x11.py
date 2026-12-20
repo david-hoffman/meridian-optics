@@ -510,7 +510,7 @@ def wait_for(probe, reason):
     raise RuntimeError(reason)
 
 
-def pair_chart_label(role, name, field, line, rms, scale, hits):
+def chart_label(role, name, field, line, rms, scale, hits):
     angles = (-3, 0, 3, 6)
     angle = f'{angles[field]:g}°'
     spectrum = ('All 3 wavelengths (F, d, C)' if line is None else
@@ -1321,9 +1321,9 @@ def study_session(w):
         wait_for(rendered, f'Missing, identical or unchanged spot charts in {name}')
         names = ('Crown singlet · 100 mm', 'Cemented achromat · 100 mm')
         chart = (
-            pair_chart_label('Reference', names[0], field, line,
+            chart_label('Reference', names[0], field, line,
                              crown_rms, scale, count),
-            pair_chart_label('Current', names[1], field, line,
+            chart_label('Current', names[1], field, line,
                              achromat_rms, scale, count),
         )
         axes = f'±{scale} µm on both axes'
@@ -1536,8 +1536,8 @@ def glass_trial_session(w):
     all_lines = (
         'Read-only', 'Unpin', reference, current,
         '20.856 µm', '714.137 µm',
-        pair_chart_label('Reference', reference, 1, None, '20.856 µm', 1250, 1536),
-        pair_chart_label('Current', current, 1, None, '714.137 µm', 1250, 1536),
+        chart_label('Reference', reference, 1, None, '20.856 µm', 1250, 1536),
+        chart_label('Current', current, 1, None, '714.137 µm', 1250, 1536),
     )
     verify_labels(*all_lines)
     w.key('ctrl+shift+e')
@@ -1564,14 +1564,42 @@ def glass_trial_session(w):
     w.key('Escape')
     verify_labels(*all_lines)
     w.key('ctrl+shift+r')
-    verify_labels('Pin reference', 'Trial · S2 N-F2', '714.137 µm', absent=('Unpin',))
+    live = f'Trial · {current}'
+    live_all = chart_label('Geometric spot', live, 1, None, '714.137 µm', 1250, 1536)
+    live_f = chart_label('Geometric spot', live, 1, 0, '782.604 µm', 1250, 512)
+    verify_labels('Pin reference', 'Trial · S2 N-F2', title, '714.137 µm', live_all,
+                  absent=('Unpin', *all_lines[-2:]))
     w.capture('glass-unpinned')
+    w.key('ctrl+Down')
+    verify_labels('Trial · S2 N-F2', 'F  486.1327 nm', '782.604 µm', live_f,
+                  absent=('Unpin', live_all))
+    w.capture('glass-unpinned-f')
     w.key('ctrl+shift+e')
     verify_labels('Export imaging study', f'Current   ·   {current}',
                   absent=(f'Reference   ·   {reference}',))
-    w.key('Escape')
-    w.path('ctrl+alt+o', export / 'study.json')
+    single = Path.cwd() / 'Glass trial unpinned'
+    w.submit_path(single)
+    wait_for(lambda: (single / 'study.json').is_file(), 'Unpinned glass export did not finish')
+    await_label('Study exported')
+    verify_labels('Study exported', 'Done')
+    record = json.loads((single / 'study.json').read_bytes())
+    check(record['field'] == 1 and record['line'] == 0 and record['reference'] is None
+          and record['inputs'] == {'current': expected, 'reference': None}
+          and json.loads((single / 'current/prescription.json').read_bytes()) == expected
+          and not (single / 'reference').exists(),
+          'Unpinned export changed the selection, kept a reference or changed the glass')
+    w.key('Return')
+    w.key('ctrl+Up')
+    verify_labels(live_all, absent=(live_f,))
+    w.path('ctrl+alt+o', single / 'study.json')
     await_label('Recomputed from embedded prescriptions')
+    reopened_f = chart_label('Geometric spot', current, 1, 0, '782.604 µm', 1250, 512)
+    verify_labels('Pin reference', 'S2 N-F2', title, 'F  486.1327 nm', '782.604 µm', reopened_f,
+                  absent=('Unpin', 'Trial · S2 N-F2', live_all, live_f, *all_lines[-2:]))
+    w.capture('glass-unpinned-reopened')
+    w.path('ctrl+alt+o', export / 'study.json')
+    await_label(current)
+    verify_labels('Recomputed from embedded prescriptions', absent=(reopened_f,))
     verify_labels(*all_lines)
     w.capture('glass-reopened')
     # Independent I17 trial radii in µm at the unchanged detector.
@@ -1584,8 +1612,8 @@ def glass_trial_session(w):
         trial_rms = f'{trial:.3f}'.rstrip('0').rstrip('.') + ' µm'
         verify_labels(
             'Read-only', 'Unpin', reference, current, tag, ref_rms, trial_rms,
-            pair_chart_label('Reference', reference, 1, line, ref_rms, 1250, 512),
-            pair_chart_label('Current', current, 1, line, trial_rms, 1250, 512),
+            chart_label('Reference', reference, 1, line, ref_rms, 1250, 512),
+            chart_label('Current', current, 1, line, trial_rms, 1250, 512),
         )
     w.key('ctrl+Down')  # Back to the combined spectrum.
     verify_labels(*all_lines)

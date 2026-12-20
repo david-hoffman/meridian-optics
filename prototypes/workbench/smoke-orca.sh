@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus|charts|paste|files|location) ;; *) echo "usage: $0 keyboard|focus|charts|paste|files|location executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts|trial|paste|files|location) ;; *) echo "usage: $0 keyboard|focus|charts|trial|paste|files|location executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -118,7 +118,7 @@ if test "$MODE" = files || test "$MODE" = location; then
     # still be buffered here. Check the utterance in the completed capture.
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-elif test "$MODE" != charts; then
+elif test "$MODE" != charts && test "$MODE" != trial; then
     for i in {1..24}; do
         key .75 Tab
         if grep -q 'SPEECH: .*Radius mm' orca.log; then break; fi
@@ -199,17 +199,23 @@ elif test "$MODE" = focus; then
     key 12 ctrl+shift+f
 else
     # Pin the Crown glass swap and isolate F. Start flat review at
-    # the top of the study. Leave time for both full chart names.
+    # the top of the study. Leave time for each full chart name.
     key 2 ctrl+shift+i
     key 1 ctrl+shift+g
     key 2 Return
+    if test "$MODE" = trial; then key 1 ctrl+shift+r; fi
     key 1 ctrl+Down
     key 1 Tab
     key 1 Insert+KP_Home
-    for i in {1..8}; do key .5 KP_Page_Up; done
-    key 27 KP_Page_Up
-    key .7 KP_Page_Up
-    key 27 KP_Page_Up
+    if test "$MODE" = trial; then
+        for i in {1..4}; do key .5 KP_Page_Up; done
+        key 29 KP_Page_Up
+    else
+        for i in {1..9}; do key .5 KP_Page_Up; done
+        key 27 KP_Page_Up
+        key .7 KP_Page_Up
+        key 27 KP_Page_Up
+    fi
 fi
 mark finish
 if test "$MODE" = files || test "$MODE" = location; then

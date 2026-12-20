@@ -185,6 +185,17 @@ repeated the fault cases. [Orca and the Mac probes](https://github.com/david-hof
 checked the two paths. The [offline Debian trial](https://github.com/david-hoffman/meridian-optics/issues/276#issuecomment-7895453477)
 preserved the saved lenses across downgrade and removal.
 
+[U124](docs/screen-reader.md#u124--identify-the-glass-after-unpinning)
+on `development/single-chart-glass` ([#280](https://github.com/david-hoffman/meridian-optics/issues/280))
+keeps S2 N-F2 in the accessible chart name after unpinning and
+reopening a glass trial. The old chart spoke only the source title.
+At 0° the independent weighted calculation gave 714.136537 µm for
+all three lines and 782.603758 µm for F. The installed Orca probe
+completed the updated single and paired names on a virtual output.
+U118 added an initial status bar in flat review. The current pair
+is at stops 10 and 12. A saved study identifies the embedded media
+without retaining the trial history.
+
 **Next for U23** — Check whether a listener can choose the right folder
 from the path alone, close the dialog and resume editing the same cell.
 Repeat with similar names, punctuation and non-ASCII characters.
@@ -267,10 +278,11 @@ matched a settled sequence byte for byte in three million-ray trials.
   at `5afef87` passed the study, lens study and glass trial walkthroughs
   before rollback and removal. See the [installed study trial](docs/installed-singlet.md#i04--reopen-a-study-after-installation).
   [I19](docs/installed-singlet.md#i19--reopen-the-same-study-after-rollback)
-  on `development/offline-study-rollback` ([#278](https://github.com/david-hoffman/meridian-optics/issues/278))
-  repeated the on-axis study in two installed Debian builds without
-  networking. Both recomputed 39.263 µm and 45.825 µm from a detached
-  copy with a changed detector gap. All 2,070 ray records per export
+  merged in [#279](https://github.com/david-hoffman/meridian-optics/pull/279)
+  as `00fb304`, matching the reviewed `d7ad1dd` tree. Six checks passed.
+  [Both installed Debian builds](https://github.com/david-hoffman/meridian-optics/issues/278#issuecomment-7895780274)
+  recomputed 39.263 µm offline and 45.825 µm from a detached copy
+  with a changed detector gap. All 2,070 ray records per export
   matched the independent trace within 10⁻¹² m. Next repeat the
   multi-field, three-line pair on clean installed desktops. Keep I04
   and I05 open and separate blocked, unresolved and physically lost rays.

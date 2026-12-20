@@ -221,6 +221,50 @@ These checks establish what the application exposes. They do not test
 automatic speech, pronunciation, VoiceOver or independent navigation
 by a screen-reader user.
 
+## U124 · Identify the glass after unpinning
+
+Open the Crown study with Ctrl+Shift+I. Use Ctrl+Shift+G and Enter
+to try N-F2 after surface 2. Press Ctrl+Shift+R to unpin. Listen to
+the single chart with **All** selected, then press Ctrl+Down for **F**.
+Both selections should name **Trial · S2 N-F2** before the original title.
+At field 2, 0°, the RMS radius is 714.137 µm for 1,536 hits and
+782.604 µm for 512 F-line hits. The detector is at z = 103.39 mm.
+The combined radius weights F, d and C by 1, 2 and 1 about the common
+centroid. See the [glass trial](imaging-study.md#try-another-glass).
+
+Repeat the [isolated setup](#repeat-on-an-isolated-linux-machine)
+from `prototypes/workbench`. Use the directory printed by the first
+command for `trial_dir`.
+
+```sh
+bash smoke-orca.sh trial target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py trial "$trial_dir"
+```
+
+With **F** selected, press Tab for **Back to lens**, then Insert
+plus keypad 7 and five presses of keypad 9. The [paired route](#u94--hear-both-f-line-charts-with-orca)
+uses the same desktop keymap. In the original U94 recording, flat
+review started on the study title. With the persistent file status
+introduced by U118, flat review starts on “status bar” and reaches
+the title on the next line. The earlier stops 9 and 11 now reach
+the two headings and a radius. The test still requires the full
+chart names and completed playback.
+
+On Debian 13 at 1× the old chart omitted the glass from Orca’s request.
+The test rejected that capture. The updated request included the trial
+surface, glass, title, field, wavelength, radius, scale and sample count.
+Two private virtual output captures each recorded 22.10 s of playback,
+with 956 and 952 active 20 ms blocks. The paired run completed both
+requests with 908 and 921 active blocks. Check independent listening
+and VoiceOver separately.
+
+The U84 `--glass-only` replay also exports the single design with F
+selected, switches to All and reopens it. The export includes every
+wavelength. AT-SPI should again identify S2 N-F2
+and F without the live trial prefix. Opening the original pair should
+restore both charts and All. On the test display, the unpinned All
+image matched the previous build byte for byte.
+
 ## U94 · Hear both F-line charts with Orca
 
 Use the [isolated Debian setup](#repeat-on-an-isolated-linux-machine)
@@ -242,8 +286,8 @@ with Ctrl+Shift+G, confirms the comparison with Enter and selects F
 with Ctrl+Down. Tab focuses **Back to lens**. With Orca’s desktop
 layout and Num Lock off, Insert plus keypad 7 moves flat review to
 the top. Keypad 9 advances a line. On the 1× test display, stops
-9 and 11 are the two images. The test allows 27 seconds for each
-chart name. Other layouts can change the stop numbers.
+10 and 12 are the two images in the current build. The test allows
+27 seconds for each chart name. Other layouts can change the stop numbers.
 
 | Chart in field 2 at 0° | RMS radius at 486.1327 nm | Playback | Active 20 ms blocks |
 | --- | ---: | ---: | ---: |
