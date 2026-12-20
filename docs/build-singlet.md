@@ -58,6 +58,24 @@ Undo returns to two planes. Redo reapplies the lens.
 -50	49.152542372881356	Air	10
 ```
 
+## U114 · Check the prediction before moving the detector
+
+In **Detector**, compare the current 49.152542 mm gap with
+**Min RMS 13.108 µm at 48.625408 mm**. This predicts the smallest
+geometric RMS spot radius for the traced pupil. The detector stays
+where it is until you choose **Best RMS** or press
+Command/Control + Shift + F. The current radius is still **39.263 µm**.
+In the compact **Lens** view, find it in the footer.
+
+![The compact Lens view shows a predicted minimum in Detector and the current RMS in the footer](screenshots/prediction-small.png)
+
+The minimum is unavailable for the starting plane. A pending edit,
+previous trace or detector preview hides the prediction. Wait for the
+committed lens to finish tracing before comparing it with the result.
+The spot panel keeps the minimum on one line to leave room for the
+rejected-ray button. When only the radius fits, hover over it for
+the gap or read **Detector** in the **Lens** view.
+
 ## Compare and reopen
 
 1. Check **2,048 / 2,048 rays** and **39.263 µm** RMS radius. Save to a new

@@ -365,7 +365,12 @@ def build_singlet(w):
     # Also match the original example down to the last file-unit bit.
     replace(PARAXIAL, INITIAL)
     w.capture('built-singlet')
-    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm')
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm',
+                  'Min RMS 13.108 µm at 48.625408 mm')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('built-prediction-small', (510, 570))
+    verify_labels('Min RMS 13.108 µm at 48.625408 mm', 'RMS 39.263 µm')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
 
     path = Path.cwd() / 'constructed singlet.json'
     w.path('ctrl+alt+s', path)
@@ -409,6 +414,12 @@ def build_singlet(w):
     w.gap(INITIAL)
     w.capture('built-reopened')
     verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1')
+    w.click(*BEST_BUTTON)
+    w.gap(best)
+    verify_labels('2048 / 2048 rays', 'RMS 13.108 µm')
+    w.key('ctrl+z')
+    w.gap(INITIAL)
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm')
     check(path.read_bytes() == original, 'Unexpected write after Save As')
     print('Built singlet from one plane, verified exact prescription, focus and reopen', flush=True)
 
@@ -772,6 +783,14 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
         check(header(restored)['source'] is None,
               'Restored copy must be untitled')
         w.capture(prefix + 'recovery-restored-draft')
+        if reader is None:
+            error = 'row 2, Gap — expected a finite length in m, mm or µm'
+            verify_labels('No cells changed', error, 'RMS 13.108 µm')
+            if compact:
+                command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+                w.capture('recovered-paste-small', (510, 570))
+                verify_labels('No cells changed', error)
+                command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
         # The reopened editor should already have keyboard focus.
         w.key('ctrl+a')
         w.expect(raw)
@@ -790,6 +809,31 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
                  'Save As did not retire the new session')
         check(crashed.read_bytes() == interrupted, 'Restore changed the original checkpoint')
         w.capture(prefix + 'recovery-saved')
+
+    # Restore a separate copy to check correction after testing Escape.
+    # Keep the cross-build comparison limited to its original workflow.
+    if compact and reader is None:
+        with launch(binary) as w:
+            w.click(415, 455)
+            w.capture('recovered-paste-before-correction')
+            verify_labels('No cells changed')
+            w.key('ctrl+a')
+            w.paste('-51 mm\t48 mm')
+            w.key('Return')
+            w.click(180, 270)
+            w.expect('-51')
+            w.gap('48')
+            verify_labels('2048 / 2048 rays', 'RMS 78.481 µm',
+                          'Min RMS 12.725 µm at 49.114016 mm',
+                          absent=('No cells changed', 'Draft  ·  previous plots'))
+            corrected = Path.cwd() / 'corrected pair.json'
+            w.path('ctrl+alt+s', corrected)
+            wait_for(corrected.is_file, 'Could not save the corrected pair')
+            model['surfaces'][1]['shape']['radius'] = -51
+            model['surfaces'][1]['gap'] = 48
+            check(json.loads(corrected.read_bytes()) == model, 'Corrected pair did not apply together')
+            check(crashed.read_bytes() == interrupted, 'Saving the correction changed the original draft')
+            w.capture('recovered-paste-corrected')
 
     # A fresh launch must still offer the interrupted edit. Discard is a
     # two-step operation, with no deletion until the explicit confirmation.

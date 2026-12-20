@@ -51,6 +51,37 @@ Escape cancels the paste and keeps the earlier focus edit.
 
 ![The rear radius holds the paste and the rear gap is marked invalid in the compact window](screenshots/compact-draft.png)
 
+## U115 · Correct a rejected paste in a recovered copy
+
+**No cells changed** applies to the whole paste. The invalid gap
+prevents the radius from changing too. The grid and plots still
+describe the last valid lens. The field keeps both entries so that
+you can correct the paste or cancel it.
+
+![The compact window identifies the invalid gap and says no cells changed beside Cancel and Apply](screenshots/recovered-paste-small.png)
+
+In the U90 example, press Escape to retain the −50 mm radius and
+48.625408 mm detector gap. In a separate copy, select the two pending
+entries and replace them with this tab-separated pair.
+
+```text
+-51 mm	48 mm
+```
+
+Press Enter to apply them together. The new radius of curvature is
+−51 mm, the rear gap is 48 mm and all 2,048 rays reach the detector.
+The RMS spot radius is **78.481 µm**. The predicted 12.725 µm minimum
+would require moving the detector to 49.114016 mm. Use **Save as** to
+write a new file. Keep the original and the interrupted session until
+you have verified your copy.
+
+![Corrected lens saved under a new name, with both changed cells and the new RMS](screenshots/recovered-paste-corrected.png)
+
+To repeat both paths, run `python3 -B smoke-x11.py --recovery-only`
+in the workbench directory with [AT-SPI enabled](../prototypes/workbench/README.md).
+The test checks the saved prescription and the original project and
+checkpoint bytes before explicitly discarding the test checkpoint.
+
 ## U96 · Recover in another Linux build
 
 Before replacing the workbench, test whether the new build can

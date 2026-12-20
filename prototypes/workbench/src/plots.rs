@@ -152,7 +152,7 @@ fn text(p: &Painter, at: Pos2, align: Align2, label: impl ToString, color: Color
     p.text(at, align, label.to_string(), FontId::monospace(11.), color);
 }
 
-fn concise(x: f64, decimals: usize) -> String {
+pub(super) fn concise(x: f64, decimals: usize) -> String {
     if x == 0. || (0.000001..100_000.).contains(&x.abs()) {
         // Keep at least two significant digits when a range below one
         // micrometre would round to zero at the requested precision.
@@ -965,12 +965,26 @@ impl Plots {
                 )
                 .on_hover_text("Shown RMS minus pinned RMS");
             }
-        } else if let Some(best) = run.report.spot.best {
-            data.label(
-                RichText::new(format!("Best gap  {:.3} mm", best.gap_m * 1e3))
-                    .size(13.)
-                    .color(c.muted),
-            );
+        } else if matches!(self.state, PlotState::Current)
+            && let Some(best) = run.report.spot.best
+        {
+            // Keep the prediction on one line so it cannot push the
+            // rejected-ray button down when a new result arrives.
+            let radius = format!("Min RMS {} µm", concise(best.rms_radius_m * 1e6, 3));
+            let both = format!("{radius} at {} mm", concise(best.gap_m * 1e3, 3));
+            let font = FontId::proportional(13.);
+            let width = data
+                .painter()
+                .layout_no_wrap(both.clone(), font.clone(), c.muted)
+                .size()
+                .x;
+            let label = if width <= data.available_width() {
+                both
+            } else {
+                radius
+            };
+            data.add(egui::Label::new(RichText::new(label).font(font).color(c.muted)).truncate())
+                .on_hover_text(format!("Best gap {} mm", concise(best.gap_m * 1e3, 6)));
         }
         if !tight {
             data.separator();
@@ -2951,12 +2965,49 @@ mod tests {
     }
 
     #[test]
+    fn best_rms_moves_only_the_detector_to_the_predicted_minimum() {
+        let (mut b, ctx) = navigation_bench(false);
+        let initial = b.editor.design().to_json().to_owned();
+        let mut expected = b.editor.design().prescription().clone();
+        let prediction = b.display.as_ref().unwrap().frame.report.spot.best.unwrap();
+        expected.surfaces[1].gap = prediction.gap_m * 1e3;
+        assert!((expected.surfaces[1].gap - 48.625407767).abs() < 1e-9);
+        assert!((prediction.rms_radius_m * 1e6 - 13.108175889).abs() < 1e-6);
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(&frame, "39.263 µm");
+        visible_text(&frame, "Min RMS 13.108 µm at 48.625408 mm");
+        let button = visible_text(&frame, "Best RMS").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(button), primary(button, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(button, false)]);
+        ready(&mut b);
+        let updated = b.editor.design();
+        assert_eq!(
+            updated.to_json(),
+            Design::compile(expected, updated.revision())
+                .unwrap()
+                .to_json()
+        );
+        let settled = panels(&mut b, &ctx, vec![]);
+        visible_text(&settled, "13.108 µm");
+        visible_text(&settled, "2048 / 2048 rays");
+        assert!(b.editor.undo().unwrap());
+        assert_eq!(b.editor.design().to_json(), initial);
+    }
+
+    #[test]
     fn cancelled_trace_names_both_revisions_and_pins_the_displayed_gap() {
         let (mut b, ctx) = navigation_bench(false);
         b.load(Design::load(crate::EXAMPLE, 98765).unwrap());
         ready(&mut b);
         let initial = panels(&mut b, &ctx, vec![]);
         visible_text(&initial, "Transmission");
+        let prediction = "Min RMS 13.108 µm at 48.625408 mm";
+        visible_text(&initial, prediction);
+        visible_text(&initial, "Min RMS 13.108 µm at 48.625 mm");
         let mut last = b.editor.design().prescription().surfaces[1].clone();
         last.id = "inserted".into();
         last.shape = meridian_project::schema::Shape::Plane {};
@@ -2972,6 +3023,9 @@ mod tests {
         visible_text(&frame, "5.000000 mm");
         let previous = "Previous RMS · plot 98765";
         let retry_hint = "Lens 98766 · Retry below";
+        assert!(!frame.shapes.iter().any(|s| {
+            matches!(&s.shape, Shape::Text(t) if t.galley.text().starts_with("Min RMS"))
+        }));
         visible_text(&frame, previous);
         visible_text(&frame, retry_hint);
         visible_text(&frame, shown);
@@ -3075,6 +3129,7 @@ mod tests {
         let frame = panels(&mut b, &ctx, vec![]);
         visible_text(&frame, "Transmission");
         visible_text(&frame, "Revision 98766");
+        visible_text(&frame, "No valid minimum");
         visible_text(&frame, "Pinned 98765 · 39.263 µm");
         visible_text(&frame, "RMS radius about centroid");
         // U113 uses 128 equal-area annuli. See docs/linked-views.md for
@@ -3121,6 +3176,11 @@ mod tests {
         let draft = panels(&mut b, &ctx, vec![]);
         visible_text(&draft, "Draft  ·  previous plots");
         visible_text(&draft, "Lens revision 3  ·  Plot revision 2");
+        for state in [&tracing, &preview, &draft] {
+            assert!(!state.shapes.iter().any(|s| {
+                matches!(&s.shape, Shape::Text(t) if t.galley.text().starts_with("Min RMS") || t.galley.text().starts_with("Best gap"))
+            }));
+        }
         b.load(Design::load(crate::EXAMPLE, 1).unwrap());
         let pending = panels(&mut b, &ctx, vec![]);
         visible_text(&pending, "Tracing…");

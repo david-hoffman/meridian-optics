@@ -77,3 +77,40 @@ The harness focuses the window and parks the pointer on a virtual
 display. The construction from New through reopen uses only keyboard
 input, including clipboard shortcuts. Physical desktop checks,
 the macOS installation trial and U17 redistribution review remain open.
+
+## I04 · Reopen a study after installation
+
+On Debian 13 x86-64 a private dpkg root upgraded a stock release build
+from `66622b7` to `786e5a9`. The installed executable matched the
+candidate SHA-256 `39b7f1a92961d5d76a0717672bdbe293370a84794ac1c19efb54dec6988c1c01`
+before and after each trial. During the upgrade phase of
+[`pilot-deb.py`](../prototypes/workbench/pilot-deb.py), a local test
+driver ran the following checks against the installed path before
+allowing rollback. Use an isolated profile, a trusted local package
+and the [workbench prerequisites](../prototypes/workbench/README.md).
+
+```sh
+export AT_SPI_PYTHON=/usr/bin/python3
+for mode in study lens-study glass
+do
+    python3 -B smoke-x11.py --binary "$installed" --"$mode"-only || exit 1
+done
+```
+
+Here `installed` points to `usr/bin/meridian-workbench-pilot` in the
+private root. The GIO launcher also opened the app for a keyboard
+focus edit at each installation step.
+
+| Field and wavelengths | Crown RMS radius, µm | Achromat RMS radius, µm |
+| --- | ---: | ---: |
+| On axis, F d C | 20.856 | 1.026 |
+| 6°, F d C | 61.419 | 58.092 |
+| 6°, F only | 89.363 | 56.981 |
+| 6°, F only after moving and reopening the pair | 89.363 | 56.981 |
+
+The study restored both embedded prescriptions and the selected
+field and line. The unsaved lens retained its edit. Lens study and
+glass trial exports also reopened. Three keyboard-saved designs and
+an unrelated file survived rollback and removal. This trial used
+Xvfb and host libraries. It predates the single-line spot label fix.
+Clean-desktop qualification, macOS and redistribution review remain open.
