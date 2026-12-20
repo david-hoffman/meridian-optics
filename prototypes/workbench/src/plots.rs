@@ -1098,6 +1098,8 @@ impl Plots {
             .as_ref()
             .and_then(|b| Some(pinned_rms(&p, viewport, &t, b.centroid_um?, b.radius_um?)));
         if let (Some(center), Some(radius)) = (v.centroid_um, rms) {
+            // Keep the dashes, their backing and the centroid off the scale and labels.
+            let p = p.with_clip_rect(viewport);
             let at = project(&t, center);
             let size = (radius * t.px_per_unit) as f32;
             if size < r.width().max(r.height()) * 2. {
@@ -2733,6 +2735,62 @@ mod tests {
         );
         let _ = panels(&mut b, &ctx, vec![primary(hit, false)]);
         assert_eq!(b.plots.selected_ray, Some(id));
+    }
+
+    #[test]
+    fn shown_rms_stays_out_of_the_scale_and_label_margins() {
+        let (mut b, ctx) = navigation_bench(false);
+        let v = &mut b.display.as_mut().unwrap().views;
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(400., 270.));
+        let view = rect.shrink2(vec2(13., 24.));
+        for (pin, center) in [(false, [0., 0.]), (true, [0., 29.9])] {
+            v.centroid_um = Some(center);
+            b.plots.reference = pin.then(|| Reference {
+                revision: 1,
+                gap_mm: 49.,
+                points: v.spots.clone(),
+                layer: Layer::default(),
+                extent: extent(v),
+                radius_um: Some(35.),
+                centroid_um: Some(center),
+            });
+            let out = ctx.run(
+                RawInput {
+                    screen_rect: Some(rect),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| {
+                            b.plots.scatter(ui, v, rect, 30., Some(35.));
+                        });
+                },
+            );
+            let t = &b.plots.live.frame.as_ref().unwrap().transform;
+            let at = project(t, center);
+            let radius = (35. * t.px_per_unit) as f32;
+            let (mut dashes, mut backing, mut dot) = (0, 0, false);
+            let mut crosses_edge = false;
+            for s in &out.shapes {
+                match &s.shape {
+                    Shape::LineSegment { points, stroke } if stroke.color == Color::WHITE => {
+                        dashes += 1;
+                        for point in points {
+                            // Chords of the calibrated 96-sided outline.
+                            assert!((point.distance(at) - radius).abs() < 0.1);
+                            crosses_edge |= !view.contains(*point);
+                        }
+                    }
+                    Shape::LineSegment { stroke, .. } if stroke.color == SCOPE => backing += 1,
+                    Shape::Circle(c) if c.fill == Color::WHITE && c.center == at => dot = true,
+                    _ => continue,
+                }
+                assert_eq!(s.clip_rect, view);
+            }
+            assert!(dot && crosses_edge && dashes > 0);
+            assert_eq!(backing, if pin { dashes } else { 0 });
+        }
     }
 
     #[test]

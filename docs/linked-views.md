@@ -220,3 +220,13 @@ In a short window choose **Plots** and scroll to see the lower edge of
 the chart. At the same locked scale the longer axis can show a different
 physical span after resizing. In the compact example the counts are
 1,022,234 and 344,578. The RMS values are independent of the viewport.
+
+## U88 · RMS circles at a locked scale
+
+In the wide comparison above, the displayed radius is 54.237 µm and
+the vertical range is ±30 µm. Only the left and right arcs fit in the
+plot. The white dashes and their dark backing stop at the same boundary
+as the gold outline. The centroid marker also stays inside the plot.
+The scale bar and **Sampled** label remain clear. Use **Fit both** to
+inspect the full circles. Clipping the drawing leaves all detector hits
+in the RMS calculation.

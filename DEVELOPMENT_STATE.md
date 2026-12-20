@@ -58,12 +58,21 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U88 (#189) in [PR #190](https://github.com/david-hoffman/meridian-optics/pull/190)
+  on `development/spot-rms-viewport` keeps the displayed
+  [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
+  off the scale and labels. The Linux million-ray check compared
+  eight captures including the [selected ray](docs/screenshots/paired-outside.png).
 * U87 (#187) in [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188)
   on `development/private-apple-launch` stages the
   [private release](docs/dispatch-updates.md#u87--private-release-launch)
-  with the U83 notices. Verify the new Apple Silicon log for the
-  exact U77 release digest, normal quit, unchanged payload and all
-  eleven separate debug frames. Keep U17 and U05 open.
+  with the U83 notices. The [integrated Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/50628052779/job/156220351773)
+  matched the exact release digest after normal quit and verified
+  all eleven separate debug frames for both builds. Linux reproduced
+  the private notice digest from the locked graph and rejected the
+  stock executable substitution. Keep U17 and U05 open.
+  Independent review and all six checks passed at `153f899`.
+  The reviewed tree matches main at `f79c23e`.
 * U86 (#184) in [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186)
   on `development/separate-clip-counts` shows [offscreen
   counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
@@ -152,8 +161,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186),
-  `b08986a`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188),
+  `f79c23e`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -312,8 +321,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next compare all eight detector views for #190. Check
-  that clipping the RMS circle preserves interior pixels.
+* Next verify the opposing sag terms in #192. Repeat the
+  original 5,448 cases and the 36 scaled cases.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -334,7 +343,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#188, #190, #192, #194, #196, #198, #200, #202, #204, #206, #208 and #210 in order.
+#190, #192, #194, #196, #198, #200, #202, #204, #206, #208 and #210 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -1704,6 +1713,23 @@ scientific output.
    recovery trials](https://github.com/david-hoffman/meridian-optics/issues/209#issuecomment-7887040560)
    compared four saved copies across two build pairs. Keep
    same-version results separate from migration checks.
+
+75. U88 reproduced white dashes crossing Sampled, the y range and
+   the 20 µm scale bar. The regression first observed a 400 × 270
+   clip instead of the inset 374 × 222 viewport. The fix leaves the
+   ring coordinates and ray data unchanged. Independent review and
+   217 ordinary workbench tests passed in debug and release. Two
+   optional tests were skipped in each. The eleven-frame Linux
+   control passed. At 1280 × 820 the selected-ray image changed
+   336 pixels in the margins. Across all eight X11 captures no
+   interior pixel changed. The 52 mm views including Unpin were
+   identical. Ray 4110 and the separate counts still matched.
+   The [integration replay](https://github.com/david-hoffman/meridian-optics/issues/189#issuecomment-7887148773)
+   checked all eight views at both 1× and 2×. At 2560 × 1640
+   the selected-ray image changed 829 margin pixels. All sixteen
+   interiors matched, as did the thirteen offscreen counts at
+   both scales. Both optional tests also passed on Linux. These
+   virtual displays leave physical transitions open under U01.
 
 ## Resume from a fresh checkout
 

@@ -128,3 +128,20 @@ the real staging and inventory code with fixtures for Mach-O inspection,
 property list lint and LaunchServices. A successful launch does not
 establish clean installation, physical input, signing or redistribution
 rights. All U17 holds remain in effect.
+
+### Hosted release check
+
+The [Apple Silicon run at `e77fb9b`](https://github.com/david-hoffman/meridian-optics/actions/runs/50602810124/job/156141353393)
+launched both the stock and private releases. Each started with a new
+home, initialized the recovery store and quit. For the private executable
+the U87 check after exit matched the U77 release link. The verified
+digests for that run were
+
+| Private payload | SHA-256 |
+| --- | --- |
+| Executable | `59bca64f761d1df474a812fe796c87e12420f89133c4a0c2d2a9ed4c80cfb2e8` |
+| Bound notices | `12896968631d2e0aabe84ba8b2e1b20fc145dd19333c8506695ce4e71d2f243d` |
+
+The separate private debug run verified eleven frames, three study
+exports and five RMS radii recalculated from detector hits. No application
+or installer was retained.
