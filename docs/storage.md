@@ -94,6 +94,8 @@ that second edit. Both backup files must contain the original bytes.
 The abandoned stage must still contain only the first edit. A successful
 retry also checks that the previous process released the lock.
 
-Both schema versions passed on Debian 13. This covers one interruption
+Both schema versions passed on Debian 13 and in
+[Linux and macOS CI](https://github.com/david-hoffman/meridian-optics/pull/244).
+This covers one interruption
 point on a local filesystem. It cannot establish power-loss durability
 or replay of in-flight filesystem operations.

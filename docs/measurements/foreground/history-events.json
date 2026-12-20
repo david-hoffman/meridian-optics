@@ -1,0 +1,168 @@
+[
+  {
+    "name": "open",
+    "state": "presented",
+    "ms": 1238.61,
+    "events": [
+      [
+        0.92,
+        "6a4ffb93",
+        "7103a3ff"
+      ],
+      [
+        33.54,
+        "7547bf35",
+        "676149ac"
+      ],
+      [
+        1238.61,
+        "457ace14",
+        "61713580"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "rapid-history",
+    "state": "verified",
+    "observations": [
+      {
+        "action": "insert",
+        "ms": 76.92
+      },
+      {
+        "action": "undo",
+        "ms": 61.96
+      },
+      {
+        "action": "redo",
+        "ms": 63.55
+      },
+      {
+        "action": "restore",
+        "ms": 76.15
+      }
+    ]
+  },
+  {
+    "name": "control-insert",
+    "state": "presented",
+    "ms": 1286.32,
+    "events": [
+      [
+        22.2,
+        "457ace14",
+        "61713580"
+      ],
+      [
+        47.4,
+        "d17fd0b2",
+        "61713580"
+      ],
+      [
+        1286.32,
+        "457ace14",
+        "879d8908"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "control-undo",
+    "state": "presented",
+    "ms": 733.55,
+    "events": [
+      [
+        0.74,
+        "457ace14",
+        "879d8908"
+      ],
+      [
+        21.97,
+        "d17fd0b2",
+        "879d8908"
+      ],
+      [
+        733.55,
+        "457ace14",
+        "9281a99d"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "control-redo",
+    "state": "presented",
+    "ms": 764.89,
+    "events": [
+      [
+        0.44,
+        "457ace14",
+        "9281a99d"
+      ],
+      [
+        22.03,
+        "d17fd0b2",
+        "9281a99d"
+      ],
+      [
+        764.89,
+        "457ace14",
+        "fcc0b6a8"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "control-restore",
+    "state": "presented",
+    "ms": 652.18,
+    "events": [
+      [
+        0.48,
+        "457ace14",
+        "fcc0b6a8"
+      ],
+      [
+        21.85,
+        "d17fd0b2",
+        "fcc0b6a8"
+      ],
+      [
+        652.18,
+        "457ace14",
+        "962c1923"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  },
+  {
+    "name": "reopen",
+    "state": "presented",
+    "ms": 269.96,
+    "events": [
+      [
+        1.33,
+        "6a4ffb93",
+        "1fd674ae"
+      ],
+      [
+        43.2,
+        "7547bf35",
+        "676149ac"
+      ],
+      [
+        269.96,
+        "457ace14",
+        "61713580"
+      ]
+    ],
+    "cancel_ms": null,
+    "stale_prior_ms": []
+  }
+]

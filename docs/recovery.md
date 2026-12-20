@@ -314,3 +314,6 @@ isolation. The diagnostic control excluding both process-exit tests
 passed 50 of 50. With isolation, all 100 runs passed with both child
 exits enabled. This implicates subprocess interference. The failing
 Mac log did not identify the process holding the descriptor.
+
+[Linux and macOS CI](https://github.com/david-hoffman/meridian-optics/pull/244)
+passed both exit tests and the concurrent rename test on `e3b7015`.
