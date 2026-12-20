@@ -57,22 +57,22 @@ def trace(sample, rear_stop):
     return front, rear, detector
 
 
-def reference(rear_stop, front_clear):
+def reference(rear_stop, front_clear, rear_clear=10):
     # Midpoints in squared radius give equal projected areas. Symmetry
     # gives a zero centroid and 16 equal squared errors per passing ring.
     hits = []
     for k in range(RINGS):
         sample = BEAM_RADIUS * (Decimal(2 * k + 1) / (2 * RINGS)).sqrt()
         front, rear, detector = trace(sample, rear_stop)
-        if abs(front) <= front_clear and abs(rear) <= 10:
+        if abs(front) <= front_clear and abs(rear) <= rear_clear:
             hits.append(detector)
     count = len(hits) * AZIMUTHS
     rms = 1000 * (sum(hit**2 for hit in hits) / len(hits)).sqrt()
     return count, rms, front, rear
 
 
-def check(label, rear_stop, front_clear, expected_rays, expected_rms):
-    count, rms, front, rear = reference(rear_stop, front_clear)
+def check(label, rear_stop, front_clear, expected_rays, expected_rms, rear_clear=10):
+    count, rms, front, rear = reference(rear_stop, front_clear, rear_clear)
     if count != expected_rays:
         raise ArithmeticError(f"{label} passed {count} rays, expected {expected_rays}")
     print(f"{label}  {count}/{RINGS * AZIMUTHS}  {rms:.12f} µm RMS")
@@ -88,6 +88,8 @@ def main():
         check("1.0 either stop or 1.1 front stop", False, 10, 2048, "39.262813")
         check("1.1 rear stop", True, 10, 2048, "43.172442")
         check("1.0 with 4 mm front aperture radius", False, 4, 1312, "19.967618")
+        check("Study copy with 4 mm rear aperture radius", False, 10, 1392,
+              "21.840892", rear_clear=4)
         # A 5 mm disk cannot fit a 4 mm stop. Version 1.1 rejects this
         # input before tracing. No RMS value is defined in that case.
 

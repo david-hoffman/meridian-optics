@@ -11,6 +11,7 @@ pub mod schema;
 mod spectrum;
 #[cfg(unix)]
 pub mod storage;
+mod study_copy;
 pub mod worker;
 
 use meridian_core::{Surface, System, spot::MAX_SAMPLES};

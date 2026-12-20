@@ -42,6 +42,10 @@ cargo run --locked -- analyze focus-run/refocused.json --out check-focus
 
 The first run exports the original design, a refocused copy, first-order properties, spot statistics and ordered ray paths. The second verifies the new detector position. Choose fresh output directories. See the [file format and tutorial](docs/prescriptions.md) and [independent checks](docs/validation.md).
 
+Use [study-copy](docs/project-versions.md#u80--create-a-checked-study-copy)
+to inspect the same singlet in the spectral workspace. The command
+writes a new file after comparing both CPU traces at the original detector.
+
 ## Compare color correction across the field
 
 Open the [interactive study](Comparison.html) and [follow the guide](docs/comparison.md) to inspect spot diagrams and ray fans on a shared scale.

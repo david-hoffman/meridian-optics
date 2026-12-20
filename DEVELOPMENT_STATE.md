@@ -42,16 +42,17 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U80 (#172) is checking a conservative study copy under U03. Revisit
-  [the pupil conventions](docs/project-versions.md) before changing
-  schema. Reject overfill in the declared units and SI. An independent
-  test found a valid launch disk whose exit-pupil calculation overflowed
-  in 1.1. Require both traces and reject unresolved outcomes. Preserve
-  the source file and the cross-version save guards.
+* U80 (#172) on `development/checked-study-copy` adds an explicit
+  [study copy](docs/project-versions.md#u80--create-a-checked-study-copy)
+  for a one-wavelength project with a first-surface stop. The
+  v1.0 source remains editable. Open the new v1.1 file in the
+  imaging study. Keep the cross-version save guards. U03 and R02
+  remain open for the full project workflow and compatibility policy.
 * I17 (#165) in [PR #171](https://github.com/david-hoffman/meridian-optics/pull/171)
   on `development/glass-trial` checks a
   [single glass substitution](docs/glass.md#i17--try-a-different-glass-at-one-surface)
-  at the original detector. I18 (#166) on `development/native-glass`
+  at the original detector. I18 (#166) in [PR #173](https://github.com/david-hoffman/meridian-optics/pull/173)
+  on `development/native-glass`
   adds the [native glass selector](docs/imaging-study.md#try-another-glass).
   Test the saved pair by reopening study.json and checking the glass
   in each role. A standalone trial retains its source project title.
@@ -146,7 +147,7 @@ GPU decision. The Lab rows remain parked.
   record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
   merged as `639fe9d` after independent review and all six checks
   on `c423244`. The trees match. Linux passed 126 workbench tests,
-  60 X11 captures and eight control frames. Integrate main into #109.
+  60 X11 captures and eight control frames. Check #109 on `35ae892`.
   I04 still depends on the U05 installation checks.
 * U51 (#104) on `development/apple-inputs` checks the Apple bindings
   selected for the private workbench against [compiler
@@ -205,7 +206,7 @@ GPU decision. The Lab rows remain parked.
 The current development sequence following #107 is
 #109, #110, #112, #115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171 and `development/native-glass`. These branches build on each
+#168, #169, #170, #171, #173 and `development/checked-study-copy`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1246,7 +1247,19 @@ scientific output.
    The range message now uses the entered units instead of a
    second unit conversion. Both profiles passed 209 workbench
    tests with two optional skips. The Linux Mac control passed
-   nine frames. Check hosted CI on the current head.
+   nine frames. The X11 replay passed 74 captures. Check hosted
+   CI on the current head. Both #170 and #171 passed all six jobs.
+68. U80 passed independent numerical review. The 70-digit scalar
+   check gives 39.262813 µm on 2,048 hits and 21.840892 µm on 1,392
+   hits after reducing the rear semi-diameter to 4 mm. Across both
+   designs the two CLI exports agreed on every common area ray.
+   The optimized workbench opened the checked study on Linux and
+   returned to the unsaved 52.25 mm radius. Negative tests cover
+   an overfill hidden by SI rounding, an overflowing exit pupil,
+   unresolved rays, a dark field, cancellation, modified samples,
+   a later stop, multiple lines, malformed inputs and file aliases.
+   The launch and stop versions can round the aggregate flux
+   differently. Check the per-line spot and physical rays instead.
 
 ## Resume from a fresh checkout
 
