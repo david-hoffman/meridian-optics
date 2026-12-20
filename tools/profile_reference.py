@@ -2,6 +2,7 @@
 
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from itertools import product
 import math
 from random import Random
 from typing import NamedTuple, Optional
@@ -143,6 +144,29 @@ def pins():
 
 def neighbors(v):
     return math.nextafter(v, -math.inf), v, math.nextafter(v, math.inf)
+
+
+def stationary():
+    """W10. Cancel base sag B and its derivative at u = h² = 1 m² before scaling."""
+    shapes = ((7., 47.), (1., -2.), (2., 0.), (1., -1.), (1., -.01),
+              (1., -2.**-34), (4., 1.), (2., -3.720973920347427),
+              (1.625, .125), (11., 5.), (64., 2.), (1.5, 1.125))
+    for radius, k in shapes:
+        # A4 u² = u B' − 3B, A6 u³ = 2B − u B'. Compute only the
+        # coefficient centers here. profile() solves the rounded cases.
+        with localcontext() as ctx:
+            ctx.prec = 160
+            r = Decimal(radius)
+            w = (r*r - (1 + Decimal(k))).sqrt()
+            b, db = 1 / (r + w), 1 / (2*w)
+            a4, a6 = float(db - 3*b), float(2*b - db)
+        for sign, exponent in product((-1, 1), (-160, -8, 0, 12, 160)):
+            h = 2.**exponent
+            directions = ((h, 0.), (0., -h), (.6*h, .8*h), (-.8*h, .6*h))
+            fourth = neighbors(math.ldexp(sign*a4, -3*exponent))
+            sixth = neighbors(math.ldexp(sign*a6, -5*exponent))
+            for (x, y), a, c in product(directions, fourth, sixth):
+                yield Case('stationary', sign*radius*h, k, x, y, (a, c), h)
 
 
 def cases():

@@ -1,4 +1,4 @@
-"""W08 and W09. Compare the Rust profile probe with an independent SI reference."""
+"""W08–W10. Compare the Rust profile probe with an independent SI reference."""
 
 import argparse
 from collections import Counter
@@ -8,7 +8,7 @@ import re
 import struct
 import subprocess
 
-from profile_reference import Case, cases, profile
+from profile_reference import Case, cases, profile, stationary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +83,14 @@ def check(case, line, counts, peaks):
         raise ValueError(f'expected {ref}, got {point}')
     if case.family == 'opposed' and sag_error > 4*math.ulp(ref[0]):
         raise ValueError(f'opposing sag terms lost precision: expected {ref[0]}, got {point[0]}')
+    if case.family == 'stationary':
+        if h != case.scale:
+            raise ValueError('stationary fixture did not preserve the rounded height')
+        for name, v, r in zip(('sag', 'Nx', 'Ny', 'Nz'), point, ref):
+            steps = abs(v-r)/math.ulp(r)
+            if (v > 0) != (r > 0) or (v < 0) != (r < 0) or steps > 4:
+                raise ValueError(f'stationary {name}: expected {r}, got {v}')
+            peaks[name] = max(peaks[name], steps)
     # Protect tiny results where a simple absolute tolerance admits zero.
     strict = case.family in ('range', 'flat', 'sum', *LIMITS)
     if strict:
@@ -116,22 +124,28 @@ def endpoints():
                     yield Case('range', sign * radius, k, x, y)
 
 
-def run(binary):
-    command = ([binary.resolve()] if binary is not None else
-               ['cargo', 'run', '--quiet', '--release', '--locked', '--offline',
-                '-p', 'meridian-core', '--example', 'profile_probe'])
-    inputs = [*cases(), *endpoints()]
+def compare(command, inputs):
     request = ''.join(encode(c)+'\n' for c in inputs)
     output = subprocess.check_output(command, cwd=ROOT, input=request, encoding='ascii').splitlines()
-    if (len(inputs) != 5484 or sum(c.family == 'opposed' for c in inputs) != 36
-            or len(inputs) != len(output)):
-        raise ValueError(f'expected 5484 cases, got {len(inputs)} requests and {len(output)} responses')
+    if len(inputs) != len(output):
+        raise ValueError(f'got {len(inputs)} requests and {len(output)} responses')
     counts, peaks = Counter(), Counter()
     for i, (case, line) in enumerate(zip(inputs, output), 1):
         try:
             check(case, line, counts, peaks)
         except ValueError as error:
             raise ValueError(f'case {i} {case} — {error}') from error
+    return counts, peaks
+
+
+def run(binary):
+    command = ([binary.resolve()] if binary is not None else
+               ['cargo', 'run', '--quiet', '--release', '--locked', '--offline',
+                '-p', 'meridian-core', '--example', 'profile_probe'])
+    inputs = [*cases(), *endpoints()]
+    if len(inputs) != 5484 or sum(c.family == 'opposed' for c in inputs) != 36:
+        raise ValueError('expected 5484 W08/W09 cases including 36 opposed profiles')
+    counts, peaks = compare(command, inputs)
     for group, limit in LIMITS.items():
         if counts[group] > limit:
             raise ValueError(f'too many unresolved {group} cases ({counts[group]})')
@@ -140,6 +154,14 @@ def run(binary):
           f'{counts["InvalidInput"]} invalid, {counts["Numerical"]} range failures, '
           f'{sum(counts[key] for key in LIMITS)} unresolved cancellations')
     print(f'Largest sag difference {peaks["sag"]:.3g} ulp, normal component {peaks["normal"]:.3g}')
+
+    inputs = list(stationary())
+    counts, peaks = compare(command, inputs)
+    if counts != Counter(Ok=4320):
+        raise ValueError(f'expected 4320 resolved stationary profiles, got {counts}')
+    print(f'W10 checked {len(inputs)} stationary profiles. Largest differences in ulps '
+          f'for sag, Nx, Ny, Nz: {peaks["sag"]:g}, {peaks["Nx"]:g}, '
+          f'{peaks["Ny"]:g}, {peaks["Nz"]:g}')
 
 
 if __name__ == '__main__':

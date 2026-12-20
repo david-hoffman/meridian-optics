@@ -232,3 +232,53 @@ values as well as the original. They require sag within four ulps.
 The largest observed error fell from 36 ulps to one. All 5,448
 earlier probe responses were bitwise unchanged on Linux. This
 stress test measures arithmetic accuracy near cancellation.
+In a paired Linux replay, twelve sag errors went from 36 ulps to
+one, twelve stayed at one and twelve rose from zero to one.
+
+### W10 · Stationary sag
+
+A nearly flat point can have both a tiny sag and a tiny slope.
+An absolute error check alone could miss a reversal of its transverse
+normal. To test both quantities together, take the conic base sag
+B as a function of u = h². Use a prime for differentiation with
+respect to u. Require the sag and its derivative to vanish at a
+chosen positive height before rounding the coefficients.
+
+    B + A₄u² + A₆u³ = 0
+    uB′ + 2A₄u² + 3A₆u³ = 0
+
+Solving gives A₄u² = uB′ − 3B and A₆u³ = 2B − uB′. For positive
+R and w = √(R² − (1 + K)u), use B = u/(R + w) and B′ = 1/(2w).
+Reversing R reverses both coefficients. Scaling lengths by s
+multiplies A₄ by s⁻³ and A₆ by s⁻⁵. Their SI units are m⁻³ and
+m⁻⁵. The test covers interior points where w is positive.
+
+The [fixture generator](../tools/profile_reference.py) chooses 12
+profiles at h = 1 m, both signs of R, five scales from 2⁻¹⁶⁰ to
+2¹⁶⁰ and four directions. For A₄ and A₆ it crosses the rounded
+coefficient with its two binary64 neighbors in each dimension.
+The reference evaluates the **actual rounded inputs** at 110 and
+290 decimal digits. It uses the once-rounded height and original
+x and y coordinates. Both reference results must round identically.
+
+| R in m | K | A₄ in m⁻³ | A₆ in m⁻⁵ | Sag in m | Normal x |
+|---:|---:|---:|---:|---:|---:|
+| 7 | 47 | 0.125 | −0.25 | 0 | 0 |
+| 1 | −2 | −0.8890872965260114 | 0.47487373415291634 | 1.4349369327986523 × 10⁻¹⁷ | 6.268583589525109 × 10⁻¹⁷ |
+
+Both examples use x = 1 m and y = 0. Run the [control tests](../tools/test_stationary.py)
+and the complete probe from the repository root with dependencies cached.
+
+```sh
+python3 -B tools/test_stationary.py
+python3 -B tools/check_profile.py
+```
+
+All 4,320 cases must resolve with correct signs and zeros. Allow four
+ulps per component, as for W09 sag, to check the final rounding of
+these small residuals. On Linux the largest sag difference was one
+ulp in both builds. The largest transverse difference fell from five
+to two ulps with W09. Independent review matched every reference at
+480 bits. Sag and slope both vanished in 80 cases. Another 40 had
+zero slope alone. This check covers the local point evaluator.
+Ray intersections and root selection remain under W01.
