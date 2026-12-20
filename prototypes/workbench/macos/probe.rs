@@ -427,7 +427,7 @@ const EDIT_LONG: &[Step] = &[
     Detail("Ray path"),
     Pointer(true),
     Pointer(false),
-    Detail("Ray 2047   ·   failed at S1   ·   Projected layout coordinates"),
+    Detail(REJECTED_TITLE),
     Capture("rejected-path"),
 ];
 
@@ -713,7 +713,7 @@ impl eframe::App for Probe {
                     } else if *name == "row-200" {
                         check_rear_gap(ctx, &self.bench, 4, false);
                     } else if *name == "rejected-path" {
-                        check_rejected(ctx, &self.bench);
+                        check_rejected(&self.bench);
                     } else {
                         check_result(&self.bench, name);
                         if *name == "constructed" {
@@ -1198,23 +1198,27 @@ fn visible_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
     let layer = ctx
         .memory(|m| m.top_modal_layer())
         .unwrap_or_else(egui::LayerId::background);
-    painted_text(ctx, layer, label)
+    painted_rect(ctx, layer, label).map(|rect| rect.center())
 }
 
 fn detail_text(ctx: &Context, label: &str) -> Option<egui::Pos2> {
-    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("Trace details"));
-    painted_text(ctx, layer, label)
+    detail_rect(ctx, label).map(|rect| rect.center())
 }
 
-fn painted_text(ctx: &Context, layer: egui::LayerId, label: &str) -> Option<egui::Pos2> {
+fn detail_rect(ctx: &Context, label: &str) -> Option<egui::Rect> {
+    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("Trace details"));
+    painted_rect(ctx, layer, label)
+}
+
+fn painted_rect(ctx: &Context, layer: egui::LayerId, label: &str) -> Option<egui::Rect> {
     ctx.graphics(|g| {
         g.get(layer)?
             .all_entries()
             .find_map(|item| match &item.shape {
                 egui::Shape::Text(t) if t.galley.text() == label => {
                     // Right-aligned readouts anchor t.pos at the right edge.
-                    let pos = t.visual_bounding_rect().center();
-                    item.clip_rect.contains(pos).then_some(pos)
+                    let rect = t.visual_bounding_rect();
+                    item.clip_rect.contains(rect.center()).then_some(rect)
                 }
                 _ => None,
             })
@@ -1248,7 +1252,9 @@ fn check_detector_frame(ctx: &Context, b: &Bench, pending: bool) -> f64 {
     rms
 }
 
-fn check_rejected(ctx: &Context, bench: &Bench) {
+const REJECTED_TITLE: &str = "Ray 2047   ·   failed at S1   ·   Projected layout coordinates";
+
+fn check_rejected(bench: &Bench) {
     let display = bench.display.as_ref().unwrap();
     assert!(bench.current() && !bench.dirty() && bench.editor.design().revision() == 1);
     assert_eq!(display.views.spots.len(), 1312);
@@ -1257,13 +1263,35 @@ fn check_rejected(ctx: &Context, bench: &Bench) {
     assert_eq!(bench.plots.selected_ray, Some(2047));
     assert_eq!(bench.plots.selected_surface, Some(0));
     assert_eq!(bench.table.selected_surface, Some(0));
+}
+
+// The details window can hide the entire spot at 1024 × 642. Look for
+// light glyphs in each half of each expected dark-theme text row.
+fn check_path_image(ctx: &Context, image: &egui::ColorImage) {
+    let scale = ctx.pixels_per_point();
     // Ring 127 and azimuth 15, independently of the tracer (millimetres).
     let r = 5. * (127.5_f64 / 128.).sqrt();
     let y = r * (std::f64::consts::TAU * 15. / 16.).sin();
     let z = 50. - (50. * 50. - r * r).sqrt();
-    for (name, axial) in [("Launch", -1.), ("S1", z)] {
-        let line = format!("{name:<10} {axial:>13.6}  {y:>13.6}");
-        assert!(detail_text(ctx, &line).is_some(), "Missing {line}");
+    let rows = [("Launch", -1.), ("S1", z)]
+        .map(|(name, axial)| format!("{name:<10} {axial:>13.6}  {y:>13.6}"));
+    for label in [REJECTED_TITLE, &rows[0], &rows[1]] {
+        let rect = detail_rect(ctx, label).expect("missing path text");
+        assert!(ctx.content_rect().contains_rect(rect), "clipped {label}");
+        let mut ink = [0; 2];
+        for y in (rect.top() * scale).ceil() as usize..(rect.bottom() * scale) as usize {
+            for x in (rect.left() * scale).ceil() as usize..(rect.right() * scale) as usize {
+                let pixel = image[(x, y)];
+                if pixel.r() > 140 && pixel.g() > 140 && pixel.b() > 140 {
+                    ink[usize::from(x as f32 >= rect.center().x * scale)] += 1;
+                }
+            }
+        }
+        assert!(
+            ink.iter().all(|&n| n > 10),
+            "missing glyphs {ink:?} for {label}"
+        );
+        println!("U105 path pixels {ink:?} {label}");
     }
     println!("U105 ray 2047 selected S1 at z={z:.6} mm y={y:.6} mm");
 }
@@ -1393,7 +1421,9 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
         ),
         "incorrect panel theme in {name}"
     );
-    if !compact {
+    if name == "rejected-path" {
+        check_path_image(ctx, image);
+    } else if !compact {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
         if name == "lens-study" {
             assert!(

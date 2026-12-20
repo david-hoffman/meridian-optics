@@ -13,6 +13,9 @@ merged as `57e8a75`. The merged tree matches the independently reviewed
 `065b93f` after all eight checks passed. Verify U104 (#240), U105 (#241)
 and U106 (#243) on `development/save-and-ray-checks`. Check both
 schemas on both hosts and the detector and ray reports in both Mac runs.
+At 1,024 × 642 the [first U105 capture](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window)
+failed on macOS and Linux because the path covered the spot. Review
+the three pairs of text pixel counts per capture on the corrected head.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first

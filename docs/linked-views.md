@@ -250,11 +250,18 @@ archived `rejected-path.png` frame alongside these probe checks.
   both path rows to the six displayed decimal places. It also checks
   the fixture bytes after the window closes.
 
-On Debian 13 the window control passed at 1× and 2× with 1,280 × 820
-logical points and at 1× with a 1,280 × 642 window. The short run
-requested the smaller initial height in the temporary probe. These
-events are local to the window. Physical input, detector scrubbing
-and cancellation during edits remain separate checks.
+In the [first Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50655158900/job/156305311427)
+the 1,024 × 642 window showed the correct path but failed a check for
+the obscured spot plot. A Linux window of the same size reproduced
+the failure. For this frame, check that the heading and both complete
+coordinate rows fit inside the window. Check for light text in both
+halves of each row in the actual image. The other wide captures still
+check the underlying plot and sample colors.
+
+On Debian 13 the control passed at 1× and 2× with 1,280 × 820 logical
+points and at 1× with a 1,024 × 642 window. The short run requested
+the smaller initial window in the temporary probe. Events are local
+to the window. Physical input remains a separate check.
 
 ## U106 · Preview a detector move, cancel and commit
 
