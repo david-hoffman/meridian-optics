@@ -13,6 +13,8 @@ GPU decision. The Lab rows remain parked.
   on `development/prepared-notices` verified [both private
   installations](docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
   with separate notices for each executable. Keep U17 open.
+  Independent review and six checks passed on `14bc324`. The
+  reviewed tree matches main at `ec316aa`.
 * **Check history and stale plots before new editor work.** U71 (#148)
   reproduced on `31a7a90` with keyboard input under X11. Saving directly
   after Undo can keep a committed 6 mm gap instead of 5 mm. Two rapid
@@ -29,8 +31,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147),
-  `5506059`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #151](https://github.com/david-hoffman/meridian-optics/pull/151),
+  `ec316aa`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -163,7 +165,11 @@ GPU decision. The Lab rows remain parked.
   Keep earlier originals until the entered values are checked.
   All six checks passed on `b41519d` after independent review.
   The reviewed tree matches main at `5506059`.
-* Check the signed pupil shifts and transfer phase in #152 (W07).
+* W07 (#145) in [PR #152](https://github.com/david-hoffman/meridian-optics/pull/152)
+  on `development/tilt-reference` checks [signed shifts and transfer
+  phase](docs/tilt-reference.md) with independent pupil integration.
+  Keep W03 open for a traced pupil, spectral weights on physical axes,
+  sampling warnings and comparison with this signed fixture.
   Compare compiler inputs with the release link for the same
   private Apple binary in #153 (U70). Keep U17 open.
 * Recheck designs
@@ -180,13 +186,33 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#151, #152, #153, #157, #161, #162,
+#152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
 integrate main without rewriting history. Require independent review
 and CI for the current revision. The board covers this branch.
+
+### Independent review before integration
+
+The following source revisions passed independent review on their
+original bases. Check each original parent against its integrated
+tree, including any earlier changes to docs and the board. A squash
+can cause Git to duplicate a test even in a file with no conflict
+markers. Compare all code, test, data and workflow files directly
+with the reviewed child. Review any changes before merging. Run
+the required checks again on the resulting revision.
+
+| Area | Original PR and reviewed head | Evidence to repeat |
+| --- | --- | --- |
+| Editing | #157 `5651c78`, #161 `f12a2e3`, #167 `25b3af1`, #170 `153a404` | Cancel a retrace, inspect the previous result and retry. Check queued Undo and Save, accessible paste, row focus and both pinned radii. |
+| CPU geometry | #162 `15dc412`, #168 `71548c5`, #192 `3ccd697` | Repeat the exact midpoint checks and the independent local sag and normal comparisons. Preserve the opposing-term controls in #192. W08 does not validate intersections. |
+| Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
+| Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
+| Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Display changes | #194 `0f61a75` | Require both buffer submissions while moving between virtual outputs during provisional input. Test cancellation and commit in both directions. |
+| GPU evidence | #196 `4712249` | Verify 12 launch IDs, six transmissions and six clips against the independent decimal trace. Check Metal and Vulkan separately. Routing stays off. |
 
 ## Working and verified locally
 
@@ -1149,6 +1175,22 @@ scientific output.
    Integration repeated both private trials. The eight published
    digests matched and all three saved projects survived purge with
    the same hash. Separate physical desktop validation remains open.
+
+55. W07 uses the W05 linear OPD and W06 physical scale. The (+1, −0.5)
+   µm displacement puts the phase at −π/2 on the 250 cycles/mm +x
+   axis. Integrating the pupil field and the complex overlap for
+   seven cases agreed to within 4 × 10⁻¹⁶ in normalized units on
+   Debian 13. Python 3.12 and 3.13 produced byte-identical examples.
+   Six integration refinements agreed with fourth-order convergence.
+   An independent reviewer checked 13 deliberate errors. See the
+   [scope and tolerances](docs/tilt-reference.md#accuracy-and-limits).
+   This analytic check has no traced-lens or combined-spectrum result.
+   A separate high-precision integration checked all 49 complex fields
+   and 63 transfer values. The largest absolute differences in
+   normalized units were below 3.3 × 10⁻¹⁶ and 2.9 × 10⁻¹⁶ respectively.
+   The [symmetry replay](https://github.com/david-hoffman/meridian-optics/issues/145#issuecomment-7884439312)
+   matched all 3,600 samples at 225 settings on both Python versions.
+   Reversing both slopes mirrored the field and conjugated the OTF.
 
 ## Resume from a fresh checkout
 
