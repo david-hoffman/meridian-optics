@@ -2,7 +2,10 @@
 //! The shell must collect the pending result before closing or resetting.
 
 use eframe::egui::Context;
-use meridian_project::{Design, storage::ProjectFile};
+use meridian_project::{
+    Design,
+    storage::{DirectorySyncError, ProjectFile},
+};
 use std::{
     io,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -45,6 +48,9 @@ impl Operation {
 #[derive(Clone, Copy)]
 enum Fault {
     Io(io::ErrorKind),
+    BackupSync,
+    ReplacementSync,
+    NewFileSync,
     Start,
     Stopped,
     Interrupted,
@@ -57,6 +63,9 @@ impl Fault {
             Self::Start => "worker-start",
             Self::Stopped => "worker-stopped",
             Self::Interrupted => "interrupted",
+            Self::BackupSync => "backup-sync",
+            Self::ReplacementSync => "replacement-sync",
+            Self::NewFileSync => "new-file-sync",
             Self::Io(kind) => match kind {
                 NotFound => "not-found",
                 PermissionDenied => "denied",
@@ -98,13 +107,23 @@ impl Files {
 
     // Do not send an arbitrary IO error, filename or design text to a live region.
     pub fn failure_announcement(&self) -> &'static str {
-        match self.last_failure.map(|(op, _)| op) {
-            Some(Operation::Open) => "Open failed",
-            Some(Operation::Save) => "Save failed",
-            Some(Operation::SaveAs) => "Save As failed",
-            Some(Operation::Recover) => "Recovery copy failed",
+        match self.last_failure {
+            Some((Operation::Save, Fault::ReplacementSync)) => "Save unconfirmed",
+            Some((Operation::Open, _)) => "Open failed",
+            Some((Operation::Save, _)) => "Save failed",
+            Some((Operation::SaveAs, _)) => "Save As failed",
+            Some((Operation::Recover, _)) => "Recovery copy failed",
             None => "File operation failed",
         }
+    }
+
+    /// A replacement reached the project path, but syncing its parent failed.
+    /// The UI must keep this state dirty until a later Save is confirmed.
+    pub fn replacement_unconfirmed(&self) -> bool {
+        matches!(
+            self.last_failure,
+            Some((Operation::Save, Fault::ReplacementSync))
+        )
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -155,6 +174,19 @@ impl Files {
         });
     }
 
+    #[cfg(test)]
+    pub(super) fn simulate_save_sync_error(&mut self, ctx: &Context, replaced: bool) {
+        self.submit(ctx, Operation::Save, move |_| {
+            let cause = io::Error::other("synthetic folder sync failure");
+            let error = if replaced {
+                DirectorySyncError::Replacement(cause)
+            } else {
+                DirectorySyncError::Backup(cause)
+            };
+            Err(io::Error::other(error))
+        });
+    }
+
     fn send(&mut self, job: Job) -> io::Result<()> {
         if self.worker.is_none() {
             let (tx, rx) = mpsc::channel::<Job>();
@@ -195,7 +227,23 @@ impl Files {
                 Ok((event, named(active)?.path().to_owned()))
             })) {
                 Ok(Ok(value)) => Ok(value),
-                Ok(Err(e)) => Err((Fault::Io(e.kind()), format!("{action} failed. {e}"))),
+                Ok(Err(e)) => {
+                    let fault = e
+                        .get_ref()
+                        .and_then(|source| source.downcast_ref::<DirectorySyncError>())
+                        .map_or(Fault::Io(e.kind()), |sync| match sync {
+                            DirectorySyncError::Backup(_) => Fault::BackupSync,
+                            DirectorySyncError::Replacement(_) => Fault::ReplacementSync,
+                            DirectorySyncError::NewFile(_) => Fault::NewFileSync,
+                        });
+                    let text = if matches!(fault, Fault::ReplacementSync) {
+                        "Project replaced. Folder sync failed. Retry Save or use Save As."
+                            .to_owned()
+                    } else {
+                        format!("{action} failed. {e}")
+                    };
+                    Err((fault, text))
+                }
                 Err(_) => Err((
                     Fault::Interrupted,
                     format!(
@@ -334,6 +382,43 @@ mod tests {
             matches!(finish(&mut files), Ok(FileEvent::Saved(text)) if text == draft.to_json())
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), draft.to_json());
+    }
+
+    #[test]
+    fn published_sync_errors_have_closed_private_classifications() {
+        let ctx = Context::default();
+        let mut files = Files::default();
+
+        files.simulate_save_sync_error(&ctx, true);
+        let notice = finish(&mut files).unwrap_err();
+        assert_eq!(
+            notice,
+            "Project replaced. Folder sync failed. Retry Save or use Save As."
+        );
+        assert!(files.replacement_unconfirmed());
+        assert_eq!(files.failure_announcement(), "Save unconfirmed");
+        assert!(files.report().unwrap().ends_with("Save · replacement-sync"));
+
+        files.simulate_save_sync_error(&ctx, false);
+        assert!(finish(&mut files).is_err());
+        assert!(!files.replacement_unconfirmed());
+        assert_eq!(files.failure_announcement(), "Save failed");
+        assert!(files.report().unwrap().ends_with("Save · backup-sync"));
+    }
+
+    #[test]
+    fn new_file_sync_error_keeps_operation_label_and_sanitized_report() {
+        let ctx = Context::default();
+        let mut files = Files::default();
+        files.submit(&ctx, Operation::SaveAs, |_| {
+            Err(io::Error::other(DirectorySyncError::NewFile(
+                io::Error::other("/private/user/project.json sync detail"),
+            )))
+        });
+        assert!(finish(&mut files).is_err());
+        assert_eq!(files.failure_announcement(), "Save As failed");
+        assert!(files.report().unwrap().ends_with("Save As · new-file-sync"));
+        assert!(!files.report().unwrap().contains("private"));
     }
 
     #[test]

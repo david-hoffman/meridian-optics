@@ -17,8 +17,9 @@ are synchronous. Submit them away from the user interface on slow disks.
    application already saved there, select a different path.
 3. For subsequent explicit saves use `file.save(design)`. Successful
    replacement returns the path of the backup. An exact byte match
-   requires no replacement. A file whose bytes or identity changed on
-   disk must be reopened or saved under a new name. Keep unsaved edits
+   requires no replacement. After a [folder sync error](#u123--when-a-save-needs-confirmation)
+   an identical save retries the pending sync. If the file’s contents
+   or identity changed on disk, reopen it or save under a new name. Keep unsaved edits
    visible through any error, including a directory sync warning.
 4. For a crash checkpoint, use `file.recoverable_copy(design)`. It
    returns a self-contained sibling with a UTC Unix nanosecond timestamp,
@@ -46,7 +47,8 @@ one exclusive hard link. Replacement takes a nonblocking advisory lock
 on the original, saves an independent backup, rechecks the files and
 permissions, then renames the sibling over the original. Both paths sync
 the containing directory. A directory-sync error **after** publication
-means the new name may already be visible. Reopen and verify the file.
+means the new name may already be visible. Follow the guidance below
+for the specific file that was published.
 A process killed during a write can leave a hidden `.meridian-*.tmp` file.
 Those files may be incomplete. Recovery uses published JSON copies only.
 
@@ -99,6 +101,57 @@ Both schema versions passed on Debian 13 and in
 This covers one interruption
 point on a local filesystem. It cannot establish power-loss durability
 or replay of in-flight filesystem operations.
+
+## U123 · When a save needs confirmation
+
+If you see **Project replaced. Folder sync failed**, the new bytes
+already reached the project name. The folder update could not be
+confirmed. Keep the project open. Use **Save** again to check the
+same file and retry the sync, or **Save As** to write a fresh copy.
+If another program has changed or replaced the file, choose a new
+name. Check the copy before closing the original window.
+
+![The 510-pixel window shows Unsaved, the 48.625408 mm gap and the options to retry Save or use Save As.](screenshots/unconfirmed-save.png)
+
+**Unsaved** stays visible even if you undo the edit. The displayed
+lens may now differ from the file you just wrote. Saving that earlier
+lens makes a new replacement with its own backup. A successful save
+establishes a new baseline for Undo and [recovery](recovery.md).
+
+| File report | What reached disk | What to do |
+| --- | --- | --- |
+| `Save · backup-sync` | The backup name exists. This attempt stopped before replacing the project. | Check the disk and retry the save. |
+| `Save · replacement-sync` | The edited project replaced the original. | Verify the current lens and retry Save. An identical retry checks the file identity and bytes before syncing the folder. |
+| `Save As · new-file-sync` or `Recovery copy · new-file-sync` | A new file was published. The active file binding is unchanged. | Verify the new file separately. Choose an unused path for another Save As. |
+
+The [storage tests](../crates/meridian-project/src/storage.rs) fail a
+specified directory sync on the test thread. Both project formats must
+retain the exact pre-save bytes in the backup. A persistent error must
+prevent success. An unchanged retry must leave the existing backup and
+file identity alone. After confirmation a further identical save needs
+no sync. A changed file or an identical copy on a different inode must
+be rejected before resync.
+
+To repeat the desktop check on Linux, open a disposable copy of the
+singlet in a private folder. Put the recovery profile elsewhere. Launch
+the workbench under `strace` with these options and an absolute folder
+path. The filter targets folder syncs on this test path only.
+
+```sh
+strace -f -yy -P "$project_folder" -e trace=fsync \
+  -e inject=fsync:error=EIO:when=2+ "$workbench"
+```
+
+Apply **Best RMS** and save. The first folder sync is for the backup.
+The second must fail after the rename. Check that the disk gap is
+48.62540776710226 mm and the backup contains the original. Repeat Save
+and check for another failed sync. Undo must restore 49.152542372881356 mm
+in the editor and its next checkpoint. Opening another file must ask
+before discarding the edit. In a fresh trial with `when=2`, the third
+sync succeeds and Save can confirm the revision. With `when=1`, the
+backup sync fails and the project must remain untouched. These checks
+exercise application behavior after an I/O error. They cannot certify
+power-loss durability or a failing device.
 
 ## U110 · Share a file error
 

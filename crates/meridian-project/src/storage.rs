@@ -22,6 +22,46 @@ pub struct ProjectFile {
     original: String,
     schema: Version,
     handle: File,
+    pending_sync: bool,
+}
+
+/// A name was published, but the parent directory did not sync. Inspect
+/// this payload with `io::Error::get_ref` before deciding what to retry.
+#[derive(Debug)]
+pub enum DirectorySyncError {
+    /// The backup was created. This save did not replace the project.
+    Backup(io::Error),
+    /// The project was replaced. Keep the document dirty until a verified save.
+    Replacement(io::Error),
+    /// Save As or a recovery copy published a separate file.
+    NewFile(io::Error),
+}
+
+impl std::fmt::Display for DirectorySyncError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Backup(e) => write!(
+                f,
+                "Backup folder sync failed. Project unchanged by this save. ({e})"
+            ),
+            Self::Replacement(e) => write!(
+                f,
+                "Project replaced. Folder sync failed. Retry Save or use Save As. ({e})"
+            ),
+            Self::NewFile(e) => write!(
+                f,
+                "New file published. Folder sync failed. Reopen to verify before retrying. ({e})"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DirectorySyncError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Backup(e) | Self::Replacement(e) | Self::NewFile(e) => Some(e),
+        }
+    }
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -138,28 +178,38 @@ impl Stage {
         Ok(())
     }
 
-    fn publish_new(self, dest: &Path, text: &str) -> io::Result<File> {
+    fn publish_new(
+        self,
+        dest: &Path,
+        text: &str,
+        on_error: fn(Error) -> DirectorySyncError,
+    ) -> io::Result<File> {
         let handle = self.1.try_clone()?;
         // This one operation refuses any existing destination, including dangling links.
         self.verify(text)?;
         fs::hard_link(&self.0, dest)?;
         drop(self);
-        sync_directory(dest)?;
+        sync_directory(dest).map_err(|e| Error::other(on_error(e)))?;
         Ok(handle)
     }
 }
 
 fn sync_directory(path: &Path) -> io::Result<()> {
-    File::open(path.parent().unwrap())
-        .and_then(|d| d.sync_all())
-        .map_err(|e| {
-            Error::other(format!(
-                "File published but directory sync failed ({e}). Reopen to verify before retrying."
-            ))
-        })
+    #[cfg(test)]
+    tests::before_directory_sync()?;
+    File::open(path.parent().unwrap())?.sync_all()
 }
 
-fn snapshot(path: &Path, text: &str, kind: &str) -> io::Result<PathBuf> {
+enum Snapshot {
+    Backup,
+    Recovery,
+}
+
+fn snapshot(path: &Path, text: &str, snapshot: Snapshot) -> io::Result<PathBuf> {
+    let (kind, on_error): (_, fn(Error) -> DirectorySyncError) = match snapshot {
+        Snapshot::Backup => ("backup", DirectorySyncError::Backup),
+        Snapshot::Recovery => ("recovery", DirectorySyncError::NewFile),
+    };
     let base = path.file_name().unwrap();
     let mut name = if base.len() <= 128 {
         base.to_owned()
@@ -168,7 +218,7 @@ fn snapshot(path: &Path, text: &str, kind: &str) -> io::Result<PathBuf> {
     };
     name.push(format!(".meridian-{kind}-{}.json", unique()));
     let target = path.with_file_name(name);
-    Stage::write(&target, text)?.publish_new(&target, text)?;
+    Stage::write(&target, text)?.publish_new(&target, text, on_error)?;
     Ok(target)
 }
 
@@ -218,6 +268,7 @@ impl ProjectFile {
                 original,
                 schema: model.prescription().schema,
                 handle,
+                pending_sync: false,
             },
             model,
         ))
@@ -227,12 +278,17 @@ impl ProjectFile {
     pub fn create(path: impl AsRef<Path>, design: &Design) -> io::Result<Self> {
         let path = resolve(path.as_ref())?;
         let original = design.to_json().to_owned();
-        let handle = Stage::write(&path, &original)?.publish_new(&path, &original)?;
+        let handle = Stage::write(&path, &original)?.publish_new(
+            &path,
+            &original,
+            DirectorySyncError::NewFile,
+        )?;
         Ok(Self {
             path,
             original,
             schema: design.prescription().schema,
             handle,
+            pending_sync: false,
         })
     }
 
@@ -259,11 +315,14 @@ impl ProjectFile {
     /// Publish a timestamped, same-version recovery document without touching the source.
     pub fn recoverable_copy(&self, design: &Design) -> io::Result<PathBuf> {
         self.require_same_schema(design)?;
-        snapshot(&self.path, design.to_json(), "recovery")
+        snapshot(&self.path, design.to_json(), Snapshot::Recovery)
     }
 
     /// Save a design with the same schema. Return the backup path on
-    /// replacement or None on an exact no-op. Use create for other versions.
+    /// replacement or None if no new replacement was necessary. After
+    /// `DirectorySyncError::Replacement`, saving the same design checks the
+    /// published bytes and identity and retries the sync without a new backup.
+    /// Use create for other versions.
     pub fn save(&mut self, design: &Design) -> io::Result<Option<PathBuf>> {
         self.replace(design, || Ok(()))
     }
@@ -299,10 +358,13 @@ impl ProjectFile {
         };
         unchanged()?;
         if self.original == design.to_json() {
+            if self.pending_sync {
+                self.confirm_replacement()?;
+            }
             return Ok(None);
         }
         let stage = Stage::write(&self.path, design.to_json())?;
-        let backup = snapshot(&self.path, &self.original, "backup")?;
+        let backup = snapshot(&self.path, &self.original, Snapshot::Backup)?;
         let next = stage.1.try_clone()?;
         before_publish()?;
         if read(&source(&backup)?)? != self.original {
@@ -313,8 +375,15 @@ impl ProjectFile {
         fs::rename(&stage.0, &self.path)?;
         self.handle = next;
         self.original = design.to_json().to_owned();
-        sync_directory(&self.path)?;
+        self.pending_sync = true;
+        self.confirm_replacement()?;
         Ok(Some(backup))
+    }
+
+    fn confirm_replacement(&mut self) -> io::Result<()> {
+        sync_directory(&self.path).map_err(|e| Error::other(DirectorySyncError::Replacement(e)))?;
+        self.pending_sync = false;
+        Ok(())
     }
 }
 
@@ -351,6 +420,122 @@ mod tests {
     }
     fn edited() -> Design {
         Design::load(&ORIGINAL.replace("49.152542372881356", "48.625"), 2).unwrap()
+    }
+
+    // Count only directory syncs in this test thread. Data and names are
+    // written by the real save path, including the backup and rename.
+    thread_local! {
+        static FAIL_SYNC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    pub(super) fn before_directory_sync() -> io::Result<()> {
+        let remaining = FAIL_SYNC.get();
+        FAIL_SYNC.set(remaining.saturating_sub(1));
+        if remaining == 1 {
+            return Err(Error::other("simulated folder failure"));
+        }
+        Ok(())
+    }
+
+    fn sync_error(err: &Error) -> &DirectorySyncError {
+        err.get_ref().unwrap().downcast_ref().unwrap()
+    }
+
+    #[test]
+    fn unconfirmed_replacement_retries_the_sync_without_another_backup() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        for source in [ORIGINAL, IMAGING] {
+            let dir = Fixture::new();
+            let raw = source.replace('\n', "\r\n");
+            fs::write(dir.file(), &raw).unwrap();
+            let (mut file, lens) = ProjectFile::open(dir.file(), 1).unwrap();
+            let mut model = lens.prescription().clone();
+            model.surfaces.last_mut().unwrap().gap += 0.25;
+            let changed = Design::compile(model, 2).unwrap();
+            FAIL_SYNC.set(2);
+            let err = file.save(&changed).unwrap_err();
+            assert!(matches!(
+                sync_error(&err),
+                DirectorySyncError::Replacement(_)
+            ));
+            let published = File::open(dir.file()).unwrap();
+            assert_eq!(read(&published).unwrap(), changed.to_json());
+            let backup = dir.matching(".meridian-backup-");
+            assert_eq!(fs::read_to_string(&backup).unwrap(), raw);
+
+            // A same-byte retry must really attempt the failed operation.
+            FAIL_SYNC.set(1);
+            let err = file.save(&changed).unwrap_err();
+            assert!(matches!(
+                sync_error(&err),
+                DirectorySyncError::Replacement(_)
+            ));
+            assert_eq!(FAIL_SYNC.get(), 0);
+            assert!(file.save(&changed).unwrap().is_none());
+            FAIL_SYNC.set(1);
+            assert!(file.save(&changed).unwrap().is_none());
+            assert_eq!(FAIL_SYNC.replace(0), 1, "confirmed no-op attempted a sync");
+            assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+            assert!(same_file(&published, &File::open(dir.file()).unwrap()).unwrap());
+            assert_eq!(fs::read_to_string(backup).unwrap(), raw);
+            let next = file.save(&lens).unwrap().unwrap();
+            assert_eq!(fs::read_to_string(next).unwrap(), changed.to_json());
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), lens.to_json());
+        }
+    }
+
+    #[test]
+    fn unconfirmed_retry_checks_original_identity_and_bytes_first() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        for identical in [false, true] {
+            let dir = Fixture::new();
+            fs::write(dir.file(), ORIGINAL).unwrap();
+            let (mut file, _) = ProjectFile::open(dir.file(), 1).unwrap();
+            FAIL_SYNC.set(2);
+            let err = file.save(&edited()).unwrap_err();
+            assert!(matches!(
+                sync_error(&err),
+                DirectorySyncError::Replacement(_)
+            ));
+            let changed = edited();
+            let external = if identical {
+                let path = dir.0.join("external.json");
+                fs::write(&path, changed.to_json()).unwrap();
+                fs::rename(path, dir.file()).unwrap();
+                changed.to_json()
+            } else {
+                fs::write(dir.file(), ORIGINAL).unwrap();
+                ORIGINAL
+            };
+            FAIL_SYNC.set(1);
+            let err = file.save(&changed).unwrap_err();
+            assert!(err.to_string().contains("on disk"));
+            assert_eq!(FAIL_SYNC.replace(0), 1);
+            assert_eq!(fs::read_to_string(dir.file()).unwrap(), external);
+        }
+    }
+
+    #[test]
+    fn backup_and_new_file_sync_failures_do_not_replace_the_open_project() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        let dir = Fixture::new();
+        fs::write(dir.file(), ORIGINAL).unwrap();
+        let original = File::open(dir.file()).unwrap();
+        let (mut file, _) = ProjectFile::open(dir.file(), 1).unwrap();
+        FAIL_SYNC.set(1);
+        let err = file.save(&edited()).unwrap_err();
+        assert!(matches!(sync_error(&err), DirectorySyncError::Backup(_)));
+        let new = dir.0.join("new.json");
+        FAIL_SYNC.set(1);
+        let err = ProjectFile::create(&new, &edited()).unwrap_err();
+        assert!(matches!(sync_error(&err), DirectorySyncError::NewFile(_)));
+        assert_eq!(fs::read_to_string(new).unwrap(), edited().to_json());
+        FAIL_SYNC.set(1);
+        let err = file.recoverable_copy(&edited()).unwrap_err();
+        assert!(matches!(sync_error(&err), DirectorySyncError::NewFile(_)));
+        assert!(same_file(&original, &File::open(dir.file()).unwrap()).unwrap());
+        assert_eq!(fs::read_to_string(dir.file()).unwrap(), ORIGINAL);
+        assert!(file.save(&edited()).unwrap().is_some());
     }
 
     #[test]
@@ -618,7 +803,11 @@ mod tests {
         fs::write(&alternative, ORIGINAL).unwrap();
         fs::remove_file(&stage.0).unwrap();
         symlink(alternative, &stage.0).unwrap();
-        assert!(stage.publish_new(&dir.file(), ORIGINAL).is_err());
+        assert!(
+            stage
+                .publish_new(&dir.file(), ORIGINAL, DirectorySyncError::NewFile)
+                .is_err()
+        );
         assert!(!dir.file().exists());
     }
 

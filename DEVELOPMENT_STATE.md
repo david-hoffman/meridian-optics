@@ -161,10 +161,22 @@ installed studies passed on virtual X11 through rollback and removal.
 checks the shortcut, two Unicode paths, a rejected overwrite and the
 return to row 200. The Linux control passed twice. An independent
 81-digit vector trace gave 128 transmitted rays and 3.768847229153922 µm
-RMS at 48.93712567890123 mm. Record the stock and private Mac results
-in [#274](https://github.com/david-hoffman/meridian-optics/issues/274).
-Count only **focused** phases as native focus evidence. Physical keyboard
+RMS at 48.93712567890123 mm. [PR #275](https://github.com/david-hoffman/meridian-optics/pull/275)
+merged as `9907b64` with the reviewed `3a00f09` tree. Six checks passed.
+The [ordinary and private Mac probes](https://github.com/david-hoffman/meridian-optics/issues/274#issuecomment-7895100826)
+both verified all four native focus transitions. Physical keyboard
 routing and listener checks remain open.
+
+[U123](docs/storage.md#u123--when-a-save-needs-confirmation) fixes a
+false save confirmation after the project was replaced and its folder
+failed to sync. In Debian 13 X11 trials, the old retry skipped the sync
+and Undo could hide the difference between the editor and disk. With
+the fix, retry checks identity and bytes before another sync. After
+Undo the checkpoint held 49.152542372881356 mm, the file held
+48.62540776710226 mm and Open required confirmation. Persistent errors,
+successful retry, failed backup sync and external replacement passed.
+See [#276](https://github.com/david-hoffman/meridian-optics/issues/276).
+These injected errors cannot establish durability through power loss.
 
 **Next for U23** — Check whether a listener can choose the right folder
 from the path alone, close the dialog and resume editing the same cell.
