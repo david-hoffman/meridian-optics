@@ -235,3 +235,45 @@ alternative spellings of the requested paths. A system-call trace showed
 no access to the unexpected fixture. The hosted Mac passed automatic
 cancellation and typed paths. Manual affirmative Mac picker selections
 remain outstanding.
+
+## U109 · Investigate a missing window header
+
+The [first private build run](https://github.com/david-hoffman/meridian-optics/actions/runs/50658886732/job/156316995128)
+on `f333c25` passed the optical checks for the constructed lens
+at revision 3. The 1,024 × 642 image failed the masthead check.
+The stock Mac pass succeeded in the same job. The failure log
+had neither a count nor the failed image. The cause remains unknown.
+See [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
+
+For each step, inspect the `U109` lines together with the geometry
+in the job output. The native probe follows this sequence.
+
+1. If egui has already marked the layout for discard, request a fresh
+   repaint before sending a screenshot command.
+2. Give the request a distinct egui user-data token and record its frame
+   and pass. Require the reply to carry that very token in the root
+   viewport. Reject an unsolicited or duplicate image. Check that
+   collection occurs in a later frame. The elapsed time measures the
+   interval to consumption in the probe, including scheduling.
+3. Count pixels in the first sixteenth of the buffer within three
+   levels per RGB channel of (20, 41, 63). Require strictly more than
+   five times the physical width in pixels. On failure report the frame
+   name, dimensions, threshold, count and whether all pixels are equal.
+   A failed pixel check stops the run. It never requests another image.
+
+On Debian 13, five 1,024 × 642 controls with the original command
+sequence each counted 37,948 pixels for the constructed lens.
+The instrumented probe returned 37,948 of 41,088 pixels at that size
+and 234,870 of 262,400 at 1,280 × 820 and 2×. Both runs passed all
+12 captures.
+
+For negative controls, modify only a temporary copy of the probe.
+Keep all input files synthetic. Issue the screenshot command with a
+new `egui::UserData::new(self.step)` while retaining the original token.
+The initial response must fail as mismatched even though the step
+numbers agree. Restore the command. In the constructed image only,
+copy the buffer and paint its first sixteenth black before validation.
+Expect a missing masthead with count zero. Then color the first
+`5 × width` pixels in that region (20, 41, 63). At 1,024 pixels wide,
+5,120 must still fail. All three controls failed as expected on Linux.
+The probe does not store a failed buffer or collect other windows.

@@ -476,6 +476,14 @@ pub(super) fn guard_shell_choice(choice: &DialogResult) {
     }
 }
 
+// egui echoes the same UserData allocation with the asynchronous image.
+struct ImageRequest {
+    token: egui::UserData,
+    frame: u64,
+    pass: u64,
+    sent: Instant,
+}
+
 struct Probe {
     bench: Bench,
     steps: Vec<Step>,
@@ -495,7 +503,7 @@ struct Probe {
     wait_since: Option<Instant>,
     step: usize,
     handled: bool,
-    requested_image: bool,
+    requested_image: Option<ImageRequest>,
     image: Option<Arc<egui::ColorImage>>,
 }
 
@@ -506,6 +514,37 @@ impl eframe::App for Probe {
 
     fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
         self.handled = false;
+        raw.events.retain(|event| {
+            let Event::Screenshot {
+                viewport_id,
+                user_data,
+                image,
+            } = event
+            else {
+                return true;
+            };
+            let request = self
+                .requested_image
+                .as_ref()
+                .expect("unsolicited screenshot");
+            assert_eq!(
+                *viewport_id,
+                egui::ViewportId::ROOT,
+                "wrong screenshot viewport"
+            );
+            assert_eq!(
+                user_data, &request.token,
+                "mismatched screenshot at step {}",
+                self.step
+            );
+            assert!(
+                self.image.is_none(),
+                "duplicate screenshot at step {}",
+                self.step
+            );
+            self.image = Some(image.clone());
+            false
+        });
         // Model an active editor without asking the OS to focus this window.
         raw.focused = true;
         raw.modifiers = Modifiers::NONE;
@@ -584,10 +623,6 @@ impl eframe::App for Probe {
         // Accept only the app-local focus response requested in the previous step.
         let gap = super::prescription::detector_gap_id(&self.bench.editor);
         raw.events.retain(|event| match event {
-            Event::Screenshot { image, .. } => {
-                self.image = Some(image.clone());
-                false
-            }
             Event::AccessKitActionRequest(r)
                 if matches!(
                     self.steps.get(self.step),
@@ -704,7 +739,17 @@ impl eframe::App for Probe {
                 if !self.bench.current() {
                     return; // rely on SpotWorker's repaint when its result is ready
                 }
-                if !self.requested_image {
+                if self.requested_image.is_none() {
+                    // A discarded layout has no final paint. Request the next
+                    // complete one before sending a screenshot command.
+                    if ctx.will_discard() {
+                        println!(
+                            "U109 defer {name} discarded pass {}",
+                            ctx.cumulative_pass_nr()
+                        );
+                        ctx.request_repaint();
+                        return;
+                    }
                     if matches!(
                         *name,
                         "study" | "paired-study" | "lens-study" | "glass-trial"
@@ -720,16 +765,41 @@ impl eframe::App for Probe {
                             self.lens = Some(self.bench.display.as_ref().unwrap().design.clone());
                         }
                     }
-                    ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
-                    self.requested_image = true;
+                    println!("U109 requesting {name} at step {}", self.step);
+                    let token = egui::UserData::new(self.step);
+                    ctx.send_viewport_cmd(ViewportCommand::Screenshot(token.clone()));
+                    self.requested_image = Some(ImageRequest {
+                        token,
+                        frame: ctx.cumulative_frame_nr(),
+                        pass: ctx.cumulative_pass_nr(),
+                        sent: Instant::now(),
+                    });
                     ctx.request_repaint();
                     return;
                 }
                 let Some(image) = self.image.take() else {
+                    let elapsed = self.requested_image.as_ref().unwrap().sent.elapsed();
+                    assert!(
+                        elapsed < Duration::from_secs(5),
+                        "missing image for {name} after {elapsed:?}"
+                    );
                     ctx.request_repaint();
                     return;
                 };
-                self.requested_image = false;
+                let request = self.requested_image.take().unwrap();
+                println!(
+                    "U109 {name} step={} frame={}->{} pass={}->{} elapsed={:?}",
+                    self.step,
+                    request.frame,
+                    ctx.cumulative_frame_nr(),
+                    request.pass,
+                    ctx.cumulative_pass_nr(),
+                    request.sent.elapsed()
+                );
+                assert!(
+                    ctx.cumulative_frame_nr() > request.frame,
+                    "early image for {name}"
+                );
                 capture(ctx, name, &image);
             }
             Accessibility(phase) => {
@@ -1404,7 +1474,17 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
     };
     let header = &image.pixels[..w * h / 16];
     let lower = &image.pixels[w * h / 2..];
-    assert!(count(header, [20, 41, 63]) > w * 5, "missing masthead");
+    let navy = count(header, [20, 41, 63]);
+    let threshold = w * 5;
+    println!(
+        "U109 {name} masthead={navy}/{} required>{threshold}",
+        header.len()
+    );
+    assert!(
+        navy > threshold,
+        "missing masthead in {name} {w} × {h}: found {navy}, required >{threshold}, uniform buffer={}",
+        image.pixels.iter().all(|p| *p == image.pixels[0])
+    );
     assert_eq!(
         count(lower, [23, 41, 58]) > w * 5,
         matches!(
@@ -1568,7 +1648,7 @@ pub fn run(
                 wait_since: None,
                 step: 0,
                 handled: false,
-                requested_image: false,
+                requested_image: None,
                 image: None,
             }))
         }),

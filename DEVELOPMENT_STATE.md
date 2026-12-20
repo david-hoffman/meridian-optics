@@ -8,13 +8,14 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-[U107](https://github.com/david-hoffman/meridian-optics/pull/248)
-merged as `a5aa5dc`. The merged tree matches the independently
-reviewed `442fe90`. Six Linux and Mac checks passed, including the
-seven Linux rapid-history control cases. [W16](https://github.com/david-hoffman/meridian-optics/issues/245)
-adds five Rust integration tests and two independent reference checks.
-Use the issue for cross-host results. If `development/conic-refraction`
-is still open, inspect the Linux, Mac and GPU logs before merging.
+[W16](https://github.com/david-hoffman/meridian-optics/pull/249)
+merged as `a14808e`. Its tree matches the independently reviewed
+`f333c25`. All eight checks passed. The private Mac probe initially
+missed the constructed lens header. Both Mac builds passed on a rerun
+of the same revision. The cause remains open in [U109](https://github.com/david-hoffman/meridian-optics/issues/250).
+On `development/capture-evidence` check all 12 [capture replies](prototypes/workbench/macos/README.md#u109--investigate-a-missing-window-header)
+for each build. Preserve the count, viewport, frame and timing if it
+recurs. A passing rerun cannot identify the original cause.
 
 **Next for U01 and U04** — Repeat the [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
 in a Mac window. With a controlled worker delay, verify the provisional
@@ -113,7 +114,7 @@ matched a settled sequence byte for byte in three million-ray trials.
   retaining the same seven unresolved intervals. A clipped first hit
   stops the ray even if a later hit falls within the clear radius.
   [W16](docs/conics.md#w16--follow-a-contact-through-refraction)
-  follows the resolved controls to the detector. On Linux, all 61
+  follows the resolved controls to the detector. On Linux and Mac, all 61
   heights focused at 25 mm with 32.25 mm optical path. An independent
   105-digit calculation confirmed the axial and skew polynomial cases.
   Keep critical-angle uncertainty and unresolved hits distinct from
