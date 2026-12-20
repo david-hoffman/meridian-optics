@@ -41,7 +41,8 @@ def exercise(directory, root):
     paths = {binary: expected, library: digest(library), PROBE: digest(PROBE)}
     verify(paths)
     test = directory / 'check-thread'
-    subprocess.run(['rustc', '--edition=2024', '-Dwarnings', '-Cpanic=abort',
+    # Match the release libraries. C-unwind dependencies reject an aborting probe.
+    subprocess.run(['rustc', '--edition=2024', '-Dwarnings', '-Cpanic=unwind',
                     '--target', host, '--extern', f'objc2_foundation={library}',
                     '-L', f'dependency={library.parent}', PROBE, '-o', test],
                    cwd=root / prep.APP, check=True)

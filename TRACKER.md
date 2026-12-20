@@ -91,7 +91,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U74 | M2 | Done | U71,U73 | History after row removal | Undo can remove a focused row and continue. Verified named Save at 55 and 50 mm. An ambiguous target requires a repeat. #154. |
 | U75 | M2 | Done | U72 | Identify the plotted trace | Pin kept revision 5 at 39.263 µm while Retry traced revision 6. Checked 510 and 770 px layouts. See docs/linked-views.md. #155. |
 | U76 | M2 | Done | U54,U74 | Keyboard focus after Insert | Copy and Enter reach the selected cell after row commands. Checked keyboard activation and AT-SPI on Linux. #158. |
-| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Prepared a private build without dispatch 0.2.0. Check the hosted release link, main-thread probe and native workflow. See docs/dispatch-updates.md. #159. |
+| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Private Apple link matched seven archives without dispatch 0.2.0. Recheck the callback and native workflow with the corrected probe. See docs/dispatch-updates.md. #159. |
 | U78 | M2 | Done | U76 | Cell focus after Save | Keyboard Save and Cancel restore Copy and Enter in the originating cell. A new target or a draft takes precedence. Verified on Linux. #163. |
 | U79 | M2 | Done | U75 | Show the pinned RMS circle | Shared axes keep both radii visible after Retry. Checked 16 and 1,048,576 rays, clipping and selection on Linux. #164. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
