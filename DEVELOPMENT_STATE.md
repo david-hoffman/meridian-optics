@@ -9,11 +9,18 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U90 (#197) on `development/compact-recovery` exercises
+* U91 (#199) on `development/xfce-menu` verifies [keyboard launch
+  through Science](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
+  for the two private U69 releases. Repeat the menu and GIO trials
+  separately. Keep clean desktop qualification (U05), file pickers
+  (U16) and redistribution (U17) open.
+* U90 (#197) in [PR #198](https://github.com/david-hoffman/meridian-optics/pull/198)
+  on `development/compact-recovery` exercises
   [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
   The extra Linux trial runs with AT-SPI after the wide trial.
   It leaves the editor, recovery format and optical calculations
-  unchanged. Keep physical input and speech qualification open.
+  unchanged. Independent review and all six checks passed on
+  `a7c48c2`. Keep physical input and speech qualification open.
 * **Recheck designs that depend on a ray exactly at a rim.**
   D12 (#160) in [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162)
   on `development/radius-midpoint` corrected the [CPU
@@ -21,7 +28,8 @@ GPU decision. The Lab rows remain parked.
   old calculation returned 0.03125 m. The correct value is one
   binary64 step higher. An axial ray formerly admitted through a
   plane at this aperture must be clipped. Preserve the exact
-  interval checks when integrating W08.
+  interval checks when integrating W08. All eight checks passed
+  on `90332e8`. The reviewed tree matches main at `b8c25a7`.
 * **Check earlier saved values.** U71 (#148) in [PR #161](https://github.com/david-hoffman/meridian-optics/pull/161)
   on `development/history-order`
   fixes [Undo before Save](docs/long-prescription.md#u71-and-u73--undo-before-saving).
@@ -30,6 +38,8 @@ GPU decision. The Lab rows remain parked.
   action](docs/long-prescription.md#select-a-cell-through-accessibility)
   that could set the front gap instead of the rear. U74 (#154)
   covers [Undo after removing a selected row](docs/long-prescription.md#u74--undo-when-a-row-disappears).
+  All six checks passed on `d412053`. The reviewed tree matches
+  main at `a76d3f0`.
   U76 (#158) in [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167)
   on `development/trace-labels` returns focus to the
   [cell after row commands](docs/long-prescription.md#u76--edit-after-a-row-command).
@@ -164,8 +174,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157),
-  `c9f2452`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162),
+  `b8c25a7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -294,13 +304,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #157 the reviewed trees matched main after each squash.
+Through #162 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
-[review record](https://github.com/david-hoffman/meridian-optics/blob/c9f2452/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #161 on `development/history-order`, then check #162, #167,
+[review record](https://github.com/david-hoffman/meridian-optics/blob/b8c25a7/DEVELOPMENT_STATE.md#independent-review-before-integration).
+Start with #167 on `development/trace-labels`, then check
 #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186,
-#188, #190, #192, #194, #196 and
-`development/compact-recovery`. These branches build on each
+#188, #190, #192, #194, #196, #198 and `development/xfce-menu`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1524,6 +1533,18 @@ scientific output.
    failed the focused-entry assertion. Independent review and 218
    enabled workbench tests passed in each profile. Two optional tests
    were skipped per profile.
+
+82. U91 exercised the [Xfce panel](docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
+   as an ordinary user with a private display and package database.
+   The menu, GIO prefix and offline GIO container each reproduced
+   the same 48.62540776710226 mm project three times. Every purge
+   left the saved files intact. The Science control remained after
+   removal. Failure controls reject stale selections and verify
+   cleanup using the process handle for the private executable.
+   Independent review and 32 package controls passed on Python
+   3.12 and 3.13. This covers new panel sessions with the U69
+   binaries. A clean desktop, live menu refresh and physical
+   keyboard remain separate.
 
 ## Resume from a fresh checkout
 

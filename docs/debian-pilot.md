@@ -239,3 +239,42 @@ bind the current files together. They assume trusted build tools,
 archives and directories. A digest alone cannot prove how a copied ELF
 was built. An abrupt host termination can leave temporary archives.
 The U17 distribution hold remains in force.
+
+## U91 · Launch from the Xfce Applications menu
+
+On Debian 13 the private package appears under **Applications → Science**
+as **Meridian Optics (local pilot 1)**. Upgrade changes the suffix to
+**2**. Rollback restores **1**. Confirm the name before opening a design.
+
+For the automated trial, use the [U69 prepared builds](#u69--install-the-private-linux-builds-with-matching-notices)
+and the U32 tools above. The optional menu check also uses
+`xfce4-panel`, `xfwm4`, `libglib2.0-bin`, `at-spi2-core` and
+`gir1.2-atspi-2.0`. From `prototypes/workbench` as an ordinary user run
+
+```sh
+/usr/bin/python3 -B test_xfce_menu.py -v
+/usr/bin/python3 -B pilot-deb.py --xfce-menu --previous-prepared "$PRIOR" --prepared "$CURRENT"
+```
+
+Each transition starts a fresh Xfce panel and window manager with
+a private home, Xvfb display and D-Bus session. GIO must find the
+expected desktop file. The panel opens Applications and the test
+navigates with Home, Down and Right. AT-SPI must report a single
+matching, visible and enabled selection before Return. The pilot
+checks the process owner and executable, refocuses or reopens the
+previous project, then saves a new file and closes with Alt+F4.
+After purge, a harmless test entry keeps Science open so that a
+missing submenu cannot pass as successful removal.
+
+On 20 December 2026, Xfce panel 4.20.4 and xfwm4 4.20.0 on Debian 13
+amd64 passed the three launches and removal. The private binaries,
+notices and prefix packages matched the U69 hashes above. Each
+saved file had a **48.62540776710226 mm** detector gap and SHA-256
+`3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c`.
+The default prefix and [offline container](#u60--clean-debian-13-runtime)
+GIO trials reproduced all three files with the same inputs. All three
+purges preserved those files and an unrelated document.
+
+This trial uses typed paths. Live refresh of an already running panel,
+a full clean desktop installation, portal dialogs and physical input
+still need separate checks. Keep the private binaries local under U17.
