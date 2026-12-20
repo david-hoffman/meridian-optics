@@ -58,12 +58,19 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* U83 (#179) in [PR #180](https://github.com/david-hoffman/meridian-optics/pull/180)
+  on `development/private-apple-notices` checks
+  [private notices](docs/workbench-licenses.md#u83--private-apple-silicon-notices)
+  against the U77 build. Require both U83 digest lines in the hosted
+  Apple log. Retain all three U17 distribution holds.
 * U82 (#176) in [PR #178](https://github.com/david-hoffman/meridian-optics/pull/178)
   on `development/study-window-checks` extends the
   [native window test](prototypes/workbench/macos/README.md#u82--verify-three-study-exports)
-  to the edited lens and single-glass trial. Verify eleven frames in
-  both hosted Mac builds. The private Foundation branch still needs
+  to the edited lens and single-glass trial. Both hosted Mac
+  builds verified eleven frames. The private Foundation branch still needs
   redistribution review. No pilot is a release.
+  Independent review and all six checks passed at `98a2ae3`.
+  The reviewed tree matches main at `4acb2de`.
 * U81 (#174) in [PR #177](https://github.com/david-hoffman/meridian-optics/pull/177)
   on `development/study-this-lens` adds
   [Study this lens](docs/imaging-study.md#study-this-lens) to the
@@ -115,8 +122,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #177](https://github.com/david-hoffman/meridian-optics/pull/177),
-  `8914b61`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #178](https://github.com/david-hoffman/meridian-optics/pull/178),
+  `4acb2de`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -275,8 +282,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next compare the private Apple notices against the exact
-  executable in #180. Then check accessible plot names in #182.
+* Next replay the study with AT-SPI in #182. Confirm the
+  selected glass and measurements survive a close and reopen.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -297,7 +304,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198, #200 and #202 in order.
+#180, #182, #185, #186, #188, #190, #192, #194, #196, #198, #200, #202 and #204 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -321,6 +328,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Mac shortcuts | #204 `99fb91b` | Check both Command-Z pairs in the AppKit probes and the full gap and RMS on row 200. Keep physical input open. |
 | Native chooser | #202 `52fc2e4` | Exercise native GTK Save As, Open, cancellation, history and the exact files on X11. Repeat typed paths separately. |
 | Linux launcher | #200 `945dade` | Verify the private U69 builds from the Xfce menu, the default GIO prefix and the offline Debian container. Keep U05 and U17 open. |
 | Compact recovery | #198 `a7c48c2` | Repeat the two interruptions with AT-SPI. Verify the focus, draft error, copied text, checkpoint and full saved models. |
@@ -1556,8 +1564,26 @@ scientific output.
    signed y shifts in all 66 metric rows within 10⁻¹² m. Ten of
    eleven Linux frames matched exactly across the two builds.
    Only the fading two-pixel scrollbar varied in the single study,
-   including on repeat runs of one binary. Inspect both hosted
-   window checks before closing U82.
+   including on repeat runs of one binary. The [Apple Silicon
+   run](https://github.com/david-hoffman/meridian-optics/actions/runs/50622559609/job/156203254071)
+   verified three returns to the unsaved lens, three study exports
+   and five RMS radii in each build. The [Linux run](https://github.com/david-hoffman/meridian-optics/actions/runs/50622559609/job/156203254369)
+   passed the glass trial including cancellation and reopening.
+
+70. U83 passed independent inventory review. The 142 private package
+   identities match stock macOS minus dispatch 0.2.0. Foundation is
+   the sole source substitution. Offline Linux runs in two locations
+   produced the same 374,937 bytes. The stock notices retained their
+   original digest. All 64 audit and packaging tests passed, including
+   altered credits, graph drift and substitutions before and after
+   rendering. The Linux control verified eleven window frames.
+   At integration a separate traversal of the Cargo tree without
+   deduplication found 3,471 third-party dependency paths to the
+   same 142 packages. All upstream archive hashes matched the stock
+   lock. The index’s 271 numbered references covered all 108 texts.
+   The standard release check still refused redistribution.
+   Require the actual Apple release link and confirm the guarded
+   notice hashes before closing U83.
 
 ## Resume from a fresh checkout
 

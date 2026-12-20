@@ -205,11 +205,17 @@ COPYRIGHT = re.compile(
 
 
 def collect(pkg, checksum):
+    key = pkg["name"], pkg["version"]
+    files = atspi_files(checksum) if key == ATSPI else archive(pkg, checksum)
+    return collect_files(pkg, files)
+
+
+def collect_files(pkg, files):
+    """Collect notices from a verified package file stream."""
     name = pkg["name"]
     texts, credits, assets = {}, set(), []
     required = PROTOCOL_FILES.get((name, pkg["version"]), {})
     pending = required.copy()
-    files = atspi_files(checksum) if (name, pkg["version"]) == ATSPI else archive(pkg, checksum)
     for path, raw in files:
         file = path.as_posix()
         if file in required and file not in pending:
@@ -313,6 +319,11 @@ def notices():
         *(["Redistribution review pending"] if REVIEW else []),
         *["  •  " + item for item in REVIEW],
     ]
+    return render(index, packages, platforms, collected, shared)
+
+
+def render(index, packages, platforms, collected, shared):
+    """Index the reviewed packages and reproduce identical texts once."""
     numbers = {}
     for key in sorted(packages):
         name, version = key
