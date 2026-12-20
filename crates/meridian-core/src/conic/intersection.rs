@@ -1,8 +1,10 @@
-//! Reference intersections with a pure conic in vertex-local coordinates.
+//! Reference intersections with a conic or asphere in vertex-local coordinates.
 //! The segment parameter is dimensionless. See docs/conics.md for the proof.
 
 use super::{Error, Term};
 use std::cmp::Ordering::{self, Equal, Greater, Less};
+
+pub mod asphere;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Contact {
@@ -17,7 +19,7 @@ pub struct Contact {
 // Grow an exact expansion from least to most significant. Unlike the bounded
 // profile accumulator, retain every residual, including for sign tests near
 // cancellation. Term keeps the exponent outside the binary64 significand.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Exact(Vec<Term>);
 
 impl Exact {
