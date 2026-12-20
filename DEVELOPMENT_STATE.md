@@ -107,10 +107,19 @@ after correction and −50 mm after Undo. The [X11 replay](docs/screen-reader.md
 also checked the gap and RMS after correction and Undo.
 No recordings or private speech tools are part of the repository.
 
-**Next for U23** — Save the corrected pair, reopen the file and check
-whether a keyboard user can read back both values with their units
-without hearing a stale validation error.
-Keep independent Orca and VoiceOver navigation open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
+[U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
+confirms file outcomes through a persistent accessibility status.
+Save As and two further saves each produced “Project saved” with
+Orca on Linux. Open reported success, then keyboard navigation read
+the corrected rear radius and gap (−51 mm and 48 mm). The full stored
+JSON matched. A missing file gave “Open failed” instead of the same
+“frame” response as a successful Open. A separate trial covered a
+Save As collision. No path or raw file error enters the live result.
+
+**Next for U23** — Check recovery after a failed save when another
+process has edited the file. Verify the original is preserved and
+a keyboard user can save a separate copy and identify its destination.
+Keep independent listening and VoiceOver open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
 
 **Next for U01 and U04** — Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
 with a physical keyboard and a dense trace on Mac. Keep app-local input

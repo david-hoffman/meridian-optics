@@ -8,6 +8,51 @@ See the [queued-writer investigation](accessibility-lock.md) for the
 reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
 occurred with and without the stall.
 
+## U118 · Hear whether the project was saved or opened
+
+After you correct a paste, use **Save as by path** (Ctrl+Alt+S). Type
+a new filename and press Enter. Listen for “Project saved” when the
+write completes. Ctrl+S should confirm each subsequent save. Use
+**Open by path** (Ctrl+Alt+O) with the same filename. “Project opened”
+confirms the file loaded. Tab to the front radius, press Down to read
+the rear radius and press Right for its gap.
+
+A missing file gives “Open failed”. Saving a new copy over an existing
+file gives “Save As failed”. The result announcement contains no path
+or design text. As before, the path field, document and detailed errors
+can expose local data to a screen reader. Use synthetic projects for tests.
+
+### Repeat the file test
+
+Follow the [isolated Linux setup](#repeat-on-an-isolated-linux-machine)
+including `xclip`. From `prototypes/workbench`, run the first command
+and set `files_dir` to the directory it prints before running the second.
+
+```sh
+bash smoke-orca.sh files target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py files "$files_dir"
+```
+
+The probe corrects the [rejected paste](#u117--hear-whether-a-paste-changed-the-lens)
+and checks the entire JSON project against the example with the two
+edits applied. It requires all three save confirmations, the successful
+Open and both rear cells with units. A second Open targets a missing
+file. All 21 target messages must finish before the next key. In two
+Linux release trials the save messages produced 41–43 active 20 ms
+blocks each. “Project opened” gave 40 and 42. “Open failed” gave 39
+and 40. This measures activity at the private virtual output.
+Removing one save message or the failure, repeating the old diagnostic
+or reversing the radius sign in a test copy all failed the check.
+
+The original build returned focus to the cell after Save As. Both
+a successful Open and a failed Open just announced “frame”. A first
+experiment announced the first save, but Orca treated the recreated
+status object as defunct on subsequent writes. Keeping one status
+object across views and clearing its label during requests restored
+the announcements. A separate collision check covered Save As failure.
+The Mac AccessKit adapter uses the value of the live region. VoiceOver
+and listener comprehension still require independent checks.
+
 ## U117 · Hear whether a paste changed the lens
 
 Start at the rear radius and paste two tab-separated entries, `-8.125 mm`
