@@ -9,8 +9,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #138](https://github.com/david-hoffman/meridian-optics/pull/138),
-  `bca5be0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
+  on `development/linux-client-inputs` verifies the [second KDE
+  omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
+  The stock workbench graph is unchanged. U69 (#143) in #151
+  matches each private pilot release to its own notices. Keep U17 open.
+* The last merged change at this checkpoint is [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140),
+  `f2378d2`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -58,7 +63,9 @@ GPU decision. The Lab rows remain parked.
   The [integrated Metal job](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
   matched every archived row apart from timing. PR #112 merged after
   independent review and all six jobs passed on `ef49f3e`. The tree
-  matches main at `5bca563`. Automatic routing remains disabled.
+  matches main at `5bca563`. The transcript in #140 passed review
+  and all six jobs at `b434ba7`. That tree matches main at `f2378d2`.
+  Automatic routing remains disabled.
 * U52 (#111) in [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115)
   on `development/dialog-contrast` fixes [dialog error and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
@@ -130,10 +137,12 @@ GPU decision. The Lab rows remain parked.
   Independent review and all six jobs passed on `a64fd5b`. The
   merged tree at `bca5be0` matches that revision. Linux repeated
   the rapid-entry replay. The hosted Mac verified nine frames.
-  When testing this revision, check changes before opening a file,
-  pressing Escape outside the grid or composing text. Save a separate
-  copy and inspect the result. U66–U68 in #147 fix draft input,
-  cancellation and recovery while the input method is active.
+* **Verify drafts before saving.** In this revision, typing 57 over
+  a 51 mm draft just before Open can leave 51 after Keep editing.
+  Escape in a menu can cancel a grid draft behind it. Provisional
+  input can enter the recovery journal. U66 (#139), U67 (#141)
+  and U68 (#142) in [PR #147](https://github.com/david-hoffman/meridian-optics/pull/147)
+  address these risks. Recheck all three during integration.
 * On this branch verify earlier files after rapid Undo, Save or a
   change of focus by assistive technology (#161). Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
@@ -149,7 +158,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#140, #144, #147, #151, #152, #153, #157, #161, #162,
+#144, #147, #151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and #196 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
@@ -1063,6 +1072,22 @@ scientific output.
    8.68 × 10⁻¹⁹ m per coordinate between hosts. The printed positions
    for the other 11 matched. Keep G02 open for physical devices and
    leave automatic routing disabled.
+
+52. U65 passed eight preparation, eight audit and two stock notice
+   tests. Independent review compared all 221 third-party inventory
+   records with U49. The only change was the verified misc record.
+   All 3,211 single-byte mutations of three compiler dependency files
+   failed as intended. The clean, offline Debian amd64 release used
+   the application at `3c2b250`. All 146 ordinary workbench tests
+   passed. Two optional tests were skipped. X11 and Sway at both
+   scales retained Pinyin, clipboard, accessibility and the saved
+   model. See [the private build](docs/kde-blur.md#u65--check-the-remaining-decoration-client)
+   for hashes and the scope of the evidence. No installation or
+   distribution decision follows from this experiment.
+   On integration the unstripped executable again matched the
+   documented hash. The audit found Wayland, X11 and AccessKit,
+   with no Plasma, KWin blur or KDE server-decoration markers.
+   The private X11 replay preserved separate cells and history.
 
 ## Resume from a fresh checkout
 

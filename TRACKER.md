@@ -78,10 +78,15 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U62 | M2 | Done | U29,U34 | Navigate hidden records | Reached detector ray 2047 and layout surface 200 by keyboard on Linux. Focus and selection checked separately. See docs/linked-views.md. #132. |
 | U63 | M2 | Done | U18,U61 | Save confirmation lifetime | Unsaved drafts retire the prior success message. File, conflict and recovery warnings persist. See docs/long-prescription.md. #135. |
 | U64 | M2 | Done | U57 | Complete accessibility snapshots | Discard interrupted AT-SPI reads. Keep all focus and label assertions. Two Sway scales and X11 Pinyin passed. See docs/path-entry.md. #136. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U65 | M2 | Done | U42,U49 | Private Linux protocol inputs | Excluded two unused KDE clients in a private build. Verified source, compiler records, notices, ELF, Pinyin and clipboard. See docs/kde-blur.md. #137. |
+| U66 | M2 | Active | U61 | Draft before toolbar commands | Keep typing, deletion and local history ahead of a later Open click or shortcut. Check the saved radius. #139. |
+| U67 | M2 | Active | U61 | Scope draft commands to focus | Dismissing a menu or using another control must preserve drafts and validation errors. #141. |
+| U68 | M2 | Active | U22,U61 | Keep composition provisional | Only committed text can change a prescription draft. Verify cancellation, focus changes, recovery and deliberate application. #142. |
+| U69 | M2 | Active | U60,U65 | Private Linux package notices | Bind each offline pilot to its exact executable and prepared notices through upgrade, rollback and purge. #143. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
-| U05 | M2 | Open | U03,U04,U17,U32,U33,U60 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
+| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |

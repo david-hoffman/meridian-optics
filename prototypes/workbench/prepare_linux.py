@@ -1,4 +1,4 @@
-"""U49. Prepare a private Linux experiment from the locked sources, without building."""
+"""U49 and U65. Prepare private Linux sources without the two unused KDE clients."""
 import argparse
 from hashlib import sha256
 import io
@@ -14,16 +14,21 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = Path("prototypes/workbench")
 SHARED = Path("prototypes/shared")
 WINIT = SHARED / "winit"
+MISC = SHARED / "wayland-protocols-misc"
 ATSPI = SHARED / "accesskit_atspi_common"
 TARGET = "x86_64-unknown-linux-gnu"
 CRATE = "winit-0.30.13"
 ARCHIVE_SHA256 = "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d"
 REVISION = "e9809ef54b18499bb4f2cac945719ecc2a61061b"
+MISC_CRATE = "wayland-protocols-misc-0.3.12"
+MISC_ARCHIVE_SHA256 = "6e9567599ef23e09b8dad6e429e5738d4509dfc46b3b21f32841a304d16b29c8"
+MISC_REVISION = "a3d7927d87799b2955bf491b51c7c2a3a82da661"
+MISC_SHA256 = "7f416545887fe301a17a111c0f96bb887f7df9815d6feebae5e5ce0f7ae33835"
 STOCK_MANIFEST = "6bbf0ee510fca8efa102df573f7234d9c1455dda2494d3063bac7f374c38fb11"
 STOCK_LOCK = "ae8e000f85b36cad69c7a09c67752d37fea838adafb59da993bf191bfbd10cf6"
 ATSPI_SHA256 = "bc99e0e16ab3fd8e68f8b584b63091ef5f713f1e9eeda536060b448d3c15f776"
-MANIFEST_SHA256 = "03f91340313ea3b57812bbf1a3f938591dd9b3c83d8501bb6446626d34ccb02f"
-LOCK_SHA256 = "47e2d7e5e364bafc1051d35ffe09768aa1366cce008917ed72af54db27080f56"
+MANIFEST_SHA256 = "fc1f1b443ab16b35f94de89e20c599ce8870a4e2b45ed7958b29c2e5e3906a3d"
+LOCK_SHA256 = "87b6ed9b56b21d12efc96c5ad28f6d982768ac05a672abe9cfcd968908f5c1cf"
 WINIT_SHA256 = "303e06b149b7adedb6942092d0df88f857c17f403c3de4743bf5620a042e1637"
 # Pin the project license, local crate manifests and toolchain. First-party
 # Rust sources, catalog data and examples come from the trusted checkout.
@@ -49,6 +54,19 @@ development Cargo.lock, example PNGs and documentation SVGs. This source
 tree is only for the workbench. Do not package or publish it.
 """
 
+MISC_CHANGES = f"""Meridian U65 private Linux build. Modified wayland-protocols-misc 0.3.12.
+Source: https://static.crates.io/crates/wayland-protocols-misc/{MISC_CRATE}.crate
+Archive SHA-256: {MISC_ARCHIVE_SHA256}
+Upstream: https://github.com/Smithay/wayland-rs/tree/{MISC_REVISION}/wayland-protocols-misc
+See LICENSE.txt (MIT) and the notices in the retained XML files.
+
+Removed the KDE server_decoration module from src/lib.rs. Omitted
+protocols/server-decoration.xml and the upstream development Cargo.lock.
+The GTK primary selection, input method and virtual keyboard protocols
+are unchanged. This source tree is only for the workbench. Do not
+package or publish it.
+"""
+
 
 def checked(raw, digest, item):
     if sha256(raw).hexdigest() != digest:
@@ -62,22 +80,38 @@ def read(path):
     return path.read_bytes()
 
 
-def upstream(raw):
+def archive_files(raw, crate, digest, revision, source_path):
     # Verify before opening. Never extract tar paths, links or file permissions.
     files = {}
-    with tarfile.open(fileobj=io.BytesIO(checked(raw, ARCHIVE_SHA256, CRATE)), mode="r:gz") as tar:
+    with tarfile.open(fileobj=io.BytesIO(checked(raw, digest, crate)), mode="r:gz") as tar:
         for member in tar:
             path = Path(member.name)
-            if (not member.isfile() or path.parts[:1] != (CRATE,) or ".." in path.parts
+            if (not member.isfile() or path.parts[:1] != (crate,) or ".." in path.parts
                     or path.as_posix() != member.name or len(path.parts) < 2):
-                raise ValueError(f"Unexpected {CRATE} entry {member.name}")
-            name = path.relative_to(CRATE).as_posix()
+                raise ValueError(f"Unexpected {crate} entry {member.name}")
+            name = path.relative_to(crate).as_posix()
             if name in files:
                 raise ValueError(f"Duplicate {name}")
             if name != "Cargo.lock" and path.suffix not in {".png", ".svg"}:
                 files[name] = tar.extractfile(member).read()
-    if json.loads(files[".cargo_vcs_info.json"]) != {"git": {"sha1": REVISION}, "path_in_vcs": ""}:
-        raise ValueError("Unexpected winit provenance")
+    expected = {"git": {"sha1": revision}, "path_in_vcs": source_path}
+    if json.loads(files[".cargo_vcs_info.json"]) != expected:
+        raise ValueError(f"Unexpected {crate} provenance")
+    return files
+
+
+def upstream(raw):
+    return archive_files(raw, CRATE, ARCHIVE_SHA256, REVISION, "")
+
+
+def patched_misc(raw):
+    files = archive_files(raw, MISC_CRATE, MISC_ARCHIVE_SHA256, MISC_REVISION, MISC.name)
+    # The final module occupies lines 104–116 of this exact crate.
+    del files["protocols/server-decoration.xml"]
+    lines = files["src/lib.rs"].splitlines(keepends=True)
+    header = b"// Modified by Meridian U65 to omit KDE server decoration. See MERIDIAN-CHANGES.txt.\n"
+    files["src/lib.rs"] = header + b"".join(lines[:103])
+    files["MERIDIAN-CHANGES.txt"] = MISC_CHANGES.encode()
     return files
 
 
@@ -110,16 +144,19 @@ def patched(raw):
 def pair(manifest, lock):
     checked(manifest, STOCK_MANIFEST, "workbench manifest")
     checked(lock, STOCK_LOCK, "workbench lockfile")
-    # Retain the U30 patch. Remove only Plasma's package and edge, and
-    # winit's registry source and checksum. No Cargo re-resolution.
+    # Retain U30. Replace the two registry sources with private path
+    # overrides, then remove Plasma and its sole edge. No re-resolution.
     manifest += b'winit = { path = "../shared/winit" }\n'
+    manifest += b'wayland-protocols-misc = { path = "../shared/wayland-protocols-misc" }\n'
     packages = lock.split(b"[[package]]\n")
     packages.remove(next(p for p in packages if p.startswith(b'name = "wayland-protocols-plasma"\n')))
-    winit = next(i for i, p in enumerate(packages) if p.startswith(b'name = "winit"\n'))
-    lines = packages[winit].splitlines(keepends=True)
-    del lines[2:4]
-    lines.remove(b' "wayland-protocols-plasma",\n')
-    packages[winit] = b"".join(lines)
+    for name in (WINIT.name, MISC.name):
+        i = next(i for i, p in enumerate(packages) if p.startswith(f'name = "{name}"\n'.encode()))
+        lines = packages[i].splitlines(keepends=True)
+        del lines[2:4]
+        if name == WINIT.name:
+            lines.remove(b' "wayland-protocols-plasma",\n')
+        packages[i] = b"".join(lines)
     return manifest, b"[[package]]\n".join(packages)
 
 
@@ -146,6 +183,7 @@ def verify_graph(root):
         "meridian-project": Path("crates/meridian-project"),
         "accesskit_atspi_common": ATSPI,
         "winit": WINIT,
+        "wayland-protocols-misc": MISC,
     }
     output = subprocess.check_output(
         ["cargo", "tree", "--locked", "--offline", "--color", "never", "--target", TARGET,
@@ -169,14 +207,14 @@ def verify(root):
     checked(read(root / APP / "Cargo.lock"), LOCK_SHA256, "Linux lockfile")
     for name, digest in BUILD_FILES.items():
         checked(read(root / name), digest, name)
-    for package, expected in ((WINIT, WINIT_SHA256), (ATSPI, ATSPI_SHA256)):
+    for package, expected in ((WINIT, WINIT_SHA256), (MISC, MISC_SHA256), (ATSPI, ATSPI_SHA256)):
         path = root / package
         if path.resolve() != path or tree_digest(path) != expected:
             raise ValueError(f"Unexpected patched package {package}")
     verify_graph(root)
 
 
-def stage(root, archive):
+def stage(root, archive, misc_archive):
     # Only the local sources needed for this application, its tests and
     # the U30 dependency. Never copy a Cargo target, configuration or binary.
     files = [*BUILD_FILES, "data/glass/records.csv", SHARED / "system_fonts.rs",
@@ -207,6 +245,8 @@ def stage(root, archive):
     write(APP / "Cargo.lock", lock)
     for name, raw in patched(read(archive)).items():
         write(WINIT / name, raw)
+    for name, raw in patched_misc(read(misc_archive)).items():
+        write(MISC / name, raw)
     verify(root)
 
 
@@ -221,13 +261,17 @@ def prepare(destination):
     cache = cargo_home()
     if dest.is_relative_to(ROOT) or dest.is_relative_to(cache):
         raise ValueError("Choose a destination outside the checkout and Cargo home")
-    archives = list(cache.glob(f"registry/cache/*/{CRATE}.crate"))
-    if len(archives) != 1 or not archives[0].is_file():
-        raise ValueError(f"Expected one cached {CRATE}.crate. Fetch the locked Linux target first")
+
+    def archive(crate):
+        archives = list(cache.glob(f"registry/cache/*/{crate}.crate"))
+        if len(archives) != 1 or not archives[0].is_file():
+            raise ValueError(f"Expected one cached {crate}.crate. Fetch the locked Linux target first")
+        return archives[0]
+
     with tempfile.TemporaryDirectory(prefix=".meridian-", dir=dest.parent) as scratch:
         root = Path(scratch) / "source"
         root.mkdir(mode=0o700)
-        stage(root, archives[0])
+        stage(root, archive(CRATE), archive(MISC_CRATE))
         # An exclusive mkdir protects a destination created during preparation.
         dest.mkdir(mode=0o700)
         try:
