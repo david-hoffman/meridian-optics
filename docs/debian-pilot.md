@@ -160,6 +160,12 @@ python3 -B clean_debian.py --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
    files. Docker removes the test container. The public build cache can
    remain on the host.
 
+For the [installed editor trial](installed-singlet.md) add
+`--build-singlet`. For the [study rollback trial](installed-singlet.md#i19--reopen-the-same-study-after-rollback)
+use `--study-rollback` alone. Both add the public blank prescription
+and AT-SPI tools. The second also sends the independent Python
+reference and reads the study with both installed versions.
+
 ### Evidence from 16 December 2026
 
 On Debian 13.8 amd64 with Mesa 25.0.7, software OpenGL and two distinct

@@ -32,8 +32,11 @@ class CleanDebian(unittest.TestCase):
     def test_installed_editor_is_opt_in(self):
         builds = ['--previous', 'old', '--binary', 'current']
         paths = (Path('old'), Path('current'), False)
-        self.assertEqual(pilot.options(builds), (paths, False))
-        self.assertEqual(pilot.options(builds + ['--build-singlet']), (paths, True))
+        self.assertEqual(pilot.options(builds), (paths, 'focus'))
+        self.assertEqual(pilot.options(builds + ['--build-singlet']), (paths, 'singlet'))
+        self.assertEqual(pilot.options(builds + ['--study-rollback']), (paths, 'study'))
+        with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
+            pilot.options(builds + ['--study-rollback', '--build-singlet'])
         self.assertNotIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile())
         self.assertIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile(True))
         with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
@@ -44,10 +47,37 @@ class CleanDebian(unittest.TestCase):
             os.environ.pop('AT_SPI_PYTHON', None)
             with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
                 pilot.installed_singlet(None)
+            with self.assertRaisesRegex(RuntimeError, 'Missing installed accessibility check'):
+                pilot.installed_study(None, rollback=True)
 
     def test_host_refuses_container_phase(self):
         with patch.dict(pilot.PILOT, desktop=self.fail), self.assertRaises(RuntimeError):
             pilot.phase('fresh')
+
+    def test_checked_launch_runs_only_the_requested_steps(self):
+        actions = []
+
+        def launch(root, stage, name, *, after_save=None):
+            self.assertEqual((root, stage, name), ('/', step, 'checked launcher'))
+            if after_save:
+                after_save('window')
+
+        with (patch.dict(os.environ), patch.dict(pilot.PILOT, desktop=launch),
+              patch.object(pilot, 'checked_launcher', return_value='checked launcher') as checked,
+              patch.object(pilot, 'run') as run,
+              patch.object(pilot, 'installed_singlet', lambda window: actions.append('build')),
+              patch.object(pilot, 'installed_study',
+                           lambda window, *, rollback: actions.append('rollback' if rollback else 'export'))):
+            for mode, expected in [('focus', {}), ('singlet', {'upgrade': ['build']}),
+                                   ('study', {'upgrade': ['build', 'export'], 'rollback': ['rollback']})]:
+                for step in ('fresh', 'upgrade', 'rollback', 'removed'):
+                    with self.subTest(mode=mode, step=step):
+                        actions.clear()
+                        run.reset_mock()
+                        pilot.phase(step, mode)
+                        checked.assert_called_with(step)
+                        self.assertEqual(actions, expected.get(step, []))
+                        self.assertEqual(run.called, bool(actions))
 
     def test_invalid_image_cannot_start(self):
         with tempfile.TemporaryDirectory() as root:
@@ -60,11 +90,11 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
-        for singlet in (False, True):
-            with self.subTest(singlet=singlet):
-                self._transport(singlet)
+        for mode in ('focus', 'singlet', 'study'):
+            with self.subTest(mode=mode):
+                self._transport(mode)
 
-    def _transport(self, singlet):
+    def _transport(self, mode):
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root)
             archive = tmp / 'input.tar'
@@ -86,7 +116,7 @@ class CleanDebian(unittest.TestCase):
                     self.assertNotIn(b'private-proxy', options['input'])
                     self.assertEqual(list(options['cwd'].iterdir()), [])
                     self.assertEqual(args[-1], '-')
-                    self.assertEqual(options['input'], pilot.dockerfile(singlet))
+                    self.assertEqual(options['input'], pilot.dockerfile(mode != 'focus'))
                     self.assertNotIn(b'private package', options['input'])
                     self.assertNotIn('-t', args)
                     Path(args[args.index('--iidfile') + 1]).write_text('sha256:' + 'a' * 64)
@@ -94,8 +124,8 @@ class CleanDebian(unittest.TestCase):
                     self.assertEqual(set(options['env']), {'HOME', 'PATH'})
                     self.assertEqual(options['stdin'].read(), b'private package')
                     suffix = ['pilot', *checksums]
-                    if singlet:
-                        suffix.append('singlet')
+                    if mode != 'focus':
+                        suffix.append(mode)
                     self.assertEqual(args[-len(suffix):], suffix)
                     self.assertEqual(args[args.index('--network') + 1], 'none')
                     for flag in ('--rm', '--init', '--security-opt=no-new-privileges', '--pull=never'):
@@ -106,7 +136,7 @@ class CleanDebian(unittest.TestCase):
             with patch.dict(os.environ, DOCKER_CONFIG=str(tmp), DOCKER_HOST='tcp://invalid',
                             HTTP_PROXY='private-proxy', HTTPS_PROXY='private-proxy', NO_PROXY='local'):
                 with patch('subprocess.run', side_effect=capture):
-                    pilot.trial(tmp, archive, checksums, singlet=singlet)
+                    pilot.trial(tmp, archive, checksums, mode=mode)
             self.assertEqual(len(commands), 2)
             self.assertIn('sha256:' + 'a' * 64, commands[-1])
 
@@ -129,23 +159,25 @@ class CleanDebian(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     pilot.payload(tmp, (stock, stock))
                 inputs = stock, stock._replace(binary=tmp / 'candidate')
-                archive, _ = pilot.payload(tmp, inputs)
-                with tarfile.open(archive) as stream:
-                    self.assertNotIn('examples/blank.json', stream.getnames())
-                archive, _ = pilot.payload(tmp, inputs, singlet=True)
-            with tarfile.open(archive) as stream:
-                expected = pilot.HERE.parents[1] / 'examples/blank.json'
-                self.assertEqual(stream.extractfile('examples/blank.json').read(), expected.read_bytes())
-                self.assertEqual(sorted(stream.getnames()), sorted([
-                    'previous.deb', 'candidate.deb', 'records.json', 'examples/singlet.json',
-                    'examples/blank.json',
-                    'prototypes/workbench/clean_debian.py', 'prototypes/workbench/pilot-deb.py',
-                    'prototypes/workbench/smoke-x11.py',
-                ]))
-                for member in stream.getmembers():
-                    self.assertTrue(member.isfile())
-                    self.assertEqual(member.mode, 0o644)
-                    self.assertNotIn(private.read_bytes(), stream.extractfile(member).read())
+                for mode in ('focus', 'singlet', 'study'):
+                    archive, _ = pilot.payload(tmp, inputs, mode=mode)
+                    with self.subTest(mode=mode), tarfile.open(archive) as stream:
+                        members = ['previous.deb', 'candidate.deb', 'records.json']
+                        fixed = ['examples/singlet.json', 'prototypes/workbench/clean_debian.py',
+                                 'prototypes/workbench/pilot-deb.py', 'prototypes/workbench/smoke-x11.py']
+                        if mode != 'focus':
+                            fixed.append('examples/blank.json')
+                        if mode == 'study':
+                            fixed.append('prototypes/workbench/verify_installed_study.py')
+                        self.assertCountEqual(stream.getnames(), members + fixed)
+                        for member in stream.getmembers():
+                            self.assertTrue(member.isfile())
+                            self.assertEqual(member.mode, 0o644)
+                            data = stream.extractfile(member).read()
+                            self.assertNotIn(private.read_bytes(), data)
+                            if member.name in fixed:
+                                expected = pilot.HERE.parents[1] / member.name
+                                self.assertEqual(data, expected.read_bytes())
 
 
 class PreparedLinux(unittest.TestCase):

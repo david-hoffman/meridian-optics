@@ -178,6 +178,13 @@ successful retry, failed backup sync and external replacement passed.
 See [#276](https://github.com/david-hoffman/meridian-optics/issues/276).
 These injected errors cannot establish durability through power loss.
 
+[PR #277](https://github.com/david-hoffman/meridian-optics/pull/277)
+merged as `599980e` with the reviewed `bcf29dc` tree. Six PR checks and
+four post-merge checks passed. The [installed release trial](https://github.com/david-hoffman/meridian-optics/issues/276#issuecomment-7895240036)
+repeated the fault cases. [Orca and the Mac probes](https://github.com/david-hoffman/meridian-optics/issues/40#issuecomment-7895275909)
+checked the two paths. The [offline Debian trial](https://github.com/david-hoffman/meridian-optics/issues/276#issuecomment-7895453477)
+preserved the saved lenses across downgrade and removal.
+
 **Next for U23** — Check whether a listener can choose the right folder
 from the path alone, close the dialog and resume editing the same cell.
 Repeat with similar names, punctuation and non-ASCII characters.
@@ -259,8 +266,14 @@ matched a settled sequence byte for byte in three million-ray trials.
   records with 45,062 surface hits. A [repeat private Debian installation](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7893083113)
   at `5afef87` passed the study, lens study and glass trial walkthroughs
   before rollback and removal. See the [installed study trial](docs/installed-singlet.md#i04--reopen-a-study-after-installation).
-  Repeat on clean installed desktops before closing I04 and I05. Keep blocked,
-  unresolved and physically lost rays distinct.
+  [I19](docs/installed-singlet.md#i19--reopen-the-same-study-after-rollback)
+  on `development/offline-study-rollback` ([#278](https://github.com/david-hoffman/meridian-optics/issues/278))
+  repeated the on-axis study in two installed Debian builds without
+  networking. Both recomputed 39.263 µm and 45.825 µm from a detached
+  copy with a changed detector gap. All 2,070 ray records per export
+  matched the independent trace within 10⁻¹² m. Next repeat the
+  multi-field, three-line pair on clean installed desktops. Keep I04
+  and I05 open and separate blocked, unresolved and physically lost rays.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

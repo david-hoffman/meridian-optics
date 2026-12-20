@@ -1,9 +1,11 @@
 """U60. Opt-in local Debian 13 package test for two trusted Linux builds.
 
 Add --build-singlet for the U99 installed editor trial on the upgraded build.
+Use --study-rollback for the same trial plus I19 study checks on both builds.
 """
 
 import argparse
+from copy import deepcopy
 import io
 import json
 import os
@@ -64,7 +66,9 @@ for lib in libEGL.so.1 libGL.so.1 libX11.so.6 libX11-xcb.so.1 libXcursor.so.1 li
 done
 dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
 mode=${3:-focus}
-if test "$mode" = singlet; then
+deadline=90
+if test "$mode" = study; then deadline=140; fi
+if test "$mode" != focus; then
     offline install """ + HARNESS + ' ' + ACCESSIBILITY + r"""
 else
     offline install """ + HARNESS + r"""
@@ -82,19 +86,26 @@ exercise() {
     runuser -u tester -- env -i HOME=/home/tester PATH=/usr/bin:/bin LANG=C.UTF-8 \
         GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
         WINIT_X11_SCALE_FACTOR=1 LP_NUM_THREADS=2 XDG_RUNTIME_DIR=/home/tester/runtime \
-        timeout 90 xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r' \
+        timeout "$deadline" xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r' \
         dbus-run-session -- python3 -I -B -c \
-        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](sys.argv[1], sys.argv[2] == "singlet")' "$1" "$mode"
+        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](*sys.argv[1:])' "$1" "$mode"
     sha256sum -c /pilot/saved
     if test "$1" != removed; then
         saved="$1 focus.json"
         test ! -L "$saved" && test -f "$saved" && test "$(stat -c %U "$saved")" = tester || exit 1
         sha256sum "$saved" >> /pilot/saved
     fi
-    if test "$1" = upgrade && test "$mode" = singlet; then
+    if test "$1" = upgrade && test "$mode" != focus; then
         built='installed singlet.json'
         test ! -L "$built" && test -f "$built" && test "$(stat -c %U "$built")" = tester || exit 1
         sha256sum "$built" >> /pilot/saved
+        if test "$mode" = study; then
+            for file in Portable/study.json Portable/metrics.csv Portable/current/prescription.json \
+                        Portable/current/summary.json Portable/current/rays.csv; do
+                test ! -L "$file" && test -f "$file" && test "$(stat -c %U "$file")" = tester || exit 1
+                sha256sum "$file" >> /pilot/saved
+            done
+        fi
     fi
 }
 exercise fresh
@@ -192,8 +203,86 @@ def installed_singlet(window):
     print('Installed singlet constructed, compared, undone and reopened', flush=True)
 
 
-def phase(stage, singlet=False):
-    """Read-only package checks and desktop launch as the disposable user."""
+def installed_study(window, *, rollback):
+    """Reopen the same manifest in both versions and exercise recomputation."""
+    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
+    check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
+    verify = runpy.run_path(str(HERE / 'verify_installed_study.py'))['verify_study']
+    wait, labels = smoke['await_label'], smoke['verify_labels']
+    root = Path.cwd()
+    source = root / 'installed singlet.json'
+    raw = source.read_bytes()
+    project = json.loads(raw)
+    check(project['schema'] == {'major': 1, 'minor': 0}, 'Expected an editable 1.0 singlet')
+    project['schema']['minor'] = 1
+    project['object']['kind'] = 'infinite_fields'
+    project['imaging'] = {'fields': [{'angle_deg': 0, 'weight': 1}], 'reference_line': 0}
+    original = root / 'Portable'
+    phase = 'Rollback' if rollback else 'Upgrade'
+
+    def export(folder, expected, gap):
+        check(not os.path.lexists(folder), 'Expected a fresh study destination')
+        window.key('ctrl+shift+e')
+        wait('Export imaging study')
+        window.submit_path(folder)
+        wait('Study exported')
+        labels('Study exported', 'Done')
+        window.key('Return')
+        error = verify(folder, expected, gap)
+        print(f'I19 {folder.name}, gap {gap} mm, max error {error:.3e} m', flush=True)
+
+    def reopen(path, expected, stale):
+        window.path('ctrl+alt+o', path)
+        wait('Recomputed from embedded prescriptions')
+        wait(expected)
+        labels('Read-only', project['name'], 'Recomputed from embedded prescriptions',
+               expected, '2048 of 2048 hits shown', absent=(stale,))
+
+    gap = smoke['INITIAL']
+    if rollback:
+        window.key('ctrl+shift+i')
+        wait('Read-only')
+        verify(original, project, gap)
+    else:
+        window.key('ctrl+alt+i')
+        wait('Checked copy of the edited lens')
+        labels('Checked copy of the edited lens', project['name'], '39.263 µm',
+               '2048 of 2048 hits shown')
+        export(original, project, gap)
+
+    # A byte-identical re-export alone cannot exclude a cached result.
+    manifest = original / 'study.json'
+    snapshot = {name: (original / name).read_bytes()
+                for name in ('study.json', 'metrics.csv', 'current/prescription.json',
+                             'current/summary.json', 'current/rays.csv')}
+    reopen(manifest, '39.263 µm', 'Checked copy of the edited lens')
+    again = root / phase
+    export(again, project, gap)
+    for name, data in snapshot.items():
+        check((again / name).read_bytes() == data,
+              f'{phase} changed {name} on re-export')
+
+    changed = deepcopy(project)
+    changed['surfaces'][1]['gap'] = 48
+    record = json.loads(snapshot['study.json'])
+    record['inputs']['current']['surfaces'][1]['gap'] = 48
+    detached = root / f'{phase} standalone.json'
+    with detached.open('x', encoding='utf-8') as stream:
+        json.dump(record, stream)
+    reopen(detached, '45.825 µm', '39.263 µm')
+    export(root / f'{phase} changed', changed, '48')
+    window.key('Escape')
+    editor = 'RMS 13.108 µm' if rollback else 'RMS 39.263 µm'
+    wait(editor)
+    labels('Saved', editor, 'rollback focus.json' if rollback else source.name)
+    check(source.read_bytes() == raw, 'Study changed the editable lens')
+    for name, data in snapshot.items():
+        check((original / name).read_bytes() == data, f'{phase} modified the original {name}')
+    print(f'I19 {phase} verified original and changed study, restored editor', flush=True)
+
+
+def checked_launcher(stage):
+    """Check the installed files as the disposable user before starting a workflow."""
     check(stage in ('fresh', 'upgrade', 'rollback', 'removed')
           and HERE == Path('/pilot/prototypes/workbench') and os.geteuid() == os.getuid() != 0
           and Path('/etc/meridian-u60').is_file() and Path.cwd() == Path('/home/tester/User files'),
@@ -214,21 +303,37 @@ def phase(stage, singlet=False):
         for path, digest in files.items():
             item = Path('/') / path
             meta = item.lstat()
-            mode = 0o755 if Path(path) == PILOT['EXE'] else 0o644
+            permissions = 0o755 if Path(path) == PILOT['EXE'] else 0o644
             check(item.is_file() and not item.is_symlink() and meta.st_uid == meta.st_gid == 0
-                  and meta.st_mode & 0o7777 == mode and PILOT['digest'](item.read_bytes()) == digest,
+                  and meta.st_mode & 0o7777 == permissions
+                  and PILOT['digest'](item.read_bytes()) == digest,
                   'Unexpected package file, ownership or permissions')
-    if stage == 'upgrade' and singlet:
+    return name
+
+
+def phase(stage, mode='focus'):
+    name = checked_launcher(stage)
+    check(mode in ('focus', 'singlet', 'study'), 'Unknown installed workflow')
+    build = stage == 'upgrade' and mode != 'focus'
+    study = mode == 'study' and stage in ('upgrade', 'rollback')
+    if build or study:
         os.environ['AT_SPI_PYTHON'] = '/usr/bin/python3'
         run('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path',
             '/org/a11y/bus', '--method', 'org.freedesktop.DBus.Properties.Set',
             'org.a11y.Status', 'IsEnabled', '<true>')
-        PILOT['desktop']('/', stage, name, after_save=installed_singlet)
+
+        def after_save(window):
+            if build:
+                installed_singlet(window)
+            if study:
+                installed_study(window, rollback=stage == 'rollback')
+
+        PILOT['desktop']('/', stage, name, after_save=after_save)
     else:
         PILOT['desktop']('/', stage, name)
 
 
-def payload(tmp, sources, *, singlet=False):
+def payload(tmp, sources, *, mode='focus'):
     # Stream only these regular files. No checkout, build caches or user projects.
     archive = tmp / 'private.tar'
     records = []
@@ -251,14 +356,17 @@ def payload(tmp, sources, *, singlet=False):
         check(len(binaries) == 2, 'Supply two different workbench builds for the upgrade test')
         add('records.json', json.dumps(records).encode())
         add('examples/singlet.json', (HERE.parents[1] / 'examples/singlet.json').read_bytes())
-        if singlet:
+        if mode != 'focus':
             add('examples/blank.json', (HERE.parents[1] / 'examples/blank.json').read_bytes())
+        if mode == 'study':
+            add('prototypes/workbench/verify_installed_study.py',
+                (HERE / 'verify_installed_study.py').read_bytes())
         for script in ('clean_debian.py', 'pilot-deb.py', 'smoke-x11.py'):
             add('prototypes/workbench/' + script, (HERE / script).read_bytes())
     return archive, checksums
 
 
-def trial(tmp, archive, checksums, *, singlet=False):
+def trial(tmp, archive, checksums, *, mode='focus'):
     # Keep user Docker contexts and credentials out of both calls. Pass proxy
     # names only to the networked prerequisite build. Never print their values.
     docker = ['docker', '--host=unix:///var/run/docker.sock']
@@ -270,30 +378,33 @@ def trial(tmp, archive, checksums, *, singlet=False):
     flags = [arg for key in proxies for arg in ('--build-arg', key)]
     iid = empty / 'image.id'
     subprocess.run([*docker, 'build', *flags, '--iidfile', iid, '-'],
-                   cwd=empty, env=build_env, input=dockerfile(singlet), check=True)
+                   cwd=empty, env=build_env, input=dockerfile(mode != 'focus'), check=True)
     image = iid.read_text().strip()
     check(re.fullmatch(r'sha256:[0-9a-f]{64}', image), 'Invalid local image ID')
     with archive.open('rb') as stream:
         subprocess.run([*docker, 'run', '-i', '--rm', '--pull=never', '--init', '--network', 'none',
                         '--security-opt=no-new-privileges', image, '/bin/sh', '-euc', INSTALL,
-                        'pilot', *checksums, *(['singlet'] if singlet else [])],
+                        'pilot', *checksums, *([mode] if mode != 'focus' else [])],
                        cwd=empty, env=env, stdin=stream, check=True)
 
 
 def options(argv=None):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument('--build-singlet', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--build-singlet', dest='mode', action='store_const', const='singlet')
+    modes.add_argument('--study-rollback', dest='mode', action='store_const', const='study')
+    parser.set_defaults(mode='focus')
     trial_args, builds = parser.parse_known_args(argv)
-    return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.build_singlet
+    return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.mode
 
 
 def main():
-    args, singlet = options()
+    args, mode = options()
     check(os.getuid() == os.geteuid() != 0 and run('dpkg', '--print-architecture') == 'amd64',
           'Use an ordinary user on Debian amd64')
     with tempfile.TemporaryDirectory(prefix='meridian-clean-') as directory:
         tmp = Path(directory)
-        trial(tmp, *payload(tmp, PILOT['sources'](*args), singlet=singlet), singlet=singlet)
+        trial(tmp, *payload(tmp, PILOT['sources'](*args), mode=mode), mode=mode)
 
 
 if __name__ == '__main__':
