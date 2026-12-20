@@ -192,7 +192,7 @@ class CleanDebian(unittest.TestCase):
                                 'data/glass/records.csv', 'data/validation/v1/manifest.json',
                                 'data/validation/v1/reference.csv.gz',
                                 'tools/desktop_pair.py', 'tools/trace_differences.py',
-                                'tools/pair_metrics.py',
+                                'tools/pair_metrics.py', 'tools/achromat_reference.py',
                             ])
                         self.assertCountEqual(stream.getnames(), members + fixed)
                         for member in stream.getmembers():

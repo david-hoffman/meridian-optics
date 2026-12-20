@@ -39,6 +39,8 @@ def _verify(folder):
     sources = archive["source_sha256"]
     glass = "data/glass/records.csv"
     _checked((ROOT / glass).read_bytes(), sources[glass], glass)
+    tracer = "tools/achromat_reference.py"
+    _checked((ROOT / tracer).read_bytes(), sources[tracer], tracer)
     saved = _record(folder / "study.json")
     expected = dict(format="meridian-study-1", index_base=0, field=3, line=0,
                     reference="reference/summary.json", current="current/summary.json",
@@ -59,9 +61,14 @@ def _verify(folder):
     cases = compare(frozen, observed)
     ray_error = max(result["max_abs_m"] for lens in cases.values()
                     for result in lens["errors"].values())
-    metric_error = metrics(folder, frozen)
+    # The archive records positions on just one detector. Recompute the
+    # rays independently to obtain slopes, focus and signed ideal heights.
+    projected = runpy.run_path(str(ROOT / tracer))["reference_v1"](32, 16)
+    metric_error, distortion_error = metrics(folder, frozen, projected)
     print(f"I20 verified 12,816 rays and 32 metric rows, maximum differences "
           f"{ray_error:.3e} m and {metric_error:.3e} m", flush=True)
+    print(f"I22 verified projected focus and distortion, maximum distortion difference "
+          f"{distortion_error:.3e} percentage points", flush=True)
 
 
 def verify_pair(folder: Path) -> None:
