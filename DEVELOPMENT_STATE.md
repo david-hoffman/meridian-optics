@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128),
-  `f2885c7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130),
+  `0a980c6`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -96,22 +96,26 @@ GPU decision. The Lab rows remain parked.
 * U59 (#125) in [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130)
   on `development/clipboard-owner` fixes [Copy and Cut](docs/path-entry.md#u59-copy-and-cut)
   after a click on a heading. A drag alone may leave the unedited
-  grid cell focused. Verify both native builds before merging.
+  grid cell focused. All six checks passed after independent review
+  on `6824ebc`. The tree matches main at `0a980c6`.
 * U57 (#121) and U58 (#123) in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128)
   on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
   in Save As at both scales. All six jobs passed on `85e37ef` after
   independent review. The tree matches main at `f2885c7`. Run the
   two Sway checks in sequence.
-  U60 (#127) in #133 adds libwayland-egl.so.1 and libdbus-1.so.3
-  to the runtime checks. Its clean Debian replay passed before
-  integration. Keep U05 open for clean desktop installation.
+* U60 (#127) in [PR #133](https://github.com/david-hoffman/meridian-optics/pull/133)
+  on `development/debian-runtime` verified the [offline installation](docs/debian-pilot.md#u60--clean-debian-13-runtime)
+  with Wayland EGL and D-Bus in the pilot runtime dependencies.
+  Keep U05 open for clean desktop installation.
   Keep the isolated U10 grid checks, real input and speech gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
   values. See #138 for the fix, and #147 for draft focus, file commands
-  and input method candidates.
+  and input method candidates. U62 (#132) tracks keyboard access
+  to the last detector and layout records. On the 200-surface lens,
+  End can leave surface 9 selected. Check #138 for both fixes.
 * On this branch verify earlier files after rapid Undo, Save or a
   change of focus by assistive technology (#161). Recheck designs
   sensitive to a ray on an aperture boundary (#162). Do not edit
@@ -127,9 +131,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#130, #133,
+#133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188 and #190 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190 and #192 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -966,6 +970,23 @@ scientific output.
    including overfill, history, rejection of an unsafe paste and
    recovery of an interrupted draft. The two builds used for the
    offline U60 test matched the recorded SHA-256 digests.
+
+48. U60 installed two different debug builds in a clean Debian 13.8
+   amd64 container without networking or a compiler. The three user
+   launches saved the same 48.62540776710226 mm detector gap. After
+   purge all three projects and an unrelated file retained their
+   hashes. The unprivileged pilot passed as well. Four portable
+   controls passed with ordinary and optimized Python, and independent
+   review exercised 30 inventory and status mutations. The local
+   daemon needs network access to prepare its public package cache.
+   Hosted CI runs only the portable controls and prefix test. Physical
+   desktop launch and redistribution approval remain open.
+   The integration replay rebuilt both U58 and U59 workbenches.
+   Both executable digests and both root-owned package digests
+   matched the original evidence. The first offline run filled
+   temporary storage during unpacking. After clearing build caches
+   the same test with 3.3 GiB free verified all three saved hashes
+   and preservation of an unrelated file. The prefix pilot passed.
 
 ## Resume from a fresh checkout
 
