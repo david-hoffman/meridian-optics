@@ -11,7 +11,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files", "location"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -27,6 +27,8 @@ rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells ch
 saved = "Project saved"
 opened = "Project opened"
 open_failed = "Open failed"
+first = root.resolve() / "Alpha/Lens.json"
+second = root.resolve() / "Beta/Lens.json"
 
 
 def chart(role, glass, rms):
@@ -65,6 +67,15 @@ route = {
         ("Down", *corrected),
         ("Right", "Surface 2 · rear · Gap mm.", "48. Press Enter to edit."),
         ("ctrl+alt+o",), ("ctrl+v",), ("Return", open_failed),
+    ],
+    "location": [
+        ("Tab", *radius), ("Down", *rear),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, saved),
+        ("ctrl+alt+p", "Close button.", f"{first}."), ("Escape", *rear),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, saved),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, "Save As failed"),
+        ("ctrl+alt+p", "Close button.", f"{second}."), ("Escape", *rear),
+        ("Right", "Surface 2 · rear · Gap mm.", "49.152542372881356. Press Enter to edit."),
     ],
     "charts": [
         ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
@@ -127,22 +138,25 @@ for i, step in enumerate(steps):
     target_variants = [prefix + [(i, text) for text in choice]
                        for prefix in target_variants for choice in choices]
 messages = {text for variant in target_variants for _, text in variant}
-if args.route == "files":
+if args.route in ("files", "location"):
     # Recognize all file outcomes so an unexpected failure/success cannot
     # be silently ignored as unrelated speech.
-    messages |= {"Save failed", "Save As failed", "Recovery copy saved",
+    messages |= {saved, opened, open_failed, "Save failed", "Save As failed", "Recovery copy saved",
                  "Recovery copy failed", "File operation failed"}
-    project = root / "Corrected.json"
+    project = root / "Corrected.json" if args.route == "files" else first
     try:
         actual = json.loads(project.read_text())
         example_path = Path(__file__).resolve().parents[2] / "examples" / "singlet.json"
         expected = json.loads(example_path.read_text())
+        if args.route == "location" and first.read_bytes() != second.read_bytes():
+            sys.exit("The copies no longer match")
     except (OSError, json.JSONDecodeError) as exc:
         sys.exit(f"Could not read saved project or example: {exc}")
-    expected["surfaces"][1]["shape"]["radius"] = -51
-    expected["surfaces"][1]["gap"] = 48
+    if args.route == "files":
+        expected["surfaces"][1]["shape"]["radius"] = -51
+        expected["surfaces"][1]["gap"] = 48
     if actual != expected:
-        sys.exit("Saved JSON is not the exact corrected rear radius/gap pair")
+        sys.exit("Saved JSON differs from the expected project")
 orca = (root / "orca.log").read_text()
 # On the desktop keymap Orca consumes unmodified keypad Enter. Require
 # the handler itself, so repeating Apply cannot count as a readback.

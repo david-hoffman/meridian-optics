@@ -141,10 +141,18 @@ Orca reported “Save failed” after an outside edit. Saving a new copy
 kept the external file unchanged. The new copy and its backup held
 the expected current and previous gaps.
 
-**Next for U23** — [U121](https://github.com/david-hoffman/meridian-optics/issues/272)
-should let a keyboard user identify the current destination when two
-folders contain projects with the same filename. The header shows only
-the filename in a wide window. Avoid announcing full paths automatically.
+[U121](docs/path-entry.md#u121--which-project-will-save-update) adds
+**File → Show project path**. Ctrl+Alt+P on Linux or Command+Option+P
+on Mac requests the current destination. The keyboard trial on Linux
+distinguished two copies of the same filename after a failed Save As.
+The File menu worked at 510 × 570 and 1,280 × 820. The clipboard marker
+and the previous error report survived. A reused Close button passed
+the AT-SPI inspection but Orca ignored its second focus event. A new
+identity on each opening restored [both spoken paths](docs/screen-reader.md#u121--identify-the-destination-after-a-failed-save-as).
+
+**Next for U23** — Check whether a listener can choose the right folder
+from the path alone, close the dialog and resume editing the same cell.
+Repeat with similar names, punctuation and non-ASCII characters.
 Keep independent listening and VoiceOver open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
 
 **Next for U01 and U04** — Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)

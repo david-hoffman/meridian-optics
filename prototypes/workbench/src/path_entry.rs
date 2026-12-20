@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 const LIMIT: usize = 4096;
 const TOO_LONG: &str = "Enter a path of at most 4 KiB.";
 
-fn invalid(text: &str) -> Option<&'static str> {
+pub(crate) fn invalid(text: &str) -> Option<&'static str> {
     if text.len() > LIMIT {
         Some(TOO_LONG)
     } else if text.chars().any(|c| {

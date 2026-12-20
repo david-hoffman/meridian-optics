@@ -98,6 +98,43 @@ editing and saving the gap, its backup still held the prior gap. The
 reopened copy matched the corrected project from the file test byte
 for byte. This check used file contents to identify the destination.
 
+## U121 · Identify the destination after a failed Save As
+
+To hear the [current project path](path-entry.md#u121--which-project-will-save-update),
+press Ctrl+Alt+P. Focus moves to **Close**. Its description gives the
+full path. Press Escape to return to the grid. Restrict captures to
+synthetic projects. The path and folder names appear in speech logs.
+
+Follow the [isolated Linux setup](#repeat-on-an-isolated-linux-machine)
+with `xclip`. From `prototypes/workbench` run the first command and
+set `location_dir` to the directory it prints. Check the recording
+in place. The expected absolute names include that directory.
+
+```sh
+bash smoke-orca.sh location target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py location "$location_dir"
+```
+
+The test saves `Alpha/Lens.json`, requests its path and saves a second
+copy as `Beta/Lens.json`. An attempted Save As over the first file
+must give “Save As failed”. The next path request must identify Beta.
+The clipboard marker must survive both requests. Escape should return
+to the rear radius each time. Right then reads the gap.
+
+In the first implementation, a fresh AT-SPI query showed the right
+folder each time. Orca spoke only the first path. It still held the
+old Close button with the Alpha description and ignored a focus event
+for a defunct object. Giving the contents of each new dialog their own
+identity keeps that event separate from the previous dialog.
+
+On the Linux release build with Orca 48.1, all 23 targets finished.
+The two paths produced 274 and 273 active 20 ms blocks respectively.
+The original gap value took 6.41 seconds to read after the cell label.
+The test allows 16 seconds after Right. The checker rejected a shorter
+capture that ended during the value and two captures with out-of-order
+dispatcher times. Copies with the wrong folder, a missing failure or
+different file bytes also failed. Listening and VoiceOver remain open.
+
 ## U117 · Hear whether a paste changed the lens
 
 Start at the rear radius and paste two tab-separated entries, `-8.125 mm`
