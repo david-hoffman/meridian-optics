@@ -42,14 +42,22 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U86 (#184) on `development/separate-clip-counts` shows [offscreen
+* U87 (#187) on `development/private-apple-launch` stages the
+  [private release](docs/dispatch-updates.md#u87--private-release-launch)
+  with the U83 notices. Verify the new Apple Silicon log for the
+  exact U77 release digest, normal quit, unchanged payload and all
+  eleven separate debug frames. Keep U17 and U05 open.
+* U86 (#184) in [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186)
+  on `development/separate-clip-counts` shows [offscreen
   counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
-  for the displayed and pinned traces separately. Rerun the release
-  X11 test with `--dense-pair-only` and AT-SPI.
+  for the displayed and pinned traces separately. All six checks
+  passed at `5482154`. Repeat the release X11 test with
+  `--dense-pair-only` and AT-SPI after integration.
 * U85 (#183) in [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185)
   on `development/paired-spot-projection` prepares two
   [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
-  concurrently when both need the large scan.
+  concurrently when both need the large scan. All six checks
+  passed at `7182901`.
 * U84 (#181) in [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182)
   on `development/accessible-study-results` exposes
   [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
@@ -134,8 +142,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120),
-  `f703be2`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122),
+  `8418a0f`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -203,7 +211,9 @@ GPU decision. The Lab rows remain parked.
   Its tree matches main at `f703be2`.
   W05 (#119) in [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122)
   on `development/planar-phase` checks [signed phase and
-  normalized disk modes](docs/wavefront-reference.md). Keep W01 and
+  normalized disk modes](docs/wavefront-reference.md). Independent
+  review and all four checks passed at `6b10a3e`. The tree matches
+  main at `8418a0f`. Keep W01 and
   W02 gated on I05. W06 (#129) on `development/diffraction-reference`
   checks the [ideal circular pupil](docs/diffraction-reference.md) in [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134).
   W03 still needs a traced pupil, spectral weights on physical axes,
@@ -246,11 +256,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #120 is
-#122, #124, #126, #128, #130,
+The current development sequence following #122 is
+#124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185 and
-`development/separate-clip-counts`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186 and
+`development/private-apple-launch`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1386,8 +1396,19 @@ scientific output.
    views, selection of ray 4110, the two counts after resize and
    the single count on Unpin. Both profiles passed 216 ordinary
    workbench tests with two optional skips. The eleven-frame Linux
-   control passed. Integrate #122 with `f703be2` before #124.
+   control passed. Recheck #124 against `8418a0f` before #126.
    Keep U04 open for the complete editor workflow.
+
+75. U87 reproduced the missing launch in the private runner. The
+   portable tests initially failed seven checks. They now exercise
+   payload substitution, manifest and license changes, a failed
+   quit and an unexpected resource. A bundle symlink and a directory
+   in place of a license also fail. Independent review confirmed
+   the handoff from the link and notice checks. On Debian the seven
+   packaging suites passed 47 tests. The private Linux control verified
+   eleven frames, three exports and five RMS radii. It skips the
+   native release launch. Do not use the stock Mac result to close
+   this test.
 
 ## Resume from a fresh checkout
 

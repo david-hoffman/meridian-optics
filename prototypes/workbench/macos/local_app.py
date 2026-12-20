@@ -110,8 +110,9 @@ def verify(bundle, source, info, files, *, release_hash=None):
     if release_hash is not None and sha256(expected[executable]).hexdigest() != release_hash:
         raise ValueError('Workbench changed after release verification')
     entries = set(bundle.rglob('*'))
-    if (entries != set(expected) | {contents, contents / 'MacOS', contents / 'Resources'}
+    if (bundle.is_symlink() or entries != set(expected) | {contents, contents / 'MacOS', contents / 'Resources'}
             or any(path.is_symlink() for path in entries)
+            or not all(path.is_file() for path in expected)
             or not executable.stat().st_mode & stat.S_IXUSR):
         raise ValueError('Unexpected bundle entry, link or missing executable')
     for path, data in expected.items():
@@ -125,7 +126,7 @@ def bundle_at(directory, source, version, files, *, probe=False, release_hash=No
     verify(bundle, source, info, files, release_hash=release_hash)
     subprocess.run(['/usr/bin/plutil', '-lint', bundle / 'Contents/Info.plist'], check=True)
     print(f'Validated {bundle.name}  {info["CFBundleIdentifier"]}  {version}', flush=True)
-    return bundle
+    return bundle, info
 
 
 def launch(directory, bundle):
@@ -142,6 +143,13 @@ def launch(directory, bundle):
     print('Fresh LaunchServices instance initialized the private recovery store and quit.')
 
 
+def launch_release(directory, source, version, files, digest):
+    """Check the same linked executable and resources before launch and after normal quit."""
+    bundle, info = bundle_at(directory, source, version, files, release_hash=digest)
+    launch(directory, bundle)
+    verify(bundle, source, info, files, release_hash=digest)
+
+
 def exercise(directory, version, files):
     # No test code or AppKit helper is linked to the regular application.
     smoke = runpy.run_path(str(ROOT / 'macos/smoke.py'))
@@ -151,7 +159,7 @@ def exercise(directory, version, files):
     shutil.copyfile(ROOT.parents[1] / 'rust-toolchain.toml', build / 'rust-toolchain.toml')
     smoke['build'](build)
     binary = smoke['TARGET'] / 'debug' / smoke['BINARY']
-    probe = bundle_at(directory, binary, version, files, probe=True)
+    probe, _ = bundle_at(directory, binary, version, files, probe=True)
     work = directory / 'Project Files'
     work.mkdir(mode=0o700)
     result = subprocess.run([probe / 'Contents/MacOS' / binary.name], cwd=work,
@@ -183,8 +191,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='Meridian Local Install ') as tmp:
         directory = Path(tmp).resolve()
         source, digest = link_map.release(target, HOST, package['name'], directory)
-        bundle = bundle_at(directory, source, package['version'], files, release_hash=digest)
-        launch(directory, bundle)
+        launch_release(directory, source, package['version'], files, digest)
         exercise(directory, package['version'], files)
     print('Removed test applications. No distributable produced.')
 

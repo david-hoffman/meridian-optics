@@ -5,6 +5,7 @@ from hashlib import sha256
 import io
 import os
 from pathlib import Path
+import plistlib
 import runpy
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 import private_foundation as pilot
+import local_app
 
 
 HOST = 'aarch64-apple-darwin'
@@ -31,6 +33,10 @@ class PrivateFoundation(unittest.TestCase):
         work.mkdir()
         project = root / pilot.prep.APP
         project.mkdir(parents=True)
+        manifest = b'[package]\nname = "meridian-workbench"\nversion = "0.1.0"\n'
+        license_text = (pilot.prep.ROOT / 'LICENSE').read_bytes()
+        (project / 'Cargo.toml').write_bytes(manifest)
+        (root / 'LICENSE').write_bytes(license_text)
         probe = checkout / pilot.MAC / 'foundation_probe.rs'
         probe.parent.mkdir(parents=True)
         probe.write_bytes(pilot.PROBE.read_bytes())
@@ -67,8 +73,36 @@ class PrivateFoundation(unittest.TestCase):
 
         calls = []
 
-        def command(args, *, cwd, check, **kwargs):
+        def launch(directory, bundle):
+            calls.append('launch')
+            self.assertEqual(directory, work)
+            self.assertEqual(bundle, work / 'Meridian Optics.app')
+            contents = bundle / 'Contents'
+            exe = contents / 'MacOS' / NAME
+            resources = contents / 'Resources'
+            self.assertEqual(exe.read_bytes(), b'app')
+            self.assertEqual((resources / 'LICENSE').read_bytes(), license_text)
+            notices = resources / 'THIRD-PARTY-NOTICES.txt'
+            self.assertEqual(notices.read_bytes(), expected_notice)
+            info = plistlib.loads((contents / 'Info.plist').read_bytes())
+            self.assertEqual(info['CFBundleIdentifier'], local_app.ID)
+            self.assertEqual(info['CFBundleExecutable'], NAME)
+            self.assertEqual(info['CFBundleShortVersionString'], '0.1.0')
+            if issue == 'failed quit':
+                raise subprocess.CalledProcessError(1, ['launch'])
+            if issue == 'staged notice':
+                notices.write_bytes(b'stock notices')
+            if issue == 'staged executable':
+                exe.write_bytes(b'other release')
+            if issue == 'unexpected payload':
+                (resources / 'unreviewed').write_bytes(b'other files')
+
+        def command(args, *, cwd=None, check, **kwargs):
             self.assertTrue(check)
+            if args[0] == '/usr/bin/plutil':
+                calls.append('lint')
+                self.assertEqual(args[1:], ['-lint', work / 'Meridian Optics.app/Contents/Info.plist'])
+                return
             if args[0] == 'rustc':
                 calls.append('compile')
                 self.assertEqual(cwd, project)
@@ -95,6 +129,10 @@ class PrivateFoundation(unittest.TestCase):
                     raise subprocess.CalledProcessError(1, args, output=SUCCESS)
                 if issue == 'probe executable':
                     test.write_bytes(b'replaced')
+                if issue == 'license':
+                    (root / 'LICENSE').write_bytes(b'changed')
+                if issue == 'manifest':
+                    (project / 'Cargo.toml').write_bytes(b'changed')
                 stdout = {'empty': b'', 'short': SUCCESS[:-1], 'extra': SUCCESS * 2}.get(issue, SUCCESS)
                 return subprocess.CompletedProcess(args, 0, stdout)
             calls.append('render')
@@ -126,6 +164,9 @@ class PrivateFoundation(unittest.TestCase):
                 binary.write_bytes(b'replaced')
 
         with patch.object(pilot.prep, 'ROOT', checkout), patch.object(pilot, 'PROBE', probe), \
+                patch.object(pilot.prep, 'MANIFEST_SHA256', sha256(manifest).hexdigest()), \
+                patch.object(local_app, 'inspect', return_value='11.0') as inspect, \
+                patch.object(local_app, 'launch', side_effect=launch), \
                 patch.object(pilot.prep, 'prepare', return_value=root) as prepare, \
                 patch.object(pilot.prep, 'verify') as verify, \
                 patch.object(pilot.apple_notices, 'body', return_value=inventory) as body, \
@@ -139,13 +180,17 @@ class PrivateFoundation(unittest.TestCase):
             verify.assert_called_once_with(root)
             if control:
                 body.assert_not_called()
+                inspect.assert_not_called()
             else:
+                inspect.assert_called_once_with(binary)
                 body.assert_called_once_with(root)
                 self.assertIn(sha256(expected_notice).hexdigest(), self.log.getvalue())
-        self.assertEqual(calls, ['render'] if control else ['compile', 'callback', 'render'])
+        self.assertEqual(calls, ['render'] if control else ['compile', 'callback', 'lint', 'launch', 'render'])
 
     def test_release_probe_then_separate_native_smoke(self):
         self.trial()
+        self.assertIn(f"U87 private launch, quit and payload verified  {sha256(b'app').hexdigest()}",
+                      self.log.getvalue())
         self.assertEqual({p.stem for p in self.evidence.iterdir()}, set(pilot.FRAMES))
         self.assertIn('U77 verified 11 native frames', self.log.getvalue())
 
@@ -153,13 +198,16 @@ class PrivateFoundation(unittest.TestCase):
         self.trial(control=True)
         self.assertFalse(self.evidence.exists())
         self.assertIn('No Apple execution', self.log.getvalue())
+        self.assertNotIn('U87', self.log.getvalue())
         self.assertNotIn('native frames', self.log.getvalue())
 
     def test_failures_publish_no_native_evidence(self):
         for issue in ['debug library', 'debug binary', 'binary digest', 'library', 'source',
                       'probe executable', 'late library', 'late binary', 'late notice', 'empty', 'short',
-                      'extra', 'hang', 'abort', 'invalid', 'missing']:
-            error = {'hang': subprocess.TimeoutExpired, 'abort': subprocess.CalledProcessError}
+                      'extra', 'hang', 'abort', 'invalid', 'missing', 'failed quit', 'staged notice',
+                      'staged executable', 'unexpected payload', 'license', 'manifest']:
+            error = {'hang': subprocess.TimeoutExpired, 'abort': subprocess.CalledProcessError,
+                     'failed quit': subprocess.CalledProcessError}
             with self.subTest(issue=issue):
                 with self.assertRaises(error.get(issue, ValueError)):
                     self.trial(issue=issue)
