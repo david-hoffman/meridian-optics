@@ -91,7 +91,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U74 | M2 | Done | U71,U73 | History after row removal | Undo can remove a focused row and continue. Verified named Save at 55 and 50 mm. An ambiguous target requires a repeat. #154. |
 | U75 | M2 | Done | U72 | Identify the plotted trace | Pin kept revision 5 at 39.263 µm while Retry traced revision 6. Checked 510 and 770 px layouts. See docs/linked-views.md. #155. |
 | U76 | M2 | Done | U54,U74 | Keyboard focus after Insert | Copy and Enter reach the selected cell after row commands. Checked keyboard activation and AT-SPI on Linux. #158. |
-| U77 | M2 | Active | U51,U55 | Private Foundation experiment | Private Apple link matched seven archives without dispatch 0.2.0. Recheck the callback and native workflow with the corrected probe. See docs/dispatch-updates.md. #159. |
+| U77 | M2 | Done | U51,U55 | Private Foundation experiment | Apple Silicon verified seven archives without legacy dispatch, the main-thread probe and nine frames. Distribution review stays with U17. #159. |
 | U78 | M2 | Active | U76 | Cell focus after Save | After a keyboard Save or Cancel the frame can retain focus. Restore the originating cell without overriding a newer input target. #163. |
 | U79 | M2 | Active | U75 | Show the pinned RMS circle | A dense new spot can cover every mark in the baseline. Keep the pinned size visible on shared axes. #164. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
@@ -121,7 +121,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
 | W07 | M4 | Done | W05,W06 | Signed diffraction check | Independent pupil integrals verified signed shifts, complex transfer and contrast for seven cases. See docs/tilt-reference.md. #145. |
 | W08 | M4 | Done | W04,D12 | Local asphere geometry | Checked 5,448 signed sag, normal, domain and range cases including 546 bitwise controls. Point evaluation only. See docs/conics.md. #156. |
-| W01 | M4 | Open | I05,W04,W08 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W09 | M4 | Active | W08 | Opposing sag terms | Recheck fourth-order terms that nearly cancel the base. Verify the separate correction in #192. #191. |
+| W01 | M4 | Open | I05,W04,W08,W09 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
