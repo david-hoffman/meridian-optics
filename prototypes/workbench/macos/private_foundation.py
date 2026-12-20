@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+import apple_notices
 import link_map
 
 
@@ -39,6 +40,14 @@ def exercise(directory, root):
             or not library.match('libobjc2_foundation-*.rlib')):
         raise ValueError('Unexpected workbench or Foundation location')
     paths = {binary: expected, library: digest(library), PROBE: digest(PROBE)}
+    verify(paths)
+    # Bind the verified release executable before testing the separate debug
+    # window. Keep the text in the disposable directory alongside the records.
+    data = apple_notices.bind(binary, expected, apple_notices.body(root))
+    notice = directory / 'PRIVATE-NOTICES.txt'
+    with notice.open('xb') as stream:
+        stream.write(data)
+    paths[notice] = sha256(data).hexdigest()
     verify(paths)
     test = directory / 'check-thread'
     # Match the release libraries. C-unwind dependencies reject an aborting probe.
@@ -93,6 +102,8 @@ def run(directory, control):
     if control:
         print('U77 Linux control passed. No Apple execution.')
         return
+    print(f'U83 private Apple notice body SHA-256  {apple_notices.BODY_SHA256}')
+    print(f"U83 executable-bound notices SHA-256  {paths[directory / 'PRIVATE-NOTICES.txt']}")
     evidence = prep.ROOT / prep.APP / 'target/private-foundation-smoke'
     evidence.mkdir(mode=0o700, parents=True)
     for name, png in frames.items():

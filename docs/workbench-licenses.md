@@ -39,6 +39,44 @@ builds a modified Foundation only in a temporary directory. Its source
 and notice inventory differ from the standard application. No U77
 binary or package is approved for distribution.
 
+## U83 · Private Apple Silicon notices
+
+The [private Foundation experiment](dispatch-updates.md#u77--private-foundation-build)
+uses **142** normal and build dependencies on Apple Silicon. Compare
+its package list to the 143 in the stock Mac build. The private
+experiment drops `dispatch 0.2.0`, retains `dispatch2 0.3.1` and
+builds a patched `objc2-foundation 0.2.2` from the temporary source
+tree. System dispatch is still used.
+
+After filling the locked Linux and both Mac target caches as described
+in the experiment, run these checks in `prototypes/workbench`.
+
+```sh
+python3 -B macos/test_apple_notices.py -v
+python3 -B macos/test_private_foundation.py -v
+python3 -B notices.py --check
+```
+
+The [collector](../prototypes/workbench/macos/apple_notices.py) verifies the
+private lockfile, target feature graph, local origins and patched tree.
+It reads 141 checksum-verified registry archives and the staged Foundation
+sources, including the upstream MIT text and the change record. It retains
+the original archive hash for every package, the patched tree hash,
+font credits, SDK guidance, the project license and 108 distinct indexed
+texts. The body is 374,937 bytes with SHA-256
+`933668689215e8577010ff0fb4dc4882889c176fa34e2663fdb86555b2dc234c`.
+Rebuilding in a different directory must give identical bytes. Review
+changed origins, feature selection and terms before changing this digest.
+
+The native run checks the release file against the [link evidence](apple-bindings.md#u70--match-release-inputs-to-the-private-application).
+It prepends the executable SHA-256 to the reviewed body, creates
+`PRIVATE-NOTICES.txt` exclusively in the disposable build directory
+and rechecks both files through callback and window testing. The log
+reports both notice digests. The combined digest depends on the
+executable. A Linux control cannot establish a native executable match.
+The experiment grants no distribution approval. The standard application
+keeps the original notices and all three review items below.
+
 ## Open redistribution questions
 
 1. **KDE blur on Linux.** The MIT [Wayland bindings](https://docs.rs/crate/wayland-protocols-plasma/0.3.12/source/src/lib.rs)

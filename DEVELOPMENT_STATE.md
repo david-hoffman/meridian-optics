@@ -42,7 +42,12 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U82 (#176) on `development/study-window-checks` extends the
+* U83 (#179) on `development/private-apple-notices` checks
+  [private notices](docs/workbench-licenses.md#u83--private-apple-silicon-notices)
+  against the U77 build. Require both U83 digest lines in the hosted
+  Apple log. Retain all three U17 distribution holds.
+* U82 (#176) in [PR #178](https://github.com/david-hoffman/meridian-optics/pull/178)
+  on `development/study-window-checks` extends the
   [native window test](prototypes/workbench/macos/README.md#u82--verify-three-study-exports)
   to the edited lens and single-glass trial. Verify eleven frames in
   both hosted Mac builds. The private Foundation branch still needs
@@ -138,6 +143,9 @@ GPU decision. The Lab rows remain parked.
   45,062 hits for I05.
 * G05 (#108) on `development/metal-sweep` passed the hosted Mac check
   in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112).
+  The [second Metal run](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
+  on `ef49f3e` matched every archived row apart from timing. All six
+  checks passed and #112 merged as `5bca563` with a matching tree.
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
   in [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140) on `development/metal-evidence`. G02 and G03 still need matched
   physical measurements. Automatic routing remains disabled.
@@ -167,7 +175,7 @@ GPU decision. The Lab rows remain parked.
   The hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
   verified all 146 generated inputs on `b1eb357`. The integrated
   head `bbfed73` passed independent review and all six checks.
-  It merged as `d703708` with a matching tree. Check #112 next.
+  It merged as `d703708` with a matching tree.
   Preserve all three U17 holds pending distribution review. U55 (#117)
   on `development/apple-link-map` adds [linker evidence](docs/apple-bindings.md#u55--interpret-the-private-release-link)
   in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124).
@@ -217,10 +225,10 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #110 is
-#112, #115, #116, #120, #122, #124, #126, #128, #130,
+The current development sequence following #112 is
+#115, #116, #120, #122, #124, #126, #128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177 and `development/study-window-checks`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178 and `development/private-apple-notices`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1305,6 +1313,16 @@ scientific output.
    a detector hit and missing or duplicated records. All 40 Apple
    preparation, compiler-input, link and package checks passed on
    Linux. Inspect both hosted builds before closing U82.
+
+71. U83 passed independent inventory review. The 142 private package
+   identities match stock macOS minus dispatch 0.2.0. Foundation is
+   the sole source substitution. Offline Linux runs in two locations
+   produced the same 374,937 bytes. The stock notices retained their
+   original digest. All 64 audit and packaging tests passed, including
+   altered credits, graph drift and substitutions before and after
+   rendering. The Linux control verified eleven window frames.
+   Require the actual Apple release link and confirm the guarded
+   notice hashes before closing U83. Next integrate #115 on main.
 
 ## Resume from a fresh checkout
 

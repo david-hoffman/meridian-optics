@@ -158,6 +158,7 @@ jobs:
         run: |
           rustfmt --edition 2024 --check macos/foundation_probe.rs
           python3 -B test_prepare_apple.py -v
+          python3 -B macos/test_apple_notices.py -v
           python3 -B macos/test_private_foundation.py -v
       - name: Stage and launch a private macOS application
         if: runner.os == 'macOS'

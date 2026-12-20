@@ -50,6 +50,7 @@ cargo fetch --locked --target x86_64-unknown-linux-gnu \
 python3 -B test_prepare_apple.py
 python3 -B test_verify_apple_inputs.py
 python3 -B macos/test_local_app.py
+python3 -B macos/test_apple_notices.py
 python3 -B macos/test_private_foundation.py
 python3 -B macos/private_foundation.py
 ```
@@ -63,7 +64,9 @@ object destruction and explicit run-loop termination. A missing
 result, timeout or changed input fails the run. A separate debug
 build exercises the prepared sources with the existing native window
 checks, including the 200-row lens, saved files and paired study.
-Only the rendered frames are retained from this experiment.
+The [U83 notice check](workbench-licenses.md#u83--private-apple-silicon-notices)
+binds the notice text to the private release executable before the
+callback run. Only the rendered frames and CI log remain afterward.
 
 The Linux control runs the same source preparation and window checks
 on a private X11 display with `--linux-control`. It cannot exercise
