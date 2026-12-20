@@ -137,12 +137,14 @@ def _enclose(p, count, lo, hi):
     return value(a), upper
 
 
-def reference(radius_m, k, a4, a6, origin, delta):
+def reference(radius_m, k, a4, a6, origin, delta, *, aperture=None):
     """First incident or grazing vertex-sheet contact for 0 < t <= 1.
 
     Inputs are exact binary64 in vertex-local SI. A plane base has radius
-    None. No aperture applies. Return (kind, lower, upper) for the dimensionless
-    segment parameter t, or ('miss', 0., 0.) when no eligible root exists.
+    None. Return (kind, lower, upper) for the dimensionless segment parameter t,
+    or ('miss', 0., 0.) when no eligible root exists. An optional circular
+    aperture is a positive clear radius in metres. Prefix the contact kind
+    with 'clipped-' if the first eligible contact lies strictly outside it.
     """
     if (radius_m is not None and (not isfinite(radius_m) or radius_m == 0)
             or len(origin) != 3 or len(delta) != 3 or delta[2] <= 0
@@ -150,6 +152,12 @@ def reference(radius_m, k, a4, a6, origin, delta):
         raise ValueError('Expected finite geometry, nonzero radius and forward delta')
     c = Fraction(0) if radius_m is None else 1 / Fraction(radius_m)
     beta_c = (1 + Fraction(k))*c
+    if aperture is not None:
+        if not isfinite(aperture) or aperture <= 0:
+            raise ValueError('Expected positive finite clear radius')
+        radius2 = Fraction(aperture)**2
+        if beta_c*c*radius2 > 1:
+            raise ValueError('Aperture extends outside the conic domain')
     x, y, z = [(Fraction(a), Fraction(d)) for a, d in zip(origin, delta)]
     u = _sum(_product(x, x), _product(y, y))
     poly = _product(_product(u, u), _sum((Fraction(a4),), _scale(u, Fraction(a6))))
@@ -172,5 +180,12 @@ def reference(radius_m, k, a4, a6, origin, delta):
             slope = incidence(lo) - incidence(hi)
             if slope <= 0:
                 kind = 'grazing' if slope == 0 else 'incident'
+                if aperture is not None:
+                    # This interval contains just the chosen root. Query the
+                    # exact sign of h² - radius² before enclosing t in floats.
+                    excess = _primitive(_sum(u, (-radius2,)))
+                    radial = _query(p, excess)
+                    if radial(lo) - radial(hi) > 0:
+                        kind = 'clipped-' + kind
                 return kind, *_enclose(p, count, lo, hi)
     return 'miss', 0., 0.

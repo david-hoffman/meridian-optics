@@ -1,13 +1,13 @@
 //! First incident contact or grazing on a fourth and sixth order asphere.
 use super::super::Error;
-use super::{Contact, Exact};
+use super::{ApertureContact, Contact, Equation, Exact, aperture_squared, radial_excess};
 use std::cmp::Ordering::{self, Equal, Greater, Less};
 
 /// An unresolved interval is the first one still requiring investigation.
 /// It can contain no roots, one or several. Later contacts remain untested.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Search {
-    Hit(Contact),
+pub enum Search<T = Contact> {
+    Hit(T),
     Miss,
     Unresolved {
         /// Closed enclosure of the pending interval, in segment parameter.
@@ -15,6 +15,17 @@ pub enum Search {
         /// Number of splits consumed across the whole search.
         splits: usize,
     },
+}
+
+impl<T> Search<T> {
+    /// Annotate a proven contact without changing a miss or a pending interval.
+    pub fn map_hit<U>(self, f: impl FnOnce(T) -> U) -> Search<U> {
+        match self {
+            Self::Hit(hit) => Search::Hit(f(hit)),
+            Self::Miss => Search::Miss,
+            Self::Unresolved { bounds, splits } => Search::Unresolved { bounds, splits },
+        }
+    }
 }
 
 // Low to high powers of x where t=(lo+hi*x)/(1+x). Preserve even the
@@ -70,6 +81,103 @@ fn split(lo: f64, hi: f64) -> f64 {
 }
 
 impl Problem {
+    fn checked(
+        radius: Option<f64>,
+        k: f64,
+        even: [f64; 2],
+        p: [f64; 3],
+        delta: [f64; 3],
+    ) -> Result<Self, Error> {
+        if radius == Some(0.)
+            || delta[2] <= 0.
+            || !radius
+                .into_iter()
+                .chain([k])
+                .chain(even)
+                .chain(p)
+                .chain(delta)
+                .all(f64::is_finite)
+        {
+            return Err(Error::InvalidInput);
+        }
+        Ok(Self {
+            radius,
+            k,
+            even,
+            p,
+            delta,
+        })
+    }
+
+    // At either intersection with the aperture cylinder, the entire
+    // polynomial sag is constant. The signed surface residual H there
+    // reduces to a quadratic (linear for a plane base).
+    fn residual_at_rim(&self, rim: &Exact) -> [Exact; 3] {
+        let [a4, a6] = self.even;
+        let sag = rim
+            .times(rim)
+            .times(&Exact::number(a4).plus(&rim.scaled(a6)));
+        let b = Exact::number(self.p[2]).plus(&sag.scaled(-1.));
+        let dz = self.delta[2];
+        let Some(r) = self.radius else {
+            return [Exact::default(), Exact::number(-dz), b.scaled(-1.)];
+        };
+        // sign(R) * (rim + (1+K)*(b+dz*t)² - 2R*(b+dz*t)).
+        let s = r.signum();
+        let beta = Exact::number(1.).plus(&Exact::number(self.k));
+        let linear = beta.times(&b).plus(&Exact::number(-r));
+        [
+            beta.scaled(dz).scaled(dz).scaled(s),
+            linear.scaled(2.).scaled(dz).scaled(s),
+            rim.clone()
+                .plus(&b.times(&linear.plus(&Exact::number(-r))))
+                .scaled(s),
+        ]
+    }
+
+    fn clipped(&self, hit: Contact, rim: &Exact) -> bool {
+        let [u, v, w] = radial_excess(rim, self.p, self.delta);
+        if hit.lower == hit.upper || u.sign() == Equal {
+            // Zero transverse speed makes both u and v zero.
+            return u
+                .scaled(hit.lower)
+                .plus(&v)
+                .scaled(hit.lower)
+                .plus(&w)
+                .sign()
+                == Greater;
+        }
+        // With nonzero transverse speed Q = u*t² + 2*b*t + w is
+        // convex. Only points between its two roots (inclusive) pass.
+        let b = v.scaled(0.5);
+        let disc = b.times(&b).plus(&u.times(&w).scaled(-1.)).sign();
+        if disc == Less {
+            return true;
+        }
+        // Compare the surface contact with a cylinder root. For a
+        // strict bracket, W13 certified one descending surface root
+        // in the interior. H is positive before it, negative after.
+        let compare = |sign| {
+            let edge = Equation {
+                a: u.scaled(sign),
+                b: b.scaled(sign),
+                c: w.scaled(sign),
+                grazing: disc == Equal,
+            };
+            let one = Exact::number(1.);
+            if edge.compare(&Exact::number(hit.lower), &one) != Greater {
+                Greater
+            } else if edge.compare(&Exact::number(hit.upper), &one) != Less {
+                Less
+            } else {
+                edge.quadratic_sign(self.residual_at_rim(rim))
+            }
+        };
+        // The right root is the descending root of −Q. This also
+        // handles a double root, where equality alone is admitted.
+        compare(1.) == Less || compare(-1.) == Greater
+    }
+
     // Clear positive powers of (1+x). A plane base uses F directly.
     // For a conic multiply F by 2|R| to preserve the incidence sign.
     // With one parameter, evaluate at a point. With two, form the
@@ -197,32 +305,99 @@ pub fn segment(
     delta: [f64; 3],
     max_splits: usize,
 ) -> Result<Search, Error> {
-    if radius_m == Some(0.)
-        || delta[2] <= 0.
-        || !radius_m
-            .into_iter()
-            .chain([k])
-            .chain(even)
-            .chain(p)
-            .chain(delta)
-            .all(f64::is_finite)
-    {
-        return Err(Error::InvalidInput);
-    }
+    let problem = Problem::checked(radius_m, k, even, p, delta)?;
     let mut left = max_splits;
-    Problem {
-        radius: radius_m,
-        k,
-        even,
-        p,
-        delta,
-    }
-    .search(0., 1., &mut left, max_splits)
+    problem.search(0., 1., &mut left, max_splits)
+}
+
+/// Apply the centered circular clear radius in metres to the first
+/// contact returned by [segment]. An exact tie passes. A clip takes
+/// precedence over grazing, and never advances to a later root.
+/// Invalid aperture geometry is an error even on a miss. Unresolved
+/// intervals retain their original bounds and work count.
+pub fn segment_with_aperture(
+    radius_m: Option<f64>,
+    k: f64,
+    even: [f64; 2],
+    semi_diameter_m: f64,
+    p: [f64; 3],
+    delta: [f64; 3],
+    max_splits: usize,
+) -> Result<Search<ApertureContact>, Error> {
+    let problem = Problem::checked(radius_m, k, even, p, delta)?;
+    let rim = aperture_squared(radius_m, k, semi_diameter_m)?;
+    let mut left = max_splits;
+    let result = problem.search(0., 1., &mut left, max_splits)?;
+    Ok(result.map_hit(|contact| ApertureContact {
+        contact,
+        clipped: problem.clipped(contact, &rim),
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clip_the_first_contact_even_when_a_later_one_is_clear() {
+        let p = [0., 2., -7. / 16.];
+        let d = [0., -2., 0.5];
+        let even = [-0.25, 1. / 16.];
+        let result = segment_with_aperture(None, 0., even, 1., p, d, 256).unwrap();
+        let Search::Hit(hit) = result else {
+            panic!("expected two incident crossings")
+        };
+        assert_eq!(
+            segment(None, 0., even, p, d, 256),
+            Ok(Search::Hit(hit.contact))
+        );
+        assert!(hit.clipped && hit.contact.upper < 0.5);
+        assert!(matches!(
+            segment_with_aperture(None, 0., even, 1., p, d, 0),
+            Ok(Search::Unresolved {
+                bounds: [0., 1.],
+                splits: 0
+            })
+        ));
+    }
+
+    #[test]
+    fn aperture_tangency_with_a_nonrepresentable_hit() {
+        // At x=0 the ray just touches the cylinder y=1. The contact
+        // z=x⁴+2x²+1 is simple. Both adjacent z launches are clipped.
+        let d = [3., 0., 3.];
+        let tiny = f64::from_bits(1);
+        for z in [-tiny, 0., tiny] {
+            let p = [-1., 1., z];
+            let result = segment_with_aperture(None, 0., [1., 0.], 1., p, d, 256).unwrap();
+            let Search::Hit(hit) = result else {
+                panic!("expected a transverse surface crossing")
+            };
+            assert_eq!(hit.clipped, z != 0.);
+            assert!(!hit.contact.grazing);
+            assert_eq!(hit.contact.lower, 1. / 3.);
+            assert_eq!(hit.contact.upper, (1. / 3_f64).next_up());
+        }
+    }
+
+    #[test]
+    fn invalid_clear_radius_precedes_a_miss() {
+        let probe = |a| {
+            segment_with_aperture(
+                Some(2.),
+                3.,
+                [0.5, -0.25],
+                a,
+                [0., 0., 1.],
+                [0., 0., 1.],
+                32,
+            )
+        };
+        assert_eq!(probe(1.), Ok(Search::Miss));
+        assert_eq!(probe(1_f64.next_up()), Err(Error::OutsideDomain));
+        assert_eq!(probe(0.), Err(Error::InvalidInput));
+        assert_eq!(probe(f64::INFINITY), Err(Error::InvalidInput));
+    }
 
     fn hit(t: f64, grazing: bool) -> Result<Search, Error> {
         Ok(Search::Hit(Contact {

@@ -122,7 +122,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U100 | M2 | Done | F04,U36,U93 | Offline row 200 check | Linux at 1× and 2× and both Mac probes matched the edited CLI bytes. The browser checked both files locally. See Desktop-check.html. #225. |
 | U101 | M2 | Done | U52,U100 | Selected value contrast | X11 at 1× and 2× measured 5.879:1 on the light rear radius and 5.768:1 with the error outline. Both themes kept focus. See docs/long-prescription.md. #230. |
 | U102 | M2 | Done | U26,U34,U101 | Keyboard during tracing | X11 showed both palette changes during each of three million-ray inserts. Previous metrics and Undo verified. See docs/foreground.md. #234. |
-| U103 | M2 | Active | U25,U100 | Recover a rejected gap | Verify the restored row 200 draft, saved design and original journal after interruption on both hosts. See docs/recovery.md. #237. |
+| U103 | M2 | Done | U25,U100 | Recover a rejected gap | Linux and both Mac probes restored the row 200 draft, saved the exact design and preserved the original file and journal. See docs/recovery.md. #237. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
@@ -152,7 +152,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W11 | M4 | Done | W04,W08,W10 | Asphere clearance | Linux and macOS resolved 1,060 of 1,190 exact pairs at 256 splits. No crossing or touch was admitted. See docs/conics.md. #221. |
 | W12 | M4 | Done | W04,W08 | Pure conic intersections | Linux and macOS agreed with an exact radical calculation on 17,289 segments, including the contact type and both parameter bounds. #228. |
 | W13 | M4 | Done | W12 | Polynomial segment contact | Linux and macOS matched all 741 resolved contacts or misses. Seven intervals remain explicitly unresolved. See docs/conics.md. #232. |
-| W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W14 | M4 | Active | W12 | Pure conic aperture | Compare the exact clipping flag and contact with an independent radical calculation for 3,623 cases on both hosts. #235. |
+| W15 | M4 | Open | W13,W14 | Polynomial aperture | After W14 qualifies, confirm 245 boundary cases and 748 W13 segments against exact signs. Preserve every unresolved interval. #238. |
+| W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13,W14,W15 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |

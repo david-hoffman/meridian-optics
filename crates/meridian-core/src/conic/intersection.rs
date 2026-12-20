@@ -98,6 +98,41 @@ impl Equation {
         }
     }
 
+    // Sign of constant + slope*t at the exact eligible root. Keep the
+    // comparison denominator positive, even when the slope is negative.
+    fn affine_sign(&self, constant: &Exact, slope: &Exact) -> Ordering {
+        match slope.sign() {
+            Greater => self.compare(&constant.scaled(-1.), slope),
+            Less => self.compare(constant, &slope.scaled(-1.)).reverse(),
+            Equal => constant.sign(),
+        }
+    }
+
+    // Sign of u*t² + v*t + w at the exact descending or double root.
+    fn quadratic_sign(&self, [u, v, w]: [Exact; 3]) -> Ordering {
+        if self.a.sign() == Equal {
+            // Here B<0 and t=C/(-2B). Clear the denominator twice.
+            let n = &self.c;
+            let d = self.b.scaled(-2.);
+            return u
+                .times(n)
+                .plus(&v.times(&d))
+                .times(n)
+                .plus(&w.times(&d).times(&d))
+                .sign();
+        }
+
+        // At H(t)=0, A*(u t²+v t+w)=(A v-2B u)t+(A w-C u).
+        let slope = self.a.times(&v).plus(&self.b.times(&u).scaled(-2.));
+        let offset = self.a.times(&w).plus(&self.c.times(&u).scaled(-1.));
+        let sign = self.affine_sign(&offset, &slope);
+        if self.a.sign() == Less {
+            sign.reverse()
+        } else {
+            sign
+        }
+    }
+
     fn enclose(&self) -> Option<Contact> {
         let one = Exact::number(1.);
         let compare = |x| self.compare(&Exact::number(x), &one);
@@ -141,6 +176,75 @@ pub fn segment(
     p: [f64; 3],
     delta: [f64; 3],
 ) -> Result<Option<Contact>, Error> {
+    Ok(incident_equation(radius_m, k, p, delta)?.and_then(|eq| eq.enclose()))
+}
+
+/// Contact with the mathematical surface, including those outside the clear aperture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ApertureContact {
+    pub contact: Contact,
+    /// A clipped contact takes precedence over the grazing flag.
+    pub clipped: bool,
+}
+
+/// Search the same segment as [segment] and compare the exact contact
+/// with a circular clear aperture centered on the optical axis. Equality
+/// is admitted. A clear radius outside the real domain is an error even
+/// on a segment that would miss. A clipped point is still a contact.
+pub fn segment_with_aperture(
+    radius_m: f64,
+    k: f64,
+    semi_diameter_m: f64,
+    p: [f64; 3],
+    delta: [f64; 3],
+) -> Result<Option<ApertureContact>, Error> {
+    let eq = incident_equation(radius_m, k, p, delta)?;
+    let rim = aperture_squared(Some(radius_m), k, semi_diameter_m)?;
+    Ok(eq.and_then(|e| {
+        e.enclose().map(|contact| ApertureContact {
+            contact,
+            clipped: e.quadratic_sign(radial_excess(&rim, p, delta)) == Greater,
+        })
+    }))
+}
+
+fn aperture_squared(radius: Option<f64>, k: f64, a: f64) -> Result<Exact, Error> {
+    if !a.is_finite() || a <= 0. {
+        return Err(Error::InvalidInput);
+    }
+    let rim = Exact::number(a).scaled(a);
+    if let Some(r) = radius {
+        let excess = rim
+            .clone()
+            .plus(&rim.scaled(k))
+            .plus(&Exact::number(r).scaled(-r));
+        if excess.sign() == Greater {
+            return Err(Error::OutsideDomain);
+        }
+    }
+    Ok(rim)
+}
+
+// Coefficients of x(t)² + y(t)² − a² in descending powers.
+fn radial_excess(rim: &Exact, p: [f64; 3], delta: [f64; 3]) -> [Exact; 3] {
+    let transverse = |x: [f64; 3], y: [f64; 3]| {
+        Exact::number(x[0])
+            .scaled(y[0])
+            .plus(&Exact::number(x[1]).scaled(y[1]))
+    };
+    [
+        transverse(delta, delta),
+        transverse(p, delta).scaled(2.),
+        transverse(p, p).plus(&rim.scaled(-1.)),
+    ]
+}
+
+fn incident_equation(
+    radius_m: f64,
+    k: f64,
+    p: [f64; 3],
+    delta: [f64; 3],
+) -> Result<Option<Equation>, Error> {
     if radius_m == 0.
         || delta[2] <= 0.
         || ![radius_m, k]
@@ -183,16 +287,7 @@ pub fn segment(
     // Compare t with the zero of w exactly, preserving equality at the rim.
     let slope = beta.scaled(-s).scaled(delta[2]);
     let intercept = radius.plus(&beta.scaled(-s).scaled(p[2]));
-    let wrong_sheet = match slope.sign() {
-        Greater => equation.compare(&intercept.scaled(-1.), &slope) == Less,
-        Less => equation.compare(&intercept, &slope.scaled(-1.)) == Greater,
-        Equal => false,
-    };
-    Ok(if wrong_sheet {
-        None
-    } else {
-        equation.enclose()
-    })
+    Ok((equation.affine_sign(&intercept, &slope) != Less).then_some(equation))
 }
 
 #[cfg(test)]
@@ -300,6 +395,64 @@ mod tests {
                 segment(r, k, [p, 0., 0.], [0., 0., dz]),
                 Err(Error::InvalidInput)
             );
+        }
+    }
+
+    #[test]
+    fn the_same_parameter_bounds_can_straddle_an_aperture_tie() {
+        let t = 1.0_f64 / 3.;
+        let contact = Contact {
+            lower: t,
+            upper: t.next_up(),
+            grazing: false,
+        };
+        let tiny = f64::from_bits(1);
+        for z in [-tiny, 0., tiny] {
+            let result = segment_with_aperture(5., 0., 3., [4., 0., z], [-3., 0., 3.]);
+            assert_eq!(
+                result,
+                Ok(Some(ApertureContact {
+                    contact,
+                    clipped: z > 0.
+                }))
+            );
+        }
+        let crossing = |a| segment_with_aperture(-5., 0., a, [2., 0., -2.], [3., 0., 3.]);
+        for a in [3.0_f64.next_down(), 3., 3.0_f64.next_up()] {
+            assert_eq!(
+                crossing(a),
+                Ok(Some(ApertureContact {
+                    contact,
+                    clipped: a < 3.
+                }))
+            );
+        }
+    }
+
+    #[test]
+    fn clipping_precedes_grazing_and_a_domain_error_precedes_a_miss() {
+        let ray = |a| segment_with_aperture(10., 3., a, [5., 0., -0.5], [0., 0., 4.]);
+        for a in [4., 5.] {
+            let hit = ray(a).unwrap().unwrap();
+            assert!(hit.contact.grazing);
+            assert_eq!(hit.clipped, a < 5.);
+        }
+        assert_eq!(ray(5.0_f64.next_up()), Err(Error::OutsideDomain));
+        for bad in [0., -1., f64::NAN, f64::INFINITY] {
+            assert_eq!(ray(bad), Err(Error::InvalidInput));
+        }
+        let miss = |k| segment_with_aperture(1., k, 1., [2., 0., 0.], [0., 0., 1.]);
+        assert_eq!(miss(0.), Ok(None));
+        assert_eq!(miss(2.0_f64.powi(-100)), Err(Error::OutsideDomain));
+    }
+
+    #[test]
+    fn compare_the_radius_on_a_linear_restriction() {
+        let ray = |a| segment_with_aperture(1., -2., a, [0., 0., -0.5], [1., 0., 1.]);
+        for a in [0.75_f64.next_down(), 0.75, 1.] {
+            let hit = ray(a).unwrap().unwrap();
+            assert_eq!(hit.contact.lower, 0.75);
+            assert_eq!(hit.clipped, a < 0.75);
         }
     }
 }

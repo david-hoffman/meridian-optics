@@ -275,7 +275,9 @@ this test. The driver checks these steps.
 The first Debian 13 rerun found that the editor could finish loading
 before the restored RMS label was visible. The probe now waits up to
 five seconds for the matching result and row to appear together.
-The full control and ten further interruption cycles passed.
-This probes the native window with
-app-local input and real file I/O. It does not simulate a power loss,
+The full control and ten further interruption cycles passed. The
+[stock and private Mac builds](https://github.com/david-hoffman/meridian-optics/actions/runs/50652843773/job/156298064959)
+both restored the rejected draft, verified the copy and preserved the
+input and journal. This probes the native window with app-local input
+and real file I/O. It does not simulate a power loss,
 exercise the system file chooser or test a schema change.

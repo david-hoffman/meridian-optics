@@ -486,8 +486,8 @@ two adjacent bounds. The extended sweep adds 7,500 large-range
 cases and three launches at each of 2,200 rims. Its 4,777 hits and
 9,323 misses agreed with the independent calculation.
 
-This is a local reference for W01. It supplies no physical aperture
-test, transmitted direction or detector coordinates. A miss excludes
+The W12 function alone supplies no aperture test, transmitted
+direction or detector coordinates. W14 adds clipping. A miss excludes
 an eligible contact only on this segment. The existing tracer retains
 its [grazing convention](batch.md) for rounded ray data. Polynomial
 terms require separate root isolation. Project schemas, production
@@ -626,7 +626,166 @@ A second deterministic suite uses 192 skew launches at length scales
 retained all misses. A4 and A6 scale inversely with the third and
 fifth powers of length. Regenerate both suites with the same command.
 
-The search is a local CPU reference. It supplies no aperture decision,
-refraction or full ray record. W01 still requires tracing integration,
+The W13 search is a local CPU reference. W15 adds an aperture decision.
+Neither computes refraction or a full ray record. W01 still requires tracing integration,
 including surface and ray identifiers on unresolved paths. Project
 formats and GPU routing remain unchanged.
+
+## W14 · Test the aperture at the contact
+
+Use [segment_with_aperture](../crates/meridian-core/src/conic/intersection.rs)
+for a pure conic and a circular aperture centered on the optical
+axis. Supply the clear **radius** a in metres. It must be positive
+and finite. Require R² − (1 + K)a² ≥ 0 before returning a hit or
+a miss. The same W12 contact can now carry a clipped flag. Check
+that flag before deciding what to do with a grazing ray. A clipped
+contact retains its enclosure. No outgoing direction is implied.
+
+### Why the parameter bounds alone are insufficient
+
+On the R = 5 m sphere take p = (4, 0, 0) m, d = (−3, 0, 3) m and
+a = 3 m. The incident contact is (3, 0, 1) m at t = 1/3. The exact
+tie is admitted. Raising the launch by the smallest positive
+binary64 number moves the hit to a smaller t, where the height
+exceeds a. Lowering it puts the hit inside. The parameter bounds
+remain identical for all three launches.
+
+An irrational root can also lie exactly on the aperture. For R = 7 m,
+p = (−6, 1, 1) m and d = (12, 0, 12) m, the ray satisfies x = z − 7
+and y = 1. The sphere gives 2x² + 1 = 49. At the incident root
+x = −√24, so the exact height is 5 m. The two bounding parameters
+place the point on opposite sides of that radius.
+
+### Exact radial comparison
+
+Let Q(t) = u t² + v t + w be the signed radial excess, with
+
+```text
+u = dx² + dy²
+v = 2(px dx + py dy)
+w = px² + py² − a²
+```
+
+Only Q > 0 clips. Use H = A t² + 2 B t + C from W12. At a root of H,
+
+```text
+A Q(t) = (A v − 2 B u)t + (A w − C u).
+```
+
+When A ≠ 0 the sign on the right follows from the W12 comparison
+with a rational threshold. Keep the denominator positive and reverse
+the sign for a negative slope. With zero slope only the constant
+matters. Reverse the result once more for negative A. With A = 0
+and B < 0, substitute t = C/(−2B) into Q and multiply by (−2B)²
+before comparing. All operations use the scaled expansions from W12.
+
+The [independent reference](../tools/segment_reference.py) instead
+substitutes t = (n + m√D)/q directly into Q. After clearing
+denominators its two terms are
+
+```text
+w q² + v n q + u(n² + m²D)
++ (v m q + 2u n m)√D.
+```
+
+Compare their sum exactly as in W12. Require identical aperture
+status, contact kind and both binary64 bounds. The probe reports
+invalid input and invalid domain together. Rust tests distinguish
+the two errors.
+
+```sh
+cargo test --offline --locked -p meridian-core --lib conic::intersection
+python3 -B -m unittest discover -s tools -p test_segment_aperture.py
+python3 -B tools/check_aperture.py
+```
+
+On Debian 13 the following counts agreed with the oracle.
+
+| Suite | Incident | Grazing | Clipped incident | Clipped grazing | Miss | Invalid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boundary cases | 271 | 1 | 155 | 2 | 2 | 3 |
+| W12 with a = abs(R) | 483 | 97 | 207 | 0 | 1,013 | 1,389 |
+
+The second run deliberately uses the same ratio a/abs(R) across
+conics. Positive K then puts the rim outside the domain. Neither
+a domain error nor a numerical failure is a physically lost ray.
+For W13 polynomial terms use the separate test at the isolated root in W15.
+Production tracing, saved designs and GPU routing remain unchanged.
+
+## W15 · Clip the first polynomial contact
+
+Use [asphere::segment_with_aperture](../crates/meridian-core/src/conic/intersection/asphere.rs)
+with the W13 convention and a positive finite clear radius in metres.
+For a conic base validate the whole disk as in W14. The A4 and A6
+terms leave the base domain unchanged. Classify the first eligible
+contact, including a possible grazing event, **before** considering
+the aperture. If clipped, stop there. A later clear crossing cannot
+stand in for the first hit. Preserve the W13 split count and bounds
+for an unresolved interval.
+
+For example, reverse the W13 three-root profile and reflect its sag.
+With lengths in metres let y = 2 − 2t, x = 0, z = −7/16 + t/2 and
+P = −y⁴/4 + y⁶/16 on a plane. The first incident contact near
+t = 0.0696 is outside a 1 m aperture. The later incident contact
+near t = 0.8729 is inside it. Searching just the part of the segment
+inside the cylinder would incorrectly admit the ray.
+
+### Compare the boundaries before rounding
+
+Let Q be the W14 radial excess and h = a². For a contact at an
+exact binary64 parameter evaluate Q directly. A purely axial ray
+has constant Q. Otherwise Q is strictly convex. A negative
+discriminant clips every point. For real cylinder roots, admit
+exactly the closed interval between them. The right root of Q is
+the descending root of −Q, so W14's exact comparison works at both
+boundaries. With a double cylinder root only equality passes.
+
+For a strict W13 bracket the selected surface contact lies inside
+it and is the only interior root. First check a cylinder boundary
+against the bracket endpoints. Even if another surface root coincides
+with an endpoint, it cannot be the selected one. For a boundary
+strictly between the endpoints, the signed surface residual is
+positive before the selected contact and negative after. At either
+cylinder boundary the radial variable is exactly h. This leaves a
+quadratic in t at most.
+
+```text
+B = pz + t dz − h² (A4 + A6 h)
+H = −B                                            for a plane base
+H = sign(R) (h + (1 + K) B² − 2 R B)             for a conic base
+```
+
+Evaluate the sign of H at the cylinder root using the same quadratic
+reduction as W14. No rounded root position enters the comparison.
+A cylinder tangency need not be a surface tangency. With p = (−1, 1, 0),
+d = (3, 0, 3), A4 = 1, A6 = 0 and a = 1, a plane-based asphere
+has a simple incident contact at t = 1/3. The ray touches the cylinder
+there. Moving the axial launch by the smallest binary64 step in either
+direction clips it with the same two parameter bounds.
+
+### Independent check
+
+The [reference](../tools/asphere_reference.py) instead queries the
+sign of Q at the selected surface root using the W13 Sturm–Tarski
+calculation. Check the clipped flag, incidence, both parameter bounds
+and agreement with the search without an aperture.
+
+```sh
+cargo test --offline --locked -p meridian-core --lib conic::intersection
+python3 -B -m unittest discover -s tools -p test_asphere_aperture.py
+python3 -B tools/check_asphere_aperture.py
+```
+
+On Debian 13, Python 3.12 and 3.13 produced the same counts.
+
+| Cases | Splits | Incident | Grazing | Clipped incident | Clipped grazing | Miss | Unresolved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 245 boundaries | 0 | 0 | 0 | 0 | 0 | 0 | 245 |
+| 245 boundaries | 256 | 157 | 2 | 85 | 1 | 0 | 0 |
+| 748 W13 segments | 16 | 0 | 3 | 22 | 0 | 548 | 175 |
+| 748 W13 segments | 256 | 51 | 3 | 139 | 0 | 548 | 7 |
+
+For the W13 segments use half the absolute base radius, or 1 m for
+a plane. The same seven intervals remain unresolved. This reference
+supplies no refracted ray. Production tracing still uses planes and
+spheres.
