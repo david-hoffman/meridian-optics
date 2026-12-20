@@ -4,6 +4,7 @@
 use crate::{cap_profile, radial_distance, unit};
 
 pub mod clearance;
+pub mod intersection;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
@@ -15,7 +16,7 @@ pub struct Point {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// Zero radius or a non-finite parameter, coefficient, or coordinate.
+    /// Zero radius, a non-finite value or a segment with nonpositive z displacement.
     InvalidInput,
     /// The point lies outside the real domain of the conic base.
     OutsideDomain,

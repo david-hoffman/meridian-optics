@@ -8,10 +8,11 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-The most recent verified change is [U100](https://github.com/david-hoffman/meridian-optics/pull/226),
-merged as `f8001ad`. Its tree matches the independently reviewed
-`2237b4b` after all six checks passed. F05 (#227) on
-`development/current-handoff` separates the earlier records from this checklist.
+The most recent verified change is [F05](https://github.com/david-hoffman/meridian-optics/pull/229),
+merged as `aec0db3`. Its tree matches the independently reviewed
+`3ff23dc` after all four checks passed. W12 (#228) on
+`development/conic-segment` adds a pure conic reference. Confirm the
+Linux and macOS sweeps on this revision before closing the row.
 Inspect live pull requests, issues and CI before starting another branch.
 
 ## Check existing work first
@@ -53,6 +54,11 @@ matched the edited bytes, including the Unicode copy. Keep the single
 and pinned counts distinct when checking [dense views](docs/linked-views.md#u86--which-hits-are-outside-the-view).
 Some redraws exceed one frame.
 
+The next local M2 fix is [U101](https://github.com/david-hoffman/meridian-optics/issues/230).
+The selected rear radius in the 200-row fixture has 4.442:1 contrast
+in the light palette under X11. Check both the normal and error states
+over the actual row and cell fills at 1× and 2×.
+
 ## Independent development while hardware is unavailable
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
@@ -64,13 +70,13 @@ Some redraws exceed one frame.
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
   The clearance check leaves 130 of 1,190 pairs unresolved at 256 splits. Never admit
-  an unresolved pair. W01–W03 stay open. If M2 is waiting on hardware,
-  continue [W12](https://github.com/david-hoffman/meridian-optics/issues/228)
-  by checking the first incident or grazing intersection of a segment
-  with the vertex sheet of a pure conic. Compare signed spheres,
-  rim incidence and parabola tangency with the exact reference.
-  Require an independent derivation and explicit unresolved diagnostics
-  before using a new solver. Keep existing file formats unchanged.
+  an unresolved pair. [W12](docs/conics.md#w12--locate-a-pure-conic-contact-on-a-segment)
+  agreed with a separately derived radical calculation on 3,189 segments
+  and 14,100 stress cases on Debian 13, including both binary64 bounds.
+  This stops at contact with the vertex sheet. W01–W03 stay open.
+  For polynomial terms, isolate the first eligible root of the W04
+  three-root case and test repeated roots. Give an explicit unresolved
+  result when the budget runs out. Keep existing file formats unchanged.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

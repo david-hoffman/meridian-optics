@@ -392,3 +392,102 @@ Rust tests exercise finite conic rims, hyperboloids, reversed radii
 and a narrow intervening stop. This check alone does not establish
 representable sag at every point, ray intersection or refraction.
 The saved formats and tracing paths still accept planes and spheres only.
+
+## W12 · Locate a pure conic contact on a segment
+
+The [reference solver](../crates/meridian-core/src/conic/intersection.rs)
+takes a finite nonzero signed radius R, a finite conic constant K,
+a starting point p and a displacement d. Coordinates are in metres
+relative to the vertex, with dz > 0. The segment is p + t d,
+0 < t ≤ 1. The start is excluded and the endpoint is included.
+The supplied binary64 values define exact real numbers for this
+comparison. A non-finite input, zero radius or nonpositive dz
+returns an invalid-input error. Do not normalize the displacement or precompute 1 + K
+in a single rounded operation.
+
+For example, take R = −5 mm, K = 0, p = (3, 0, −12) mm and
+d = (0, 0, 16) mm. Both intersections are forward. The root at
+t = 3/16 gives z = −9 mm on the wrong sheet. At t = 11/16 the
+ray reaches the vertex sheet at z = −1 mm. The solver returns two
+equal bounds of 11/16 and reports incident contact.
+
+### Choose the incident root
+
+Let σ = sign(R), r = |R| and β = 1 + K. With no polynomial,
+write the implicit residual above as
+
+```text
+H(t) = 2r F = A t² + 2 B t + C
+A = σ (dx² + dy² + β dz²)
+B = σ (px dx + py dy + β pz dz) − r dz
+C = σ (px² + py² + β pz²) − 2r pz
+w(t) = r − σ β (pz + t dz)
+```
+
+The vertex sheet requires w ≥ 0. At contact its incident-facing
+normal is parallel to (σ x, σ y, −w). Its unnormalized dot product
+with d is A t + B. Thus only the descending root can enter from
+the incident side, even if A is negative and the incident root
+is the larger one. A double root grazes. With A = 0 a descending
+linear equation has B < 0. An increasing line or a nonzero
+constant gives no eligible hit. An identically zero restriction
+would lack an isolated root and returns a numerical error.
+
+For A ≠ 0, reject a negative discriminant D = B² − A C. Otherwise
+the required root u satisfies A u + B = −√D. To compare u with n/d₀
+for a positive denominator d₀, form L = A n + B d₀.
+
+* For L < 0, the test point is on the descending branch. The
+  sign of u − n/d₀ is the sign of A n² + 2 B n d₀ + C d₀².
+  This also handles a decreasing linear equation.
+* For L = 0 and D = 0, the test point is the double root.
+* Otherwise −√D − L/d₀ is strictly negative. The comparison
+  has the opposite sign to A.
+
+Use the same comparison at the zero of w, with a positive
+denominator, before deciding the sheet. Equality includes the rim.
+For R = 10 m, K = 3, p = (8, 0, −1/2) m and d = (−9, 0, 9) m
+the root is t = 1/3, w = 0 and the contact is incident. These
+lengths are exactly representable in metres. Increasing the
+starting z by one binary64 step moves the root onto the excluded
+sheet. Rounding t before checking w could lose this distinction.
+
+### Error model and reproduction
+
+The solver grows nonoverlapping expansions using magnitude-ordered
+error-free sums and products with fused residuals. See Shewchuk,
+[Adaptive Precision Floating-Point Arithmetic and Fast Robust
+Geometric Predicates](https://www.cs.cmu.edu/~quake/robust.html).
+Each term carries its exponent separately.
+All residuals are retained for these fixed-degree predicates. The
+most significant nonzero term determines the sign. This assumes
+ordinary binary64 round-to-nearest arithmetic, including subnormals.
+There is no geometric epsilon. Bisection of positive binary64 bit
+patterns between zero and one takes at most 62 steps. Return equal
+bounds for a representable parameter, otherwise consecutive
+values enclosing it. A positive root smaller than the least
+subnormal has zero as its lower bound.
+
+The [independent calculation](../tools/segment_reference.py)
+clears rational denominators and represents the root as a rational
+plus a rational multiple of a square root. When the terms of a + b√D oppose,
+compare a² with b²D exactly, retaining equality. Require agreement
+on the contact type and both parameter bounds, bit for bit.
+
+```sh
+cargo test --locked --offline -p meridian-core --lib conic::intersection
+python3 -B tools/check_segment.py --stress
+```
+
+On Debian 13 the standard 3,189 cases gave 891 incident hits, 103
+grazing contacts and 2,195 misses. Of the 994 contacts, 861 needed
+two adjacent bounds. The extended sweep adds 7,500 large-range
+cases and three launches at each of 2,200 rims. Its 4,777 hits and
+9,323 misses agreed with the independent calculation.
+
+This is a local reference for W01. It supplies no physical aperture
+test, transmitted direction or detector coordinates. A miss excludes
+an eligible contact only on this segment. The existing tracer retains
+its [grazing convention](batch.md) for rounded ray data. Polynomial
+terms require separate root isolation. Project schemas, production
+sphere tracing and GPU eligibility remain unchanged.

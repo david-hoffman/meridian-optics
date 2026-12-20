@@ -147,7 +147,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W09 | M4 | Done | W08 | Opposing sag terms | In 36 cases at three length scales the largest sag error fell from 36 ulps to one. All 5,448 earlier results and diagnostics matched. #191. |
 | W10 | M4 | Done | W09 | Stationary sag checks | All 4,320 profiles retained each sign and zero on Linux and macOS. Peak transverse error fell from five ulps to two. See docs/conics.md. #211. |
 | W11 | M4 | Done | W04,W08,W10 | Asphere clearance | Linux and macOS resolved 1,060 of 1,190 exact pairs at 256 splits. No crossing or touch was admitted. See docs/conics.md. #221. |
-| W01 | M4 | Open | I05,W04,W08,W09,W11 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W12 | M4 | Active | W04,W08 | Pure conic intersections | Check incident and grazing contacts against an exact radical calculation. Verify both parameter bounds on Linux and macOS. #228. |
+| W01 | M4 | Open | I05,W04,W08,W09,W11,W12 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
