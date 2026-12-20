@@ -41,6 +41,8 @@ GPU decision. The Lab rows remain parked.
   U78 (#163) in #170 restores focus on keyboard Save and cancellation
   without taking it from a new control. Click the cell again if the
   frame retains focus.
+  U75 and U76 passed independent review and all six checks at
+  `4c524e8`. The reviewed tree matches main at `bf99818`.
 * U72 (#149) in [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157)
   on `development/stale-plot-input` keeps
   [previous traces](docs/linked-views.md#u72--inspect-a-previous-trace-safely)
@@ -57,18 +59,24 @@ GPU decision. The Lab rows remain parked.
   imaging design. Preserve other inputs and verify the exported
   record and independent F, d and C reference values. I18 (#166)
   should expose it in the study without changing the editable lens.
-* W08 (#156) in #168 evaluates local sag and normals against W04 without
-  changing surfaces or file formats. Check the rim on both sides
-  of the domain and derive a separate numerical reference. W01
-  integration and W02 still require I05.
+* W08 (#156) in [PR #168](https://github.com/david-hoffman/meridian-optics/pull/168)
+  on `development/conic-profile` verifies [local
+  sag and normals](docs/conics.md#w08--local-cpu-profile) without
+  adding surface types. Use the same rounded height for each domain
+  decision. Keep W01 intersections and W02 integration gated on I05.
+  The [independent rim check](https://github.com/david-hoffman/meridian-optics/issues/156#issuecomment-7885215846)
+  distinguishes 2,688 finite rims from their immediate neighbors
+  on each side. For opposing fourth-order terms, see the separate precision
+  correction in #192 (W09). The two-ulp maximum in the original
+  W08 sweep applies only to those samples.
 * U65 (#137) in [PR #144](https://github.com/david-hoffman/meridian-optics/pull/144)
   on `development/linux-client-inputs` verifies the [second KDE
   omission](docs/kde-blur.md#u65--check-the-remaining-decoration-client).
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162),
-  `b8c25a7`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #167](https://github.com/david-hoffman/meridian-optics/pull/167),
+  `bf99818`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -218,9 +226,9 @@ GPU decision. The Lab rows remain parked.
   normal build still linked six live rows from dispatch 0.2.0.
   U77 (#159) in #169 tests a private Foundation build
   without dispatch 0.2.0. Check the native link independently.
-* Next verify the local conic profiles in #168 and preserve the
-  later cancellation evidence (#191, #192) before using the profiles
-  in a tracer. Then check the private Foundation pilot in #169.
+* Next verify the private Foundation pilot in #169. Keep the
+  ordinary graph and the private build separate. Recheck keyboard
+  focus after Save and dense pinned plots in #170.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
@@ -231,7 +239,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196 and #198 in order.
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194, #196, #198 and #200 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -255,6 +263,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Linux launcher | #200 `945dade` | Verify the private U69 builds from the Xfce menu, the default GIO prefix and the offline Debian container. Keep U05 and U17 open. |
 | Compact recovery | #198 `a7c48c2` | Repeat the two interruptions with AT-SPI. Verify the focus, draft error, copied text, checkpoint and full saved models. |
 | Display changes | #194 `0f61a75` | Require both buffer submissions while moving between virtual outputs during provisional input. Test cancellation and commit in both directions. |
 | GPU evidence | #196 `4712249` | Verify 12 launch IDs, six transmissions and six clips against the independent decimal trace. Check Metal and Vulkan separately. Routing stays off. |
@@ -1331,6 +1340,20 @@ scientific output.
    open for keyboard Save and cancellation.
    During integration the rapid-entry and AT-SPI trials checked
    the saved designs and that pasted rear values stayed on row 2.
+
+62. W08 independent review found and corrected a near-rim gradient,
+   double rounding of a tiny component and false finite results
+   at both binary64 range limits. Python 3.12 and 3.13 agree across
+   5,448 cases, including 12 earlier false finite results and 12
+   nearby resolved controls. The 546 legacy plane and sphere controls
+   agree bit for bit. Observed maxima were two ulps in sag and
+   2.22×10⁻¹⁶ per normal component. General profiles deliberately
+   return Numerical in narrow ambiguity intervals. A separate review
+   exercised 23,670 signed radius and domain classifications and
+   46,200 near-limit cases. No tracing or file behavior changed.
+   The later W09 controls found a 36-ulp sag difference where
+   two large terms nearly cancel. Keep that correction and its
+   separate fixtures in the integration sequence before W01.
 
 ## Resume from a fresh checkout
 

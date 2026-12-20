@@ -68,6 +68,8 @@ Select **Focus lab** and switch between **Paraxial focus** and **Minimum RMS**. 
 
 The offline viewer projects rays precomputed by the Rust tracer. The prescription is fixed. The CPU library supports arbitrary forward rays through centered spheres and planes with circular clear apertures and wavelength-specific indices. The original file example uses a collimated on-axis disk. The original CLI experiment uses 128 equal-area rings. See [the independent calculation](docs/optics.md) for conventions and error budgets.
 
+For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
+
 This is experimental software. Desktop qualification, diffraction, optimization and physical GPU testing are still open. Do not rely on this prototype for fabrication decisions.
 
 ## Build from source

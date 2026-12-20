@@ -2,6 +2,7 @@
 //! All positions and unit directions use right-handed [x, y, z] coordinates.
 
 mod batch;
+pub mod conic;
 pub mod field;
 pub mod first_order;
 pub mod glass;
