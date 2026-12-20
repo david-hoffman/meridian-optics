@@ -114,3 +114,75 @@ glass trial exports also reopened. Three keyboard-saved designs and
 an unrelated file survived rollback and removal. This trial used
 Xvfb and host libraries. It predates the single-line spot label fix.
 Clean-desktop qualification, macOS and redistribution review remain open.
+
+## I19 · Reopen the same study after rollback
+
+Can the earlier app reproduce a result saved by the upgraded one?
+Use two trusted builds that both support **Study this lens** and the
+same study format, catalog and reporting conventions. Follow the
+[U60 precautions](debian-pilot.md#u60--clean-debian-13-runtime).
+From `prototypes/workbench` run
+
+```sh
+/usr/bin/python3 -B test_clean_debian.py -v
+/usr/bin/python3 -B test_installed_study.py -v
+/usr/bin/python3 -B clean_debian.py --study-rollback \
+    --previous-prepared "$PRIOR" --prepared "$CURRENT"
+```
+
+`--study-rollback` includes the singlet build above. For stock builds
+with the same audited dependencies and assets use `--previous` and
+`--binary` as in U60. The two Python test suites use temporary fixtures
+and run without Docker. The last command installs the two packages
+inside a temporary container with networking disabled.
+
+1. After reopening the constructed lens, press **Ctrl+Alt+I** to study
+   it and **Ctrl+Shift+E** to export to a new folder named `Portable`.
+   The editable lens stays at version 1.0. The study embeds a version
+   1.1 copy with one on-axis field and the 587.5618 nm d line.
+2. In the study view, use **Ctrl+Alt+O** to open `Portable/study.json`.
+   Check for **Recomputed from embedded prescriptions**, 2,048 hits and
+   **39.263 µm**. Export again to a different folder. Compare the
+   manifest, metrics table, prescription, summary and ray table byte for byte.
+3. Place a copy of just `study.json` outside the export. In that copy
+   change `inputs.current.surfaces[1].gap` to `48` mm. Open it and export
+   again. The same count should give **45.825 µm**. Press **Escape**
+   and check the previous saved editor and its original gap.
+4. After rollback, start from the focused lens, press **Ctrl+Shift+I**
+   and repeat steps 2 and 3 with the original study. Escape should now
+   restore **13.108 µm**. Check the original five files and the version
+   1.0 lens again after removal.
+
+### Independent replay
+
+The [Python reference](../prototypes/workbench/verify_installed_study.py)
+uses 80-digit decimal arithmetic for the meridional trace. In millimetres,
+intersect the near hemisphere of the +50 mm front sphere at vertex 0,
+then the far hemisphere of the −50 mm rear sphere at vertex 5. At each
+interface conserve the tangential component of index times direction
+and choose the forward transmitted root. Indices are 1, 1.5 and 1.
+Project to `z = 5 + gap`. At ring `k` the launch height is
+`5 sqrt((2k+1)/256)` mm. Rotate the result through 16 equally spaced
+azimuths per ring, starting on +x. Check the chief and 21 signed
+y-fan samples separately. Both have zero statistical weight.
+
+Check all 2,070 ray identities, statuses and weights. Allow 10⁻¹² m
+absolute error per target and detector coordinate, including fan
+offsets. Recompute RMS around the centroid of the 2,048 exported area
+hits and compare to the reference ring reduction within 10⁻¹⁵ m.
+Check reported radii against the measured RMS within 10⁻¹⁰ relative
+error and detector positions within 10⁻¹⁵ m. The d-line tolerance
+is 10⁻²⁰ m. These bounds apply to this fixture.
+
+| Gap, mm | Reference RMS, µm | Maximum coordinate difference, m |
+| ---: | ---: | ---: |
+| 49.152542372881356 | 39.262813488361 | 3.641 × 10⁻¹⁸ |
+| 48 | 45.824611764671 | 3.475 × 10⁻¹⁸ |
+
+On 20 December 2026, both private release builds (`59e11a5` and
+`bcf29dc`) gave these results on Debian 13 amd64 with Xvfb and software
+OpenGL. The five original files survived rollback and removal. The
+manifest SHA-256 was `8d2f1a9a99222170e48cb2cb99a55acbe1c492930a002db9e4734c502ac4a757`.
+This exercises one on-axis input in two builds of the same format.
+Multi-field comparisons on clean installations, schema migration,
+physical Linux and Mac desktops and redistribution review remain open.
