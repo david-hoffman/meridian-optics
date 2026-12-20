@@ -10,6 +10,81 @@ fn sample(x: f64) -> Ray {
     }
 }
 
+/// G06. A separate replay, with no timing or fixed device-specific retry count.
+#[test]
+#[ignore = "requires a Vulkan or Metal adapter, software allowed"]
+fn retry_evidence() {
+    use meridian_core::{Backend, Cpu, Paths};
+
+    let case = Case::new(corpus::Scene::Train, 1024);
+    let rays = &case.pupil.rays;
+    let job = Job {
+        revision: 1,
+        latest: &AtomicU64::new(1),
+        cancel: &AtomicBool::new(false),
+    };
+    let device = Device::open(true).unwrap();
+    println!(
+        "G06 {} n={} adapter={:?}",
+        case.name,
+        rays.len(),
+        device.info
+    );
+    let p = Probe(Ok(device)).trace(&job, &case.system, rays).unwrap();
+    assert_eq!(p.fallback, None);
+    assert_eq!(p.chunks, rays.len().div_ceil(CAPACITY));
+    assert_eq!(p.results.len(), rays.len());
+    assert!(p.retries.len() < rays.len());
+    let full = case.system.trace(rays);
+    assert!(p.results.iter().zip(&full).all(|(a, b)| same_status(a, b)));
+    let mut counts = [0; wire::RETRIES.len()];
+    let mut transmitted = 0;
+    let mut previous = None;
+    for (number, retry) in p.retries.iter().enumerate() {
+        let i = retry.index;
+        assert!(previous.is_none_or(|last| last < i));
+        previous = Some(i);
+        assert_eq!(retry.id, rays[i].id);
+        assert_eq!(p.results[i], full[i]);
+        counts[retry.reason] += 1;
+        let replay = Cpu
+            .trace_batch(&case.system, &rays[i..=i], Paths::All, job.cancel)
+            .unwrap();
+        let result = &replay[0];
+        assert_eq!(result.id, retry.id);
+        assert_eq!(result.outcome, full[i].outcome);
+        if matches!(result.outcome, Outcome::Transmitted { .. }) {
+            transmitted += 1;
+        }
+        if number < 32 {
+            // A guarded surface need not be the final CPU interaction.
+            let hit = retry
+                .surface
+                .and_then(|s| result.path.iter().find(|h| h.surface == s));
+            let point = hit.map(|h| h.position);
+            let guard = retry
+                .surface
+                .map_or_else(|| "input".into(), |s| format!("S{}", s + 1));
+            let outcome = match result.outcome {
+                Outcome::Transmitted { .. } => "transmitted".into(),
+                Outcome::Failed { surface, reason } => format!("{reason:?}@S{}", surface + 1),
+            };
+            println!(
+                "G06 launch={i} id={} reason={} guard={guard} cpu={outcome} hit_m={point:?}",
+                retry.id,
+                wire::RETRIES[retry.reason]
+            );
+        }
+    }
+    assert_eq!(counts, p.deferred);
+    println!(
+        "G06 checked={} transmitted={transmitted} failed={} printed={}",
+        p.retries.len(),
+        p.retries.len() - transmitted,
+        p.retries.len().min(32)
+    );
+}
+
 #[test]
 fn unsupported_models_are_rejected_before_upload() {
     let planes = (0..=MAX_SURFACES)
@@ -83,9 +158,58 @@ fn boundary_parity_retries_and_partial_chunks() {
     inputs[3].position[0] = 0.01;
     inputs[4].position[0] = 0.01_f64.next_up();
     inputs[CAPACITY].position[0] = 0.011;
+    inputs[CAPACITY + 1].position[0] = 0.01;
     inputs[CAPACITY + 64].position[2] = 0.01;
     let p = check(vec![plane], &inputs);
-    assert_eq!(p.deferred, [2, 0, 2, 0, 0]);
+    assert_eq!(p.deferred, [2, 0, 3, 0, 0]);
+    // The same chunk-local slot can represent an invalid input in the
+    // first chunk and a transmitted rim hit in the second.
+    assert_eq!(
+        p.retries
+            .iter()
+            .map(|r| (r.index, r.surface, r.reason))
+            .collect::<Vec<_>>(),
+        [
+            (1, None, 0),
+            (2, None, 0),
+            (3, Some(0), 2),
+            (4, Some(0), 2),
+            (CAPACITY + 1, Some(0), 2),
+        ]
+    );
+    let reference = System::new(vec![plane]).unwrap().trace(&inputs);
+    for retry in &p.retries {
+        assert_eq!(retry.id, u64::MAX - retry.index as u64);
+        assert_eq!(p.results[retry.index], reference[retry.index]);
+    }
+    assert!(matches!(p.results[3].outcome, Outcome::Transmitted { .. }));
+    assert_eq!(
+        p.results[4].outcome,
+        Outcome::Failed {
+            surface: 0,
+            reason: Failure::Clipped
+        }
+    );
+    // S1 passes cleanly. At S2 the exact boundary and its outer
+    // neighbour collapse to the same f32 value but require distinct results.
+    let rear = Surface {
+        vertex_z: 0.001,
+        semi_diameter: 0.005,
+        ..plane
+    };
+    let pair = [sample(0.005), sample(0.005_f64.next_up())];
+    let p = check(vec![plane, rear], &pair);
+    assert_eq!(p.deferred, [0, 0, 2, 0, 0]);
+    assert_eq!(p.retries.len(), 2);
+    assert!(p.retries.iter().all(|r| r.surface == Some(1)));
+    assert!(matches!(p.results[0].outcome, Outcome::Transmitted { .. }));
+    assert_eq!(
+        p.results[1].outcome,
+        Outcome::Failed {
+            surface: 1,
+            reason: Failure::Clipped
+        }
+    );
     let tiny = Surface {
         semi_diameter: 1e-6,
         ..plane

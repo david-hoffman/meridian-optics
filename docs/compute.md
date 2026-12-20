@@ -29,6 +29,12 @@ was 0.003120249 µm for the singlet and 0.006850957 µm for the longer
 train. The second value is diagnostic. This was a debug build on a
 virtual device. Its elapsed times cannot inform routing.
 
+The [guarded-ray replay](../prototypes/gpu/README.md#g06-replay-of-guarded-launches)
+identifies the input, guard surface and CPU decision for individual
+retries. In two software Vulkan runs the scalar reference transmitted
+six rays and clipped six on the last face. The independent check
+places them about 20 to 37 nm from the aperture edge.
+
 Keep automatic routing disabled. Repeat the full numerical sweep and
 matched CPU measurements on independently confirmed physical Metal and
 Vulkan hosts. The [probe workflow](../.github/workflows/gpu.yml) requires

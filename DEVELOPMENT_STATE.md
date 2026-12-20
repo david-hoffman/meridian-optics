@@ -58,6 +58,18 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* G06 (#195) in [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196)
+  on `development/gpu-retry-evidence` checks [individual
+  guarded launches](prototypes/gpu/README.md#g06-replay-of-guarded-launches).
+  Recheck the archived Vulkan data independently, then inspect the
+  fresh G06 output from each host. Do not infer retry IDs from G05
+  aggregate counts or use the replay for performance comparisons.
+  At `4712249` both [hosted runs](https://github.com/david-hoffman/meridian-optics/issues/195#issuecomment-7887690991)
+  deferred the same 12 IDs. Launch 1036441 differed by four
+  binary64 steps in x and one in y between the CPU replays.
+  Independent review confirmed the same rounded radial height,
+  20.039876 nm outside the aperture. Both clipped. The logs do
+  not establish identical launch bits or explain the difference.
 * U89 (#193) in [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194)
   on `development/wayland-display-change` exercises
   [live density changes](docs/path-entry.md#u89--change-displays-while-composing)
@@ -66,6 +78,8 @@ GPU decision. The Lab rows remain parked.
   The saved model stayed correct. See [the separate U97 checks](https://github.com/david-hoffman/meridian-optics/issues/213#issuecomment-7887568373)
   and [PR #214](https://github.com/david-hoffman/meridian-optics/pull/214).
   Keep the physical U01 and U23 checks open.
+  Independent review and all six checks passed at `db3b3b7`.
+  The reviewed tree matches main at `d84cd7f`.
 * W09 (#191) in [PR #192](https://github.com/david-hoffman/meridian-optics/pull/192)
   on `development/conic-cancellation` retains a second
   [square root correction](docs/conics.md#w09--opposing-sag-terms)
@@ -177,8 +191,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #192](https://github.com/david-hoffman/meridian-optics/pull/192),
-  `128112c`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #194](https://github.com/david-hoffman/meridian-optics/pull/194),
+  `d84cd7f`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -337,8 +351,12 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check individual CPU retries on Vulkan and Metal
-  for #196. Keep the physical performance decision open.
+* Next repeat recovery behind Plots in #198. Check the
+  focused entry and the diagnostic before saving a copy.
+* All six checks passed on the initial hover fix in #214 at
+  `9ae8d06`. The extension in #216 at `5224342` adds a Mac
+  text client check. Verify the two AppKit reports before
+  accepting marked text and the Unicode Save As under U98.
 * All six checks passed on #200 at `945dade`. The [private Linux
   trial](https://github.com/david-hoffman/meridian-optics/issues/199#issuecomment-7885292619)
   reopened the focused lens from `647ef9b` on that build and back
@@ -359,7 +377,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#194, #196, #198, #200, #202, #204, #206, #208, #210, #212 and #214 in order.
+#196, #198, #200, #202, #204, #206, #208, #210, #212, #214 and #216 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -383,6 +401,7 @@ the required checks again on the resulting revision.
 | Private Apple pilot | #153 `9c90bee`, #169 `62f325f`, #180 `884741a`, #188 `e77fb9b` | Match the release inputs, link, notice and launched executable for each variant. Keep the corrected callback probe. No redistribution approval. |
 | Glass and studies | #171 `cffaa7e`, #173 `4c96121`, #175 `6031dbc`, #177 `d008046`, #178 `5ced0e5`, #182 `08239f5` | Compare independent fixed-focus samples, preserve the source, reopen both study roles and verify accessible labels and window captures. |
 | Paired plots | #185 `7182901`, #186 `5482154`, #190 `3098b76` | Compare serial and parallel projection meshes and selection. Check separate counts and the RMS viewport with the million-ray pair. |
+| Mac composition | #216 `5224342` | Check both five-phase reports, the edited copy and reopen. Keep physical input open. |
 | Scale hover | #214 `9ae8d06` | Verify the cleared tooltip, both display orders, actual click target and saved lens. |
 | Stationary sag | #212 `171920e` | Require both signs, all 4,320 profiles and the original 5,484 cases on both platforms. |
 | Linux recovery | #210 `0ab3d80` | Verify both reader directions against the same two older builds and repeat ordinary recovery. |
@@ -1783,6 +1802,17 @@ scientific output.
    path and the original model. Four portable frame checks, five
    snapshot tests and the 217 ordinary release workbench tests passed.
    Keep hardware qualification separate.
+
+78. G06 passed nine device and control tests under llvmpipe and
+   SwiftShader. Both returned the same 12 deferred launches on the
+   million-ray train and all remaining IDs and statuses matched the
+   scalar reference. Six passed and six clipped at S10. The independent
+   70- and 100-digit trace differed by at most 3.16 × 10⁻¹⁸ m per
+   coordinate. The archived rows matched debug and release. The
+   second-surface aperture test separated adjacent binary64 inputs
+   that mapped to one binary32 value. Both independent reviews passed.
+   The ordinary sweep and four no-adapter fallbacks also passed.
+   The probe records retry details only in tests. Keep routing off.
 
 ## Resume from a fresh checkout
 
