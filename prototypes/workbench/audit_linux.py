@@ -26,6 +26,68 @@ NOTICE_BODY_SHA256 = "34753a58bddf9d05130fff324d0343128aef33e0aba8727545a6cce2bb
 EXECUTABLE_LINE = b"Executable SHA-256  "
 
 
+def verify_application(root: Path, commit: str, *, repository: Path = prep.ROOT) -> int:
+    """Compare staged application bytes to Git, separately from the ELF and vendor checks."""
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Supply a full Git commit ID")
+    root = Path(os.path.abspath(root))
+    if not root.is_dir() or root.resolve() != root:
+        raise ValueError("Expected a prepared source directory without links")
+
+    # Ignore Git's inherited repository and object store overrides. A partial
+    # checkout must fail locally if the requested objects are absent.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "--no-replace-objects", *args], cwd=repository,
+            env=env,
+        )
+
+    if git("cat-file", "-t", commit).strip() != b"commit":
+        raise ValueError("Expected a commit, not a tag or tree")
+    manifest, lock = prep.APP / "Cargo.toml", prep.APP / "Cargo.lock"
+    fixed = (*prep.APPLICATION_FILES, manifest, lock)
+    rows = git("ls-tree", "-rz", "--full-tree", commit, "--", *fixed, *prep.APPLICATION_TREES)
+    expected = {}
+    for row in rows.split(b"\0"):
+        if not row:
+            continue
+        metadata, path = row.split(b"\t", 1)
+        mode, kind, oid = metadata.split()
+        if mode not in (b"100644", b"100755") or kind != b"blob":
+            raise ValueError(f"Unexpected Git entry {os.fsdecode(path)}")
+        expected[Path(os.fsdecode(path))] = git("cat-file", "blob", oid.decode("ascii"))
+    if not set(fixed) <= expected.keys() or any(
+            not any(folder in path.parents for path in expected) for folder in prep.APPLICATION_TREES):
+        raise ValueError("Missing application inputs in the requested revision")
+    expected[manifest], expected[lock] = prep.pair(expected[manifest], expected[lock])
+
+    # The separate inventory verifies all three private dependency trees.
+    # Traverse the rest of the preparation, including possible extra build scripts.
+    excluded = {prep.WINIT, prep.MISC, prep.ATSPI, prep.APP / "target"}
+    pending = [root]
+    seen = set()
+    while pending:
+        for path in pending.pop().iterdir():
+            name = path.relative_to(root)
+            if path.is_symlink():
+                raise ValueError(f"Unexpected link in preparation: {name}")
+            if path.is_dir():
+                if name not in excluded:
+                    pending.append(path)
+            elif not path.is_file() or name not in expected:
+                raise ValueError(f"Unexpected application input: {name}")
+            else:
+                seen.add(name)
+    different = [str(path) for path in sorted(expected)
+                 if path not in seen or prep.read(root / path) != expected[path]]
+    if different:
+        raise ValueError(f"Missing or changed application inputs at {commit}: {', '.join(different)}")
+    return len(expected)
+
+
 def graph(root, prepared):
     """Use the active target graph, preserving distinct host/build feature sets."""
     def cargo(*args):
@@ -335,7 +397,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prepared", type=Path, help="isolated root created by prepare_linux.py")
     parser.add_argument("executable", type=Path, help="unstripped Linux workbench from that build")
+    parser.add_argument("--source-commit", help="also compare application inputs to this full local Git commit ID")
     args = parser.parse_args()
+    if args.source_commit is not None:
+        count = verify_application(args.prepared, args.source_commit)
+        print(f"Matched {count} prepared application inputs to {args.source_commit}.")
     root = args.prepared.resolve(strict=True)
     _, records = inventory(root)
     print(f"Linux inventory {INVENTORY_SHA256}. {len(records) - 3} registry packages, U30, U49 and U65.")

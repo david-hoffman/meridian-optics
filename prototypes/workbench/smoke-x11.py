@@ -100,10 +100,10 @@ def accessibility_snapshot():
             time.sleep(0.08)
 
 
-def verify_labels(*expected, entry=None, cell=None, absent=()):
+def verify_labels(*expected, entry=None, cell=None, button=None, absent=()):
     if AT_SPI_PYTHON:
         labels, focused = accessibility_snapshot()
-        for role, target in [('entry', entry), ('cell', cell)]:
+        for role, target in [('entry', entry), ('cell', cell), ('button', button)]:
             if target:
                 check(list(target) in focused[role],
                       f'Expected focused {role} {target!r}, saw {focused!r}')
@@ -1146,6 +1146,30 @@ def path_session(w, ime):
     w.capture('path-saved')
     verify_labels(destination.name)
     print('Project path undo, paste rejection and corrected Save As passed', flush=True)
+
+    # A filename alone cannot distinguish a repaired copy from its source.
+    def identify(path):
+        resolved = str(path.resolve(strict=True))
+        w.clipboard('unchanged marker')
+        w.key('ctrl+alt+p')
+        verify_labels('Current project path', resolved, button=('Close', resolved))
+        check(command('xclip', '-selection', 'clipboard', '-o') == 'unchanged marker',
+              'Inspecting a path replaced the clipboard')
+        w.key('Escape')
+        verify_labels(path.name, absent=('Current project path', resolved))
+
+    identify(destination)
+    copy = Path('Other folder') / destination.name
+    copy.parent.mkdir()
+    w.path('ctrl+alt+s', copy)
+    wait_for(copy.is_file, 'Missing second project with the same name')
+    identify(copy)
+    w.path('ctrl+alt+s', destination)  # Existing file. Keep the second binding.
+    verify_labels('Save As failed')
+    identify(copy)
+    check(copy.read_bytes() == destination.read_bytes()
+          and json.loads(copy.read_bytes()) == expected, 'Changed a project while checking its path')
+    print('Project path verified after Save As and a collision', flush=True)
 
 
 def choose_ime(method):

@@ -11,7 +11,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files", "location"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -27,6 +27,8 @@ rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells ch
 saved = "Project saved"
 opened = "Project opened"
 open_failed = "Open failed"
+first = root.resolve() / "Alpha/Lens.json"
+second = root.resolve() / "Beta/Lens.json"
 
 
 def chart(role, glass, rms):
@@ -65,6 +67,15 @@ route = {
         ("Down", *corrected),
         ("Right", "Surface 2 · rear · Gap mm.", "48. Press Enter to edit."),
         ("ctrl+alt+o",), ("ctrl+v",), ("Return", open_failed),
+    ],
+    "location": [
+        ("Tab", *radius), ("Down", *rear),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, saved),
+        ("ctrl+alt+p", "Close button.", f"{first}."), ("Escape", *rear),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, saved),
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", *rear, "Save As failed"),
+        ("ctrl+alt+p", "Close button.", f"{second}."), ("Escape", *rear),
+        ("Right", "Surface 2 · rear · Gap mm.", "49.152542372881356. Press Enter to edit."),
     ],
     "charts": [
         ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
@@ -117,20 +128,35 @@ events = [t - epoch for t in times[-len(keys):]]
 if max(offsets) - min(offsets) > 0.1 or not 0 <= times[0] - epoch < events[-2] <= duration:
     sys.exit("Unstable or out-of-range recorder timestamps")
 
-targets = [(i, text) for i, step in enumerate(steps) for text in step[1:]]
-messages = [text for _, text in targets]
-if args.route == "files":
-    project = root / "Corrected.json"
+# After each Ctrl+S, Orca may read back the restored radius before
+# speaking the outcome. Keep the entire pair in that key's time window.
+target_variants = [[]]
+for i, step in enumerate(steps):
+    choices = [step[1:]]
+    if args.route == "files" and step[0] == "ctrl+s":
+        choices.append(corrected + step[1:])
+    target_variants = [prefix + [(i, text) for text in choice]
+                       for prefix in target_variants for choice in choices]
+messages = {text for variant in target_variants for _, text in variant}
+if args.route in ("files", "location"):
+    # Recognize all file outcomes so an unexpected failure/success cannot
+    # be silently ignored as unrelated speech.
+    messages |= {saved, opened, open_failed, "Save failed", "Save As failed", "Recovery copy saved",
+                 "Recovery copy failed", "File operation failed"}
+    project = root / "Corrected.json" if args.route == "files" else first
     try:
         actual = json.loads(project.read_text())
         example_path = Path(__file__).resolve().parents[2] / "examples" / "singlet.json"
         expected = json.loads(example_path.read_text())
+        if args.route == "location" and first.read_bytes() != second.read_bytes():
+            sys.exit("The copies no longer match")
     except (OSError, json.JSONDecodeError) as exc:
         sys.exit(f"Could not read saved project or example: {exc}")
-    expected["surfaces"][1]["shape"]["radius"] = -51
-    expected["surfaces"][1]["gap"] = 48
+    if args.route == "files":
+        expected["surfaces"][1]["shape"]["radius"] = -51
+        expected["surfaces"][1]["gap"] = 48
     if actual != expected:
-        sys.exit("Saved JSON is not the exact corrected rear radius/gap pair")
+        sys.exit("Saved JSON differs from the expected project")
 orca = (root / "orca.log").read_text()
 # On the desktop keymap Orca consumes unmodified keypad Enter. Require
 # the handler itself, so repeating Apply cannot count as a readback.
@@ -139,8 +165,12 @@ if args.route == "paste" and orca.count(
     sys.exit("Expected one basic Where Am I command")
 requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'", orca)
 spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
-if [s for s in spoken if s in messages] != messages:
-    sys.exit("Unexpected Orca requests or order")
+observed = [s for s in spoken if s in messages]
+matching = [variant for variant in target_variants
+            if [text for _, text in variant] == observed]
+if len(matching) != 1:
+    sys.exit("Unexpected, duplicate or incomplete Orca requests")
+targets = matching[0]
 
 # Pair each target with the triggering key and the dispatcher begin and end or stop.
 text = start = None

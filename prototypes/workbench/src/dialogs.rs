@@ -17,6 +17,7 @@ pub enum DialogResult {
     SaveAs(PathBuf),
     /// The native chooser uses the same response when no backend is available.
     Cancelled,
+    LocationClosed,
 }
 
 #[derive(Clone, Copy)]
@@ -49,12 +50,20 @@ impl Wake for Repaint {
     }
 }
 
-enum Picker {
+enum Dialog {
     Native {
+        action: Action,
         future: Pin<Box<dyn Future<Output = Option<rfd::FileHandle>>>>,
         waker: Waker,
     },
+    Location {
+        ctx: Context,
+        text: String,
+        opened: u64,
+        focus: bool,
+    },
     Typed {
+        action: Action,
         ctx: Context,
         path: PathEntry,
     },
@@ -62,7 +71,7 @@ enum Picker {
 
 #[derive(Default)]
 pub struct Dialogs {
-    active: Option<(Action, Picker)>,
+    active: Option<Dialog>,
 }
 
 impl Dialogs {
@@ -88,14 +97,14 @@ impl Dialogs {
         let dialog = rfd::AsyncFileDialog::new()
             .set_title(action.title())
             .add_filter("Meridian project", &["json"]);
-        let picker = Picker::Native {
+        self.active = Some(Dialog::Native {
+            action,
             future: match action {
                 Action::Open => Box::pin(dialog.pick_file()),
                 Action::SaveAs => Box::pin(dialog.set_file_name("Meridian.json").save_file()),
             },
             waker: Waker::from(Arc::new(Repaint(ctx.clone()))),
-        };
-        self.active = Some((action, picker));
+        });
         ctx.request_repaint();
     }
 
@@ -110,21 +119,46 @@ impl Dialogs {
     fn typed(&mut self, ctx: &Context, action: Action) {
         if !self.pending() {
             egui::Popup::close_all(ctx);
-            let picker = Picker::Typed {
+            self.active = Some(Dialog::Typed {
+                action,
                 ctx: ctx.clone(),
                 path: PathEntry::new(ctx, String::new()),
-            };
-            self.active = Some((action, picker));
+            });
             ctx.request_repaint();
         }
+    }
+
+    /// Reveal the file worker's resolved path only after a user request.
+    pub fn location(&mut self, ctx: &Context, path: Option<&std::path::Path>) {
+        if self.pending() {
+            return;
+        }
+        egui::Popup::close_all(ctx);
+        let text = match path {
+            None => "No file yet. Use Save As to choose a path.",
+            Some(path) => path
+                .to_str()
+                .filter(|text| crate::path_entry::invalid(text).is_none())
+                .unwrap_or("This path cannot be displayed safely and exactly."),
+        };
+        self.active = Some(Dialog::Location {
+            ctx: ctx.clone(),
+            text: text.to_owned(),
+            opened: ctx.cumulative_pass_nr(),
+            focus: true,
+        });
+        ctx.request_repaint();
     }
 
     /// Call from the egui update after drawing the document panels. Each
     /// completion is delivered once, including cancellation.
     pub fn poll(&mut self) -> Option<DialogResult> {
-        let (action, picker) = self.active.as_mut()?;
-        let result = match picker {
-            Picker::Native { future, waker } => {
+        let result = match self.active.as_mut()? {
+            Dialog::Native {
+                action,
+                future,
+                waker,
+            } => {
                 let mut cx = std::task::Context::from_waker(waker);
                 match future.as_mut().poll(&mut cx) {
                     Poll::Pending => return None,
@@ -132,10 +166,52 @@ impl Dialogs {
                     Poll::Ready(None) => DialogResult::Cancelled,
                 }
             }
-            Picker::Typed { ctx, path } => path_modal(ctx, *action, path)?,
+            Dialog::Typed { action, ctx, path } => path_modal(ctx, *action, path)?,
+            Dialog::Location {
+                ctx,
+                text,
+                opened,
+                focus,
+            } => location_modal(ctx, text, *opened, focus)?,
         };
         self.active = None;
         Some(result)
+    }
+}
+
+fn location_modal(
+    ctx: &Context,
+    text: &str,
+    opened: u64,
+    focus: &mut bool,
+) -> Option<DialogResult> {
+    let modal = egui::Modal::new("project_location".into()).show(ctx, |ui| {
+        // Orca can retain the defunct Close button and its old path. Give
+        // each opening a fresh identity, stable for the life of this dialog.
+        ui.push_id(opened, |ui| {
+            ui.set_width((ctx.content_rect().width() - 48.).clamp(180., 460.));
+            ui.heading("Current project path");
+            ui.add_space(8.);
+            egui::ScrollArea::vertical()
+                .max_height(ctx.content_rect().height() * 0.5)
+                .show(ui, |ui| {
+                    ui.add(egui::Label::new(text).wrap().selectable(true));
+                });
+            ui.add_space(8.);
+            let close = ui.button("Close");
+            ctx.accesskit_node_builder(close.id, |node| node.set_description(text));
+            if std::mem::take(focus) {
+                close.request_focus();
+            }
+            close
+        })
+        .inner
+    });
+    if modal.should_close() || modal.inner.clicked() {
+        modal.inner.surrender_focus();
+        Some(DialogResult::LocationClosed)
+    } else {
+        None
     }
 }
 
@@ -178,6 +254,27 @@ fn path_modal(ctx: &Context, action: Action, path: &mut PathEntry) -> Option<Dia
 mod tests {
     use super::*;
     use egui::{Event, ImeEvent, Key, Modifiers, RawInput};
+
+    #[cfg(unix)]
+    #[test]
+    fn project_location_never_substitutes_a_lossy_or_misleading_name() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+        let ctx = Context::default();
+        let long = "/".repeat(4097);
+        for name in [
+            OsStr::from_bytes(b"/invalid-\xff.json"),
+            OsStr::new("/two\nlines.json"),
+            OsStr::new("/reversed\u{202e}.json"),
+            OsStr::new(&long),
+        ] {
+            let mut dialogs = Dialogs::default();
+            dialogs.location(&ctx, Some(Path::new(name)));
+            let Some(Dialog::Location { text, .. }) = dialogs.active else {
+                panic!("expected a location")
+            };
+            assert_eq!(text, "This path cannot be displayed safely and exactly.");
+        }
+    }
 
     fn key(key: Key, modifiers: Modifiers) -> Vec<Event> {
         [true, false]

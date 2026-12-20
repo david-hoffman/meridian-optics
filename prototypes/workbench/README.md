@@ -142,6 +142,11 @@ to the built-in example. Save your work before discarding any edits.
    save under a new name. Read the [recovery guide](../../docs/recovery.md)
    for the checkpoint interval, local plaintext storage and safe deletion.
 
+Use **File → Show project path** to check which folder holds the
+active project. Press Ctrl+Alt+P on Linux or Command+Option+P on Mac.
+The [path dialog](../../docs/path-entry.md#u121--which-project-will-save-update)
+leaves the clipboard alone. Close it with Escape.
+
 Use **File → Open by path** or **Save as by path** when no native file
 chooser is available. The keyboard shortcuts are Command/Control + Alt +
 O or S. On macOS use Option for Alt. Enter a full path or a path relative

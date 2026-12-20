@@ -3,6 +3,7 @@
 from hashlib import sha256
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,84 @@ MISC_UNIT = "wayland_protocols_misc-0123456789abcdef"
 
 
 class LinuxAudit(unittest.TestCase):
+    def test_application_sources_are_bound_to_full_git_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = Path(tmp)
+            root = prep.prepare(scratch / "prepared")
+            repository = scratch / "source repository"
+            repository.mkdir()
+
+            def git(*args):
+                # Never write to the caller's repository, worktree or index.
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Audit test", "-c", "user.email=audit@example.invalid", *args],
+                    cwd=repository, text=True,
+                    env={"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"},
+                ).strip()
+
+            def snapshot():
+                git("add", "--all", "--force")
+                git("commit", "-qm", "source snapshot")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q", "--object-format=sha1")
+            inputs = [*prep.APPLICATION_FILES, prep.APP / "Cargo.toml", prep.APP / "Cargo.lock"]
+            for folder in prep.APPLICATION_TREES:
+                inputs.extend(p.relative_to(prep.ROOT) for p in (prep.ROOT / folder).rglob("*.rs"))
+            for name in inputs:
+                (repository / name).parent.mkdir(parents=True, exist_ok=True)
+                (repository / name).write_bytes((prep.ROOT / name).read_bytes())
+            commit = snapshot()
+
+            def check(revision=commit):
+                return audit.verify_application(root, revision, repository=repository)
+
+            with patch.dict(os.environ, GIT_DIR=str(scratch / "absent")):
+                self.assertEqual(check(), len(inputs))
+            for path in ("data/glass/records.csv", "examples/singlet.json",
+                         prep.APP / "src/main.rs", prep.APP / "Cargo.lock"):
+                staged = root / path
+                original = staged.read_bytes()
+                with self.subTest(path=path, change="same size"), self.assertRaises(ValueError):
+                    staged.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+                    check()
+                staged.unlink()
+                with self.subTest(path=path, change="missing"), self.assertRaises(ValueError):
+                    check()
+                staged.write_bytes(original)
+
+            rust = prep.APP / "src/main.rs"
+            (root / rust).unlink()
+            (root / rust).symlink_to(repository / rust)
+            with self.assertRaisesRegex(ValueError, "link"):
+                check()
+            (root / rust).unlink()
+            (root / rust).write_bytes((repository / rust).read_bytes())
+
+            for path in ("src/unexpected.rs", "build.rs", ".cargo/config.toml"):
+                extra = root / prep.APP / path
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                extra.write_bytes(b"")
+                with self.subTest(extra=path), self.assertRaisesRegex(ValueError, "Unexpected"):
+                    check()
+                extra.unlink()
+
+            target = root / prep.APP / "target/release/ignored.rs"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"")
+            for revision in (commit[:12], "HEAD", "not-a-revision", git("rev-parse", "HEAD^{tree}")):
+                with self.subTest(revision=revision), self.assertRaises(ValueError):
+                    check(revision)
+
+            # A dirty checkout or newer HEAD must never substitute for the requested commit.
+            source = repository / rust
+            source.write_bytes(source.read_bytes() + b"\n// revised\n")
+            self.assertEqual(check(), len(inputs))
+            newer = snapshot()
+            self.assertEqual(check(), len(inputs))
+            with self.assertRaisesRegex(ValueError, "src/main.rs"):
+                check(newer)
+
     def test_prepared_inventory_preserves_retained_notices(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = prep.prepare(Path(tmp) / "test stage")

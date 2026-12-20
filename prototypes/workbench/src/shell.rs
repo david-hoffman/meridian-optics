@@ -10,6 +10,8 @@ pub(super) enum HistoryInput {
     Redraw,
 }
 
+const LOCATION: egui::KeyboardShortcut =
+    egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::ALT), Key::P);
 const STUDY: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::I);
 const STUDY_LENS: egui::KeyboardShortcut =
@@ -418,7 +420,13 @@ impl Bench {
         } else if hit(cmd, Key::S) {
             self.keyboard_save(ctx, false, false);
         } else if !self.table.editing() && !self.editor.has_draft() {
-            if hit(shift, Key::B) {
+            if pressed(ctx, LOCATION.logical_key, LOCATION.modifiers)
+                && !Self::queued_edit(ctx)
+                && ctx.input_mut(|i| i.consume_shortcut(&LOCATION))
+            {
+                self.dialogs.location(ctx, self.files.path());
+                self.table.remember_save_cell(ctx, &self.editor);
+            } else if hit(shift, Key::B) {
                 self.begin_beam(ctx);
             } else if pressed(ctx, Key::P, shift) && !Self::queued_edit(ctx) {
                 self.set_paraxial();
@@ -603,6 +611,13 @@ impl Bench {
                             if ui.button("Reset to singlet example").clicked() {
                                 ui.close();
                                 self.ask(ctx, Action::Reset);
+                            }
+                            if ui.add_enabled(
+                                !self.editor.has_draft() && !self.table.editing(),
+                                Button::new("Show project path").shortcut_text(ctx.format_shortcut(&LOCATION)),
+                            ).clicked() {
+                                ui.close();
+                                self.dialogs.location(ctx, self.files.path());
                             }
                             if let Some(report) = self.files.report() {
                                 ui.separator();

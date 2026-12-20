@@ -724,6 +724,7 @@ impl Bench {
             match choice {
                 DialogResult::Open(path) => self.files.open(ctx, path),
                 DialogResult::SaveAs(path) => self.files.save_as(ctx, path, self.editor.design()),
+                DialogResult::LocationClosed => {}
                 DialogResult::Cancelled => self.message(
                     "No file selected. You can also enter a path in the File menu.",
                     false,
@@ -1403,6 +1404,88 @@ mod tests {
             assert_eq!(node.live(), expected.map(|_| Live::Polite));
             #[cfg(target_os = "macos")]
             assert_eq!(node.value(), expected);
+        }
+
+        #[test]
+        fn project_path_is_explicit_and_follows_only_successful_file_changes() {
+            let (mut b, ctx) = with_radius_selected();
+            ctx.enable_accesskit();
+            let root =
+                std::env::temp_dir().join(format!("meridian-location-{}", std::process::id()));
+            std::fs::create_dir(&root).unwrap();
+            let first = root.join("Alpha/Lens.json");
+            let second = root.join("Étalon/Lens.json");
+            for path in [&first, &second] {
+                std::fs::create_dir(path.parent().unwrap()).unwrap();
+            }
+            let mut previous = None;
+            let mut inspect = |b: &mut Bench, path: Option<&std::path::Path>, menu: bool| {
+                let expected = path.map_or_else(
+                    || "No file yet. Use Save As to choose a path.".to_owned(),
+                    |p| p.canonicalize().unwrap().to_str().unwrap().to_owned(),
+                );
+                let cell = ctx.memory(|m| m.focused());
+                let frame = if menu {
+                    enter_menu(b, &ctx, "File");
+                    enter_menu(b, &ctx, "Show project path")
+                } else {
+                    paint(
+                        b,
+                        &ctx,
+                        true,
+                        stroke(Key::P, Modifiers::COMMAND | Modifiers::ALT).into(),
+                    )
+                };
+                assert!(b.dialogs.pending() && !b.files.busy());
+                let visible = paint(b, &ctx, true, vec![]);
+                for output in [&frame, &visible] {
+                    assert!(
+                        !output
+                            .platform_output
+                            .commands
+                            .iter()
+                            .any(|cmd| matches!(cmd, egui::OutputCommand::CopyText(_)))
+                    );
+                }
+                let tree = visible.platform_output.accesskit_update.unwrap();
+                let (_, close) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+                assert_ne!(previous.replace(tree.focus), Some(tree.focus));
+                assert_eq!(close.label(), Some("Close"));
+                assert_eq!(close.description(), Some(expected.as_str()));
+                study_key(b, &ctx, Key::Escape, Modifiers::NONE);
+                assert!(!b.dialogs.pending());
+                let tree = paint(b, &ctx, true, vec![])
+                    .platform_output
+                    .accesskit_update
+                    .unwrap();
+                assert!(tree.nodes.iter().all(|(_, n)| {
+                    [n.label(), n.description(), n.value()]
+                        .into_iter()
+                        .flatten()
+                        .all(|v| !v.contains(&expected))
+                }));
+                if !menu && let Some(id) = cell {
+                    assert_eq!(tree.focus, egui::accesskit::NodeId(id.value()));
+                }
+            };
+            inspect(&mut b, None, false);
+            b.files.save_as(&ctx, first.clone(), b.editor.design());
+            await_file(&mut b);
+            inspect(&mut b, Some(&first), false);
+            b.files.save_as(&ctx, second.clone(), b.editor.design());
+            await_file(&mut b);
+            b.files.save_as(&ctx, first.clone(), b.editor.design());
+            await_file(&mut b);
+            assert!(b.error);
+            let report = b.files.report().unwrap();
+            inspect(&mut b, Some(&second), true);
+            assert_eq!(b.files.report().unwrap(), report);
+            assert!(b.error && !b.dirty());
+            assert_eq!(
+                std::fs::read(&first).unwrap(),
+                std::fs::read(&second).unwrap()
+            );
+            std::fs::remove_dir_all(root).unwrap();
         }
 
         #[test]

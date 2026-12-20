@@ -37,8 +37,9 @@ The probe corrects the [rejected paste](#u117--hear-whether-a-paste-changed-the-
 and checks the entire JSON project against the example with the two
 edits applied. It requires all three save confirmations, the successful
 Open and both rear cells with units. A second Open targets a missing
-file. All 21 target messages must finish before the next key. In two
-Linux release trials the save messages produced 41–43 active 20 ms
+file. Each of the 21 required messages must finish before the next
+key, along with any [extra radius readback](#u120--repeat-a-save-after-focus-returns).
+In two Linux release trials the save messages produced 41–43 active 20 ms
 blocks each. “Project opened” gave 40 and 42. “Open failed” gave 39
 and 40. This measures activity at the private virtual output.
 Removing one save message or the failure, repeating the old diagnostic
@@ -52,6 +53,87 @@ object across views and clearing its label during requests restored
 the announcements. A separate collision check covered Save As failure.
 The Mac AccessKit adapter uses the value of the live region. VoiceOver
 and listener comprehension still require independent checks.
+
+### U120 · Repeat a save after focus returns
+
+When the workbench returns focus to the edited cell after Ctrl+S,
+Orca may read “Surface 2 · rear · Radius mm.” and “-51. Press Enter
+to edit.” before “Project saved”. Six seconds between saves cut off
+the first confirmation in a [private Debian build](debian-pilot.md#u119--check-the-application-source-before-comparing-packages).
+The test now waits 12 seconds after each Ctrl+S. The app adds no delay.
+
+Use the same `files` commands above. The checker accepts the complete
+pair before either or both repeated saves, giving 21, 23 or 25 messages.
+It checks the requests, playback and audio in the window for each key.
+The truncated recording still failed. So did copies with half a pair,
+a duplicate success or an unexpected failure inserted into the requests
+or playback log.
+
+For a controlled repeat on Linux, use a scratch copy of `smoke-orca.sh`.
+Replace the line that starts `"$APP"` in that copy with the following
+command. This requires `strace` with syscall delay support. Keep the
+private display, audio setup, key sequence and checker unchanged.
+
+```sh
+strace -D -f -qq -e trace=flock -P "$PWD/Corrected.json" \
+  -e inject=flock:delay_enter=250ms -o "$PWD/locks" "$APP" >app.log 2>&1 &
+```
+
+Check for exactly two delayed lock requests in `locks`. The repeated
+saves compare the bytes and skip writing an unchanged file, so delaying
+disk flushes alone does not exercise this case.
+
+With both lock requests delayed, all 25 messages finished on the
+private build from `e3041bf`. Each repeated confirmation produced 42
+active 20 ms blocks. The saved file matched the original 21-message
+trial byte for byte. Longer pauses throughout the script let the
+recorder drift by more than 100 ms. The checker rejected those trials.
+Shortening idle gaps elsewhere brought the spread to 84 ms across
+178 seconds without changing the 100 ms limit.
+
+In a [separate conflict trial](https://github.com/david-hoffman/meridian-optics/issues/268#issuecomment-7893777635),
+another process changed the original on disk. Ctrl+S produced “Save
+failed” and preserved that version. Save As created a new copy. After
+editing and saving the gap, its backup still held the prior gap. The
+reopened copy matched the corrected project from the file test byte
+for byte. This check used file contents to identify the destination.
+
+## U121 · Identify the destination after a failed Save As
+
+To hear the [current project path](path-entry.md#u121--which-project-will-save-update),
+press Ctrl+Alt+P. Focus moves to **Close**. Its description gives the
+full path. Press Escape to return to the grid. Restrict captures to
+synthetic projects. The path and folder names appear in speech logs.
+
+Follow the [isolated Linux setup](#repeat-on-an-isolated-linux-machine)
+with `xclip`. From `prototypes/workbench` run the first command and
+set `location_dir` to the directory it prints. Check the recording
+in place. The expected absolute names include that directory.
+
+```sh
+bash smoke-orca.sh location target/release/meridian-workbench
+env -u TZ python3 -B check-orca.py location "$location_dir"
+```
+
+The test saves `Alpha/Lens.json`, requests its path and saves a second
+copy as `Beta/Lens.json`. An attempted Save As over the first file
+must give “Save As failed”. The next path request must identify Beta.
+The clipboard marker must survive both requests. Escape should return
+to the rear radius each time. Right then reads the gap.
+
+In the first implementation, a fresh AT-SPI query showed the right
+folder each time. Orca spoke only the first path. It still held the
+old Close button with the Alpha description and ignored a focus event
+for a defunct object. Giving the contents of each new dialog their own
+identity keeps that event separate from the previous dialog.
+
+On the Linux release build with Orca 48.1, all 23 targets finished.
+The two paths produced 274 and 273 active 20 ms blocks respectively.
+The original gap value took 6.41 seconds to read after the cell label.
+The test allows 16 seconds after Right. The checker rejected a shorter
+capture that ended during the value and two captures with out-of-order
+dispatcher times. Copies with the wrong folder, a missing failure or
+different file bytes also failed. Listening and VoiceOver remain open.
 
 ## U117 · Hear whether a paste changed the lens
 

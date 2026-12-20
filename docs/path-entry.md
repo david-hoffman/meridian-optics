@@ -25,6 +25,36 @@ operating system can reject a shorter name. The native chooser is
 separate. The existing [file safeguards](storage.md) still apply after
 either route selects a path.
 
+## U121 · Which project will Save update?
+
+If you have two files named `Lens.json`, choose **File → Show project
+path**. The shortcut is **Ctrl+Alt+P** on Linux or **Command+Option+P**
+on Mac. Finish or cancel a cell edit first. Press Escape to return to
+the selected cell after using the shortcut.
+
+1. Save a new copy as `Alpha/Lens.json`. Check the path.
+2. Save another copy as `Beta/Lens.json`. Use Save As once more with
+   the occupied `Alpha/Lens.json`. Meridian refuses the overwrite.
+3. Check the path again. It should still end in `Beta/Lens.json`.
+
+The dialog shows the full path recorded by the last successful Open
+or Save As. Folder links have already been resolved. The dialog does
+not check whether another program has since moved or replaced the file.
+The [save safeguards](storage.md) still apply. An unnamed project
+prompts you to use Save As. If a native name cannot be represented
+exactly in the one-line format above, the dialog explains the limitation.
+
+Opening the dialog leaves the clipboard and the last file report alone.
+The path is visible to screen readers while the dialog is open. Use
+synthetic names when recording or sharing your screen.
+
+The Linux [path test](#u50-verification) checks two equally named files
+in different folders, the clipboard and the failed Save As. With AT-SPI
+it also checks the focused Close button’s description and the removal
+of the path on Escape. A pointer trial at 510 × 570 and 1,280 × 820
+also checked the File menu after a missing-folder error and a cancel.
+See the [Orca replay](screen-reader.md#u121--identify-the-destination-after-a-failed-save-as).
+
 ## U50 verification
 
 An Open dialog could restore the contents of a cancelled Save As through

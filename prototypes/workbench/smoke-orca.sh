@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus|charts|paste|files) ;; *) echo "usage: $0 keyboard|focus|charts|paste|files executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts|paste|files|location) ;; *) echo "usage: $0 keyboard|focus|charts|paste|files|location executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -106,12 +106,18 @@ key() {
     xdotool key --delay 90 "$2"
     sleep "$1"
 }
-if test "$MODE" = files; then
+path_choice() {
+    key 5 "$1"
+    printf '%s' "$2" | xclip -selection clipboard -in
+    key 5 ctrl+v
+    key 10 Return
+}
+if test "$MODE" = files || test "$MODE" = location; then
     # Avoid an Orca event race while the window is gaining focus. The tenth
-    # Tab reaches the front radius on this fixture.
+    # Tab reaches the front radius on this fixture. Its log line may
+    # still be buffered here. Check the utterance in the completed capture.
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-    grep -q 'SPEECH: .*Radius mm' orca.log
 elif test "$MODE" != charts; then
     for i in {1..24}; do
         key .75 Tab
@@ -140,32 +146,46 @@ elif test "$MODE" = paste; then
 elif test "$MODE" = files; then
     # Repair both cells, save a new JSON copy, reopen it, read both cells,
     # then exercise a failed Open. Leave time for each Orca utterance.
-    key 12 Down
+    key 8 Down
     printf -- '-8.125 mm\t42.8e+ µm' | xclip -selection clipboard -in
     key 6 ctrl+v
-    key 12 Return
+    key 10 Return
     key 2 ctrl+a
     printf -- '-51 mm\t48 mm' | xclip -selection clipboard -in
     key 6 ctrl+v
-    key 14 Return
-    path_choice() {
-        key 10 "$1"
-        printf '%s' "$2" | xclip -selection clipboard -in
-        key 6 ctrl+v
-        key 14 Return
-    }
+    key 10 Return
     path_choice ctrl+alt+s Corrected.json
     for i in {1..100}; do test -s Corrected.json && break; sleep .1; done
     test -s Corrected.json
     # Keep the same status object alive between identical completions.
-    key 6 ctrl+s
-    key 6 ctrl+s
+    # A focus readback plus the confirmation can take over six seconds.
+    # Keep quiet gaps elsewhere short to limit recorder clock drift.
+    key 12 ctrl+s
+    key 12 ctrl+s
     path_choice ctrl+alt+o Corrected.json
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-    key 12 Down
-    key 12 Right
+    key 8 Down
+    key 8 Right
     path_choice ctrl+alt+o Absent.json
+elif test "$MODE" = location; then
+    location() {
+        printf 'local clipboard sentinel' | xclip -selection clipboard -in
+        key 20 ctrl+alt+p
+        test "$(xclip -selection clipboard -o)" = 'local clipboard sentinel'
+        key 7 Escape
+    }
+    mkdir Alpha Beta
+    key 8 Down
+    path_choice ctrl+alt+s Alpha/Lens.json
+    test -s Alpha/Lens.json
+    location
+    path_choice ctrl+alt+s Beta/Lens.json
+    test -s Beta/Lens.json
+    path_choice ctrl+alt+s Alpha/Lens.json
+    location
+    # Leave time to read all 15 decimal places of the original gap.
+    key 16 Right
 elif test "$MODE" = focus; then
     key .7 Right
     key .7 Right
@@ -192,6 +212,9 @@ else
     key 27 KP_Page_Up
 fi
 mark finish
+if test "$MODE" = files || test "$MODE" = location; then
+    grep -q 'SPEECH: .*Radius mm' orca.log
+fi
 kill "$rec"
 wait "$rec" || true
 unset rec
