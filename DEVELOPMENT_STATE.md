@@ -58,6 +58,16 @@ GPU decision. The Lab rows remain parked.
   visible after a dense retrace without changing ray selection.
   Independent review and all six checks passed for U78 and U79
   on `ccaaf78`. The reviewed tree matches main at `92afb55`.
+* W10 (#211) in [PR #212](https://github.com/david-hoffman/meridian-optics/pull/212)
+  on `development/stationary-sag` tests [stationary
+  sag](docs/conics.md#w10--stationary-sag) after rounding the
+  fourth- and sixth-order coefficients. Preserve the separate
+  W08 and W09 totals. Verify both CPU platforms before merging.
+  Both [initial runs](https://github.com/david-hoffman/meridian-optics/issues/211#issuecomment-7887349393)
+  at `171920e` preserved the signs and zeros in 4,320 cases.
+  The largest differences were one ulp in sag and two ulps
+  in each transverse normal component. The axial component
+  matched exactly. Keep W01 open for tracing and root selection.
 * U96 (#209) in [PR #210](https://github.com/david-hoffman/meridian-optics/pull/210)
   on `development/recovery-compatibility` checks [recovery
   in both directions](docs/recovery.md#u96--recover-in-another-linux-build)
@@ -66,6 +76,8 @@ GPU decision. The Lab rows remain parked.
   integration builds. All four restored copies had SHA-256
   `3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c`.
   The v1 journal and 1.0 project schema stayed the same.
+  Independent review and all six checks passed at `34b708c`.
+  The reviewed tree matches main at `65d74cd`.
 * U95 (#207) in [PR #208](https://github.com/david-hoffman/meridian-optics/pull/208)
   on `development/apple-replacement` rehearses
   [local replacement and rollback](docs/macos-local-install.md#u95--replace-and-restore-a-local-mac-build)
@@ -293,8 +305,8 @@ GPU decision. The Lab rows remain parked.
   The stock workbench graph is unchanged. Keep U17 open.
   All six checks passed at `05f809e` after independent review.
   The reviewed tree matches main at `108a85c`.
-* The last merged change at this checkpoint is [PR #208](https://github.com/david-hoffman/meridian-optics/pull/208),
-  `519c08e`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #210](https://github.com/david-hoffman/meridian-optics/pull/210),
+  `65d74cd`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -453,8 +465,8 @@ GPU decision. The Lab rows remain parked.
   `f729a30`. The [integrated Apple run](https://github.com/david-hoffman/meridian-optics/actions/runs/50616178036/job/156183399650)
   repeated both 146-input checks, the main-thread and worker
   callbacks, object destruction, exit and both nine-frame tests.
-* Next check the 4,320 stationary profiles in #212 on both
-  platforms and compare the earlier 5,484 cases.
+* Next verify hover on both Wayland outputs in #214.
+  Check both intentional clicks and the saved lens.
 * G07 (#219) passed all six checks on `2d394c2` in #220.
   Both [hosted records](https://github.com/david-hoffman/meridian-optics/actions/runs/50636176868)
   matched their archived 46 lines exactly. W11 (#221) in
@@ -487,7 +499,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#210, #212, #214, #216, #218, #220 and #222 in order.
+#212, #214, #216, #218, #220 and #222 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -2014,6 +2026,16 @@ scientific output.
    interruptions also passed. Eight negative controls failed as
    expected, including a duplicate binary and a launcher that
    ran another build. Keep U03 and cross-schema migration open.
+
+86. W10 adds an independent cancellation test to the CPU checks.
+   The earlier evaluator failed at case 3986 with a five-ulp
+   transverse difference. The W09 evaluator passed all 4,320 cases
+   in addition to the 5,484 earlier profiles. The new reference
+   agreed with a separate 480-bit calculation on every component
+   and retained 80 exactly stationary points at zero sag. Two
+   control tests check the closed forms and reject sign loss,
+   false zeros and excess rounding error. Both Python 3.12 and
+   3.13 passed. No change to production arithmetic.
 
 ## Resume from a fresh checkout
 
