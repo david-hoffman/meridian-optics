@@ -16,6 +16,8 @@ const COPY: &str = "Bench 01.json";
 const LONG: &str = "Long singlet.json";
 const EDITED: &str = "Long copy.json";
 const BUILT: &str = "Constructed singlet.json";
+const LENS: &str = "Lens study";
+const GLASS: &str = "Glass pair";
 const PAIR: &str = "Pinned pair";
 const RECORD: &str = "Pinned pair/study.json";
 const TSV: &str = "50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10";
@@ -50,7 +52,7 @@ enum Step {
     FocusGap,
     Pointer(bool),
     PasteLens,
-    PastePair,
+    PasteExport(&'static str),
     PasteGap(&'static str),
     SelectedRow(usize),
     RearGap(u64),
@@ -110,6 +112,29 @@ const CONSTRUCT: &[Step] = &[
     PasteLens,
     Press(Key::Enter),
     Capture("constructed"),
+    // The new project still has the starter's title and no file binding.
+    Command(Key::I, Modifiers::ALT),
+    Study(&[
+        "Checked copy of the edited lens",
+        "Untitled",
+        "39.263 µm",
+        "2048 of 2048 hits shown",
+    ]),
+    Capture("lens-study"),
+    Command(Key::E, Modifiers::SHIFT),
+    Study(&[
+        "Export imaging study",
+        "Current   ·   Untitled",
+        "New output folder",
+    ]),
+    PasteExport(LENS),
+    Study(&[LENS]),
+    Press(Key::Enter),
+    Study(&["Study exported", LENS, "Done"]),
+    Press(Key::Escape),
+    Study(&["Checked copy of the edited lens"]),
+    Press(Key::Escape),
+    BackAtLens,
     // Exercise the read-only workspace with a real unsaved document.
     // RMS readouts come from tools/achromat_reference.py at 32 × 16.
     Command(Key::I, Modifiers::SHIFT),
@@ -169,7 +194,7 @@ const CONSTRUCT: &[Step] = &[
         "Current   ·   Cemented achromat · 100 mm",
         "New output folder",
     ]),
-    PastePair,
+    PasteExport(PAIR),
     Study(&[PAIR]),
     Press(Key::Enter),
     Study(&["Study exported", PAIR, "Done"]),
@@ -211,6 +236,47 @@ const CONSTRUCT: &[Step] = &[
     Find("Back to lens"),
     Pointer(true),
     Pointer(false),
+    BackAtLens,
+    // The two glass roles have identical project names. Check the actual
+    // glasses, the marked F samples and the exported prescriptions.
+    Command(Key::I, Modifiers::SHIFT),
+    Study(&["Crown singlet · 100 mm", "20.856 µm", "Pin reference"]),
+    Command(Key::G, Modifiers::SHIFT),
+    Study(&[
+        "Try another glass",
+        "S2   N-BK7 → N-F2   ·   front",
+        "Pin & compare",
+    ]),
+    Press(Key::Enter),
+    Study(&[
+        "Unpin",
+        "S2 N-BK7 · Crown singlet · 100 mm",
+        "S2 N-F2 · Crown singlet · 100 mm",
+        "20.856 µm",
+        "714.137 µm",
+    ]),
+    Command(Key::ArrowDown, Modifiers::NONE),
+    Study(&[
+        "Field 2   0°   ·   F",
+        "F  486.1327 nm",
+        "37.431 µm",
+        "782.604 µm",
+    ]),
+    Capture("glass-trial"),
+    Command(Key::E, Modifiers::SHIFT),
+    Study(&[
+        "Export imaging study",
+        "Reference   ·   S2 N-BK7 · Crown singlet · 100 mm",
+        "Current   ·   S2 N-F2 · Crown singlet · 100 mm",
+        "New output folder",
+    ]),
+    PasteExport(GLASS),
+    Study(&[GLASS]),
+    Press(Key::Enter),
+    Study(&["Study exported", GLASS, "Done"]),
+    Press(Key::Escape),
+    Study(&["Unpin", "37.431 µm", "782.604 µm"]),
+    Press(Key::Escape),
     BackAtLens,
     Command(Key::S, Modifiers::ALT),
     Paste(BUILT),
@@ -352,15 +418,15 @@ impl eframe::App for Probe {
                 ));
                 return;
             }
-            Some(PastePair) => {
+            Some(PasteExport(folder)) => {
                 assert!(
                     self.bench
                         .study
                         .as_ref()
                         .is_some_and(|s| s.open && s.export.is_some())
                 );
-                assert!(!Path::new(PAIR).try_exists().unwrap());
-                raw.events.push(Event::Paste(PAIR.into()));
+                assert!(!Path::new(folder).try_exists().unwrap());
+                raw.events.push(Event::Paste((*folder).into()));
                 return;
             }
             Some(PasteGap(value)) => {
@@ -410,7 +476,10 @@ impl eframe::App for Probe {
                     return; // rely on SpotWorker's repaint when its result is ready
                 }
                 if !self.requested_image {
-                    if matches!(*name, "study" | "paired-study") {
+                    if matches!(
+                        *name,
+                        "study" | "paired-study" | "lens-study" | "glass-trial"
+                    ) {
                         assert!(self.bench.study.as_ref().is_some_and(|s| s.open));
                     } else if *name == "row-200" {
                         check_rear_gap(ctx, &self.bench, 4, false);
@@ -511,7 +580,7 @@ impl eframe::App for Probe {
                 println!("Imaging study · {}", labels.join(" · "));
             }
             BackAtLens => {
-                let before = self.lens.take().unwrap();
+                let before = self.lens.as_ref().unwrap();
                 let bench = &self.bench;
                 assert!(!bench.blocked() && bench.current() && bench.files.path().is_none());
                 assert!(!bench.editor.has_draft() && !bench.table.editing());
@@ -686,7 +755,7 @@ impl eframe::App for Probe {
                 assert!((design.gap_m() * 1e3 - gap).abs() < 1e-8);
                 println!("Native {} verified", if saved { "Save As" } else { "Open" });
             }
-            Command(..) | Press(..) | Paste(_) | PastePair | Submit(_) | Pointer(_) => {}
+            Command(..) | Press(..) | Paste(_) | PasteExport(_) | Submit(_) | Pointer(_) => {}
         }
         self.step += 1;
         if self.step == self.steps.len() {
@@ -826,27 +895,46 @@ fn capture(ctx: &Context, name: &str, image: &egui::ColorImage) {
         count(lower, [23, 41, 58]) > w * 5,
         matches!(
             name,
-            "dark" | "narrow" | "row-200" | "constructed" | "study" | "paired-study"
+            "dark"
+                | "narrow"
+                | "row-200"
+                | "constructed"
+                | "study"
+                | "paired-study"
+                | "lens-study"
+                | "glass-trial"
         ),
         "incorrect panel theme in {name}"
     );
     if !compact {
         assert!(count(lower, [13, 34, 52]) > 1000, "missing spot plot");
-        if name == "paired-study" {
-            // Check the two roles and their samples separately. The F legend
-            // alone is too small to satisfy either panel's pixel threshold.
+        if name == "lens-study" {
+            assert!(
+                count(lower, [112, 239, 185]) > (250. * scale * scale) as usize,
+                "missing d samples"
+            );
+        } else if matches!(name, "glass-trial" | "paired-study") {
+            // Count blue samples below the RMS readouts, excluding the F
+            // legend. The crown fills only a small disk at ±1250 µm.
+            let (left, right, minimum) = if name == "glass-trial" {
+                ("37.431 µm", "782.604 µm", 20.)
+            } else {
+                ("89.363 µm", "56.981 µm", 250.)
+            };
             let mid = ctx.content_rect().center().x;
-            assert!(visible_text(ctx, "89.363 µm").unwrap().x < mid);
-            assert!(visible_text(ctx, "56.981 µm").unwrap().x > mid);
-            for columns in [0..w / 2, w / 2..w] {
+            let reference = visible_text(ctx, left).unwrap();
+            let current = visible_text(ctx, right).unwrap();
+            assert!(reference.x < mid && current.x > mid);
+            for (columns, pos, min) in [(0..w / 2, reference, minimum), (w / 2..w, current, 250.)] {
                 let blue: usize = image
                     .pixels
                     .chunks_exact(w)
+                    .skip((pos.y * scale) as usize)
                     .map(|row| count(&row[columns.clone()], [85, 193, 255]))
                     .sum();
                 assert!(
-                    blue > (250. * scale * scale) as usize,
-                    "missing paired F samples"
+                    blue > (min * scale * scale) as usize,
+                    "missing paired F samples in {name}"
                 );
             }
         } else if name == "study" {

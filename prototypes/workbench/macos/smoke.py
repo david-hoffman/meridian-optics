@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from copy import deepcopy
 import csv
 import json
 from math import fsum, isclose, sqrt
@@ -70,50 +71,84 @@ def check_constructed(work):
         raise RuntimeError('Constructed prescription differs from the reference singlet')
 
 
-def check_export(work):
-    # Read only fixed paths in the disposable fixture, never paths from JSON.
-    folder = work / 'Pinned pair'
+def check_study(folder, field, line, roles, fields, lines, area):
+    # Read fixed role paths only. A missing nullable key is a damaged record.
     manifest = json.loads((folder / 'study.json').read_bytes())
-    expected = dict(format='meridian-study-1', index_base=0, field=3, line=0,
-                    reference='reference/summary.json', current='current/summary.json',
-                    metrics='metrics.csv')
-    if any(manifest.get(k) != v for k, v in expected.items()):
-        raise RuntimeError('Expected the pinned pair at +6° on the F line')
+    expected = dict(format='meridian-study-1', index_base=0, field=field, line=line,
+                    reference='reference/summary.json' if 'reference' in roles else None,
+                    current='current/summary.json', metrics='metrics.csv')
+    inputs = {'reference': None}
+    inputs.update({role: project for role, (project, _) in roles.items()})
+    if (any(manifest[k] != value for k, value in expected.items())
+            or manifest['inputs'] != inputs):
+        raise RuntimeError(f'Wrong selection, role links or inputs in {folder.name}')
     with (folder / 'metrics.csv').open(encoding='utf-8', newline='') as stream:
         rows = list(csv.DictReader(stream))
-    roles = [('reference', 'crown', 89.363), ('current', 'achromat', 56.981)]
-    keys = {(role, str(i), line) for role, _, _ in roles
-            for i in range(4) for line in ('', '0', '1', '2')}
+    keys = {(role, str(i), tag) for role in roles for i in range(fields)
+            for tag in [''] + list(map(str, range(lines)))}
     metrics = {(r['role'], r['field'], r['line']): r for r in rows}
     if len(rows) != len(keys) or metrics.keys() != keys:
-        raise RuntimeError('Incomplete or duplicate field and wavelength metrics')
-    for role, example, displayed in roles:
-        source = ROOT.parents[1] / 'examples' / f'{example}.json'
+        raise RuntimeError(f'Incomplete or duplicate metrics in {folder.name}')
+
+    # For one line, combined and conditional area weights are identical.
+    # A multi-line combined spot would need spectral weighting.
+    if line is None and lines != 1:
+        raise RuntimeError('Choose an individual line for multi-line RMS verification')
+    selected = (str(field), str(0 if line is None else line), 'area')
+    for role, (source, displayed) in roles.items():
         project = json.loads((folder / role / 'prescription.json').read_bytes())
         report = json.loads((folder / role / 'summary.json').read_bytes())
-        if (project != json.loads(source.read_bytes()) or manifest['inputs'][role] != project
-                or report['project'] != project['name']):
-            raise RuntimeError(f'Wrong {role} prescription or summary')
+        if project != source or report['project'] != source['name']:
+            raise RuntimeError(f'Wrong {role} prescription or summary in {folder.name}')
 
-        # Independently recompute the plotted F spot from equal-area hits.
+        # Independently reduce the selected equal-area hits at the fixed detector.
         counts, hits = Counter(), []
         with (folder / role / 'rays.csv').open(encoding='utf-8', newline='') as stream:
             for ray in csv.DictReader(stream):
                 key = (ray['field'], ray['line'], ray['kind'])
                 counts[key] += 1
-                if key == ('3', '0', 'area'):
+                if key == selected:
                     hits.append((float(ray['sensor_x_m']), float(ray['sensor_y_m'])))
-        if counts != {(str(i), str(j), kind): n for i in range(4) for j in range(3)
-                      for kind, n in [('area', 512), ('chief', 1), ('fan', 21)]}:
-            raise RuntimeError(f'Incorrect {role} ray counts')
+        if counts != {(str(i), str(j), kind): n for i in range(fields) for j in range(lines)
+                      for kind, n in [('area', area), ('chief', 1), ('fan', 21)]}:
+            raise RuntimeError(f'Incorrect {role} ray counts in {folder.name}')
         cx, cy = (fsum(axis) / len(hits) for axis in zip(*hits))
         rms = sqrt(fsum((x - cx)**2 + (y - cy)**2 for x, y in hits) / len(hits))
-        current = report['fields'][3]['lines'][0]['metrics']['current']
-        if (not isclose(rms, current['rms_radius_m'], rel_tol=1e-10)
-                or not isclose(rms, float(metrics[role, '3', '0']['rms_radius_m']), rel_tol=1e-10)
-                or not isclose(rms * 1e6, displayed, abs_tol=0.0005)):
-            raise RuntimeError(f'Inconsistent {role} F-line RMS at +6°')
-    print('Verified both exported studies and the plotted F-line radii')
+        data = report['fields'][field]
+        result = data['combined'] if line is None else data['lines'][line]['metrics']
+        row = metrics[role, str(field), '' if line is None else str(line)]
+        if (result['transmitted'] != len(hits)
+                or not isclose(rms, result['current']['rms_radius_m'], rel_tol=1e-10)
+                or not isclose(rms, float(row['rms_radius_m']), rel_tol=1e-10)
+                or not isclose(rms * 1e6, displayed, rel_tol=0, abs_tol=0.0005)):
+            raise RuntimeError(f'Inconsistent {role} RMS in {folder.name}')
+
+
+def check_export(work):
+    examples = ROOT.parents[1] / 'examples'
+    crown = json.loads((examples / 'crown.json').read_bytes())
+    achromat = json.loads((examples / 'achromat.json').read_bytes())
+    check_study(work / 'Pinned pair', 3, 0,
+                {'reference': (crown, 89.363), 'current': (achromat, 56.981)}, 4, 3, 512)
+
+    # Crown begins at −3°. Its second field is on axis. Keep the detector fixed.
+    trial = deepcopy(crown)
+    trial['surfaces'][1]['medium'] = achromat['surfaces'][2]['medium']
+    if (crown['imaging']['fields'][1]['angle_deg'] != 0
+            or crown['wavelengths'][0]['value'] != 486.1327
+            or crown['surfaces'][1]['medium']['name'] != 'N-BK7'
+            or trial['surfaces'][1]['medium']['name'] != 'N-F2'):
+        raise RuntimeError('Expected the on-axis F-line N-BK7 to N-F2 trial')
+    check_study(work / 'Glass pair', 1, 0,
+                {'reference': (crown, 37.431), 'current': (trial, 782.604)}, 4, 3, 512)
+
+    # check_constructed independently checks the saved 1.0 source first.
+    copy = json.loads((work / 'Constructed singlet.json').read_bytes())
+    copy['schema']['minor'] = 1
+    copy['object']['kind'] = 'infinite_fields'
+    copy['imaging'] = {'fields': [{'angle_deg': 0, 'weight': 1}], 'reference_line': 0}
+    check_study(work / 'Lens study', 0, None, {'current': (copy, 39.263)}, 1, 1, 2048)
+    print('Verified three study exports and five plotted RMS radii from detector hits')
 
 
 def main():
@@ -179,12 +214,14 @@ def main():
             frames['constructed'] = capture(work, 'constructed')
             frames['study'] = capture(work, 'study')
             frames['paired-study'] = capture(work, 'paired-study')
-            if frames['paired-study'] == frames['study']:
-                raise RuntimeError('Pinning the crown did not change the study frame')
+            for name in ('lens-study', 'glass-trial'):
+                frames[name] = capture(work, name)
+            if len({frames[name] for name in ('lens-study', 'study', 'glass-trial', 'paired-study')}) != 4:
+                raise RuntimeError('Expected four distinct study views')
             restored = 'Imaging study · Recomputed from embedded prescriptions · '
             if not any(line.startswith(restored) for line in report.splitlines()):
                 raise RuntimeError('Missing the reopened pair and saved selection')
-            if 'Imaging study returned to unsaved lens' not in report.splitlines():
+            if report.splitlines().count('Imaging study returned to unsaved lens') != 3:
                 raise RuntimeError('Imaging study did not return to the constructed lens')
         if frames['initial'] == frames['best-rms']:
             raise RuntimeError('Best RMS did not change the rendered workbench')

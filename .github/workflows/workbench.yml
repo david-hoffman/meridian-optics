@@ -141,6 +141,8 @@ jobs:
           rustfmt --edition 2024 --check macos/probe.rs macos/launcher.rs
           python3 macos/smoke.py
           test -s target/macos-smoke/row-200.png
+          test -s target/macos-smoke/lens-study.png
+          test -s target/macos-smoke/glass-trial.png
       - name: Exercise a private package installation and removal on Linux
         if: runner.os == 'Linux'
         run: |

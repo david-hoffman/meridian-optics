@@ -54,7 +54,7 @@ python3 -B macos/test_private_foundation.py
 python3 -B macos/private_foundation.py
 ```
 
-Use a fresh output directory for the nine PNGs in
+Use a fresh output directory for the [eleven PNGs](../prototypes/workbench/macos/README.md#u82--verify-three-study-exports) in
 `target/private-foundation-smoke`. The [runner](../prototypes/workbench/macos/private_foundation.py)
 requires a fresh release target and builds the [thread probe](../prototypes/workbench/macos/foundation_probe.rs)
 against the exact Foundation archive from that release. It checks

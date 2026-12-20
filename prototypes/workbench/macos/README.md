@@ -46,7 +46,7 @@ The values follow the [independent calculation](../../../docs/achromat.md)
 at 32 annuli and 16 azimuths. The probe checks the displayed values and
 blue samples in `study.png`. It pins the crown at +6°, switches to
 the achromat and checks 61.419 and 58.092 µm at ±200 µm. Selecting F
-keeps that scale. The eighth capture, `paired-study.png`, requires two
+keeps that scale. The `paired-study.png` capture requires two
 separate visible groups of blue samples. The probe checks 89.363 and
 56.981 µm. It exports the pair by typed path into the private test area.
 The Python check verifies the selected indices, prescriptions and counts,
@@ -57,6 +57,41 @@ after the saved +6° F selection, role labels, fresh calculation message
 and both radii return. It then chooses **Back to lens**. The prescription,
 revision, undo and dirty state must survive before the save and reopen
 checks continue. The package pilot and manual picker checks are unchanged.
+
+## U82 · Verify three study exports
+
+The automatic run now captures eleven frames. It keeps one unsaved
+two-surface lens through three visits to the imaging workspace. Each
+return must restore the same prescription, revision, current result,
+Undo state and empty file binding. The ordinary save then writes the
+original version 1.0 design.
+
+* **Study this lens** uses Command + Option + I. The test expects
+  **Untitled** and 2,048 hits at **39.263 µm** in `lens-study.png`.
+  The exported **Lens study** contains the checked 1.1 copy, a single
+  0° field, the combined spectrum and no reference.
+* **Pinned pair** retains the +6° F-line comparison and reopening
+  checks above.
+* **Glass pair** changes S2 from N-BK7 to N-F2 in Crown. Both titles
+  still say Crown. The probe checks the glass names and the two
+  F-line results in `glass-trial.png`. The on-axis field has zero-based
+  index 1 because the prescription begins at −3°. Line 0 is F.
+  Expect **37.431 µm** on the left and **782.604 µm** on the right.
+  [Inspect the Linux control at 1024 × 642](../../../docs/screenshots/glass-f-control.png).
+
+The Python check reads fixed paths in the disposable test directory.
+It compares each embedded and standalone prescription with the expected
+input and checks the complete set of field and line metrics. It counts
+area, chief and fan rows separately. For the selected entries it computes
+the centroid and RMS radius from the equal-area detector hits with
+`math.fsum`. Compare each of the five radii to the summary and CSV at
+relative tolerance 10⁻¹⁰ and to the display within 0.0005 µm. The only
+combined result in this test has one line. Multi-line spots require
+spectral weights.
+
+Both the regular and private Foundation builds must capture all eleven
+frames. A Linux control verifies these events and exports locally. Require
+separate Apple execution before attributing the result to macOS.
 
 ## U53 long prescription
 
@@ -72,7 +107,7 @@ error on row 200 without changing the current trace. Escape, a paste
 of 48.93712567890123 mm, undo and redo exercise both traces. Each
 must have all 128 rays and the expected RMS radius within 10⁻¹¹ µm
 of the tabulated reference. `row-200.png` captures the corrected gap
-and 3.769 µm result after redo. The ninth capture precedes Save As.
+and 3.769 µm result after redo. The final capture precedes Save As.
 The probe checks the saved copy, retained undo and unchanged original.
 
 This exercise sends app-local keyboard and paste events. It leaves
