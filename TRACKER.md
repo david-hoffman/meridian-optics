@@ -112,7 +112,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
 | U93 | M2 | Done | U53,U71 | AppKit history shortcuts | Standard and private Apple Silicon probes verified Command-Z and Shift-Command-Z through the saved gap on row 200. #203. |
 | U94 | M2 | Done | U47,U84 | Orca chart review | Flat review reached both F-line charts. The complete requests and private playback passed. Human listening remains open. See docs/screen-reader.md. #205. |
-| U95 | M2 | Active | U33,U87 | Local Mac replacement | Replace and restore two verified bundles at one private path. Check the notices, launches and preserved project bytes. #207. |
+| U95 | M2 | Done | U33,U87 | Local Mac replacement | Apple Silicon launched the stock, private and restored bundles at one path. Both payloads and two nearby project files passed. Same version only. #207. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
