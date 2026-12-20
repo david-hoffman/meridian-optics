@@ -1,4 +1,4 @@
-# Development state · 16 December 2026
+# Development state · 20 December 2026
 
 ## Current checkpoint
 
@@ -9,87 +9,92 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #100](https://github.com/david-hoffman/meridian-optics/pull/100),
-  `7c813c0`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115),
+  `f108b73`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
 * U49 (#91) verified a separate [private Linux build](docs/kde-blur.md#u49--reproduce-the-private-linux-build)
   without the unused KDE blur client. The original dependency graph
   and all three distribution holds remain.
-* I12 (#88) merged after independent numerical review and six
-  successful checks. Use its [sampling compatibility](docs/imaging.md#matching-two-projects)
-  test before linking the two spectral studies.
-* U50 (#97) on `development/path-entry` isolates input and history for
-  [typed paths](docs/path-entry.md), also used by I14.
-  Check [PR #101](https://github.com/david-hoffman/meridian-optics/pull/101)
-  against main. The hosted Mac queue has experienced capacity delays.
-  Check each head SHA and wait for success before merging into main.
-* I16 (#99) on `development/trace-evidence` records the [v1 ray
-  comparison](docs/trace-evidence.md). Confirm both platform checks
-  in [PR #109](https://github.com/david-hoffman/meridian-optics/pull/109)
-  before I05. Preserve the archived inputs and reference values.
-  G05 (#108) on `development/metal-sweep` checks the [hosted
-  Metal sweep](prototypes/gpu/README.md#hosted-metal-parity).
-  Inspect the GPU workflow in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
-  and record adapter, status, guard counts,
-  percentiles and maxima or the explicit CPU-only outcome. Never infer
-  a routing decision from a virtual adapter.
-* I11 (#87) on `development/paired-spots` links the two [native
-  plots](docs/imaging-study.md) at a common scale. Use the [independent
-  checks](docs/achromat.md) for energy radii, RMS and color shifts.
-  The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/49755335471)
-  in [PR #102](https://github.com/david-hoffman/meridian-optics/pull/102)
-  passed. Both F plots and all paired readings fit at 1024 × 642.
-  The single-study view needs scrolling to see its sampling footer.
-* I13 (#93) on `development/study-records` provides a [portable
-  record](docs/study-export.md) and a reader in [PR #103](https://github.com/david-hoffman/meridian-optics/pull/103).
-* I14 (#94) on `development/study-export` adds [native export](docs/imaging-study.md#export-a-comparison)
-  with a background job and typed or selected parent directories.
-  [PR #106](https://github.com/david-hoffman/meridian-optics/pull/106)
-  passed both native jobs, including the hosted Mac export.
-* I15 (#98) on `development/reopen-study` restores [one saved
-  record](docs/imaging-study.md#reopen-a-study). [PR #107](https://github.com/david-hoffman/meridian-optics/pull/107)
-  passed both native jobs, including the Mac reopened pair.
-  I04 still depends on the U05 installation checks.
-* U51 (#104) on `development/apple-inputs` checks the Apple bindings
-  selected for the private workbench against [compiler
-  inputs](docs/apple-bindings.md#verify-the-native-compiler-inputs).
-  Check the hosted Apple Silicon job in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
-  before changing U51 to Done.
-  Preserve all three U17 holds pending distribution review. W04 (#105) prepares independent
-  asphere references. Keep W01 and W02 gated on I05.
-* U52 (#111) on `development/dialog-contrast` fixes [errors and
+* I12 (#88) merged with all six checks passing. Use its exact
+  [sampling comparison](docs/imaging.md#matching-two-projects)
+  before linking two results.
+* U50 (#97) merged after six successful checks. The [typed path
+  editor](docs/path-entry.md) owns its composition and undo history.
+  Confirm the full path in the input before sending Enter in X11 tests.
+* I11 (#87) merged after six checks passed on `aa36e42`. The [paired
+  plots](docs/imaging-study.md) share field, line and scale. See the
+  [reference](docs/achromat.md) for energy radii and signed shifts.
+* I13 (#93) merged after six checks on `14f4bbf`. Use the
+  [portable study record](docs/study-export.md) to retain the
+  complete inputs for each role.
+* I14 (#94) merged after independent review and six checks on
+  `671c130`. The [native export](docs/imaging-study.md#export-a-comparison)
+  writes both roles to a new directory. The tree matches main at
+  `807cda5`. I15 (#98) on `development/reopen-study` restores the
+  [saved selection](docs/imaging-study.md#reopen-a-study) and retraces
+  both designs. PR #107 merged after independent review and six checks
+  on `c423244`. The tree matches `639fe9d`. The integration run on
+  Linux passed 126 workbench tests, 60 X11 captures and eight control
+  frames. The editable lens and its original save path stayed intact.
+* I16 (#99) on `development/trace-evidence` archives [the ray
+  comparison](docs/trace-evidence.md). Inspect the signed differences
+  and missing observations by sample and surface. Keep I05 open.
+  PR #109 merged after review and six successful checks on
+  `35ae892`. Its tree matches main at `66afe85`.
+* U51 (#104) in [PR #110](https://github.com/david-hoffman/meridian-optics/pull/110)
+  on `development/apple-inputs` verified the [selected generated
+  files](docs/apple-bindings.md#verify-the-native-compiler-inputs)
+  in the native Apple Silicon build. All six checks passed on
+  `bbfed73`. The reviewed tree matches main at `d703708`.
+  Keep Intel, linker and redistribution checks separate.
+* G05 (#108) in [PR #112](https://github.com/david-hoffman/meridian-optics/pull/112)
+  on `development/metal-sweep` checks [all eight cases](prototypes/gpu/README.md#hosted-metal-parity)
+  on Metal. The original [Apple Paravirtual run](https://github.com/david-hoffman/meridian-optics/actions/runs/49758968948/job/153314297787)
+  covered 2,236,928 rays and retried 12 on CPU. See #140 for the
+  transcript. The [integrated Metal job](https://github.com/david-hoffman/meridian-optics/actions/runs/50598778043/job/156128741133)
+  matched every archived row apart from timing. PR #112 merged after
+  independent review and all six jobs passed on `ef49f3e`. The tree
+  matches main at `5bca563`. Automatic routing remains disabled.
+* U52 (#111) in [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115)
+  on `development/dialog-contrast` fixes [dialog error and
   selection colors](docs/path-entry.md#u52-error-and-selection-contrast).
-  Check the two theme frames and [PR #115](https://github.com/david-hoffman/meridian-optics/pull/115).
-  U53 (#113) on `development/mac-long-lens` extends the integrated
-  window check to [row 200](docs/long-prescription.md#u53-integrated-window-check).
-  Verify the ninth capture, gap and save checks on hosted macOS.
-  U54 (#114) is investigating why a surface name click leaves the
-  keyboard without a focused cell. Clicking a radius still works.
-  Keep the isolated U10 grid checks, real input and speech gates.
+  After independent review all six jobs passed on `61efac6`.
+  The tree matches main at `f108b73`.
+* U53 (#113) in [PR #116](https://github.com/david-hoffman/meridian-optics/pull/116)
+  on `development/mac-long-lens` extends the [window check](docs/long-prescription.md#u53-integrated-window-check)
+  to the last gap of a 200-surface prescription. Recheck the integrated
+  head on Linux and macOS before merging. Next recheck W04 in #120.
+  Keep physical keyboard input and display changes as separate gates.
+* U61 (#131) is a priority editor defect in this checkout. Rapid input
+  can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
+  for the first radius. Verify previous projects against the intended
+  values. See #138 for the fix, and #147 for draft focus, file commands
+  and input method candidates.
+* On this branch verify earlier files after rapid Undo, Save or a
+  change of focus by assistive technology (#161). Recheck designs
+  sensitive to a ray on an aperture boundary (#162). Do not edit
+  using stale plot links (#157) or mistake them for the new trace
+  (#167). The latest development branch contains these fixes.
 * M2 remains provisional. U01 and U23 need hardware input and speech, U16
   needs an affirmative Mac picker selection, and U17 needs redistribution
   review. Compare a clean installation on both target desktops before U05.
   G02 needs physical Vulkan and Metal devices. The scalar CPU remains the
   authority. Do not publish or sign any release.
 
-## Integrate the open changes
+## Related development branches
 
-The current development sequence following #100 is #101, #102, #103,
-#106, #107, #109, #110, #112, #115 and U53. These branches build on each
-other to keep the individual reviews small. Read the newest branch
-for the full set of changes. Check live PR bases and status first.
-
-The repository allows squash merges. After each parent lands, check
-its final tree against main, retarget the next PR to main and merge
-the new main commit into that development branch without rewriting
-history. Resolve the checkpoint and tracker using the latest evidence.
-Regenerate the board, inspect both diffs and recheck the application.
-A successful run on a parent or previous revision does not cover a
-different commit. When a hosted job times out, inspect the check
-annotations before retrying. GitHub reported limited macOS arm64
-runner capacity on superseded heads of #96 and #100.
+I13 through I16 extend the comparison to export, reopening and independent
+ray evidence. Subsequent changes are staged in
+#116, #120, #122, #124, #126, #128, #130, #133,
+#134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180 and #182 in order.
+Check live PR heads for additions and read the newest
+branch for its own evidence before working on later items. After each
+squash verify that main matches the parent, retarget the next PR and
+integrate main without rewriting history. Require independent review
+and CI for the current revision. The board covers this branch.
 
 ## Working and verified locally
 
@@ -680,7 +685,8 @@ scientific output.
    Input is applied before collecting a completed load so a queued
    shortcut cannot alter a new selection before its first paint.
    Linux verification included 49 X11 captures and eight app-local
-   probe frames. Repeat the latter on the Mac runner.
+   probe frames. Hosted macOS passed on `dee03c9` and again on
+   `aa36e42` after integration with #101.
 
 34. I13 binds each design to its report inside ImagingSnapshot, writes
    CLI-compatible role folders and 24 columns of metrics and records
@@ -760,6 +766,15 @@ scientific output.
    licensing. The Intel graph has no native run. All ten inventory and
    dependency-record tests, 18 other workbench audit and local package
    tests, make check and the locked release tests passed on Linux.
+   The hosted [Apple Silicon build](https://github.com/david-hoffman/meridian-optics/actions/runs/49758651798/job/153287743118)
+   on `b1eb357` verified all 146 generated source files in seven
+   crates and eight native frames. The merge from main preserves
+   the reviewed audit and workflow. The tracker and roadmap record
+   the original native result. Linux repeated both graph predictions,
+   28 audit and application checks, 126 workbench tests, eight window
+   frames, 34 Python tests and 178 workspace tests per Rust profile.
+   Desktop and mobile board checks passed. Require new hosted checks
+   on the integration commit.
 
 39. G05 adds a strict check on the eight-row numerical sweep. Only
    absence of an adapter permits CPU-only fallback, with parity on all
@@ -770,8 +785,13 @@ scientific output.
    A missing Vulkan ICD reproduced all four fallback rows. A read-only
    Mesa shader cache produced an unexpected warning in one transcript.
    The checker rejected that run. Using a private writable cache fixed
-   the environment. Prior Apple Paravirtual results have only four
-   device rows. Confirm the full hosted run before closing G05.
+   the environment.
+   The hosted Mac on `1a68997` subsequently passed the full sweep.
+   All ten archived lines in #140 match the hosted job. A fresh
+   Debian run on the integrated branch passed eight release tests,
+   five transcript tests, the full Mesa sweep and four no-adapter
+   CPU controls. The 12 retries were rim cases on the dense three-
+   doublet model. These figures cannot establish physical device speed.
 
 40. U52 confirmed low contrast in the Linux export collision frame
    from PR #106. Dialog errors now use the prescription error colors.
@@ -794,6 +814,11 @@ scientific output.
    Linux app-local frames passed. The two optional checks were skipped.
    During the U53 trial clicking a surface name moved selection without
    restoring keyboard focus. Track the fix separately as U54 (#114).
+   After #112 merged, independent review and a fresh Linux run
+   confirmed 6.345 and 5.603 for light error and path contrast,
+   8.644 and 5.886 for dark. The Unicode destination and marker
+   remained unchanged. All 127 ordinary workbench tests, eight
+   app-local frames, both board sizes and workspace checks passed.
 
 41. U53 uses the generated 200-surface prescription in the real
    workbench. Debian 13 passed the nine-frame harness, including the
@@ -802,10 +827,17 @@ scientific output.
    RMS for the two gaps. An independent Linux replay at five viewport
    and scale combinations checked the same values. Edited and original
    bytes and the temporary file guard were reviewed independently.
-   The integrated test uses app-local events. The Mac job is required.
-   U50 was updated to the verified main commit following #100 and
-   includes the readback before submitting typed paths. Check its new
-   head `f03e451` on both platforms before merging #101.
+   The integrated test uses app-local events.
+   [Apple Silicon at `7b73f8d`](https://github.com/david-hoffman/meridian-optics/actions/runs/49761073182/job/153328407334)
+   verified the ninth frame at 770 × 600 and Save As. New independent
+   review checked draft rollback, all 128 rays and the saved copy.
+   The integration with `f108b73` changes only checkpoint and evidence
+   files relative to the reviewed head. On Linux the nine frames
+   and 127 ordinary workbench tests passed. Separate X11 input at
+   770 × 600 confirmed zero-gap rejection, Escape, the full
+   48.93712567890123 mm edit, Undo, Redo and Save As. AT-SPI
+   reported 2.463 and 3.769 µm, matching the two CLI checks.
+   The original bytes were unchanged. Check all six jobs again.
 
 ## Resume from a fresh checkout
 
