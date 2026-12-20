@@ -132,7 +132,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
 | U109 | M2 | Active | U105 | Native capture diagnostics | All 29 replies matched on Mac. Retain frame and pixel evidence if the missing header recurs. See #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
-| U111 | M2 | Active | U25,U41 | Designer feedback | Review focus, plot revisions and recovered edits in #254. Link changes and check them with the designer. |
+| U111 | M2 | Active | U25,U41 | Designer feedback | Gather designer feedback in #254. Review the results of U113–U115 with the designer before closing. |
+| U113 | M2 | Open | U75,U79 | Previous spot result | Label the previous radius beside the value. Retry must show 388.281 µm for revision 6 and keep the revision 5 pin. #259. |
+| U114 | M2 | Open | U41 | Best focus prediction | Show the predicted 13.108 µm separately from the current 39.263 µm before moving the detector. Check unavailable minima. #260. |
+| U115 | M2 | Open | U90 | Recovered paste status | Explain that neither pasted value was applied. Check repair, cancellation and Save As without changing the original. #261. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |

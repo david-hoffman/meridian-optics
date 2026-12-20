@@ -18,7 +18,13 @@ CI checks the SVG and its Markdown alternative text together.
 **Designer review** — Check [U111 · feedback on the workbench](https://github.com/david-hoffman/meridian-optics/issues/254)
 for comments before changing focus controls, plot revision labels or
 recovered drafts. Link each actionable finding to a task and show the
-result in that issue. Continue independent work while awaiting feedback.
+result in that issue. The following tasks came from a screenshot review.
+Designer feedback is still pending. Start with [U113](https://github.com/david-hoffman/meridian-optics/issues/259)
+because a cancelled trace can leave 39.263 µm visible for a lens that
+gives 388.281 µm on Retry. [U114](https://github.com/david-hoffman/meridian-optics/issues/260)
+covers the predicted minimum and [U115](https://github.com/david-hoffman/meridian-optics/issues/261)
+covers the rejected two-cell paste. The macOS 27.3 workbench launched
+locally. Hands-on review of these three scenarios remains open.
 
 [U109](https://github.com/david-hoffman/meridian-optics/pull/253)
 merged as `1c7787a`, matching reviewed tree `c17cf1c`. Six checks passed.
