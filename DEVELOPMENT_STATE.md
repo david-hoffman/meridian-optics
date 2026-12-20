@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122),
-  `8418a0f`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124),
+  `14a89b0`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -80,12 +80,23 @@ GPU decision. The Lab rows remain parked.
 * U55 (#117) in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124)
   on `development/apple-link-map` checks the [private Mac link](docs/apple-bindings.md#hosted-apple-silicon-results).
   Cargo can copy or hard-link the application. Verify both files by
-  content. Recheck the eight release archive rows on the new head.
+  content. The [integrated Apple job](https://github.com/david-hoffman/meridian-optics/actions/runs/50602349065/job/156139945800)
+  verified the eight release archives. After independent review all
+  six checks passed on `e0bb98b`. The tree matches main at `14a89b0`.
   See #153 for the subsequent binding of the staged application to
   the same link evidence. All U17 holds remain open.
-* U54 (#114) and U56
-  (#118) in #126 address surface-name focus and text delivered in
-  the same frame as a pointer release.
+* U54 (#114) and U56 (#118) in [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
+  on `development/surface-focus` restore
+  [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
+  Verify both native checks, including the new air002 name click.
+  U59 (#125) is a separate clipboard defect. Clicking the Prescription
+  heading before opening Save As can make Copy return the heading.
+  Accessible text and the saved file retained the intended path.
+* U57 (#121) and U58 (#123) are checking Save As with a Wayland input
+  method at two scales. The candidate popup covered the hint and the
+  dialog moved during composition. Keep the field fixed and verify
+  the first preedit before sending the remaining characters.
+  Keep the isolated U10 grid checks, real input and speech gates.
 * U61 (#131) is a priority editor defect in this checkout. Rapid input
   can join digits across cells. 55, Tab, 6 and Enter can save 556 mm
   for the first radius. Verify previous projects against the intended
@@ -106,9 +117,9 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#124, #126, #128, #130, #133,
+#126, #128, #130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
-#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185 and #186 in order.
+#167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186 and #188 in order.
 Check live PR heads for additions and read the newest
 branch for its own evidence before working on later items. After each
 squash verify that main matches the parent, retarget the next PR and
@@ -899,7 +910,23 @@ scientific output.
    present. The linker credited six live rows to dispatch 0.2.0.
    Unattributed code can be present even with zero rows. Independent
    review checked path and archive identity and distinct dispatch
-   versions. Recheck the integrated Apple job before merging.
+   versions. The integrated release job passed on Apple Silicon.
+
+45. U54 and U56 passed 137 ordinary debug and release tests with two
+   optional tests skipped. Four focus regressions and a strengthened
+   navigation test failed before U54. The U56 test on that intermediate
+   version could write +29 mm to the wrong surface instead of −29 mm
+   on the rear. Sixteen additional independent tests covered both
+   event orders, copy, current and invalid drafts, toolbar actions,
+   covered cells and multiple releases. A second Linux reviewer checked
+   rapid input, access to row 200 and 12 exact saved models across edit,
+   undo and redo. With multiple releases the grid cannot infer every
+   click target and may ignore ambiguous text. Physical input, listening
+   and the separate U59 label selection case still need verification.
+   The integration replay repeated the air002 name click, focused
+   row 200 and copied 49.152542372881356 mm exactly on Linux X11.
+   The nine-frame Linux control checked both study exports. Require
+   the new Ubuntu and Apple Silicon results before merging.
 
 ## Resume from a fresh checkout
 

@@ -115,7 +115,7 @@ toolbar action, an intentionally shortened interval and keyboard entry.
 
 The [app-local probe](../prototypes/workbench/macos/README.md#u53-long-prescription)
 uses this same fixture and two independent gap references. After opening
-the long lens it clicks the first **Plane** radius, sends End and Right
+the long lens it clicks the **air002** name, sends End and Right
 and resizes to 770 × 600. It requires the whole selected cell to be
 visible. It enters a zero gap, confirms a row 200 error, presses Escape
 and applies the edit above. Each undo and redo must preserve the
@@ -131,3 +131,56 @@ Save As. Initial 1280 × 820 runs at scales 1, 1.25 and 2 and 1024 × 642
 runs at scales 1 and 2 passed on Linux. The Mac workflow repeats this
 in its own native window. Events are injected inside the application.
 Physical keyboard input and mixed-density monitor tests remain open.
+
+## U54 and U56 · Editing by surface name
+
+Click a surface name to move to that row in the current column. Click
+**air002** in the long example with the Radius column active. End, then
+Right should focus the detector gap on **rear**. Copy should return
+`49.152542372881356`. With a draft open, clicking a different row or
+value keeps the original draft active until you commit or cancel.
+
+For the short singlet, try these checks on a disposable copy.
+
+1. Click the front radius, then click the rear **name** and start typing
+   `-29` immediately. Press Enter. The front must stay at 50 mm and the
+   rear must become −29 mm. Undo should restore −50 mm, then Redo should
+   return to −29 mm. Repeat with a click on the rear **radius**.
+2. Start again. Double-click the front radius, type `51.125` and press
+   Enter. Repeat using **Edit**. Copy the committed value, save a new
+   file and verify that only the intended radius changed.
+3. Enter a zero radius and try to apply it. Click the other surface.
+   Check that typing still goes to the original draft. Escape discards
+   that draft and refocuses the corresponding cell.
+
+### Rapid input
+
+Before U54 a surface name selected the row but left the keyboard
+without a focused cell. Double-clicking a value and pressing **Edit**
+could also open a draft without accepting text. The grid now transfers
+focus after the new control has processed the click. An accessibility
+activation of a surface interrupts any double-click sequence.
+
+A separate ordering defect could place a sign on the wrong surface or
+lose the sign entirely. For example, one failed test put +29 on the
+front when the intended edit was −29 on the rear. The grid now handles
+input before a primary button release using the existing focus. It waits
+for the actual click target before consuming the following keys. With
+multiple releases in one input pass, egui reports only one click target.
+The grid declines to apply the ambiguous text. Check the cell before
+continuing if the application stalled during rapid clicking.
+
+Run the deterministic packet tests from `prototypes/workbench`.
+
+```sh
+cargo test --locked --offline -- prescription::tests
+AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --blank-only
+```
+
+The Linux X11 run checks native name clicks, focused AT-SPI cells and
+clipboard values on rows 2 and 200. Independent X11 trials repeated
+the navigation at 1280 × 820, 770 × 600 and 510 × 570. Additional runs
+sent events without a delay or queued them while only the disposable
+application was paused. Saved prescriptions matched all expected fields
+after edits, undo and redo. The Rust tests determine which events share
+a single input pass. The desktop trials only observe the result.
