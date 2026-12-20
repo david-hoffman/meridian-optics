@@ -72,7 +72,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U56 | M2 | Done | U36,U46 | Rapid edits on a new surface | Checked ordered input, ambiguous clicks, signed radius, exact models and undo on X11. See docs/long-prescription.md. #118. |
 | U57 | M2 | Done | U07,U22,U24,U50 | Wayland composition | Fcitx cancellation, committed Unicode, clipboard and saved model verified on Sway at 1× and 2×. See docs/path-entry.md. #121. |
 | U58 | M2 | Done | U50 | Composition visibility | Stable input rectangle and visible preedit at both scales. Full text in the accessibility tree. See docs/path-entry.md. #123. |
-| U59 | M2 | Active | U46,U50 | Clipboard ownership | A prior heading selection can replace copied text from a focused path or draft. Verify both fields and ordinary label copy. #125. |
+| U59 | M2 | Done | U46,U50 | Clipboard ownership | A focused path, beam or cell draft takes priority over stale label text. Verified Copy and Cut. See docs/path-entry.md. #125. |
 | U60 | M2 | Active | U32 | Clean Debian runtime | The private package omitted Wayland EGL and D-Bus. Check dependencies before adding test tools, then upgrade, roll back and purge offline. #127. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
@@ -96,9 +96,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I05 | M3 | Open | I04,I16 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
+| W06 | M4 | Active | W05 | Circular pupil diffraction | Compare monochromatic Airy intensity, encircled energy and incoherent MTF against independent integrals and check convergence. #129. |
 | W01 | M4 | Open | I05,W04 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
 | W02 | M4 | Open | I05,W05 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
-| W03 | M4 | Open | W02 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W03 | M4 | Open | W02,W06 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |

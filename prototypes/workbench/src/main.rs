@@ -418,6 +418,27 @@ impl Bench {
     }
 
     fn paint(&mut self, ctx: &Context) {
+        self.paint_workbench(ctx);
+        // egui's label cursor survives keyboard focus changes. Its plugin
+        // emits a pending copy after widgets, overriding the editor's copy.
+        // Give fresh focus, edits and explicit clipboard writes priority,
+        // while preserving later deliberate drags on ordinary labels.
+        let gained = ctx.memory(|m| m.focused().filter(|id| !m.had_focus_last_frame(*id)));
+        let handled = ctx.output(|o| {
+            o.events
+                .iter()
+                .any(|e| e.widget_info().typ == egui::WidgetType::TextEdit)
+                || o.commands
+                    .iter()
+                    .any(|c| matches!(c, egui::OutputCommand::CopyText(_)))
+        });
+        if handled || gained.is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some()) {
+            *ctx.plugin::<egui::text_selection::LabelSelectionState>()
+                .lock() = Default::default();
+        }
+    }
+
+    fn paint_workbench(&mut self, ctx: &Context) {
         self.collect();
         // Paint the disabled document before collecting the result. A key,
         // paste or pointer release sent while loading must never reach the
@@ -654,6 +675,101 @@ mod tests {
             .shapes
             .iter()
             .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == text))
+    }
+
+    #[test]
+    fn a_focused_editor_owns_copy_and_cut_after_a_label_click() {
+        let copied = |out: egui::FullOutput| {
+            out.platform_output
+                .commands
+                .into_iter()
+                .filter_map(|cmd| match cmd {
+                    egui::OutputCommand::CopyText(value) => Some(value),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let cmd = Modifiers::COMMAND;
+        for (key, modifiers, text) in [
+            (Key::S, cmd | Modifiers::ALT, "α lens.json"),
+            (Key::B, cmd | Modifiers::SHIFT, "8.125"),
+            (Key::F2, Modifiers::NONE, "51.125"),
+        ] {
+            let (mut b, ctx) = with_radius_selected();
+            let cell = ctx.memory(|m| m.focused()).unwrap();
+            let heading = paint(&mut b, &ctx, true, vec![])
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == "Prescription" => {
+                        Some(Rect::from_min_size(t.pos, t.galley.size()))
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let p = heading.center();
+            paint(
+                &mut b,
+                &ctx,
+                true,
+                vec![Event::PointerMoved(p), button(p, true)],
+            );
+            paint(&mut b, &ctx, true, vec![button(p, false)]);
+            assert_eq!(
+                copied(paint(&mut b, &ctx, true, vec![Event::Copy])),
+                ["Prescription"]
+            );
+            if key == Key::F2 {
+                ctx.memory_mut(|m| m.request_focus(cell));
+                paint(&mut b, &ctx, true, vec![]);
+                let press = Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                };
+                let out = paint(&mut b, &ctx, true, vec![press, Event::Copy]);
+                assert_eq!(copied(out), ["50"], "same pass F2 and Copy");
+            } else {
+                study_key(&mut b, &ctx, key, modifiers);
+            }
+            paint(&mut b, &ctx, true, vec![]);
+            study_key(&mut b, &ctx, Key::A, cmd);
+            paint(&mut b, &ctx, true, vec![Event::Paste(text.to_owned())]);
+            if key == Key::F2 {
+                // A new drag can still select a label while the draft is open.
+                let p = heading.left_center() + vec2(1., 0.);
+                let q = heading.right_center() - vec2(1., 0.);
+                paint(
+                    &mut b,
+                    &ctx,
+                    true,
+                    vec![Event::PointerMoved(p), button(p, true)],
+                );
+                paint(&mut b, &ctx, true, vec![Event::PointerMoved(q)]);
+                paint(&mut b, &ctx, true, vec![button(q, false)]);
+                assert_eq!(
+                    copied(paint(&mut b, &ctx, true, vec![Event::Copy])),
+                    ["Prescription"]
+                );
+            }
+            study_key(&mut b, &ctx, Key::A, cmd);
+            for event in [Event::Copy, Event::Cut] {
+                assert_eq!(
+                    copied(paint(&mut b, &ctx, true, vec![event])),
+                    [text],
+                    "{key:?}"
+                );
+            }
+            assert!(copied(paint(&mut b, &ctx, true, vec![Event::Copy])).is_empty());
+        }
     }
 
     fn with_radius_selected() -> (Bench, Context) {

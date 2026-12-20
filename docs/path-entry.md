@@ -144,3 +144,33 @@ for premature writes, then requires a saved model equal to the original
 singlet, revision 1 and 39.263 µm RMS. The X11 path test also passed
 with Pinyin. These are virtual seats. Physical keyboards, other engines,
 macOS input methods and live density changes still need separate tests.
+
+## U59 Copy and Cut
+
+A click in the **Prescription** heading could leave a text cursor
+behind. After moving to **Save As** by keyboard, Copy could then put
+“Prescription” on the clipboard even when the filename was selected.
+The field, accessibility tree and saved file held the intended path.
+
+The workbench now clears pending label copies when a text field gains
+focus, reports an edit or a selection, or a widget requests a copy.
+Clearing only the visible label selection would leave the pending
+write until the end of the frame. Later clicks and drags still select
+labels. If an unedited grid cell keeps focus during a drag, Copy can
+still return the cell. Click the label first to move focus.
+
+From the workbench directory, run the focused test and the two X11
+checks after the [ordinary debug build](../prototypes/workbench/README.md).
+
+```sh
+cargo test --offline --locked a_focused_editor_owns_copy_and_cut
+python3 smoke-x11.py --paths-only
+python3 smoke-x11.py --beam-only
+```
+
+The first checks the clipboard commands for Save As, beam diameter and
+a radius draft, including F2 and Copy in one frame. The native checks
+first copy the heading and then copy, cut and paste each selected
+value. A sentinel replaces the clipboard before each Copy or Cut, so
+old text cannot satisfy the test. The path includes a Greek letter.
+These checks cover Linux X11. Physical Mac shortcuts still need a trial.

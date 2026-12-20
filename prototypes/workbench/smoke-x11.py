@@ -114,12 +114,20 @@ class Window:
         command('xdotool', 'key', '--delay', '75', *keys)
         time.sleep(0.15)
 
-    def click(self, x, y):
+    def click(self, x, y, *, park=True):
         command('xdotool', 'mousemove', '--window', self.id, str(x), str(y))
         time.sleep(0.1)
         command('xdotool', 'click', '1')
-        self.park()
+        if park:
+            self.park()
         time.sleep(0.18)
+
+    def copy_heading(self):
+        # Parking in the same frame as the release can turn the click
+        # into a drag. Wait for the label to reach the clipboard first.
+        self.click(78, 130, park=False)
+        self.expect('Prescription')
+        self.park()
 
     @staticmethod
     def clipboard(value):
@@ -133,10 +141,10 @@ class Window:
         self.clipboard(value)
         self.key('ctrl+v')
 
-    def expect(self, expected):
-        # A leftover paste must never satisfy a failed Copy.
+    def expect(self, expected, *, cut=False):
+        # A leftover paste must never satisfy a failed Copy or Cut.
         self.clipboard('waiting for Copy')
-        self.key('ctrl+c')
+        self.key('ctrl+x' if cut else 'ctrl+c')
         deadline = time.monotonic() + 4
         while time.monotonic() < deadline:
             actual = command('xclip', '-selection', 'clipboard', '-o', timeout=2)
@@ -580,8 +588,13 @@ def beam_session(binary, shots, ime):
         return json.loads(path.read_bytes())
 
     with session(binary, shots) as w:
+        w.copy_heading()
         w.key(BEAM_KEY)
         w.expect('10')  # Automatically selected on entry
+        w.expect('10', cut=True)
+        w.key('ctrl+v')
+        w.key('ctrl+a')
+        w.expect('10')
         w.paste('0')
         w.key('Return')
         verify_labels('Incident beam', entry=(BEAM_ENTRY, 'beam diameter must be positive'))
@@ -709,10 +722,17 @@ def path_session(w, ime):
     w.key('ctrl+a')
     w.expect('Still open')
     w.key('Escape')
+    # A cursor left on a label once replaced a focused editor's clipboard.
+    w.copy_heading()
     w.key('ctrl+alt+s')
-    draft = 'Keep this path.json'
+    draft = 'Keep this α path.json'
     w.paste(draft)
     w.key('ctrl+a')
+    w.expect(draft)
+    w.expect(draft, cut=True)
+    w.key('ctrl+v')
+    w.key('ctrl+a')
+    w.expect(draft)
     w.paste('not permitted\nsecond line.json')
     w.key('Return')
     w.capture('path-rejected')

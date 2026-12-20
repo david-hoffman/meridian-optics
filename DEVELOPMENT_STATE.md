@@ -9,8 +9,8 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* The last merged change at this checkpoint is [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126),
-  `1ab4333`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128),
+  `f2885c7`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -77,6 +77,8 @@ GPU decision. The Lab rows remain parked.
   on `development/planar-phase` verifies [signed phase and disk modes](docs/wavefront-reference.md).
   All four checks passed after independent review at `6b10a3e`.
   Its tree matches main at `8418a0f`. Keep W02 open for the traced pupil.
+* W06 (#129) in #134 verifies the ideal circular pupil. It requires
+  a separate integrated check before W03 can use its reference.
 * U55 (#117) in [PR #124](https://github.com/david-hoffman/meridian-optics/pull/124)
   on `development/apple-link-map` checks the [private Mac link](docs/apple-bindings.md#hosted-apple-silicon-results).
   Cargo can copy or hard-link the application. Verify both files by
@@ -91,13 +93,16 @@ GPU decision. The Lab rows remain parked.
   After independent review all six checks passed on `be3ccc1`.
   The [Apple Silicon probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50603032774/job/156142060271)
   repeated all nine frames. The tree matches main at `1ab4333`.
-  U59 (#125) is a separate clipboard defect. Clicking the Prescription
-  heading before opening Save As can make Copy return the heading.
-  Accessible text and the saved file retained the intended path.
+* U59 (#125) in [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130)
+  on `development/clipboard-owner` fixes [Copy and Cut](docs/path-entry.md#u59-copy-and-cut)
+  after a click on a heading. A drag alone may leave the unedited
+  grid cell focused. Verify both native builds before merging.
 * U57 (#121) and U58 (#123) in [PR #128](https://github.com/david-hoffman/meridian-optics/pull/128)
   on `development/wayland-composition`
   verified [Pinyin input](docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
-  in Save As at two scales. Run the optional Sway test serially.
+  in Save As at both scales. All six jobs passed on `85e37ef` after
+  independent review. The tree matches main at `f2885c7`. Run the
+  two Sway checks in sequence.
   U60 (#127) in #133 adds libwayland-egl.so.1 and libdbus-1.so.3
   to the runtime checks. Its clean Debian replay passed before
   integration. Keep U05 open for clean desktop installation.
@@ -122,7 +127,7 @@ GPU decision. The Lab rows remain parked.
 
 I13 through I16 extend the comparison to export, reopening and independent
 ray evidence. Subsequent changes are staged in
-#128, #130, #133,
+#130, #133,
 #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162,
 #167, #168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188 and #190 in order.
 Check live PR heads for additions and read the newest
@@ -947,6 +952,20 @@ scientific output.
    Sway trials reported (414, 400, 452, 16) in logical pixels, saved
    lens光学.json at revision 1 and retained 39.263 µm RMS. X11
    saved Étalon光学.json. No physical keyboard was exercised.
+
+47. U59 reproduced the queued label write with a Unicode filename.
+   An independent reviewer exercised both input orders, cell drafts,
+   modal input and label drags. On Linux, Copy with an empty selection
+   preserved a sentinel. Cut emptied the beam and path fields. Pasting
+   the path back and saving reproduced the entire original singlet.
+   The workbench passed 139 tests in debug and release, with two
+   opt-in tests skipped, plus both Wayland scales, X11 Pinyin and
+   the nine-frame Linux control. See the focused commands in the
+   [path guide](docs/path-entry.md#u59-copy-and-cut).
+   During integration both X11 path and beam replays passed again,
+   including overfill, history, rejection of an unsafe paste and
+   recovery of an interrupted draft. The two builds used for the
+   offline U60 test matched the recorded SHA-256 digests.
 
 ## Resume from a fresh checkout
 
