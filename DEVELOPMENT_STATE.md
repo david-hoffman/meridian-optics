@@ -42,11 +42,15 @@ GPU decision. The Lab rows remain parked.
   in compact and wide windows. U79 (#164) on the U78 branch keeps
   the [pinned radius](docs/linked-views.md#u79--read-the-two-rms-radii)
   visible after a dense retrace without changing ray selection.
-* U87 (#187) on `development/private-apple-launch` stages the
-  [private release](docs/dispatch-updates.md#u87--private-release-launch)
-  with the U83 notices. Verify the new Apple Silicon log for the
-  exact U77 release digest, normal quit, unchanged payload and all
-  eleven separate debug frames. Keep U17 and U05 open.
+* U88 (#189) on `development/spot-rms-viewport` keeps the displayed
+  [RMS circle](docs/linked-views.md#u88--rms-circles-at-a-locked-scale)
+  off the scale and labels. The Linux million-ray check compared
+  eight captures including the [selected ray](docs/screenshots/paired-outside.png).
+* U87 (#187) in [PR #188](https://github.com/david-hoffman/meridian-optics/pull/188)
+  on `development/private-apple-launch` verified the [private
+  release](docs/dispatch-updates.md#hosted-release-check) and U83
+  notices before launch and after normal quit on Apple Silicon.
+  All six checks passed on `e77fb9b`. Keep U17 and U05 open.
 * U86 (#184) in [PR #186](https://github.com/david-hoffman/meridian-optics/pull/186)
   on `development/separate-clip-counts` shows [offscreen
   counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
@@ -142,8 +146,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #122](https://github.com/david-hoffman/meridian-optics/pull/122),
-  `8418a0f`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126),
+  `1ab4333`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -203,7 +207,8 @@ GPU decision. The Lab rows remain parked.
   Cargo 1.90 copies the binary on macOS. The byte comparison passed
   on `e988ffc`. Review the [hosted link](docs/apple-bindings.md#hosted-apple-silicon-results).
   Six live rows were attributed to dispatch 0.2.0. A zero count cannot
-  prove that a library contributed no code.
+  prove that a library contributed no code. All six integrated
+  checks passed on `e0bb98b`. Main at `14a89b0` matches that tree.
 * W04 (#105) on `development/conic-reference` supplies [asphere
   references](docs/conics.md) in [PR #120](https://github.com/david-hoffman/meridian-optics/pull/120).
   Independent 112-digit calculations checked the 39 ray values
@@ -233,8 +238,10 @@ GPU decision. The Lab rows remain parked.
   and all six jobs passed. Its tree matches main at `c6d80d1`.
 * U54 (#114) and U56 (#118) on `development/surface-focus` restore
   [cell focus and input order](docs/long-prescription.md#u54-and-u56--editing-by-surface-name).
-  Check [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
-  for the new air002 name click on both native jobs.
+  [PR #126](https://github.com/david-hoffman/meridian-optics/pull/126)
+  passed independent review and six checks at `be3ccc1`. Both
+  platforms verified the air002 name click. Main at `1ab4333`
+  matches that tree.
   U59 (#125) on `development/clipboard-owner` fixes [Copy and
   Cut](docs/path-entry.md#u59-copy-and-cut) after a click on a heading in
   [PR #130](https://github.com/david-hoffman/meridian-optics/pull/130).
@@ -256,11 +263,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #122 is
-#124, #126, #128, #130,
+The current development sequence following #126 is
+#128, #130,
 #133, #134, #138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186 and
-`development/private-apple-launch`. These branches build on each
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188 and
+`development/spot-rms-viewport`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1396,7 +1403,7 @@ scientific output.
    views, selection of ray 4110, the two counts after resize and
    the single count on Unpin. Both profiles passed 216 ordinary
    workbench tests with two optional skips. The eleven-frame Linux
-   control passed. Recheck #124 against `8418a0f` before #126.
+   control passed.
    Keep U04 open for the complete editor workflow.
 
 75. U87 reproduced the missing launch in the private runner. The
@@ -1407,8 +1414,31 @@ scientific output.
    the handoff from the link and notice checks. On Debian the seven
    packaging suites passed 47 tests. The private Linux control verified
    eleven frames, three exports and five RMS radii. It skips the
-   native release launch. Do not use the stock Mac result to close
-   this test.
+   native release launch. The [Apple Silicon job](https://github.com/david-hoffman/meridian-optics/actions/runs/50602810124/job/156141353393)
+   at `e77fb9b` matched the private release digest after normal
+   quit, verified all resources and repeated the debug checks.
+
+76. U88 reproduced white dashes crossing Sampled, the y range and
+   the 20 µm scale bar. The regression first observed a 400 × 270
+   clip instead of the inset 374 × 222 viewport. The fix leaves the
+   ring coordinates and ray data unchanged. Independent review and
+   217 ordinary workbench tests passed in debug and release. Two
+   optional tests were skipped in each. The eleven-frame Linux
+   control passed. At 1280 × 820 the selected-ray image changed
+   336 pixels in the margins. Across all eight X11 captures no
+   interior pixel changed. The 52 mm views including Unpin were
+   identical. Ray 4110 and the separate counts still matched.
+
+77. The U57 and U58 integration replay confirmed Pinyin at 1×
+   and 2× on Sway. Both U58 and U59 debug binaries reproduced
+   the recorded hashes. The U60 clean Debian test first ran out
+   of disk during unpacking. With 3.3 GiB free, the same offline
+   container test passed. Both root-owned package hashes matched.
+   All three saved projects matched the [published digest](docs/debian-pilot.md#evidence-from-16-december-2026)
+   after purge. The separate unprivileged prefix test also passed.
+   U61 kept 55 mm and 6 mm separate, including through Undo and
+   Redo. Preserve the earlier-build warning until #138 lands.
+   Next integrate #128 after checking main against `be3ccc1`.
 
 ## Resume from a fresh checkout
 
