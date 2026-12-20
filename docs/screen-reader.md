@@ -41,6 +41,30 @@ playback before the next key. Speech Dispatcher substitutes Greek μ
 for the micro sign in the units. This measures activity at a private
 virtual output. Listener comprehension and VoiceOver remain open.
 
+### Correct several errors without leaving the field
+
+In the rear radius, try `0` and press Enter. Use Ctrl+A to replace it
+with each pair below, pressing Enter after each paste. Separate the
+values with a tab. Stay in the same field throughout.
+
+| Radius | Gap | What Orca sent to Speech Dispatcher |
+| --- | --- | --- |
+| `0` | untouched | “row 2, Radius — use Plane for a flat surface” |
+| `-8.125 mm` | `42.8e+ µm` | The gap error above, including “No cells changed.” |
+| `-7 mm` | `123x` | The same complete error again |
+| `-51 mm` | `48 mm` | “−51. Press Enter to edit.” |
+
+In this separate Orca trial, Ctrl+Z brought back the −50 mm announcement.
+The automated X11 replay below checks the focused field through AT-SPI.
+Each replacement clears the old message before submission. The corrected
+pair gives 78.481 µm RMS and one Undo restores the original pair and
+39.263 µm RMS. Run from `prototypes/workbench` after a release build.
+
+```sh
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --rapid-only \
+  --binary target/release/meridian-workbench
+```
+
 ## U84 · Imaging study chart names
 
 On Linux the two original image names distinguished role, scale and

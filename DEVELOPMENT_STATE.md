@@ -101,11 +101,15 @@ Enter and on keypad Enter. Both playbacks had 227 active 20 ms blocks
 in the final private Orca trial. Escape restored the original radius.
 After recovery, AT-SPI reported the full error in the focused field.
 Pasting both corrected values cleared the description before Enter.
+In one continuous edit Orca reported an invalid radius, twice reported
+the same gap error for different bad pastes, then announced −51 mm
+after correction and −50 mm after Undo. The [X11 replay](docs/screen-reader.md#correct-several-errors-without-leaving-the-field)
+also checked the gap and RMS after correction and Undo.
 No recordings or private speech tools are part of the repository.
 
-**Next for U23** — Test consecutive errors in one field without
-changing focus. Compare Orca feedback for an invalid single value, a
-bad two-cell paste and a successful correction in the same edit.
+**Next for U23** — Save the corrected pair, reopen the file and check
+whether a keyboard user can read back both values with their units
+without hearing a stale validation error.
 Keep independent Orca and VoiceOver navigation open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
 
 **Next for U01 and U04** — Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)

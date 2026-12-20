@@ -682,6 +682,39 @@ PASTE_ERROR = 'row 2, Gap — expected a finite length in m, mm or µm'
 REJECTED_ENTRY = (PASTE_FIELD, f'{PASTE_ERROR}. No cells changed.')
 
 
+def repeated_errors(w):
+    # Keep one edit open. A new paste must clear the previous description
+    # even when both pairs eventually produce the same gap diagnostic.
+    w.click(180, 270)
+    w.expect('-50')
+    w.key('0', 'Return')
+    invalid_radius = 'row 2, Radius — use Plane for a flat surface'
+    verify_labels(invalid_radius, entry=(PASTE_FIELD, invalid_radius),
+                  absent=('No cells changed',))
+    for text in ('-8.125 mm\t42.8e+ µm', '-7 mm\t123x'):
+        w.key('ctrl+a')
+        w.paste(text)
+        w.key('ctrl+a')
+        w.expect(text)
+        verify_labels('Draft  ·  previous plots', entry=(PASTE_FIELD, ''),
+                      absent=(invalid_radius, PASTE_ERROR, 'No cells changed'))
+        w.key('Return')
+        verify_labels(PASTE_ERROR, 'No cells changed', entry=REJECTED_ENTRY)
+    w.key('ctrl+a')
+    w.paste('-51 mm\t48 mm')
+    w.key('Return')
+    w.click(180, 270)
+    w.expect('-51')
+    w.gap('48')
+    verify_labels('RMS 78.481 µm', absent=(PASTE_ERROR, 'No cells changed'))
+    w.key('ctrl+z')
+    w.gap(INITIAL)
+    w.click(180, 270)
+    w.expect('-50')
+    verify_labels('RMS 39.263 µm', absent=(invalid_radius, PASTE_ERROR, 'No cells changed'))
+    print('Single-cell error, repeated paste failures, correction and Undo passed', flush=True)
+
+
 def hide_rejected_paste(w, checkpoint, raw):
     # The last valid focus and the unapplied paste belong to the same
     # checkpoint. Switching views must not replace either of them.
@@ -1913,6 +1946,7 @@ def exercise(binary, shots, mode, ime, peer=''):
         if AT_SPI_PYTHON:
             with session(binary, shots) as window:
                 accessible_entry(window)
+                repeated_errors(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
