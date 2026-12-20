@@ -85,9 +85,14 @@ input and checks the complete set of field and line metrics. It counts
 area, chief and fan rows separately. For the selected entries it computes
 the centroid and RMS radius from the equal-area detector hits with
 `math.fsum`. Compare each of the five radii to the summary and CSV at
-relative tolerance 10⁻¹⁰ and to the display within 0.0005 µm. The only
-combined result in this test has one line. Multi-line spots require
-spectral weights.
+relative tolerance 10⁻¹⁰ and to the display within 0.0005 µm.
+
+For **Pinned pair**, [I20](../../../docs/trace-evidence.md#i20--check-the-desktop-comparison)
+also checks all 12,816 ray records and 32 metrics rows against the
+independent v1 trace. The combined spots use F, d and C weights
+of 1, 2 and 1. The private probe copies the verification scripts,
+manifest and compressed reference into its test directory after the
+release launch. These files stay outside the application bundle.
 
 Both the regular and private Foundation builds must capture all twelve
 frames. A Linux control verifies these events and exports locally. Require

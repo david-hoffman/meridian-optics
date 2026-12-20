@@ -98,12 +98,12 @@ def _stats(items):
                 worst=list(key[1:]), rms_m=hypot(*(v for v, _ in items)) / sqrt(len(items)))
 
 
-def _measure(reference, other, writer=None):
+def _measure(reference, other, writer=None, *, case_names=CASES):
     frozen = _rows(reference, COLUMNS, 'reference')
     live = writer is not None
     source = 'observed' if live else 'differences'
     cases = {}
-    for case in CASES:
+    for case in case_names:
         counts = Counter()
         errors = defaultdict(list)
         negative = {}
@@ -154,17 +154,29 @@ def _measure(reference, other, writer=None):
     return cases
 
 
-def compare(reference: bytes, observed: dict[str, bytes]) -> tuple[bytes, dict]:
-    """Check one CLI rays.csv per case and return differences.csv and case summaries."""
-    if set(observed) != set(CASES):
-        raise ValueError(f'missing or unexpected cases {sorted(set(observed) ^ set(CASES))}')
-    rows = (dict(case=case, **row) for case in CASES
+def _compare(reference, observed, case_names):
+    if set(observed) != set(case_names):
+        raise ValueError(f'missing or unexpected cases {sorted(set(observed) ^ set(case_names))}')
+    rows = (dict(case=case, **row) for case in case_names
             for row in _rows(observed[case], COLUMNS[1:], case))
     output = StringIO()
     writer = csv.writer(output, lineterminator='\n')
     writer.writerow(DIFFERENCES)
-    cases = _measure(reference, rows, writer)
+    cases = _measure(reference, rows, writer, case_names=case_names)
     return output.getvalue().encode('ascii'), cases
+
+
+def compare(reference: bytes, observed: dict[str, bytes]) -> tuple[bytes, dict]:
+    """Check one CLI rays.csv per case and return differences.csv and case summaries."""
+    return _compare(reference, observed, CASES)
+
+
+def compare_pair(reference: bytes, observed: dict[str, bytes]) -> dict:
+    """Check just the two desktop examples against a verified v1 reference."""
+    header, *rows = reference.splitlines(keepends=True)
+    prefixes = tuple((case + ',').encode('ascii') for case in LENSES)
+    pair = header + b''.join(row for row in rows if row.startswith(prefixes))
+    return _compare(pair, observed, LENSES)[1]
 
 
 def summarize(reference: bytes, differences: bytes) -> dict:

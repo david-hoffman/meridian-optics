@@ -186,11 +186,12 @@ checked the two paths. The [offline Debian trial](https://github.com/david-hoffm
 preserved the saved lenses across downgrade and removal.
 
 [U124](docs/screen-reader.md#u124--identify-the-glass-after-unpinning)
-on `development/single-chart-glass` ([#280](https://github.com/david-hoffman/meridian-optics/issues/280))
-keeps S2 N-F2 in the accessible chart name after unpinning and
+merged in [#281](https://github.com/david-hoffman/meridian-optics/pull/281)
+as `85b0247` with the reviewed `d0d304c` tree. Six checks passed.
+It keeps S2 N-F2 in the accessible chart name after unpinning and
 reopening a glass trial. The old chart spoke only the source title.
 At 0° the independent weighted calculation gave 714.136537 µm for
-all three lines and 782.603758 µm for F. The installed Orca probe
+all three lines and 782.603758 µm for F. [Orca](https://github.com/david-hoffman/meridian-optics/issues/280#issuecomment-7895971777)
 completed the updated single and paired names on a virtual output.
 U118 added an initial status bar in flat review. The current pair
 is at stops 10 and 12. A saved study identifies the embedded media
@@ -279,13 +280,22 @@ matched a settled sequence byte for byte in three million-ray trials.
   before rollback and removal. See the [installed study trial](docs/installed-singlet.md#i04--reopen-a-study-after-installation).
   [I19](docs/installed-singlet.md#i19--reopen-the-same-study-after-rollback)
   merged in [#279](https://github.com/david-hoffman/meridian-optics/pull/279)
-  as `00fb304`, matching the reviewed `d7ad1dd` tree. Six checks passed.
+  as `00fb304`, matching the reviewed `d7ad1dd` tree. Six PR checks
+  and four post-merge checks passed.
   [Both installed Debian builds](https://github.com/david-hoffman/meridian-optics/issues/278#issuecomment-7895780274)
   recomputed 39.263 µm offline and 45.825 µm from a detached copy
   with a changed detector gap. All 2,070 ray records per export
-  matched the independent trace within 10⁻¹² m. Next repeat the
-  multi-field, three-line pair on clean installed desktops. Keep I04
-  and I05 open and separate blocked, unresolved and physically lost rays.
+  matched the independent trace within 10⁻¹² m.
+* [I20](docs/trace-evidence.md#i20--check-the-desktop-comparison)
+  on `development/desktop-pair-replay` ([#282](https://github.com/david-hoffman/meridian-optics/issues/282))
+  checks the 12,816 rays and 32 rows in the Crown and Achromat
+  export against the v1 archive. X11 export, re-export and the Linux
+  control of the Mac probe passed. A duplicate ray, incorrect d-line
+  coordinate and uniform spectral weighting passed the old scripts.
+  Both updated desktop paths rejected each mutation. Confirm both
+  Apple probes in CI, then repeat the pair on clean installed
+  desktops through rollback. Keep I04 and I05 open and separate
+  blocked, unresolved and physically lost rays.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

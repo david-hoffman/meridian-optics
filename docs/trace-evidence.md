@@ -34,6 +34,57 @@ share the [glass data](glass.md). Their agreement tests the algorithms
 on these cases. It cannot certify material measurements, production
 tolerances or convergence on a new design.
 
+## I20 · Check the desktop comparison
+
+Open Crown, pin it, choose Achromat and select +6° and F.
+The plots show RMS radii of **89.363 µm** and **56.981 µm**.
+The exported [study](study-export.md) also includes the d and C
+lines and the other three fields. Test the two examples at the
+shared detector z = 103.39 mm with the original sampling.
+
+From the repository root after the locked fetch, run
+
+```sh
+python3 -B tools/test_desktop_pair.py -v
+```
+
+An opt-in Rust integration test calls the workbench’s export function
+in a temporary directory. The Python tests try a duplicate ray ID,
+a changed detector coordinate and incorrect combined and individual
+results, including values outside the selected F line. Run the same
+checks on the two actual desktop exports with
+[Linux X11](../prototypes/workbench/README.md) or the
+[Mac probe](../prototypes/workbench/macos/README.md#u82--verify-three-study-exports).
+The Linux study walkthrough also checks the re-export after reopening.
+
+* The [pair verifier](../tools/desktop_pair.py) checks the two embedded
+  and standalone designs against the archived example digests. It
+  checks the glass table and the uncompressed v1 reference before
+  comparing 2 × 4 × 3 groups of 512 area samples, one chief and
+  21 fan samples. Compare every key in order, weight, outcome,
+  failed surface and signed target, detector and fan coordinates.
+* For the [32 metrics rows](../tools/pair_metrics.py), use only
+  the reference area hits. Within each field compute a separate
+  centroid for each line and a joint centroid for the combined
+  spectrum. Use F, d and C weights 1, 2 and 1. Compute RMS about
+  the corresponding centroid. The line shift is its centroid y
+  minus the joint centroid y. EE50 and EE80 use the first radius
+  reaching the requested weighted fraction. Combine the four field
+  variances with weights 1, 2, 1 and 1 before taking the square root.
+* Compare the CSV and JSON values with these results within
+  10⁻¹² m absolute error. Require full transmission and zero
+  unresolved flux. Directional focus and distortion are checked
+  for agreement between reports only. Detector coordinates alone
+  do not establish the ray slopes or ideal image height.
+
+On Debian 13 the X11 export, re-export and Linux control of the
+Mac probe gave a maximum ray difference of 2.602 × 10⁻¹⁷ m and
+a maximum metric length difference of 2.429 × 10⁻¹⁷ m. Flattening
+the spectral weights changes the on-axis Crown RMS from 20.855576
+to 24.002713 µm. The verifier rejected that change even with +6° F
+on screen. The full seven-case archive and physical path checks
+still run separately.
+
 ## Read a record
 
 The key is `case, field, line, kind, ray_id`. Indices start at zero.

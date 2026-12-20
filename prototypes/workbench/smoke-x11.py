@@ -28,6 +28,7 @@ import json
 from math import isclose
 import os
 from pathlib import Path
+import runpy
 import signal
 import shutil
 import subprocess
@@ -1241,11 +1242,14 @@ def check_study_export(folder, paired):
         check(isclose(float(selected['rms_radius_m']) * 1e6, rms, abs_tol=0.0005)
               and isclose(float(selected['delta_y_m']) * 1e6, dy, abs_tol=0.0005),
               f'Exported {role} F-line metrics disagree with the plotted selection')
-        with (folder / role / 'rays.csv').open(encoding='utf-8', newline='') as src:
+    if paired:
+        runpy.run_path(str(HERE.parents[1] / 'tools/desktop_pair.py'))['verify_pair'](folder)
+    else:
+        with (folder / 'current/rays.csv').open(encoding='utf-8', newline='') as src:
             rays = Counter((r['field'], r['line'], r['kind']) for r in csv.DictReader(src))
         check(rays == {(str(i), str(j), kind): n for i in range(4) for j in range(3)
                        for kind, n in [('area', 512), ('chief', 1), ('fan', 21)]},
-              f'Missing or duplicated {role} ray records')
+              'Missing or duplicated current ray records')
 
 
 def study_session(w):

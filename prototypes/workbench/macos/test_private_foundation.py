@@ -1,6 +1,7 @@
 """U77 runner contract. No real Cargo build, macOS frameworks or display required."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import gzip
 from hashlib import sha256
 import io
 import os
@@ -21,6 +22,14 @@ HOST = 'aarch64-apple-darwin'
 NAME = 'meridian-workbench'
 PNG = b'\x89PNG\r\n\x1a\n'  # smoke.py does the pixel checks
 SUCCESS = b'U77 Foundation main/worker reentry, bound drop and run-loop stop passed\n'
+REFERENCE = 'data/validation/v1/reference.csv.gz'
+PAIR_INPUTS = {
+    'tools/desktop_pair.py': b'# desktop pair\n',
+    'tools/trace_differences.py': b'# trace differences\n',
+    'tools/pair_metrics.py': b'# pair metrics\n',
+    'data/validation/v1/manifest.json': b'{"case":"pair"}\n',
+    REFERENCE: gzip.compress(b'case,field,line\ncrown,0,1\n', mtime=0),
+}
 
 
 class PrivateFoundation(unittest.TestCase):
@@ -45,6 +54,16 @@ class PrivateFoundation(unittest.TestCase):
                      Path('tools/long_prescription.py')):
             (checkout / path).parent.mkdir(parents=True, exist_ok=True)
             (checkout / path).write_bytes(b'fixture')
+        self.reference = root / REFERENCE
+        for path, data in PAIR_INPUTS.items():
+            (checkout / path).parent.mkdir(parents=True, exist_ok=True)
+            (checkout / path).write_bytes(data)
+        if issue == 'existing reference':
+            self.reference.parent.mkdir(parents=True)
+            self.reference.write_bytes(b'keep')
+        if issue == 'linked reference':
+            (checkout / REFERENCE).unlink()
+            (checkout / REFERENCE).symlink_to(probe)
         release = work / 'build' / HOST / 'release'
         binary = release / NAME
         lib = release / 'deps/libobjc2_foundation-0123456789abcdef.rlib'
@@ -75,6 +94,7 @@ class PrivateFoundation(unittest.TestCase):
 
         def launch(directory, bundle):
             calls.append('launch')
+            self.assertFalse(any((root / path).exists() for path in PAIR_INPUTS))
             self.assertEqual(directory, work)
             self.assertEqual(bundle, work / 'Meridian Optics.app')
             contents = bundle / 'Contents'
@@ -136,6 +156,8 @@ class PrivateFoundation(unittest.TestCase):
                 stdout = {'empty': b'', 'short': SUCCESS[:-1], 'extra': SUCCESS * 2}.get(issue, SUCCESS)
                 return subprocess.CompletedProcess(args, 0, stdout)
             calls.append('render')
+            for path, data in PAIR_INPUTS.items():
+                self.assertEqual(pilot.prep.read(root / path), data)
             if control:
                 self.assertFalse(notice.exists())
             else:
@@ -205,6 +227,14 @@ class PrivateFoundation(unittest.TestCase):
         self.assertIn('No Apple execution', self.log.getvalue())
         self.assertNotIn('U87', self.log.getvalue())
         self.assertNotIn('native frames', self.log.getvalue())
+
+    def test_render_inputs_are_regular_and_exclusive(self):
+        with self.assertRaises(FileExistsError):
+            self.trial(control=True, issue='existing reference')
+        self.assertEqual(self.reference.read_bytes(), b'keep')
+        with self.assertRaises(ValueError):
+            self.trial(control=True, issue='linked reference')
+        self.assertFalse(self.reference.exists())
 
     def test_failures_publish_no_native_evidence(self):
         for issue in ['debug library', 'debug binary', 'binary digest', 'library', 'source',

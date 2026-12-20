@@ -11,6 +11,11 @@ on:
       - 'examples/**'
       - 'tools/ci-apt.sh'
       - 'tools/long_prescription.py'
+      - 'tools/desktop_pair.py'
+      - 'tools/pair_metrics.py'
+      - 'tools/trace_differences.py'
+      - 'data/validation/v1/**'
+      - 'data/glass/records.csv'
       - 'rust-toolchain.toml'
       - '.github/workflows/workbench.yml'
   pull_request:
@@ -23,6 +28,11 @@ on:
       - 'examples/**'
       - 'tools/ci-apt.sh'
       - 'tools/long_prescription.py'
+      - 'tools/desktop_pair.py'
+      - 'tools/pair_metrics.py'
+      - 'tools/trace_differences.py'
+      - 'data/validation/v1/**'
+      - 'data/glass/records.csv'
       - 'rust-toolchain.toml'
       - '.github/workflows/workbench.yml'
 permissions:

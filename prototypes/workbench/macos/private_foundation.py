@@ -80,13 +80,17 @@ def exercise(directory, root):
 
 def render(root, target, control):
     # The disposable probe mirrors the stock test with the prepared manifest,
-    # lock and patched sources. It is a separate debug build.
+    # lock and patched sources. The paired study checks run only in this
+    # separate debug build, after the private release launch.
     for name in (MAC / 'smoke.py', MAC / 'probe.rs', MAC / 'launcher.rs', MAC / 'panels.m',
-                 Path('prototypes/grid/macos/smoke.py'), Path('tools/long_prescription.py')):
+                 'prototypes/grid/macos/smoke.py', 'tools/long_prescription.py',
+                 'tools/desktop_pair.py', 'tools/trace_differences.py', 'tools/pair_metrics.py',
+                 'data/validation/v1/manifest.json', 'data/validation/v1/reference.csv.gz'):
+        data = prep.read(prep.ROOT / name)
         dest = root / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open('xb') as stream:
-            stream.write(prep.read(prep.ROOT / name))
+            stream.write(data)
     command = [sys.executable, '-B', root / MAC / 'smoke.py']
     if control:
         command.append('--linux-control')
