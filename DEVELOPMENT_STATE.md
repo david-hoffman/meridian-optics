@@ -8,14 +8,20 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
-[U104–U106 and U108](https://github.com/david-hoffman/meridian-optics/pull/244)
-merged as `7fbc740` with the same tree as the independently reviewed
-`e3b7015`. All six checks passed. [U107](docs/foreground.md#u107--undo-and-redo-during-tracing)
-adds an X11 rapid-edit control on `development/rapid-history`. Verify
-the seven offline regression cases on Linux and the other desktop
-checks before merging. The next independent numerical check is
-[W16](https://github.com/david-hoffman/meridian-optics/issues/245).
-Inspect live pull requests, issues and CI before starting another branch.
+[U107](https://github.com/david-hoffman/meridian-optics/pull/248)
+merged as `a5aa5dc`. The merged tree matches the independently
+reviewed `442fe90`. Six Linux and Mac checks passed, including the
+seven Linux rapid-history control cases. [W16](https://github.com/david-hoffman/meridian-optics/issues/245)
+adds five Rust integration tests and two independent reference checks.
+Use the issue for cross-host results. If `development/conic-refraction`
+is still open, inspect the Linux, Mac and GPU logs before merging.
+
+**Next for U01 and U04** — Repeat the [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
+in a Mac window. With a controlled worker delay, verify the provisional
+grid, previous plot label and current ray selection through Undo and Redo.
+Compare the final result with the settled sequence. Keep physical input
+separate from app-local events. Inspect live pull requests, issues and
+CI before starting another branch.
 
 ## Check existing work first
 
@@ -106,7 +112,12 @@ matched a settled sequence byte for byte in three million-ray trials.
   matched all 245 boundary cases and the 741 resolved W13 segments,
   retaining the same seven unresolved intervals. A clipped first hit
   stops the ray even if a later hit falls within the clear radius.
-  The product tracer and project formats remain unchanged.
+  [W16](docs/conics.md#w16--follow-a-contact-through-refraction)
+  follows the resolved controls to the detector. On Linux, all 61
+  heights focused at 25 mm with 32.25 mm optical path. An independent
+  105-digit calculation confirmed the axial and skew polynomial cases.
+  Keep critical-angle uncertainty and unresolved hits distinct from
+  physical losses. The product tracer and project formats remain unchanged.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

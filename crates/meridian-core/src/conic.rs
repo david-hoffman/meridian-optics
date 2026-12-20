@@ -6,6 +6,9 @@ use crate::{cap_profile, radial_distance, unit};
 pub mod clearance;
 pub mod intersection;
 
+#[cfg(test)]
+mod transmission;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     /// Signed displacement from the vertex in metres.
