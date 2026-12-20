@@ -9,17 +9,21 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* G07 (#219) on `development/retry-inputs` compares
+* G07 (#219) in [PR #220](https://github.com/david-hoffman/meridian-optics/pull/220)
+  on `development/retry-inputs` compares
   [fixed and host-generated rays](prototypes/gpu/README.md#g07-fixed-launch-comparison).
-  Check the two CPU logs together. Report differences in input
-  and terminal bits separately from the coordinate tolerance.
-  Compare launch 1036441 and all 11 controls. Keep G02 open.
+  At `e1d9de1` the [two CPU logs](prototypes/gpu/README.md#what-changed-at-launch-1036441)
+  differed only at launch 1036441. With the same inputs every
+  terminal bit matched. Repeat the comparison on the new head
+  independently of the live sweep. Keep G02 open.
 * U99 (#217) in [PR #218](https://github.com/david-hoffman/meridian-optics/pull/218)
   on `development/installed-singlet` checks
   [construction in an installed application](docs/installed-singlet.md).
   Use `--build-singlet` for the keyboard-only editor trial after
   upgrade. Keep the original U60 focus workflow available for
   older versions. U05 still needs clean Linux and Mac desktops.
+  The [offline keyboard trial](https://github.com/david-hoffman/meridian-optics/issues/217#issuecomment-7888068745)
+  and all six checks passed at `0ff69fc`.
 * U98 (#215) in [PR #216](https://github.com/david-hoffman/meridian-optics/pull/216)
   on `development/appkit-composition` checks
   [marked text and a Unicode filename](prototypes/workbench/macos/README.md#u98--compose-a-path-on-the-mac).
@@ -381,7 +385,7 @@ U90 passed six checks on `b4c5d03` and merged at `0f69240`.
 U91 passed six checks on `8c509ff` and merged at `f560eb1`.
 Start with #202 on `development/gtk-portal` at `399ae7a`,
 then check #204, #206, #208, #210, #212, #214,
-#216, #218 and `development/retry-inputs`. These branches build on each
+#216, #218 and #220. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1750,6 +1754,12 @@ scientific output.
    A one-bit change in the mock hit survives the physical tolerance
    and appears in the separate comparison. The old G06 logs
    cannot recover the original inputs. Keep routing disabled.
+   All six hosted checks passed at `e1d9de1`. The native launch
+   on macOS had x two binary64 steps below Linux for ID 1036441.
+   With the same Linux launch the Mac result was bitwise equal.
+   Independent review confirmed the archived inputs, matching
+   fixed hits and +20.039876 nm margin. The eleventh Python test
+   checks the two saved logs separately from live device behavior.
 
 ## Resume from a fresh checkout
 

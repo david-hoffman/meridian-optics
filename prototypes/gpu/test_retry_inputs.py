@@ -29,6 +29,34 @@ def success_log():
 
 
 class RetryInputs(unittest.TestCase):
+    def test_archived_host_pair(self):
+        # These differences describe the archived run only. Future hosts
+        # can round differently or agree everywhere.
+        def read(host):
+            path = check.HERE / f'g07-{host}.txt'
+            rows = path.read_text(encoding='ascii').splitlines()
+            with contextlib.redirect_stdout(io.StringIO()):
+                check.verify(rows)
+            self.assertEqual(len(rows), 46)
+            return rows
+
+        linux, mac = read('linux'), read('macos')
+        changes = [(a.split(), b.split()) for a, b in zip(linux, mac) if a != b]
+        self.assertEqual(len(changes), 2)
+        (angle, other_angle), (ray, other_ray) = changes
+        for a in (angle, other_angle):
+            self.assertEqual(a[:2], ['G07-angle', '1036441'])
+            self.assertRegex(a[2], r'^cos=[0-9a-f]{16}$')
+        for r in (ray, other_ray):
+            self.assertEqual(r[:3], ['G07', 'native', '1036441'])
+        self.assertEqual(ray[4:10], other_ray[4:10])
+        self.assertEqual(ray[9], 'Clipped@S10')
+        for a, r in ((angle, ray), (other_angle, other_ray)):
+            self.assertEqual(a[3:], [f'raw_x={r[3]}', f'selected_x={r[3]}'])
+        self.assertEqual(int(angle[2][4:], 16) - int(other_angle[2][4:], 16), 1)
+        self.assertEqual([int(ray[i], 16) - int(other_ray[i], 16)
+                          for i in (3, 10, 11, 12)], [2, 4, 1, 0])
+
     def test_sub_tolerance_change_is_reported(self):
         good = success_log()
         altered = good.copy()
