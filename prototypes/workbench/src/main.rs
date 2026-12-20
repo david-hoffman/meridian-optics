@@ -1197,6 +1197,75 @@ mod tests {
         }
 
         #[test]
+        fn compact_tabs_keep_the_invalid_radius_for_repair_and_one_undo() {
+            let (mut b, ctx) = pending_radius("0");
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+            let errors = b.editor.draft().unwrap().diagnostics.clone();
+            assert!(!errors.is_empty());
+            let revision = b.editor.design().revision();
+            let original = b.editor.design().to_json().to_owned();
+            let frame = |b: &mut Bench, events| {
+                let raw = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(770., 600.))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run(raw, |ctx| b.paint(ctx))
+            };
+            let click = |b: &mut Bench, tab: &str| {
+                let pos = frame(b, vec![])
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if t.galley.text() == tab => {
+                            Some(t.pos + 0.5 * t.galley.size())
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing {tab}"));
+                let button = |pressed| Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                frame(b, vec![Event::PointerMoved(pos), button(true)]);
+                frame(b, vec![button(false)]);
+            };
+            for tab in ["Plots", "Lens"] {
+                click(&mut b, tab);
+                let view = frame(&mut b, vec![]);
+                assert_eq!(b.show_plots, tab == "Plots");
+                let draft = b.editor.draft().unwrap();
+                assert_eq!(
+                    (draft.row, draft.column, draft.text.as_str()),
+                    (0, Column::Radius, "0")
+                );
+                assert_eq!(draft.diagnostics, errors);
+                assert!(b.dirty() && !b.editor.can_undo());
+                assert_eq!(b.editor.design().revision(), revision);
+                assert_eq!(b.editor.design().to_json(), original);
+                if tab == "Lens" {
+                    let tree = view.platform_output.accesskit_update.unwrap();
+                    assert!(tree.nodes.iter().any(|(id, node)| {
+                        *id == tree.focus
+                            && node.label() == Some("Row 1   ·   Radius")
+                            && node.value() == Some("0")
+                    }));
+                }
+            }
+            frame(&mut b, stroke(Key::A, Modifiers::COMMAND).into());
+            frame(&mut b, vec![Event::Paste("51".into())]);
+            frame(&mut b, stroke(Key::Enter, Modifiers::NONE).into());
+            assert!(!b.editor.has_draft() && !b.table.editing());
+            assert_eq!(b.editor.text(0, Column::Radius).unwrap(), "51");
+            assert_eq!(b.editor.design().revision(), revision + 1);
+            frame(&mut b, undo().into());
+            assert_eq!(b.editor.design().to_json(), original);
+            assert!(!b.editor.can_undo());
+        }
+
+        #[test]
         fn keyboard_save_as_returns_to_the_exact_cell_and_keeps_path_input_local() {
             for (cancel, collision) in [(true, false), (false, false), (false, true)] {
                 let (mut b, ctx) = with_radius_selected();

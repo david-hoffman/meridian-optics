@@ -9,6 +9,11 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
+* U90 (#197) on `development/compact-recovery` exercises
+  [an interrupted edit behind Plots](docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit).
+  The extra Linux trial runs with AT-SPI after the wide trial.
+  It leaves the editor, recovery format and optical calculations
+  unchanged. Keep physical input and speech qualification open.
 * **Recheck designs that depend on a ray exactly at a rim.**
   D12 (#160) in [PR #162](https://github.com/david-hoffman/meridian-optics/pull/162)
   on `development/radius-midpoint` corrected the [CPU
@@ -159,8 +164,8 @@ GPU decision. The Lab rows remain parked.
   save confirmation on a draft. U64 (#136) verifies [complete AT-SPI
   snapshots](docs/path-entry.md#u64--read-the-whole-accessibility-tree).
   The branch also carries the U55 file comparison fix from #124.
-* The last merged change at this checkpoint is [PR #134](https://github.com/david-hoffman/meridian-optics/pull/134),
-  `76fb623`. The [new project tutorial](docs/build-singlet.md) covers construction,
+* The last merged change at this checkpoint is [PR #157](https://github.com/david-hoffman/meridian-optics/pull/157),
+  `c9f2452`. The [new project tutorial](docs/build-singlet.md) covers construction,
   refocus and reopening. Use the [tracker](TRACKER.md) and check the latest PR
   status before continuing. Earlier checkpoints below record the development
   sequence and their original test conditions.
@@ -187,11 +192,12 @@ GPU decision. The Lab rows remain parked.
   See the [Metal results](prototypes/gpu/README.md#g05-hosted-metal-results)
   in [PR #140](https://github.com/david-hoffman/meridian-optics/pull/140) on `development/metal-evidence`. G02 and G03 still need matched
   physical measurements. Automatic routing remains disabled.
-* G06 (#195) on `development/gpu-retry-evidence` checks [individual
+* G06 (#195) in [PR #196](https://github.com/david-hoffman/meridian-optics/pull/196)
+  on `development/gpu-retry-evidence` checks [individual
   guarded launches](prototypes/gpu/README.md#g06-replay-of-guarded-launches).
-  Recheck the archived Vulkan data independently, then inspect the
-  fresh G06 output from each host. Do not infer retry IDs from G05
-  aggregate counts or use the replay for performance comparisons.
+  Hosted Metal and Vulkan agreed on the 12 deferred IDs and their
+  CPU outcomes. All six checks passed on `4712249`. Preserve the
+  independent reference when integrating. Keep routing off.
 * I11 (#87) merged after review and six green checks. It links the two [native
   plots](docs/imaging-study.md) at a common scale. Use the [independent
   checks](docs/achromat.md) for energy radii, RMS and color shifts.
@@ -288,10 +294,13 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-The current development sequence following #134 is
-#138, #140, #144, #147, #151, #152, #153, #157, #161, #162, #167,
-#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186, #188, #190, #192, #194 and
-`development/gpu-retry-evidence`. These branches build on each
+Through #157 the reviewed trees matched main after each squash.
+For the original revisions and independent checks, see the
+[review record](https://github.com/david-hoffman/meridian-optics/blob/c9f2452/DEVELOPMENT_STATE.md#independent-review-before-integration).
+Start with #161 on `development/history-order`, then check #162, #167,
+#168, #169, #170, #171, #173, #175, #177, #178, #180, #182, #185, #186,
+#188, #190, #192, #194, #196 and
+`development/compact-recovery`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1461,7 +1470,7 @@ scientific output.
    All three saved projects matched the [published digest](docs/debian-pilot.md#evidence-from-16-december-2026)
    after purge. The separate unprivileged prefix test also passed.
    U61 kept 55 mm and 6 mm separate, including through Undo and
-   Redo. Preserve the earlier-build warning until #138 lands.
+   Redo. Preserve the warning for projects created before #138.
    PR #128 merged after checking main against `be3ccc1`.
 
 78. W09 reproduced a loss of 36 ulps in conic sag when the
@@ -1491,8 +1500,8 @@ scientific output.
    328 × 33 and 656 × 66 pixels. Both moves preserved the focused
    path and the original model. Four portable frame checks, five
    snapshot tests and the 217 ordinary release workbench tests passed.
-   Keep hardware qualification separate. Next integrate W06 (#134) and prioritize
-   the U61 rapid-entry correction (#138).
+   Keep hardware qualification separate. W06 (#134) and the
+   U61 rapid-entry correction (#138) have since merged.
 
 80. G06 passed nine device and control tests under llvmpipe and
    SwiftShader. Both returned the same 12 deferred launches on the
@@ -1504,6 +1513,17 @@ scientific output.
    that mapped to one binary32 value. Both independent reviews passed.
    The ordinary sweep and four no-adapter fallbacks also passed.
    The probe records retry details only in tests. Keep routing off.
+
+81. U90 passed the wide and compact Linux recovery trials with
+   15 captures. The last valid focus was 48.62540776710226 mm.
+   AT-SPI reported the row 2 radius entry and the row 2 gap error
+   together after returning from Plots. Both interruptions restored
+   the complete invalid paste without changing the source. A separate
+   frame test preserved the invalid radius and the exact design until
+   repair. Removing the focus request in a private negative control
+   failed the focused-entry assertion. Independent review and 218
+   enabled workbench tests passed in each profile. Two optional tests
+   were skipped per profile.
 
 ## Resume from a fresh checkout
 
