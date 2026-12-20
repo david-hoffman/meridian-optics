@@ -7,6 +7,7 @@ Requires Linux, Xvfb, xauth, xdotool, xclip, dbus-run-session, ImageMagick
 and software OpenGL. No input goes to an existing display or clipboard.
 Each interruption check kills one disposable child only after its checkpoint
 has published. Pass --recovery-only to skip the general editing walkthrough.
+Add --recovery-peer PATH with AT_SPI_PYTHON to restore between two Linux builds.
 Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet and navigate a 200-row example,
@@ -22,6 +23,7 @@ import argparse
 from collections import Counter
 from contextlib import ExitStack, contextmanager, suppress
 import csv
+import hashlib
 import json
 from math import isclose
 import os
@@ -627,7 +629,12 @@ def hide_rejected_paste(w, checkpoint, raw):
             w.expect(raw)
 
 
-def interrupted_session(binary, shots, *, compact=False):
+def executable_digest(path):
+    with open(path, 'rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def interrupted_session(binary, shots, *, compact=False, reader=None, digests=None):
     # Only use the private profile prepared by main. Every project, user data
     # file, selection and process manipulated by this check belongs to it.
     data = Path(os.environ['XDG_DATA_HOME'])
@@ -639,6 +646,16 @@ def interrupted_session(binary, shots, *, compact=False):
     source = Path.cwd() / (prefix + 'source project.json')
     copy = Path.cwd() / (prefix + 'recovered project.json')
     raw = '−8.125 mm\t42.8e+ µm'
+
+    @contextmanager
+    def launch(path):
+        with session(path, shots) as window:
+            if digests is not None:
+                actual = Path(f'/proc/{window.process.pid}/exe')
+                check(actual.samefile(path) and executable_digest(actual) == digests[path],
+                      'Unexpected recovery executable')
+                print('Recovery executable SHA-256', digests[path], flush=True)
+            yield window
 
     def checkpoints():
         return set(journal.glob('meridian-*.draft'))
@@ -653,7 +670,7 @@ def interrupted_session(binary, shots, *, compact=False):
                     return path
         return None
 
-    with session(binary, shots) as w:
+    with launch(binary) as w:
         w.path('ctrl+alt+s', source)
         wait_for(source.is_file, 'Could not create the original test project')
         original, initial = source.read_bytes(), source.stat()
@@ -687,7 +704,7 @@ def interrupted_session(binary, shots, *, compact=False):
     interrupted = crashed.read_bytes()
     check(header(crashed)['source'] == list(os.fsencode(source)),
           'Interrupted session does not identify its source')
-    with session(binary, shots) as w:
+    with launch(reader or binary) as w:
         w.capture(prefix + 'recovery-prompt')
         verify_labels('Recover a session', 'Open a copy')
         w.click(415, 455)  # Open a copy, without consuming the interrupted session.
@@ -717,7 +734,7 @@ def interrupted_session(binary, shots, *, compact=False):
 
     # A fresh launch must still offer the interrupted edit. Discard is a
     # two-step operation, with no deletion until the explicit confirmation.
-    with session(binary, shots) as w:
+    with launch(binary) as w:
         w.click(510, 455)  # Discard…
         time.sleep(0.65)  # The confirmation has a 600 ms double-click guard.
         w.capture(prefix + 'recovery-confirm-discard')
@@ -734,6 +751,7 @@ def interrupted_session(binary, shots, *, compact=False):
           'Recovery changed the original project')
     check(not any(journal.iterdir()), 'Session shutdown left a recovery file')
     print('Recovery preserved the source, invalid draft and full-precision edit', flush=True)
+    return copy.read_bytes()
 
 
 @contextmanager
@@ -1766,7 +1784,7 @@ def gtk_session(binary, shots):
             gtk_workflow(window, gtk)
 
 
-def exercise(binary, shots, mode, ime):
+def exercise(binary, shots, mode, ime, peer=''):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
         command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
@@ -1798,7 +1816,16 @@ def exercise(binary, shots, mode, ime):
     if mode in ('all', 'lens-study'):
         with session(binary, shots) as window:
             lens_study_session(window)
-    if mode in ('all', 'recovery'):
+    if peer:
+        check(mode == 'recovery' and AT_SPI_PYTHON, 'Both recovery directions require AT-SPI')
+        digests = {path: executable_digest(path) for path in (binary, peer)}
+        check(digests[binary] != digests[peer], 'Expected two distinct recovery builds')
+        print('Current SHA-256', digests[binary], 'Peer SHA-256', digests[peer], flush=True)
+        forward = interrupted_session(peer, shots, reader=binary, digests=digests)
+        reverse = interrupted_session(binary, shots, compact=True, reader=peer, digests=digests)
+        check(forward == reverse, 'Recovered project bytes differ between builds')
+        print('Both builds saved the same project SHA-256', hashlib.sha256(forward).hexdigest())
+    elif mode in ('all', 'recovery'):
         interrupted_session(binary, shots)
         if AT_SPI_PYTHON:
             interrupted_session(binary, shots, compact=True)
@@ -1828,6 +1855,8 @@ def main():
                       help='Only exercise typed Open and Save As paths')
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
                       help='Only exercise the interrupted grid session')
+    parser.add_argument('--recovery-peer', type=Path,
+                        help='An older workbench for bidirectional --recovery-only with AT-SPI')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
                       help='Build the singlet from one plane and navigate the 200-row lens')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
@@ -1843,6 +1872,12 @@ def main():
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error(f'Build the workbench first. Missing executable {binary}')
+    peer = args.recovery_peer.resolve() if args.recovery_peer else None
+    if peer:
+        if args.mode != 'recovery' or not AT_SPI_PYTHON:
+            parser.error('--recovery-peer requires --recovery-only and AT_SPI_PYTHON')
+        if not peer.is_file() or not os.access(peer, os.X_OK):
+            parser.error(f'Missing recovery executable {peer}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
     if args.portal_root and args.mode != 'gtk-portal':
@@ -1890,6 +1925,7 @@ def main():
             'xvfb-run', '-a', '-s', '-screen 0 1560x980x24 -nolisten tcp -r',
             'dbus-run-session', '--', sys.executable, '-c', WORKER,
             SCRIPT, 'exercise', binary, shots, args.mode or 'all', 'yes' if args.ime else 'no',
+            str(peer) if peer else '',
         ], cwd=temporary, env=env)
         if child.returncode:
             raise SystemExit(child.returncode)

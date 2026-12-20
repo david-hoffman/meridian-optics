@@ -9,10 +9,16 @@ GPU decision. The Lab rows remain parked.
 
 ## Start here
 
-* U95 (#207) on `development/apple-replacement` rehearses
+* U96 (#209) on `development/recovery-compatibility` checks [recovery
+  in both directions](docs/recovery.md#u96--recover-in-another-linux-build)
+  between two Linux builds. Preserve both ordinary interruption tests.
+* U95 (#207) in [PR #208](https://github.com/david-hoffman/meridian-optics/pull/208)
+  on `development/apple-replacement` rehearses
   [local replacement and rollback](docs/macos-local-install.md#u95--replace-and-restore-a-local-mac-build)
-  in the same process as both existing Mac pilots. Inspect the
-  stock, private and restored launch results on Apple Silicon.
+  in the same process as both existing Mac pilots. The [Apple Silicon
+  trial](https://github.com/david-hoffman/meridian-optics/actions/runs/50626369817/job/156215102353)
+  passed stock, private and restored launches at the same path.
+  Independent review and all six checks passed at `0ab0ac2`.
   Keep U05, U17 and the cross-version release checks open.
 * U94 (#205) in [PR #206](https://github.com/david-hoffman/meridian-optics/pull/206)
   on `development/orca-charts` checks [Orca flat
@@ -103,13 +109,13 @@ GPU decision. The Lab rows remain parked.
   on `development/separate-clip-counts` shows [offscreen
   counts](docs/linked-views.md#u86--which-hits-are-outside-the-view)
   for the displayed and pinned traces separately. All six checks
-  passed at `5482154`. Repeat the release X11 test with
-  `--dense-pair-only` and AT-SPI after integration.
+  passed at `5482154`. The integration build at `be9bad6` matched
+  all thirteen independent counts and ray 4110. Check current CI.
 * U85 (#183) in [PR #185](https://github.com/david-hoffman/meridian-optics/pull/185)
   on `development/paired-spot-projection` prepares two
   [clipped layers](docs/dense-plots.md#u85--preparing-two-clipped-layers)
   concurrently when both need the large scan. All six checks
-  passed at `7182901`.
+  passed at `f995b24`. The reviewed tree matches main at `b1ae729`.
 * U84 (#181) in [PR #182](https://github.com/david-hoffman/meridian-optics/pull/182)
   on `development/accessible-study-results` exposes
   [study results](docs/screen-reader.md#u84--imaging-study-chart-names)
@@ -330,12 +336,12 @@ GPU decision. The Lab rows remain parked.
 
 ## Integrate the open changes
 
-Through #182 the reviewed trees matched main after each squash.
+Through #185 the reviewed trees matched main after each squash.
 For the original revisions and independent checks, see the
 [review record](https://github.com/david-hoffman/meridian-optics/blob/c4f1832/DEVELOPMENT_STATE.md#independent-review-before-integration).
-Start with #185 on `development/paired-spot-projection`, then check
-#186, #188, #190, #192, #194, #196, #198, #200, #202, #204,
-#206 and `development/apple-replacement`. These branches build on each
+Start with #186 on `development/separate-clip-counts`, then check
+#188, #190, #192, #194, #196, #198, #200, #202, #204,
+#206, #208 and `development/recovery-compatibility`. These branches build on each
 other to keep the individual reviews small. Read the newest branch
 for the full set of changes. Check live PR bases and status first.
 
@@ -1623,8 +1629,21 @@ scientific output.
    3.12 and 3.13. The tests reject altered payloads, a replaced
    backup, a failed quit and modified or linked project fixtures.
    A failed second rename restored the original fixture. The
-   Linux control passed eleven frames. Require the three native
-   launches before closing U95.
+   Linux control passed eleven frames. The three native launches
+   passed. Linux independently reproduced the 374,937-byte private
+   notice body and its binding to the private executable. Using
+   the stock digest failed that comparison.
+
+87. U96 passed independent review. Two Linux pairs used the
+   workbench from `0ab0ac2` with the U84 and U86 integration
+   builds. Each pair checked all six executable identities through
+   Linux procfs. The older build wrote the wide-window checkpoint.
+   The current build wrote the compact one. Both readers restored
+   the raw rejected paste and the valid 48.62540776710226 mm gap.
+   All four copies matched byte for byte. Both same-build
+   interruptions also passed. Eight negative controls failed as
+   expected, including a duplicate binary and a launcher that
+   ran another build. Keep U03 and cross-schema migration open.
 
 ## Resume from a fresh checkout
 

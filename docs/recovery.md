@@ -51,6 +51,48 @@ Escape cancels the paste and keeps the earlier focus edit.
 
 ![The rear radius holds the paste and the rear gap is marked invalid in the compact window](screenshots/compact-draft.png)
 
+## U96 · Recover in another Linux build
+
+Before replacing the workbench, test whether the new build can
+recover a draft from the old one. Then check whether the old build
+can read a checkpoint written by the new one after a rollback.
+Both must support the same journal and the singlet workflow.
+
+Use Python 3.11 or newer and the [X11 and AT-SPI prerequisites](../prototypes/workbench/README.md).
+Use two trusted Linux executables with different contents. The following
+example builds the older workbench from the reviewed U84 revision in
+a temporary directory. Run from the repository root with the locked
+dependencies cached. No installation is needed.
+
+```sh
+set -eu
+older=$(mktemp -d)
+git archive 8ef1ade | tar -x -C "$older"
+(
+    cd "$older/prototypes/workbench"
+    CARGO_TARGET_DIR="$PWD/target" cargo build --release --locked --offline
+)
+cd prototypes/workbench
+CARGO_TARGET_DIR="$PWD/target" cargo build --release --locked --offline
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --recovery-only \
+    --binary target/release/meridian-workbench \
+    --recovery-peer "$older/prototypes/workbench/target/release/meridian-workbench"
+```
+
+In the wide window the old build writes the checkpoint and the new
+one recovers the copy. For the second pass the new build stops in
+**Plots** at 770 × 600 and the old one restores the draft. Each
+writer opens its own checkpoint again for the final confirmed discard.
+All six launches run on the private display. The test checks each
+running executable through Linux `/proc` and prints its SHA-256.
+
+The saved copies must match byte for byte. The singlet recovered with
+the 48.62540776710226 mm focus edit and the exact rejected paste in
+both directions. Cancelling the paste kept that gap. Both original
+files retained their contents, identity and modification time.
+These builds use the v1 journal and the 1.0 project schema.
+Another schema or a new installer needs its own migration check.
+
 ## Using the journal
 
 Run [journal operations](../crates/meridian-project/src/recovery.rs) on
