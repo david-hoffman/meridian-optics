@@ -11,7 +11,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts", "paste", "files", "location"])
+parser.add_argument("route", choices=["keyboard", "focus", "charts", "trial", "paste", "files", "location"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -32,7 +32,7 @@ second = root.resolve() / "Beta/Lens.json"
 
 
 def chart(role, glass, rms):
-    return (f"{role}. S2 {glass} · Crown singlet · 100 mm. Field 2, 0°. "
+    return (f"{role} S2 {glass} · Crown singlet · 100 mm. Field 2, 0°. "
             f"F 486.1327 nm. RMS radius {rms} µm. ±1250 µm on both axes. "
             "512 marks from 512 detector hits.")
 
@@ -77,16 +77,23 @@ route = {
         ("ctrl+alt+p", "Close button.", f"{second}."), ("Escape", *rear),
         ("Right", "Surface 2 · rear · Gap mm.", "49.152542372881356. Press Enter to edit."),
     ],
+    "trial": [
+        ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",), ("ctrl+shift+r",),
+        ("ctrl+Down",), ("Tab",), ("Insert+KP_Home",),
+        *[("KP_Page_Up",)] * 4,
+        ("KP_Page_Up", chart("Geometric spot. Trial ·", "N-F2", "782.604")),
+    ],
     "charts": [
         ("ctrl+shift+i",), ("ctrl+shift+g",), ("Return",),
         ("ctrl+Down",), ("Tab",), ("Insert+KP_Home",),
-        *[("KP_Page_Up",)] * 8,
-        ("KP_Page_Up", chart("Reference", "N-BK7", "37.431")),
+        *[("KP_Page_Up",)] * 9,
+        ("KP_Page_Up", chart("Reference.", "N-BK7", "37.431")),
         ("KP_Page_Up",),
-        ("KP_Page_Up", chart("Current", "N-F2", "782.604")),
+        ("KP_Page_Up", chart("Current.", "N-F2", "782.604")),
     ],
 }[args.route]
-steps = route if args.route == "charts" else [("Tab",)] * 9 + route
+chart_route = args.route in ("charts", "trial")
+steps = route if chart_route else [("Tab",)] * 9 + route
 
 with wave.open(str(root / "monitor.wav")) as recording:
     if recording.getparams()[:3] != (1, 2, 22050):
@@ -165,6 +172,8 @@ if args.route == "paste" and orca.count(
     sys.exit("Expected one basic Where Am I command")
 requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'", orca)
 spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
+if args.route == "trial" and any(s.startswith("Geometric spot.") and s not in messages for s in spoken):
+    sys.exit("Unexpected single chart identity")
 observed = [s for s in spoken if s in messages]
 matching = [variant for variant in target_variants
             if [text for _, text in variant] == observed]
@@ -192,7 +201,7 @@ for line_number, line in enumerate((root / "speech.txt").read_text().splitlines(
             sys.exit("Incomplete playback for " + text)
         message = " ".join(line.split("|")[1].split())
         # Speech Dispatcher 0.12 substitutes Greek mu for the micro sign.
-        if args.route in ("charts", "paste", "files"):
+        if chart_route or args.route in ("paste", "files"):
             message = message.replace("μm", "µm")
         if message in messages:
             if not targets or targets[0][1] != message:
@@ -220,7 +229,7 @@ for line_number, line in enumerate((root / "speech.txt").read_text().splitlines(
         print(f"{start:.2f}–{t:.2f} s  {state:7}  {active:3} active blocks  {text}")
         # The F-line names take about 21 s each at this fixture's rate.
         # A few beats of output cannot account for either full name.
-        if active < (500 if args.route == "charts" else 30):
+        if active < (500 if chart_route else 30):
             sys.exit("Insufficient audio for " + text)
         text = start = None
 if targets or text is not None:

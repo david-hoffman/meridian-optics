@@ -11,7 +11,7 @@ use meridian_project::{
     comparison::{Comparison, FieldReport, MAX_COMBINATIONS},
     job::JobError,
 };
-use std::{borrow::Cow, sync::Arc};
+use std::sync::Arc;
 
 const MARKS: usize = 4096;
 const _: () = assert!(MARKS >= MAX_COMBINATIONS);
@@ -672,11 +672,7 @@ impl<'a> Plot<'a> {
         self.report.combined.and_then(|m| m.spot.current)
     }
 
-    fn chart_name(&self, role: &str, name: Option<&str>, status: &str) -> String {
-        let name = name.map_or_else(
-            || Cow::Owned(short_name(&self.design.prescription().name)),
-            Cow::Borrowed,
-        );
+    fn chart_name(&self, role: &str, name: &str, status: &str) -> String {
         let angle = field_angle(self.design.imaging().unwrap().fields[self.field].angle_deg);
         let spectrum = if self.selected.len() > 1 {
             // Keep full-spectrum descriptions short for long line lists.
@@ -713,7 +709,7 @@ impl<'a> Plot<'a> {
         )
     }
 
-    fn paint(&self, ui: &mut Ui, chart: Rect, label: &str, name: Option<&str>, status: &str) {
+    fn paint(&self, ui: &mut Ui, chart: Rect, label: &str, name: &str, status: &str) {
         let Self {
             origin,
             limit_m,
@@ -769,7 +765,14 @@ impl<'a> Plot<'a> {
         }
     }
 }
-pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, line: Option<usize>) {
+pub(crate) fn show(
+    ui: &mut Ui,
+    design: &Design,
+    spots: &Spots,
+    field: usize,
+    line: Option<usize>,
+    materials: &str,
+) {
     let Some(plot) = Plot::new(design, spots, field, line, None) else {
         return;
     };
@@ -829,7 +832,15 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
         let (body, _) = ui.allocate_exact_size(vec2(width, side), Sense::hover());
         let chart = Rect::from_min_size(body.min + vec2(indent, 0.), vec2(side, side));
 
-        plot.paint(ui, chart, "Geometric spot", None, &status);
+        // An unpinned glass trial keeps the original project title. Carry the
+        // same material identity as the header into the standalone chart.
+        let title = short_name(&design.prescription().name);
+        let name = if materials.is_empty() {
+            title
+        } else {
+            format!("{materials} · {title}")
+        };
+        plot.paint(ui, chart, "Geometric spot", &name, &status);
         let origin_label = if plot.combined().is_some() {
             "the combined centroid"
         } else {
@@ -866,22 +877,7 @@ pub(crate) fn show(ui: &mut Ui, design: &Design, spots: &Spots, field: usize, li
 // Keep role labels independent of externally supplied names. Truncation in
 // egui limits visible width, but the text shaper also needs bounded input.
 fn short_name(name: &str) -> String {
-    let mut rest = name.chars();
-    let mut text: String = rest
-        .by_ref()
-        .take(120)
-        .map(|c| {
-            if c.is_control() || matches!(c,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    if rest.next().is_some() {
-        text.push('…');
-    }
-    text
+    crate::study::display_text(name, 120)
 }
 
 // A trial deliberately retains the name and source of the original. After
@@ -1030,7 +1026,7 @@ impl Plot<'_> {
         ui.add(egui::Label::new(RichText::new(name).size(17.).strong()).truncate())
             .on_hover_text(name);
         let (chart, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
-        self.paint(ui, chart, role, Some(name), status);
+        self.paint(ui, chart, role, name, status);
         if beside {
             let rect = Rect::from_min_max(
                 chart.right_top() + vec2(14., 0.),
@@ -1300,7 +1296,7 @@ mod tests {
         assert_eq!(spots.fields[0].hits, 3 * 8192);
         let plot = Plot::new(&d, &spots, 0, None, None).unwrap();
         assert!(
-            plot.chart_name("Geometric spot", None, "scale")
+            plot.chart_name("Geometric spot", "Dense study", "scale")
                 .ends_with(&format!("{count} marks from 24576 detector hits."))
         );
     }
@@ -1371,9 +1367,9 @@ mod tests {
     ) -> Vec<String> {
         let (out, texts) = draw_frame(size, zoom, |ui| {
             if zoom > 1. {
-                ui.horizontal_top(|ui| show(ui, d, s, 3, line));
+                ui.horizontal_top(|ui| show(ui, d, s, 3, line, &crate::study::glass_summary(d)));
             } else {
-                show(ui, d, s, 3, line);
+                show(ui, d, s, 3, line, &crate::study::glass_summary(d));
             }
         });
         let ax = out.platform_output.accesskit_update.unwrap();
@@ -1499,16 +1495,46 @@ mod tests {
         p.name = format!("A\n\u{202e}{}tail", "λ".repeat(150));
         let d = Design::compile(p, 1).unwrap();
         let spots = scene(&d);
-        let (out, _) = draw_frame(vec2(470., 420.), 1., |ui| show(ui, &d, &spots, 3, None));
+        let (out, _) = draw_frame(vec2(470., 420.), 1., |ui| {
+            show(ui, &d, &spots, 3, None, &crate::study::glass_summary(&d))
+        });
         let names = chart_names(out);
         assert_eq!(names.len(), 1);
         assert!(
             names[0].starts_with(&format!(
-                "Geometric spot. A  {}…. Field 4, 6°. All 3 wavelengths (F, d, C). RMS radius 58.092 µm.",
+                "Geometric spot. S2 N-BK7 · S3 N-F2 · A  {}…. Field 4, 6°. All 3 wavelengths (F, d, C). RMS radius 58.092 µm.",
                 "λ".repeat(117)
             )),
             "{names:?}"
         );
+    }
+
+    #[test]
+    fn single_chart_identifies_trial_and_reloaded_glass_before_the_shared_title() {
+        let base = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
+        let g = &glass::N_F2;
+        let trial = base
+            .trial_glass("front", g.name, g.source_sha256, 2)
+            .unwrap();
+        let reopened = Design::load(trial.to_json(), 1).unwrap();
+        let saved_glass = crate::study::glass_summary(&reopened);
+        for (design, materials, prefix) in [
+            (&trial, "Trial · S2 N-F2", "Trial · S2 N-F2"),
+            (&reopened, saved_glass.as_str(), "S2 N-F2"),
+        ] {
+            let spots = scene(design);
+            for size in [vec2(470., 420.), vec2(800., 600.)] {
+                let (out, _) = draw_frame(size, 1., |ui| {
+                    show(ui, design, &spots, 1, Some(0), materials)
+                });
+                assert_eq!(
+                    chart_names(out),
+                    [format!(
+                        "Geometric spot. {prefix} · Crown singlet · 100 mm. Field 2, 0°. F 486.1327 nm. RMS radius 782.604 µm. ±1250 µm on both axes. 512 marks from 512 detector hits."
+                    )]
+                );
+            }
+        }
     }
 
     #[test]
@@ -1552,7 +1578,16 @@ mod tests {
         let blocked = scene(&dark);
         let size = vec2(470., 420.);
         let check_missing = |design, spots, expected: &str| {
-            let (out, _) = draw_frame(size, 1., |ui| show(ui, design, spots, 3, None));
+            let (out, _) = draw_frame(size, 1., |ui| {
+                show(
+                    ui,
+                    design,
+                    spots,
+                    3,
+                    None,
+                    &crate::study::glass_summary(design),
+                )
+            });
             let names = chart_names(out);
             assert_eq!(names.len(), 1);
             assert!(

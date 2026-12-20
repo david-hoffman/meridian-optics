@@ -576,13 +576,13 @@ fn render(
     ui.set_min_width(width);
     let design = s.design();
     let title = display_text(&design.prescription().name, 120);
+    let materials = match source {
+        Source::Trial { surface, glass, .. } => {
+            format!("Trial · S{} {}", surface + 1, glass.name)
+        }
+        _ => glass_summary(design),
+    };
     ui.horizontal(|ui| {
-        let materials = match source {
-            Source::Trial { surface, glass, .. } => {
-                format!("Trial · S{} {}", surface + 1, glass.name)
-            }
-            _ => glass_summary(design),
-        };
         if !materials.is_empty() {
             let max = ui.available_width() * 0.48;
             let text = RichText::new(&materials).size(14.);
@@ -601,7 +601,7 @@ fn render(
                 Layout::left_to_right(Align::Center),
                 |ui| {
                     ui.add(egui::Label::new(text).truncate())
-                        .on_hover_text(materials);
+                        .on_hover_text(&materials);
                 },
             );
             ui.separator();
@@ -634,7 +634,7 @@ fn render(
                 |ui| {
                     card(ui).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
-                        spectral_plot::show(ui, design, &s.spots, *field, *line);
+                        spectral_plot::show(ui, design, &s.spots, *field, *line, &materials);
                     });
                 },
             );
@@ -647,7 +647,7 @@ fn render(
         card(ui).show(ui, |ui| {
             ui.allocate_ui(vec2(ui.available_width(), 420.), |ui| {
                 ui.set_min_size(ui.available_size());
-                spectral_plot::show(ui, design, &s.spots, *field, *line);
+                spectral_plot::show(ui, design, &s.spots, *field, *line, &materials);
             });
         });
         card(ui).show(ui, |ui| {

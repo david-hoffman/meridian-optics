@@ -149,6 +149,15 @@ gives 782.604 µm. Each name also gives the number of marks drawn and
 the number of detector hits. If no image formed or samples were
 unresolved, check the reason in place of a numeric radius.
 
+After **Unpin**, the single chart starts with **Geometric spot.
+Trial · S2 N-F2 · Crown singlet · 100 mm**. Export just this design,
+switch back to **All**, then reopen the study. The chart should
+return to **F** and **782.604 µm**. The name still identifies **S2
+N-F2**. The file stores the actual glass and the original project
+title. It carries no trial history. A reopened single chart lists up
+to three glass surfaces in prescription order and adds an ellipsis
+for more. See the [Orca walkthrough](screen-reader.md#u124--identify-the-glass-after-unpinning).
+
 **All** identifies up to three lines by marker. Longer lists give the
 count in the chart name and the entries in the legend. For an isolated
 line, the marker follows the shared selector. The wavelength in the
