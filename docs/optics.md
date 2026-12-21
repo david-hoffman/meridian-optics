@@ -95,8 +95,9 @@ These are well-defined checks at the stated scales. Reject a detector
 whose absolute z rounds back onto the exit or rear vertex, a nonpositive
 or subnormal segment length, an out-of-range optical contribution or
 an overflowing sum. Absolute optical lengths alone cannot resolve
-arbitrarily small differences between large paths. Wavefront phase,
-reference geometry and pupil sampling remain separate work under W02.
+arbitrarily small differences between large paths. For a plane wave,
+[W18](wavefront-reference.md#w18--signed-phase-on-a-traced-plane)
+defines a signed comparison on a specified plane in the image medium.
 
 ### Uniform pupil and focus
 

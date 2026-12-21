@@ -123,7 +123,7 @@ impl System {
     }
 }
 
-fn incident_direction(ray: Ray) -> Option<Vector> {
+pub(super) fn incident_direction(ray: Ray) -> Option<Vector> {
     let d = ray.direction;
     if !ray.position.into_iter().chain(d).all(f64::is_finite) || d[2] <= 0.0 {
         return None;
