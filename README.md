@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 121 of 131 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 122 of 132 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 

@@ -24,7 +24,6 @@ struct Drag {
     gap_mm: f64,
     scale: f64,
     layout: Bounds,
-    spot_limit: f64,
     moved: bool,
 }
 
@@ -65,6 +64,7 @@ pub struct Plots {
     zoom_steps: i8,
     pan: Vec2,
     range_um: Option<f64>,
+    sweep_range_um: Option<f64>,
     reference: Option<Reference>,
     live: Layer,
     details: bool,
@@ -352,6 +352,12 @@ impl Plots {
         self.range_um = Some(limit);
     }
 
+    // The gesture owns the automatic scale until release or cancellation.
+    // Explicit Lock scale still wins and survives the end of the gesture.
+    pub(super) fn set_sweep_range(&mut self, initial: Option<&Views>) {
+        self.sweep_range_um = initial.map(|v| self.fit_limit(v));
+    }
+
     fn fit_limit(&self, v: &Views) -> f64 {
         let active = extent(v);
         range(
@@ -410,6 +416,11 @@ impl Plots {
                 ui.set_min_width(ui.available_width());
                 edit = self.layout(ui, design, run, views, upper - 24., theme);
             });
+            // The layout returns its new target to the bench after the spot
+            // is painted. The displayed result already belongs to the old one.
+            if matches!(edit, Some(FocusEdit::Preview(_))) {
+                self.state = PlotState::Previous("Preview · tracing".into());
+            }
             frame.show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 self.spot(ui, design, run, views, total - upper - 24., theme);
@@ -564,7 +575,6 @@ impl Plots {
                 gap_mm: d.gap_m() * 1000.,
                 scale: t.px_per_unit,
                 layout: bounds,
-                spot_limit: self.fit_limit(v),
                 moved: false,
             });
         }
@@ -885,7 +895,7 @@ impl Plots {
         let side = body.with_min_x(chart.right() + 12.);
         let limit = self
             .range_um
-            .or_else(|| self.drag.as_ref().map(|g| g.spot_limit))
+            .or(self.sweep_range_um)
             .unwrap_or_else(|| self.fit_limit(v));
         let (outside, legend) = self.scatter(ui, v, chart, limit, rms);
         let mut data = ui.new_child(
@@ -3161,6 +3171,118 @@ mod tests {
         let _ = panels(&mut b, &ctx, vec![]);
         let detail = panels(&mut b, &ctx, vec![]);
         visible_text(&detail, "Shown revision 98766  ·  Gap 5.000000 mm");
+    }
+
+    fn check_sweep(start: Pos2, dx: f32, locked: bool, cancel: bool) {
+        let (mut b, ctx) = navigation_bench(false);
+        let paint = |b: &mut crate::Bench, events| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 820.))),
+                events,
+                ..Default::default()
+            };
+            ctx.run(input, |ctx| b.paint(ctx))
+        };
+        let scale = |frame: &egui::FullOutput| {
+            frame
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Text(t)
+                        if t.galley.text().contains(" ±") && t.galley.text().ends_with(" µm") =>
+                    {
+                        Some(t.galley.text().to_owned())
+                    }
+                    _ => None,
+                })
+                .expect("spot chart scale")
+        };
+        let delta = |frame: &egui::FullOutput| {
+            frame
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text().starts_with("Δ RMS")))
+        };
+        let click = |b: &mut crate::Bench, name| {
+            let pos = visible_text(&paint(b, vec![]), name).center();
+            paint(b, vec![Event::PointerMoved(pos), primary(pos, true)]);
+            paint(b, vec![primary(pos, false)]);
+        };
+        paint(&mut b, vec![]);
+        click(&mut b, "Pin baseline");
+        if locked {
+            click(&mut b, "Lock scale");
+        }
+        let pinned = paint(&mut b, vec![]);
+        assert!(delta(&pinned));
+        let range = scale(&pinned);
+        let before = b.editor.design().to_json().to_owned();
+        let a = start + vec2(dx, 0.);
+        let target = a + vec2(dx, 0.);
+        paint(
+            &mut b,
+            vec![Event::PointerMoved(start), primary(start, true)],
+        );
+        paint(&mut b, vec![Event::PointerMoved(a)]);
+        ready(&mut b);
+        let settled = paint(&mut b, vec![]);
+        visible_text(&settled, "Preview");
+        assert!(delta(&settled));
+        let shown = b.requested;
+        let moved = paint(&mut b, vec![Event::PointerMoved(target)]);
+        assert_ne!(shown, b.requested);
+        assert_eq!(moved.platform_output.num_completed_passes, 1);
+        visible_text(&moved, "Tracing  ·  previous plots");
+        visible_text(&moved, &format!("Previous RMS · plot {shown}"));
+        visible_text(&moved, "Preview · tracing");
+        assert!(!delta(&moved));
+        ready(&mut b);
+        let updated = paint(&mut b, vec![]);
+        assert!(delta(&updated));
+        for frame in [&settled, &moved, &updated] {
+            assert_eq!(scale(frame), range);
+        }
+        if cancel {
+            paint(&mut b, detail_keys(&[egui::Key::Escape]));
+        }
+        paint(&mut b, vec![primary(target, false)]);
+        ready(&mut b);
+        let final_frame = paint(&mut b, vec![]);
+        assert!(b.preview.is_none());
+        assert_eq!(scale(&final_frame) == range, locked || cancel);
+        assert_eq!(b.editor.undo().unwrap(), !cancel);
+        assert_eq!(b.editor.design().to_json(), before);
+        assert!(!b.editor.can_undo());
+    }
+
+    #[test]
+    fn slider_sweep_freezes_scale_and_hides_stale_deltas() {
+        check_sweep(pos2(243., 480.), 46., false, false);
+        check_sweep(pos2(243., 480.), 46., true, false);
+        check_sweep(pos2(243., 480.), 46., false, true);
+    }
+
+    #[test]
+    fn layout_sweep_freezes_scale_and_hides_stale_deltas() {
+        check_sweep(pos2(1124., 166.), 10., false, false);
+        check_sweep(pos2(1124., 166.), 10., true, false);
+        check_sweep(pos2(1124., 166.), 10., false, true);
+    }
+
+    #[test]
+    fn a_sweep_started_before_the_first_trace_uses_its_first_completed_range() {
+        let (mut b, ctx) = navigation_bench(false);
+        b.display = None;
+        b.focus(FocusEdit::Preview(49.15));
+        ready(&mut b);
+        let initial = b.plots.fit_limit(&b.display.as_ref().unwrap().views);
+        b.focus(FocusEdit::Preview(51.));
+        ready(&mut b);
+        assert!(b.plots.fit_limit(&b.display.as_ref().unwrap().views) > initial);
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(&frame, &format!("y ±{} µm", concise(initial, 1)));
+        b.focus(FocusEdit::Cancel);
+        assert!(b.plots.sweep_range_um.is_none());
     }
 
     #[test]
