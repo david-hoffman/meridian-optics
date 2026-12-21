@@ -35,7 +35,12 @@ while keeping the plotted wavelength and detector fixed.
 [Check the smallest ray weight](docs/prescriptions.md#i34--check-the-smallest-ray-weight)
 before tracing either axis at extreme contrast.
 [Focus a saved design](docs/prescriptions.md#preview-a-detector-change)
-with a fresh trace at the proposed gap. [Compare the saved and focused
+with a fresh trace at the proposed gap.
+[Read both choices from the starting trace](docs/common-focus.md#i35--read-both-focus-choices-from-the-same-trace)
+even when only one has a physical solution.
+[Try a common focus in the workbench](docs/imaging-study.md#i36--focus-a-study-copy)
+and reopen the pair with both detector positions intact.
+[Compare the saved and focused
 copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
 by detector position in both spots and fans. The solver distinguishes
 [a translating spot from a real minimum](docs/common-focus.md#i30--when-every-spot-translates-without-changing-size).

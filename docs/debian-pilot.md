@@ -249,6 +249,31 @@ for the run details. This covers a single format and shared catalog
 under Xvfb. Mac installation, physical use and redistribution remain
 separate checks.
 
+### Repeat with the I36 release build
+
+On 21 December, the same isolated Debian 13 amd64 trial passed using
+the [stock U145 release](kde-blur.md#u145--compare-the-clients-under-kwin)
+and the workbench with [study focus](imaging-study.md#i36--focus-a-study-copy).
+Both use the same locked dependencies and embedded assets. Each
+executable produced the same archive twice. No package was published.
+
+| File | SHA-256 |
+| --- | --- |
+| I36 executable | `39e92c89f38e170233f645009d9ac7fbb50f1f88a21ff8065048ca321bfc117c` |
+| Earlier package | `7bf76d106967e6b44b20737f9f41365ea428fa1d2157d7b1a8e604d6b568e06b` |
+| Upgraded package | `126d8a73bc165fd1a77726dd42f7e887feffdbde3ea750483b17692687a391b8` |
+
+The upgraded and rolled-back apps each reopened the detached pair
+and reproduced all eight files. For the 12,816 rays and 32 metric rows,
+the largest differences from the independent checks were 2.602 × 10⁻¹⁷ m
+and 6.939 × 10⁻¹⁷ m. The three copies of the focused singlet had the
+same 48.62540776710226 mm gap and identical bytes after package purge.
+The package tool reported the Debian libc loader diversion and the
+accessibility client logged cache warnings. The installed libraries,
+window checks, new snapshots and saved files all passed. This run used
+Xvfb. It exercises the existing portable pair, independent of the new
+focus controls.
+
 ### Evidence from 16 December 2026
 
 On Debian 13.8 amd64 with Mesa 25.0.7, software OpenGL and two distinct

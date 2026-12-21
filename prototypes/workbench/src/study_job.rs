@@ -5,6 +5,7 @@ use crate::spectral_plot::{self, Spots};
 use meridian_core::glass::Glass;
 use meridian_project::{
     Design, DesignError,
+    focus::FocusCriterion,
     job::JobError,
     schema::{FieldSpec, Prescription},
     storage::StudyInput,
@@ -37,6 +38,12 @@ pub(crate) enum Source {
         base: Arc<Design>,
         weights: Vec<f64>,
         reference: usize,
+    },
+    /// Keep only the design and scalar proposal, never an old ray report.
+    Focus {
+        base: Arc<Design>,
+        criterion: FocusCriterion,
+        gap_m: f64,
     },
     /// Frozen base and zero-based surface index. Retrying never reopens a file.
     Trial {
@@ -95,6 +102,7 @@ pub(crate) enum StudyError {
     Trial(JobError),
     Fields(JobError),
     Spectrum(JobError),
+    Focus(JobError),
     WrongVersion,
     Reference(JobError),
     Comparison(JobError),
@@ -107,6 +115,7 @@ impl fmt::Display for StudyError {
         match self {
             Self::Open(e) => write!(f, "Could not open the study. {e}"),
             Self::Example(e) => write!(f, "Could not load the example. {e}"),
+            Self::Focus(e) => write!(f, "Could not focus the copy. {e}"),
             Self::Spectrum(e) => write!(f, "Could not trace this spectrum. {e}"),
             Self::Fields(e) => write!(f, "Could not trace these fields. {e}"),
             Self::Trial(e) => write!(f, "Could not prepare the glass trial. {e}"),
@@ -129,6 +138,7 @@ enum Trace {
         selection: Restored,
     },
     Current(Option<Restored>),
+    Focus,
 }
 
 // Use the same catalog check as the compiler. Converting an entered
@@ -197,6 +207,18 @@ fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
                 .trial_glass(&row.id, glass.name, glass.source_sha256, revision)
                 .map_err(|e| trial_error(&base, surface, glass, e))?;
             StudyInput::Project(Arc::new(trial))
+        }
+        Source::Focus { base, gap_m, .. } => {
+            if base.imaging().is_none() {
+                return Err(StudyError::WrongVersion);
+            }
+            let revision = base.revision().checked_add(1).ok_or_else(|| {
+                StudyError::Focus("The design revision limit was reached.".into())
+            })?;
+            let trial = base
+                .trial_detector(gap_m, revision)
+                .map_err(StudyError::Focus)?;
+            return Ok((Arc::new(trial), Trace::Focus));
         }
         Source::Fields { base, fields } => {
             let mut trial = base.prescription().clone();
@@ -349,6 +371,16 @@ impl StudyJob {
                                 continue; // No partial result or second phase transition.
                             }
                             (Trace::Reference { .. }, Err(e)) => Err(StudyError::Reference(e)),
+                            // Recheck the rounded, stored gap before replacing a valid study.
+                            (Trace::Focus, result) => result
+                                .and_then(|current| {
+                                    current.snapshot.resolved_rms_m()?;
+                                    Ok(LoadedStudy {
+                                        current,
+                                        saved: None,
+                                    })
+                                })
+                                .map_err(StudyError::Focus),
                             (Trace::Current(saved), result) => result
                                 .map(|current| LoadedStudy { current, saved })
                                 .map_err(StudyError::Comparison),
@@ -669,6 +701,43 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn focus_worker_rejects_invalid_revisions_gaps_and_dark_trials_then_recovers() {
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        let focus = |base, gap_m| Source::Focus {
+            base: Arc::new(base),
+            criterion: FocusCriterion::Rms,
+            gap_m,
+        };
+        let dark = || {
+            let mut project = Design::load(CROWN, 1).unwrap().prescription().clone();
+            project.imaging.as_mut().unwrap().fields.truncate(1);
+            project.surfaces[1].semi_diameter = 0.01;
+            Design::compile(project, 2).unwrap()
+        };
+        for (base, gap, error) in [
+            (
+                Design::load(CROWN, u64::MAX).unwrap(),
+                0.1,
+                "revision limit",
+            ),
+            (Design::load(CROWN, 1).unwrap(), -0.1, "rear vertex"),
+            (dark(), 0.1, "No transmitted area rays"),
+        ] {
+            job.start(focus(base, gap));
+            let Err(StudyError::Focus(e)) = finish(&mut job, &wakes) else {
+                panic!("Expected focus error for {error}");
+            };
+            assert!(e.to_string().contains(error), "{e}");
+        }
+        job.start(focus(Design::load(CROWN, 1).unwrap(), 0.1));
+        let copy = finish(&mut job, &wakes).unwrap().current;
+        assert_eq!(copy.design().revision(), 2);
+        assert_eq!(copy.design().gap_m(), 0.1);
+        assert!(copy.snapshot().resolved_rms_m().is_ok());
     }
 
     #[test]

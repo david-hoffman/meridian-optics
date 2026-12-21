@@ -4,16 +4,12 @@ use super::{load, sampled_percentage};
 use meridian_project::{
     Design,
     comparison::{ProbeWarning, probe_warning},
+    focus::FocusCriterion as Criterion,
     job::JobError,
     schema::WavelengthUnit,
+    worker::ImagingSnapshot,
 };
-use std::sync::atomic::AtomicBool;
-
-#[derive(Clone, Copy)]
-enum Criterion {
-    Rms,
-    Paraxial,
-}
+use std::sync::{Arc, atomic::AtomicBool};
 
 struct Field {
     radius_m: Option<f64>,
@@ -24,22 +20,18 @@ struct Field {
 struct Plane {
     radius_m: f64,
     fields: Vec<Field>,
-    rms_gap_m: Option<f64>,
-    paraxial_gap_m: Option<f64>,
+    proposed_gap_m: Option<f64>,
 }
 
-fn trace(d: &Design, solve: bool) -> Result<Plane, JobError> {
+fn trace(d: &Arc<Design>, solve: Option<Criterion>) -> Result<Plane, JobError> {
     let cancel = AtomicBool::new(false);
-    if let Some(imaging) = d.imaging() {
-        let (report, rms_gap_m) = if solve {
-            d.compare_with_focus(&cancel)?
-        } else {
-            (d.compare(&cancel)?, None)
-        };
-        if report.unresolved_flux > 0. {
-            return Err("Unresolved area rays prevent a weighted focus comparison".into());
-        }
-        let first = report.first_order[imaging.reference_line];
+    if d.imaging().is_some() {
+        let snapshot = ImagingSnapshot::compute(d.clone(), &cancel)?;
+        let report = snapshot.report();
+        let proposed_gap_m = solve
+            .map(|criterion| snapshot.focus_gap_m(criterion))
+            .transpose()?;
+        let radius_m = snapshot.resolved_rms_m()?;
         let fields = report
             .fields
             .iter()
@@ -56,10 +48,9 @@ fn trace(d: &Design, solve: bool) -> Result<Plane, JobError> {
             })
             .collect();
         Ok(Plane {
-            radius_m: report.rms_radius_m.ok_or("No transmitted area rays")?,
+            radius_m,
             fields,
-            rms_gap_m,
-            paraxial_gap_m: first.focal.map(|f| f.bfl_m),
+            proposed_gap_m,
         })
     } else {
         let report = d.analyze(&[], &cancel)?.report;
@@ -84,27 +75,23 @@ fn trace(d: &Design, solve: bool) -> Result<Plane, JobError> {
                 ),
                 warning: None,
             }],
-            rms_gap_m: spot.best.map(|s| s.gap_m),
-            paraxial_gap_m: report.first_order.focal.map(|f| f.bfl_m),
+            proposed_gap_m: match solve {
+                Some(Criterion::Rms) => Some(
+                    spot.best
+                        .ok_or("No unique forward RMS minimum clear of the optics")?
+                        .gap_m,
+                ),
+                Some(Criterion::Paraxial) => Some(
+                    report
+                        .first_order
+                        .focal
+                        .ok_or("The reference system is afocal")?
+                        .bfl_m,
+                ),
+                None => None,
+            },
         })
     }
-}
-
-fn candidate(d: &Design, before: &Plane, criterion: Criterion) -> Result<Design, JobError> {
-    let gap_m = match criterion {
-        Criterion::Rms => before
-            .rms_gap_m
-            .ok_or("No unique forward RMS minimum clear of the optics")?,
-        Criterion::Paraxial => before
-            .paraxial_gap_m
-            .ok_or("The reference system is afocal")?,
-    };
-    if gap_m <= 0. || !d.clears_optics(gap_m) {
-        return Err("The focus must be forward of the rear vertex and clear every surface".into());
-    }
-    let mut copy = d.prescription().clone();
-    copy.surfaces.last_mut().unwrap().gap = gap_m / copy.units.length.metres();
-    Ok(Design::compile(copy, 2)?)
 }
 
 fn number(value: f64) -> String {
@@ -178,12 +165,13 @@ pub fn focus(file: &str, criterion: &str, out: Option<&str>) -> Result<(), Strin
         "paraxial" => Criterion::Paraxial,
         _ => return Err("Expected --criterion rms or --criterion paraxial".into()),
     };
-    let d = load(file)?;
-    let before = trace(&d, matches!(criterion, Criterion::Rms))
-        .map_err(|e| format!("Cannot analyze {file}: {e}"))?;
-    let trial =
-        candidate(&d, &before, criterion).map_err(|e| format!("Cannot focus {file}: {e}"))?;
-    let after = trace(&trial, false).map_err(|e| format!("Cannot verify detector: {e}"))?;
+    let d = Arc::new(load(file)?);
+    let before = trace(&d, Some(criterion)).map_err(|e| format!("Cannot analyze {file}: {e}"))?;
+    let trial = Arc::new(
+        d.trial_detector(before.proposed_gap_m.ok_or("No focus was proposed")?, 2)
+            .map_err(|e| format!("Cannot focus {file}: {e}"))?,
+    );
+    let after = trace(&trial, None).map_err(|e| format!("Cannot verify detector: {e}"))?;
     if let Some(path) = out {
         #[cfg(unix)]
         {

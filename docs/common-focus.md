@@ -295,3 +295,46 @@ cargo test --locked --release -p meridian-project --lib tests::parallel
 cargo test --locked --release -p meridian-cli --test focus --test focus_invalid
 python3 -B -m unittest discover -s tools -p test_common_focus.py -v
 ```
+
+## I35 · Read both focus choices from the same trace
+
+An [imaging snapshot](../crates/meridian-project/src/focus.rs) holds one
+immutable design and its report at the actual detector. During comparison,
+collect the centered covariance coefficients already computed for each
+nonparallel field. Use the [same transmitted weights and common fit](#what-the-solve-minimizes).
+The scratch list holds at most 4,096 contributions. Discard it after
+the fit and keep the resulting gap or error. The paraxial choice reads
+the transfer for the reference wavelength, independent of the field or
+line shown in a plot. Reading either choice needs no new rays.
+
+The two choices can fail independently. A [dispersive stack of planes](#i30--when-every-spot-translates-without-changing-size)
+can have a real sampled RMS minimum without a paraxial focus. Conversely,
+two identical +6° F fields with weights 1 and 512 × 2⁻¹⁰²² pass the
+[initial weight check](prescriptions.md#i34--check-the-smallest-ray-weight)
+at 32 × 16. The faint field's weighted covariance falls below the normal
+range. The saved radius and paraxial gap remain available. Asking for
+the RMS minimum returns a numerical error. If the entire image is dark
+or any area ray is unresolved, neither choice is available.
+
+The [CLI](prescriptions.md#preview-a-detector-change) and the study use
+the same checked gap in metres. A trial changes only the last gap, in
+the file's original units. Recompile the rounded value and trace the new
+design before reporting the focused image. The existing snapshot and its
+radius still refer to the original detector.
+
+Run the following from the repository root.
+
+```sh
+cargo test --release --locked -p meridian-project --test focus_trials --test imaging_weights
+cargo test --release --locked -p meridian-project --lib comparison::
+cargo test --release --locked -p meridian-cli --test focus --test focus_invalid
+python3 -m unittest discover -s tools -p test_common_focus.py
+```
+
+The [trial checks](../crates/meridian-project/tests/focus_trials.rs)
+compare both planes of the stock and [two-field achromat](#i29--try-a-focus-before-writing-a-new-prescription)
+against independent projections. Absolute tolerances are 10⁻⁹ mm on gap
+and 10⁻⁸ µm on each field and the overall RMS. Moving 0.1 mm either side
+of the two-field minimum raises the radius from 26.144685219 to
+26.389272120 µm. These are discrete pupil comparisons. For the effect
+of unresolved clipping near a rim, see the [rear aperture check](#i25--a-rear-aperture-can-hide-lost-rays).

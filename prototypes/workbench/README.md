@@ -27,6 +27,11 @@ Choose **Spectrum…** (Command/Control + Shift + L) to [set line
 weights and the distortion reference](../../docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line)
 separately from the line selected for the plot.
 
+Choose **Focus…** (Command/Control + Shift + P) to [compare two detector
+planes](../../docs/imaging-study.md#i36--focus-a-study-copy). **Minimum RMS**
+uses the weighted sampled image. **Paraxial** uses the reference line,
+even if a different wavelength is on screen. Export to keep the focused copy.
+
 Choose **Glass…** (Command/Control + Shift + G) to [try a glass
 change](../../docs/imaging-study.md#try-another-glass) at one interface.
 **Pin & compare** keeps the original on the left after the trial succeeds.

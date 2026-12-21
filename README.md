@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 135 of 145 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 135 of 146 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -32,6 +32,8 @@ without replacing the lens you are editing. Pin **Crown** and switch to
 from one portable file to recompute both designs at the same selection.
 In **Fields…**, [change the field angles and weights on a copy](docs/imaging-study.md#i32--try-different-fields).
 Use **Spectrum…** to [choose the spectral weights and reference line](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line).
+In **Focus…**, [try one detector for all fields](docs/imaging-study.md#i36--focus-a-study-copy)
+and see which spots grow as the weighted radius falls.
 If the spot reports 100% sampled flux, [check the rim probes](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
 before assuming the aperture is clear.
 The editor supports on-axis constant-index projects. Spectral projects open read-only. A packaged
