@@ -42,6 +42,8 @@ with a fresh trace at the proposed gap.
 even when only one has a physical solution.
 [Try a common focus in the workbench](docs/imaging-study.md#i36--focus-a-study-copy)
 and reopen the pair with both detector positions intact.
+[Follow one chief ray](docs/imaging-study.md#i37--follow-the-chief-ray)
+to see how the intercept moves with the detector.
 [Compare the saved and focused
 copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
 by detector position in both spots and fans. The solver distinguishes

@@ -56,6 +56,23 @@ fn signed_um(m: f64) -> String {
     }
 }
 
+// A unique chief belongs to a wavelength. Never average ray
+// directions when the view overlays different wavelengths.
+fn chief_reading(lines: &[LineReport]) -> Option<String> {
+    let [line] = lines else { return None };
+    let Some(angle) = line.chief_image_angle_rad() else {
+        return Some("unavailable".into());
+    };
+    let deg = angle.to_degrees();
+    Some(if deg == 0. {
+        "0°".into()
+    } else if deg.abs() < 1e-6 {
+        format!("{deg:+.4e}°")
+    } else {
+        format!("{deg:+.6}°")
+    })
+}
+
 struct View<'a> {
     key: &'a Design,
     field: usize,
@@ -142,24 +159,36 @@ impl View<'_> {
             ));
         }
         let stop = stop_mm(self.stop_m);
+        let chief = chief_reading(selected);
         info.widget_info(|| {
             let angle = field_angle(design.imaging().unwrap().fields[self.field].angle_deg);
             let spectrum = spectrum_name(design, self.key, self.selected.clone(), self.isolated);
+            let direction = chief.as_deref().map_or_else(String::new,
+                |value| format!(" Image-space chief angle {value}."));
             egui::WidgetInfo::labeled(egui::WidgetType::Image, ui.is_enabled(), format!(
-                "{role} ray fan. {name}. Field {}, {angle}°. {spectrum}. Stop y ±{stop} mm. {}. {status}.",
+                "{role} ray fan. {name}. Field {}, {angle}°. {spectrum}. Stop y ±{stop} mm. {}. {status}.{direction}",
                 self.field + 1, self.range()))
         });
         let ink = Color::from_rgb(205, 224, 239);
         let text = |at, anchor, label: &str| {
             painter.text(at, anchor, label, FontId::monospace(12.), ink);
         };
+        // Keep the graph and its scale fixed when isolating a color.
+        // Reserve the left end of the top margin for the y-axis unit.
+        if let Some(value) = chief {
+            let at = rect.right_top() + vec2(-10., 13.);
+            let label = format!("Chief angle  {value}");
+            let label = painter.layout_no_wrap(label, FontId::proportional(12.), ink);
+            painter.galley(at - vec2(label.size().x, label.size().y / 2.), label, ink);
+            info.on_hover_text("Chief ray in image space, measured from +z toward +y. Moving only the detector leaves this angle unchanged.");
+        }
         if let Some(half) = self.limit_m.filter(|_| measured > 0) {
             let ticks = [1., 0.5, 0., -0.5, -1.].map(|v| signed_um(v * half));
             let widest = ticks.iter().map(String::len).max().unwrap();
             let mut grid = rect.shrink2(vec2(14., 26.));
             grid.min.x += 7.5 * widest as f32;
             text(
-                grid.left_top() - vec2(0., 13.),
+                rect.left_top() + vec2(10., 13.),
                 Align2::LEFT_CENTER,
                 "Δy (µm)",
             );
@@ -323,12 +352,14 @@ pub(crate) fn show(
         }
         view.panel(ui, study, "Current", &name, height, None);
     }
-    ui.label(
-        "Δy is detector y minus the chief ray’s y for each wavelength. Positive is up. Stop x = 0.",
-    );
-    if view.selected.len() > 1 {
-        ui.label("Select one wavelength to inspect individual samples.");
-    }
+    let hint = if view.selected.len() > 1 {
+        "Select one wavelength for chief angle and samples."
+    } else {
+        "Chief angle runs from +z toward +y in image space."
+    };
+    ui.label(format!(
+        "Δy = detector y − chief y per line. Positive up. Stop x = 0. {hint}"
+    ));
 }
 
 #[cfg(test)]

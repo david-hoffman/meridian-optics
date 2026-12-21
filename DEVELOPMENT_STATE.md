@@ -91,16 +91,23 @@ and `22cfa82`. All six checks passed. #378 and #379 closed.
 The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50791361075/job/156742130887)
 matched the retry results above. [#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7910665688)
 has the field, spectrum and common focus walkthrough. Check for
-designer feedback before changing the workflow. Check main runs
-50793590738 and 50793590817.
+designer feedback before changing the workflow. Main native run
+[50793590817](https://github.com/david-hoffman/meridian-optics/actions/runs/50793590817/job/156749688902)
+matched the same readback, including 12 frames per build.
 
 [PR #384](https://github.com/david-hoffman/meridian-optics/pull/384)
 on `development/installed-wayland` carries U146 (#382) on `9bb1cf0`.
-Its tree matches `420f43a`. Review the six results and verify its
-squash tree before integrating main on `development/axial-contrast`
-for W33 (#381). Look up the latter PR by head. Preserve history.
+Its tree matches `420f43a`. The [Mac native job](https://github.com/david-hoffman/meridian-optics/actions/runs/50793707429/job/156750089720)
+passed with the same results. Main check 50793590738 and PR check
+50793662553 each ran zero steps on Mac due to hosted arm64 capacity.
+Check the failed-job retries before integrating. Keep all six checks.
 
-This checkpoint has 136 of 146 M2 rows, 34 of 36 M3 rows and 30 of
+After U146, integrate the matching main tree on
+`development/axial-contrast` (W33, `f95c52f`, #381), then on
+`development/chief-angle` (I37, #385). Look up PRs by head. Verify
+each reviewed tree against main after the squash. Preserve history.
+
+This checkpoint has 136 of 146 M2 rows, 35 of 37 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -111,13 +118,14 @@ also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
-**Next actionable work.** Check hosted CI and the two integrations.
-Continue U01 through the installed application with the 200-row
-keyboard, clipboard and history check. A virtual display can expose
-input defects but cannot qualify a physical desktop. While awaiting
-physical and review evidence, I37 [#385](https://github.com/david-hoffman/meridian-optics/issues/385)
-can measure signed chief-ray angle in image space. Verify against
-a two-plane detector shift in the selected line and both samples.
+**Next actionable work.** Check hosted CI and the integrations.
+During U01 a clean Wayland install opened the public 200-row project.
+Copy, Paste, Undo, Redo and three canonical files survived upgrade and
+rollback, but the upper row leaked three pixels into the static column
+heading. Native X11 reproduced a [saved reordering from a drop on the
+heading](https://github.com/david-hoffman/meridian-optics/issues/386#issuecomment-7911508260).
+Fix U147 (#386) at both grid edges, including clicks and drags.
+Repeat the installed test. Keep physical desktop checks open.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -164,6 +172,28 @@ A repeat of the X11 recovery trial through the shared shell path
 also passed in both directions. The AT-SPI cache warning persists.
 The full installation pilot is opt-in. CI runs portable controls.
 Keep U05 and U17 open for physical and distribution checks.
+
+### I37 · Chief angle
+
+[The reopened fans](docs/imaging-study.md#i37--follow-the-chief-ray)
+report the signed angle of a transmitted chief in image space at
+one wavelength. The C chief at +6° stays at +5.946721° when moving
+the detector. The −3° sample reports −2.973668°. A blocked chief
+has no angle. A multi-line overlay has no single direction. The
+[meridional reference](docs/imaging.md#i37--chief-angle-in-image-space)
+checks 24 angles and the intercept changes after a +0.100 mm shift.
+The paraxially telecentric control gives −0.312518° at +6°.
+
+The first compact footer overflowed. Shorter wording passed the
+455 × 565 test. Both themes at 510 × 570 fit the angle and axes.
+Two independent reviewers checked the geometry. On Debian 13, 22
+release comparison tests, all 285 enabled workbench tests in debug
+and release, the Linux control for the Mac pilot, the reopened study,
+lens study and two-plane export passed. The X11 pilot found all six
+signed angles from independent pairs of detector intercepts.
+Precommit, Ruff, make check with 152 Python cases, all six offline
+browser checks and locked release tests passed. Check the full native
+run and hosted Mac separately. See [#385](https://github.com/david-hoffman/meridian-optics/issues/385).
 
 ### Designer review
 

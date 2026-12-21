@@ -204,7 +204,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I34 | M3 | Done | I32 | Smallest ray weight | Shared the compensated sums and checked both sides of the normal boundary for field and spectral weights in docs/prescriptions.md. #375. |
 | I35 | M3 | Done | I29,I30,I34 | Share detector choices | Read two gaps from one snapshot, retraced each copy and verified independent failure modes. See docs/common-focus.md. #378. |
 | I36 | M3 | Done | I31,I32,I33,I35 | Try one detector across a study | Verified both gaps, a retained C fan with F reference and both roles after reopening. See docs/imaging-study.md. #379. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I37 | M3 | Done | I27,I31,I36 | Chief angle in image space | Independent angles, two-plane shifts, a paraxially telecentric control and reopened C fans passed. See docs/imaging.md. #385. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |

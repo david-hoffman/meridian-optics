@@ -195,3 +195,81 @@ Run `cargo test --locked -p meridian-core imaging::` and `cargo test --locked -p
 * **Rotated field.** Set T = (0.6, 0.8). Four equal rays have all sign combinations of transverse deviations ±(2 − g) along T and ±(4 − g)/2 along S around a moving centroid. Each variance vanishes at its own gap, 2 and 4 respectively. Minimizing their sum gives 2.4.
 * **Sampling.** A 5 mm radius collimated disk transmitted by a plane has continuum radius R√u at energy fraction u. With N equal-area midpoint annuli and integral Nu, the discrete radius is R√(u − 1/(2N)). For 10 to 160 rings with eight azimuths, each doubling must reduce the absolute error to less than 51% of its previous value at both thresholds.
 * **Cancellation.** Interrupt all 35 checks in a 13,033-ray fit and verify the pre-change scalar bits on retry. Exercise a cross-run one-ULP threshold, an 8,205-sample single ring, every check of a three-line comparison and its final handoff.
+
+## I37 · Chief angle in image space
+
+In a [ray fan](imaging-study.md#i37--follow-the-chief-ray), the chief
+passes through the center of the physical stop. For each wavelength
+the [line report](../crates/meridian-project/src/comparison.rs) uses
+the final transmitted direction **d** and the actual detector hit.
+Measure the signed angle in the meridional plane, from +z toward +y.
+In a homogeneous image medium the chief follows a straight line.
+
+    α = atan2(d_y, d_z)
+    y_chief(z₂) − y_chief(z₁) = (z₂ − z₁) tan α
+
+Angles are radians internally and degrees on screen. A change in
+detector gap changes the intercept but leaves α fixed. The **fan**
+instead plots the departure of each ray from its own chief at one
+detector. Both quantities differ from centroid distortion. The chief
+is a zero-weight probe. A transmitted chief can have α = 0 even with
+no resolved spot. A blocked or unresolved chief has no measured angle
+even if other rays reach the image.
+
+### A reference that keeps the sign
+
+Use the [sample indices and radii](achromat.md). Start at stop center
+with signed field angle θ. For a sphere with center at z_c, signed
+radius R and indices n and n′ before and after, intersect the vertex
+cap and apply Snell's law in one meridian. Use the principal branches
+for the forward rays of these examples. Starting from (y,z), set
+
+    sin i = [y cos θ + (z_c − z) sin θ] / R
+    β = θ − asin(sin i)
+    (y′, z′) = (−R sin β, z_c − R cos β)
+    θ′ = β + asin(n sin i / n′)
+
+Repeat for each refracting surface. At a plane use β = 0 and i = θ.
+For a +0.100 mm shift the displacement in µm is 100 tan α.
+
+| Lens | Field | α F (°) | α d (°) | α C (°) | Change in chief y for F (µm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Crown | +3° | +2.929391 | +2.929996 | +2.930266 | +5.117211 |
+| Crown | +6° | +5.857672 | +5.858891 | +5.859434 | +10.259335 |
+| Achromat | +3° | +2.974947 | +2.974007 | +2.973668 | +5.196934 |
+| Achromat | +6° | +5.949292 | +5.947403 | +5.946721 | +10.420951 |
+
+The −3° rows negate the +3° values. On axis both quantities vanish.
+The [tests](../crates/meridian-project/src/comparison/tests/chief.rs)
+check all 24 angles against independent 64-digit calculations within
+10⁻¹⁰° before display rounding. Recompile the shifted design and
+check both the unchanged angles and the intercept change within
+10⁻¹⁶ m. This allows for subtracting two binary64 image heights.
+The [native workflow](../prototypes/workbench/smoke-x11.py) also
+derives all six angles in a two-field study from the two exported
+planes to 10⁻⁹°. It orders the planes by increasing z before applying
+atan2 to the differences.
+
+### Why one angle cannot establish telecentricity
+
+A paraxially image-space telecentric system has its paraxial exit
+pupil at infinity. Put a 1 mm radius stop in air 40 mm before a
++20 mm radius sphere into index 1.5. Return to air through a plane
+5 mm behind the front vertex. Give the lens faces 8 mm clear radii
+and use a 40 mm rear gap. For the [first-order transfer](first-order.md)
+from the stop, D = 1 − 40 × 0.5 / 20 = 0. The paraxial chief exits
+parallel to the axis. Yet the preceding meridional equations give
+
+    α = asin(1.5 sin(θ − asin(3 sin θ) + asin(2 sin θ)))
+
+At +6° this is **−0.312518°**. Moving the detector +0.100 mm shifts
+the chief by **−0.545452 µm**. The analytic control checks the
+forward transmitted range of this example to 10⁻¹² rad. Assess chief
+angle over the required fields and wavelengths against an application
+tolerance. [Object-space telecentricity](workflow-review.md#proposed-walkthrough)
+concerns the entrance pupil. A collimated incident bundle alone gives
+no such guarantee.
+
+```sh
+cargo test --release --locked -p meridian-project --lib comparison::tests
+```
