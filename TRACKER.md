@@ -113,7 +113,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U89 | M2 | Done | U58,U68 | Live display change | On two virtual Wayland displays, the path and candidate followed 1× ↔ 2× moves. Escape and selection preserved the intended filename and lens. #193. |
 | U90 | M2 | Done | U25,U67 | Compact draft recovery | Restored a rejected paste after interruption in Plots. Checked focus, diagnostic, repair and Undo. See docs/recovery.md. #197. |
 | U133 | M2 | Done | U09,U11,U14 | Mixed-unit rectangle | Verified all four cells in one revision. Native X11 Save after Undo and Redo reproduced both complete files byte for byte. See docs/editing.md. #317. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U135 | M2 | Done | U116,U133 | Reorder and save | Rejected Move up kept keyboard focus. The corrected move preserved the stop, media and gaps through Undo, Redo and reopen. See docs/editing.md. #329. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |

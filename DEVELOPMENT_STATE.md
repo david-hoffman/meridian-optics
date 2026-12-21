@@ -28,8 +28,10 @@ passing comparison and a change in reported RMS during zoom. That
 version loaded generated HTML in memory.
 See [#319](https://github.com/david-hoffman/meridian-optics/issues/319).
 
-[F09](docs/development.md#offline-browser-checks) on
-`development/offline-local-files` gives each page a private browser
+[F09](docs/development.md#offline-browser-checks) merged in
+[#328](https://github.com/david-hoffman/meridian-optics/pull/328)
+as `6f33485` with the reviewed `c80f50e` tree. All four PR checks and
+both main checks passed. Each page gets a private browser
 context with only its HTML available. All six cases passed on Debian
 13 with Chromium 156. A missing sibling script and broken bookmark
 startup passed F08 and failed F09. An external image, a sibling frame
@@ -41,8 +43,9 @@ physical displays open. See [#326](https://github.com/david-hoffman/meridian-opt
 [U134](docs/storage.md#u134--exit-just-after-replacing-the-project)
 merged in [#323](https://github.com/david-hoffman/meridian-optics/pull/323)
 as `f33de92` with the reviewed `3ac89b3` tree. All six PR checks and
-both main workflows passed. For both schemas on Debian 13, exit before folder sync left
-the +0.25 mm edit visible and the +0.125 mm checkpoint separate.
+both main workflows passed. For both schemas on Debian 13, exit
+before folder sync left the +0.25 mm edit visible and the +0.125 mm
+checkpoint separate.
 The stale handle failed and a fresh replacement kept both backups.
 Moving the exit to the earlier backup sync failed the new test.
 In an [X11 interruption](https://github.com/david-hoffman/meridian-optics/issues/321#issuecomment-7901715323),
@@ -261,11 +264,24 @@ byte for byte. The [test](https://github.com/david-hoffman/meridian-optics/issue
 covers one revision and no mutation before Enter. The combined
 workbench suite passed 241 tests with two opt-in probes excluded.
 
+[U135](docs/editing.md#u135--correct-a-rejected-row-move)
+on `development/reorder-and-contrast` fixes a lost keyboard target
+after a rejected row move. The original X11 workbench left the cell
+highlighted but Copy returned nothing. The regression failed before
+the fix. Pointer and AccessKit activation now return focus to the
+original cell and retain the error. On Debian 13 the corrected −51 mm
+rear radius could move first. Undo and Redo reproduced both saved
+files byte for byte. Reopening kept `front` as the stop in row 2.
+All 2,048 rays passed. The 3,421.323 µm RMS matched an independent
+ring calculation. The workbench passed 242 tests with two opt-in
+probes excluded. See [#329](https://github.com/david-hoffman/meridian-optics/issues/329).
+
 Next, use the [offline walkthrough](Desktop-check.html) to collect
-physical desktop evidence together. Continue W02 illumination beyond
-the axial singlet and W03 spectral convergence while awaiting those
-results. Keep the toolkit decision,
-desktop redistribution, native Mac approval and U23 listening open.
+physical desktop evidence together. Repeat U135 on installed Linux
+and Mac desktops. Continue W02 finite-field illumination and W03
+dispersive retracing while awaiting those results. Keep the toolkit
+decision, desktop redistribution, native Mac approval and U23
+listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -388,7 +404,7 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
@@ -596,7 +612,8 @@ Keep regular installed Mac bundle recovery open.
 * [W24](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
   and W25 merged in [#325](https://github.com/david-hoffman/meridian-optics/pull/325)
   as `8303e79` with the reviewed `80249d7` tree. All eight PR checks
-  passed. W24 sums detected energies at one physical pixel pitch. Opposite tilts in two colors cancelled transfer
+  and all three main workflows passed. W24 sums detected energies at
+  one physical pixel pitch. Opposite tilts in two colors cancelled transfer
   at 250 cycles/mm with weights 13 and 16. The continuum balance
   left 0.000083 residual at k = 32. Direct field and correlation sums
   checked all 64 bins of a separate asymmetric pair. Reject unresolved
