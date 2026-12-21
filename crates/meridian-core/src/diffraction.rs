@@ -29,6 +29,17 @@ pub struct Sample {
     pub waves: f64,
 }
 
+/// One mutually incoherent spectral component. Supply the field on its
+/// own pupil grid relative to a common image origin and orientation.
+#[derive(Clone, Copy, Debug)]
+pub struct Line<'a> {
+    pub grid: Grid,
+    pub samples: &'a [Sample],
+    /// Positive relative detected energy, including throughput and detector
+    /// response. Each pupil is normalized separately before combining lines.
+    pub weight: f64,
+}
+
 /// Both arrays are square, row major, with zero at (side/2, side/2).
 /// Columns increase toward +x, rows toward +y. Flip rows for screen y.
 #[derive(Debug)]
@@ -49,6 +60,9 @@ pub struct Image {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
+    EmptySpectrum,
+    InvalidWeight(usize),
+    IncompatibleAxes(usize),
     InvalidGrid,
     InsufficientPadding,
     InvalidScale,
@@ -60,6 +74,11 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::EmptySpectrum => f.write_str("expected at least one spectral line"),
+            Self::InvalidWeight(i) => write!(f, "expected a positive finite energy at line {i}"),
+            Self::IncompatibleAxes(i) => {
+                write!(f, "image axes at line {i} differ from the first line")
+            }
             Self::InvalidGrid => write!(
                 f,
                 "expected a square pupil with power-of-two padded side up to {MAX_SIDE}"
@@ -140,9 +159,91 @@ impl Grid {
 /// pitch without widening its periodic field. Refine pupil pitch separately
 /// to test convergence. See the W23 sampling and alias checks.
 pub fn monochromatic(grid: Grid, samples: &[Sample]) -> Result<Image, Error> {
-    let n = grid.side;
-    let m = grid.padded_side;
-    let (pitch_m, frequency_step_per_m) = grid.scales(samples.len())?;
+    polychromatic(&[Line {
+        grid,
+        samples,
+        weight: 1.,
+    }])
+}
+
+/// Sum incoherent PSFs and transform the resulting probability masses
+/// once. Take the magnitude of the returned complex OTF to obtain MTF.
+/// All lines must have equal padded side and equal image pitch (within
+/// 8 machine epsilons relative to the first). No interpolation, alignment
+/// or wavelength-dependent recentering is performed. Omit zero-energy lines.
+pub fn polychromatic(lines: &[Line<'_>]) -> Result<Image, Error> {
+    let first = lines.first().ok_or(Error::EmptySpectrum)?;
+    let m = first.grid.padded_side;
+    let (pitch_m, frequency_step_per_m) = first.grid.scales(first.samples.len())?;
+    let mut max_weight = 0_f64;
+    for (i, line) in lines.iter().enumerate() {
+        if !line.weight.is_finite() || line.weight <= 0. {
+            return Err(Error::InvalidWeight(i));
+        }
+        max_weight = max_weight.max(line.weight);
+        let (pitch, _) = line.grid.scales(line.samples.len())?;
+        if line.grid.padded_side != m || (pitch - pitch_m).abs() > 8. * f64::EPSILON * pitch_m {
+            return Err(Error::IncompatibleAxes(i));
+        }
+    }
+    let mut energy = Sum::default();
+    for line in lines {
+        energy.add(line.weight / max_weight);
+    }
+
+    let roots: Vec<_> = (0..m / 2)
+        .map(|k| {
+            let (sin, cos) = (-TAU * k as f64 / m as f64).sin_cos();
+            [cos, sin]
+        })
+        .collect();
+    let mut field = vec![[0., 0.]; m * m];
+    let mut phase_alias_risk = false;
+    if lines.len() == 1 {
+        // Transform in place without allocating a second full grid.
+        phase_alias_risk = pixel_masses(first, &mut field, &roots)?;
+    } else {
+        let mut combined: Vec<_> = (0..m * m).map(|_| Sum::default()).collect();
+        for line in lines {
+            let fraction = (line.weight / max_weight) / energy.value;
+            if !fraction.is_normal() {
+                return Err(Error::Numerical);
+            }
+            field.fill([0., 0.]);
+            phase_alias_risk |= pixel_masses(line, &mut field, &roots)?;
+            for (sum, pixel) in combined.iter_mut().zip(&field) {
+                sum.add_product(fraction, pixel[0], 1.)
+                    .map_err(|_| Error::Numerical)?;
+            }
+        }
+        for (pixel, sum) in field.iter_mut().zip(combined) {
+            *pixel = [sum.value, 0.];
+        }
+    }
+    let area = pitch_m * pitch_m;
+    let mut psf_per_m2: Vec<_> = field.iter().map(|z| z[0] / area).collect();
+    forward_square(&mut field, m, &roots);
+    center(&mut psf_per_m2, m);
+    center(&mut field, m);
+    Ok(Image {
+        side: m,
+        pitch_m,
+        frequency_step_per_m,
+        psf_per_m2,
+        otf: field,
+        phase_alias_risk,
+    })
+}
+
+// The caller validates the grid and provides a zeroed field.
+fn pixel_masses(
+    line: &Line<'_>,
+    field: &mut [[f64; 2]],
+    roots: &[[f64; 2]],
+) -> Result<bool, Error> {
+    let samples = line.samples;
+    let n = line.grid.side;
+    let m = line.grid.padded_side;
     let mut peak = 0_f64;
     let mut phase_alias_risk = false;
     for (i, &s) in samples.iter().enumerate() {
@@ -166,7 +267,6 @@ pub fn monochromatic(grid: Grid, samples: &[Sample]) -> Result<Image, Error> {
     }
     // A translation of the discrete pupil changes only the field phase.
     // We retain intensity, so the first sample can occupy FFT index zero.
-    let mut field = vec![[0., 0.]; m * m];
     let mut power = Sum::default();
     for (i, s) in samples.iter().enumerate() {
         if s.amplitude == 0. {
@@ -180,33 +280,14 @@ pub fn monochromatic(grid: Grid, samples: &[Sample]) -> Result<Image, Error> {
         field[(i / n) * m + i % n] = [a * cos, a * sin];
         power.add(a * a);
     }
-    let roots: Vec<_> = (0..m / 2)
-        .map(|k| {
-            let (sin, cos) = (-TAU * k as f64 / m as f64).sin_cos();
-            [cos, sin]
-        })
-        .collect();
-    forward_square(&mut field, m, &roots);
+    forward_square(field, m, roots);
     // Parseval fixes the scale from pupil power before either transform.
     let total = (m * m) as f64 * power.value;
-    let area = pitch_m * pitch_m;
-    let mut psf_per_m2 = vec![0.; m * m];
-    for (i, z) in field.iter_mut().enumerate() {
+    for z in field {
         let mass = z[0].mul_add(z[0], z[1] * z[1]) / total;
-        psf_per_m2[i] = mass / area;
         *z = [mass, 0.];
     }
-    forward_square(&mut field, m, &roots);
-    center(&mut psf_per_m2, m);
-    center(&mut field, m);
-    Ok(Image {
-        side: m,
-        pitch_m,
-        frequency_step_per_m,
-        psf_per_m2,
-        otf: field,
-        phase_alias_risk,
-    })
+    Ok(phase_alias_risk)
 }
 
 fn center<T>(data: &mut [T], m: usize) {

@@ -4,7 +4,7 @@ check:
 	cargo fmt --all -- --check
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
-	cargo test --release --locked -p meridian-core --example benchmark
+	cargo test --release --locked -p meridian-core --example benchmark --example spectral_diffraction --example singlet_contrast
 	python3 tools/notices.py --check
 	python3 data/glass/reference.py
 	python3 tools/field_reference.py > /dev/null
@@ -36,4 +36,4 @@ precommit:
 
 lint-python:
 	ruff check --no-cache .
-	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_finite_source.py tools/check_browser.py
+	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_finite_source.py tools/test_singlet_contrast.py tools/check_browser.py
