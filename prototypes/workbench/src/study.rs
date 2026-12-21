@@ -9,8 +9,9 @@ use eframe::egui::{self, Align, Color32, Context, Key, Layout, Modifiers, RichTe
 use meridian_project::comparison::{SamplingMismatch, check_sampling};
 use std::sync::Arc;
 
-#[path = "field_trial.rs"]
-mod field_trial;
+#[path = "sampling_trial.rs"]
+mod sampling_trial;
+use sampling_trial::Setting;
 #[path = "glass_trial.rs"]
 mod glass_trial;
 
@@ -28,7 +29,7 @@ pub(super) struct Workspace {
     pub open: bool,
     pub export: Option<crate::study_export::Export>,
     trial: Option<glass_trial::Trial>,
-    fields: Option<field_trial::Trial>,
+    sampling: Option<sampling_trial::Trial>,
     job: StudyJob,
     source: Source,
     result: Option<Arc<Study>>,
@@ -75,7 +76,7 @@ impl Bench {
                 open: false,
                 export: None,
                 trial: None,
-                fields: None,
+                sampling: None,
                 job,
                 source: Source::Example(CROWN),
                 result: None,
@@ -105,7 +106,7 @@ impl Bench {
         study.open = false;
         study.job.cancel();
         study.trial = None;
-        study.fields = None;
+        study.sampling = None;
         study.source = Source::Example(CROWN);
         study.reference = None;
         study.result = None;
@@ -122,7 +123,7 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         let enabled = !self.dialogs.pending() && !study.modal_open();
         let mut glass = false;
-        let mut fields = false;
+        let mut setting = None;
         let mut export = false;
         let command = Modifiers::COMMAND;
         let mut back = false;
@@ -136,7 +137,9 @@ impl Bench {
             } else if pressed(ctx, Key::E, command | Modifiers::SHIFT) {
                 export = study.result.is_some();
             } else if pressed(ctx, Key::F, command | Modifiers::SHIFT) {
-                fields = study.result.is_some();
+                setting = Some(Setting::Fields);
+            } else if pressed(ctx, Key::L, command | Modifiers::SHIFT) {
+                setting = Some(Setting::Spectrum);
             } else if pressed(ctx, Key::G, command | Modifiers::SHIFT) {
                 glass = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
@@ -302,13 +305,15 @@ impl Bench {
                                     ui.label("Checked copy of the edited lens");
                                 } else if matches!(study.source, Source::Fields { .. }) {
                                     ui.label("Field trial · original unchanged");
+                                } else if matches!(study.source, Source::Spectrum { .. }) {
+                                    ui.label("Spectrum trial · original unchanged");
                                 } else if study.restored {
                                     ui.label("Recomputed from embedded prescriptions");
                                 }
                                 if let Some(reference) = &study.reference {
                                     match comparison {
                                         Some(Ok(())) => {
-                                            fields |= paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height, study.ray_fan);
+                                            setting = paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height, study.ray_fan).or(setting);
                                             return;
                                         }
                                         Some(Err(reason)) => {
@@ -321,7 +326,7 @@ impl Bench {
                                         }
                                     }
                                 }
-                                fields |= render(
+                                setting = render(
                                     ui,
                                     result,
                                     &mut study.field,
@@ -329,7 +334,7 @@ impl Bench {
                                     &study.source,
                                     height,
                                     study.ray_fan,
-                                );
+                                ).or(setting);
                             });
                         if previous != (study.field, study.line) {
                             ctx.request_discard("Synchronize study selectors, weights and plot");
@@ -339,12 +344,17 @@ impl Bench {
                     }
                 });
             });
-        if study.fields.is_some() {
-            study.paint_fields(ctx);
+        if study.sampling.is_some() {
+            study.paint_sampling(ctx);
             return;
         }
-        if fields && !export && !back && picker.is_none() && study.result.is_some() {
-            study.open_fields(ctx);
+        if let Some(setting) = setting
+            && !export
+            && !back
+            && picker.is_none()
+            && study.result.is_some()
+        {
+            study.open_sampling(ctx, setting);
             return;
         }
         if study.trial.is_some() {
@@ -409,7 +419,7 @@ impl Bench {
 
 impl Workspace {
     pub(super) fn modal_open(&self) -> bool {
-        self.export.is_some() || self.trial.is_some() || self.fields.is_some()
+        self.export.is_some() || self.trial.is_some() || self.sampling.is_some()
     }
 
     fn toggle_reference(&mut self) {
@@ -426,7 +436,7 @@ impl Workspace {
 
     pub(super) fn load(&mut self, source: Source) {
         self.trial = None;
-        self.fields = None;
+        self.sampling = None;
         if let Some(reference) = &mut self.reference {
             reference.comparison = None;
         }
@@ -614,8 +624,8 @@ fn render(
     source: &Source,
     height: f32,
     ray_fan: bool,
-) -> bool {
-    let mut edit_fields = false;
+) -> Option<Setting> {
+    let mut edit = None;
     let width = ui.available_width();
     ui.set_min_width(width);
     let design = s.design();
@@ -671,7 +681,7 @@ fn render(
                 |ui| {
                     card(ui).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
-                        edit_fields = controls(ui, s, field, line);
+                        edit = controls(ui, s, field, line);
                     });
                     card(ui).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
@@ -693,7 +703,7 @@ fn render(
     } else {
         card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            edit_fields = controls(ui, s, field, line);
+            edit = controls(ui, s, field, line);
         });
         card(ui).show(ui, |ui| {
             ui.allocate_ui(vec2(ui.available_width(), 420.), |ui| {
@@ -706,7 +716,7 @@ fn render(
             details(ui, s, *field, *line);
         });
     }
-    edit_fields
+    edit
 }
 
 // Keep the selection visible even when the controls scroll off screen.
@@ -753,8 +763,8 @@ fn paired(
     line: &mut Option<usize>,
     height: f32,
     ray_fan: bool,
-) -> bool {
-    let mut edit_fields = false;
+) -> Option<Setting> {
+    let mut edit = None;
     let header = card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         let gap = ui.spacing().item_spacing.x;
@@ -763,10 +773,10 @@ fn paired(
             for col in cols.iter_mut() {
                 col.spacing_mut().item_spacing.x = gap;
             }
-            edit_fields = field_control(&mut cols[0], current, field);
+            edit = field_control(&mut cols[0], current, field);
             let sampling = &current.design().prescription().analysis;
             cols[0].label(pupil(sampling.rings, sampling.azimuths));
-            wavelength_control(&mut cols[1], current, line);
+            edit = wavelength_control(&mut cols[1], current, line).or(edit);
         });
     });
     let plot_height = (height - header.response.rect.height() - ui.spacing().item_spacing.y - 28.)
@@ -785,19 +795,39 @@ fn paired(
             },
         );
     });
-    edit_fields
+    edit
 }
 
-fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>) -> bool {
-    let edit_fields = field_control(ui, s, field);
+fn controls(
+    ui: &mut Ui,
+    s: &Study,
+    field: &mut usize,
+    line: &mut Option<usize>,
+) -> Option<Setting> {
+    let edit = field_control(ui, s, field);
     ui.separator();
-    wavelength_control(ui, s, line);
-    edit_fields
+    wavelength_control(ui, s, line).or(edit)
 }
 
-fn control_heading<T>(ui: &mut Ui, weight: f64, title: impl FnOnce(&mut Ui) -> T) -> T {
+fn control_heading(ui: &mut Ui, weight: f64, setting: Setting) -> Option<Setting> {
     ui.horizontal(|ui| {
-        let result = title(ui);
+        let modifier = if ui.ctx().os().is_mac() {
+            "Command"
+        } else {
+            "Ctrl"
+        };
+        let (label, description, key) = match setting {
+            Setting::Fields => ("Fields…", "Try different angles and weights on a copy", "F"),
+            Setting::Spectrum => (
+                "Spectrum…",
+                "Try different weights and a reference line on a copy",
+                "L",
+            ),
+        };
+        let button = ui
+            .button(label)
+            .on_hover_text(format!("{description} ({modifier} + Shift + {key})"));
+        reveal(&button);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if weight > 0. {
                 let text = if weight.to_string().len() > 9 {
@@ -811,12 +841,12 @@ fn control_heading<T>(ui: &mut Ui, weight: f64, title: impl FnOnce(&mut Ui) -> T
                 ui.label("Weighted");
             }
         });
-        result
+        button.clicked().then_some(setting)
     })
     .inner
 }
 
-fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) -> bool {
+fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) -> Option<Setting> {
     let fields = &s.design().imaging().unwrap().fields;
     let short = fields.len() <= 4
         && fields.iter().enumerate().all(|(i, f)| {
@@ -831,18 +861,7 @@ fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) -> bool {
             format!("#{}   {}°", i + 1, number(theta, 8))
         }
     };
-    let edit = control_heading(ui, fields[*field].weight, |ui| {
-        let modifier = if ui.ctx().os().is_mac() {
-            "Command"
-        } else {
-            "Ctrl"
-        };
-        let button = ui.button("Fields…").on_hover_text(format!(
-            "Try different angles and weights on a copy ({modifier} + Shift + F)"
-        ));
-        reveal(&button);
-        button.clicked()
-    });
+    let edit = control_heading(ui, fields[*field].weight, Setting::Fields);
     if short {
         ui.horizontal_wrapped(|ui| {
             for i in 0..fields.len() {
@@ -867,14 +886,12 @@ fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) -> bool {
     edit
 }
 
-fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
+fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) -> Option<Setting> {
     let imaging = s.design().imaging().unwrap();
     let lines = s.design().wavelengths();
     let lambda = |i: usize| spectral_plot::wavelength(s.design(), i);
     let tag = |i: usize| spectral_plot::line_label(s.design(), i);
-    control_heading(ui, line.map_or(0., |i| lines[i].weight), |ui| {
-        ui.strong("Wavelength")
-    });
+    let edit = control_heading(ui, line.map_or(0., |i| lines[i].weight), Setting::Spectrum);
     if lines.len() <= 3 {
         ui.horizontal_wrapped(|ui| {
             reveal(&ui.selectable_value(line, None, "All"));
@@ -920,6 +937,7 @@ fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
         reference + 1,
         lines[reference].value
     ));
+    edit
 }
 
 fn details(ui: &mut Ui, s: &Study, field: usize, line: Option<usize>) {
@@ -1379,6 +1397,66 @@ mod trial_tests {
             fields[4..].iter().map(|f| f.angle_deg).collect::<Vec<_>>(),
             [-6., 9., 12.]
         );
+    }
+
+    #[test]
+    fn spectrum_is_independent_of_the_displayed_line_and_the_pin() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let w = b.study.as_mut().unwrap();
+        w.field = 3;
+        w.line = Some(2);
+        w.ray_fan = true;
+        w.toggle_reference();
+        let original = w.result.clone().unwrap();
+        let editor = b.editor.design().to_json().to_owned();
+
+        // The line being viewed is C. The reference starts at d.
+        click(&mut b, &ctx, size, "Spectrum…");
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "Reference line 1");
+        click(&mut b, &ctx, size, "Trace copy");
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        let pin = w.reference.as_ref().unwrap();
+        assert!(Arc::ptr_eq(&pin.snapshot, &original));
+        assert_eq!(pin.comparison, Some(Err(SamplingMismatch::Reference)));
+        assert_eq!((w.field, w.line, w.ray_fan), (3, Some(2), true));
+        let mut expected = original.design().prescription().clone();
+        expected.imaging.as_mut().unwrap().reference_line = 0;
+        assert_eq!(
+            w.result.as_ref().unwrap().design().prescription(),
+            &expected
+        );
+
+        // Restore the reference then change the selected line's weight.
+        frame(
+            &mut b,
+            &ctx,
+            size,
+            key(Key::L, Modifiers::COMMAND | Modifiers::SHIFT),
+        );
+        frame(&mut b, &ctx, size, vec![]);
+        frame(&mut b, &ctx, size, key(Key::A, Modifiers::COMMAND));
+        frame(&mut b, &ctx, size, vec![Event::Paste("4.5".into())]);
+        click(&mut b, &ctx, size, "Reference line 2");
+        click(&mut b, &ctx, size, "Trace copy");
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        assert_eq!(
+            w.reference.as_ref().unwrap().comparison,
+            Some(Err(SamplingMismatch::LineWeights))
+        );
+        assert_eq!((w.field, w.line, w.ray_fan), (3, Some(2), true));
+        expected.imaging.as_mut().unwrap().reference_line = 1;
+        expected.wavelengths[2].weight = 4.5;
+        assert_eq!(
+            w.result.as_ref().unwrap().design().prescription(),
+            &expected
+        );
+        assert_eq!(b.editor.design().to_json(), editor);
     }
 
     #[test]

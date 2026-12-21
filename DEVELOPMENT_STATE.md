@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `a721021`. The
+**Integration order.** Latest main checked here is `7f7857d` (#371). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -48,17 +48,19 @@ confirmed both endpoints in three builds and 31,908 of 41,088 header
 pixels. Private read 9 used framebuffer 0 and GL_BACK with no GL error.
 U109 still needs evidence from an actual failure.
 
-1. [#371](https://github.com/david-hoffman/meridian-optics/pull/371)
-   on `development/dispersive-cutoff` targets main. The integration
-   at `009edc5` has the same tree as the independently reviewed
-   `42bed16`. Check all six jobs before merging.
-2. [#372](https://github.com/david-hoffman/meridian-optics/pull/372)
-   on `development/focus-file` starts at #371. Its reviewed head
-   `6d3d113` covers I30 (#368), I29 (#367) and I31 (#370).
-3. `development/field-trial` starts at #372. I32 covers #373.
-   Find the latest branch and PR by head. This checkpoint has
-   134 of 144 M2 rows, 30 of 32 M3 rows and 29 of 32 M4 rows done.
-   These counts do not pass the gates.
+[W32](https://github.com/david-hoffman/meridian-optics/pull/371)
+merged after six green checks on `009edc5`. Its tree matches the
+independently reviewed `42bed16` and #365 closed.
+
+1. [#372](https://github.com/david-hoffman/meridian-optics/pull/372)
+   on `development/focus-file` targets main. Integration `50e365b` has
+   the reviewed tree of `6d3d113` covering I30 (#368), I29 (#367) and
+   I31 (#370). Check the six new jobs before merging.
+2. `development/field-trial` starts at #372. Separate commits cover
+   I32 (#373) at `d8045d8` and I33 (#374). I34 (#375) is active.
+   Find the PR by head. This checkpoint has 134 of 144 M2 rows,
+   31 of 34 M3 rows and 29 of 32 M4 rows done. These counts do not
+   pass the gates.
 
 After each squash, fetch main and compare its tree to the reviewed
 parent. If identical, merge main into the next branch without rewriting
@@ -71,15 +73,17 @@ dependent branches and confirm issue closure.
 twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
 The [newer main check](https://github.com/david-hoffman/meridian-optics/actions/runs/50777895961)
 passed. The [first Mac check on #372](https://github.com/david-hoffman/meridian-optics/actions/runs/50776539618)
-also failed to acquire a runner. Only the failed job was resubmitted.
+also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
 **Next actionable work.** Verify integration above and check #254.
-For [I33](https://github.com/david-hoffman/meridian-optics/issues/374)
-use the same copy workflow to vary spectral weights and reference
-line separately. Verify the ideal height and signed distortion while
-the chosen plot line stays fixed. Keep Quick Focus and Analysis layout
+[I34](https://github.com/david-hoffman/meridian-optics/issues/375)
+must reconcile the compiler’s plain sums with the compensated totals
+used for comparison. The release CLI accepted a one-field input with
+weights 1, 2⁻⁵³, 2⁻⁵³ and 512 × 2⁻¹⁰²² then failed to analyze it at
+32 × 16. Check the normal boundary in both directions and keep the
+version 1.0 rules intact. Keep Quick Focus and Analysis layout
 in designer review. I05 follows I04, W02 follows I05 and W03 follows
 W02. Standalone references do not pass those gates.
 
@@ -949,6 +953,20 @@ Keep regular installed Mac bundle recovery open.
   found no blocker. The two release worker tests passed, as did
   precommit, pinned Ruff, make check with 148 Python tests, six
   offline Chromium checks and the locked release workspace suite.
+* [I33](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line)
+  covers [#374](https://github.com/david-hoffman/meridian-optics/issues/374).
+  The trial keeps the line identities and order fixed and uses the
+  same temporary copy, validation and cancellation path as I32.
+  A 510 × 570 Linux run rejected a zero weight. Export and reopen
+  preserved the selected C line, F reference and 2, 1, 3 weights.
+  Switching only the reference to d changed the +6° distortion from
+  −0.1908% to −0.1340%. A 450 × 450 crop of the actual spot matched
+  byte for byte. An independent reviewer checked both chief and
+  centroid distortion. The native tests passed 278 cases with two
+  opt-in probes excluded, 18 release worker cases and all 12 frames
+  of the Linux control for the Mac harness. Pinned Ruff, Clippy and
+  the independent skew check passed. The full desktop repeat and
+  final repository checks belong to the I34 handoff.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

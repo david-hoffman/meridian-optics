@@ -23,6 +23,10 @@ Choose **Fields…** (Command/Control + Shift + F) to [change field angles
 and weights on a copy](../../docs/imaging-study.md#i32--try-different-fields).
 **Trace copy** keeps the detector and spectrum fixed. Export to keep the trial.
 
+Choose **Spectrum…** (Command/Control + Shift + L) to [set line
+weights and the distortion reference](../../docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line)
+separately from the line selected for the plot.
+
 Choose **Glass…** (Command/Control + Shift + G) to [try a glass
 change](../../docs/imaging-study.md#try-another-glass) at one interface.
 **Pin & compare** keeps the original on the left after the trial succeeds.

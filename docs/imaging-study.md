@@ -404,6 +404,69 @@ The Linux workflow rejects a [90° entry](screenshots/field-trial-invalid.png)
 and a zero weight. It then traces the corrected inputs, checks the
 complete exported prescription and [reopens the study](screenshots/field-trial-reopened.png).
 
+## I33 · Change spectral weights and the reference line
+
+The plotted wavelength, the weights used in a combined spot and the
+reference for distortion are independent settings. You can plot the
+red C line while measuring distortion relative to the blue F line.
+
+1. Choose **Achromat**, **6°**, then **C**. The C spot radius is
+   **57.43 µm**. **Reference** initially names the d line.
+2. Choose **Spectrum…** or press **Ctrl + Shift + L** (Command on
+   macOS). Enter weights **2**, **1**, **3** in F, d, C order.
+   Select **Use** next to F. Its button now reads **Active**.
+   Use Tab to move between controls and Space to select a radio button.
+3. **Trace copy** keeps C visible. Check the
+   [C plot with the F reference](screenshots/spectrum-trial-c.png).
+   The C width stays the same. The overall RMS for the four fields
+   changes from 27.6723 to **27.3282 µm**.
+4. Export and reopen **study.json**. C, F and the three new weights
+   should all be restored. Choose **All** to see the [combined spot
+   with an F reference](screenshots/spectrum-trial-f.png).
+5. Open **Spectrum…** again and change only the reference to d.
+   [Compare the distortion](screenshots/spectrum-trial-d.png).
+   The +6° combined spot stays at **57.54 µm**. The centroid distortion
+   changes from **−0.1908%** to **−0.1340%**.
+
+![Choosing F as the reference while C remains selected for plotting](screenshots/spectrum-trial-input.png)
+
+This trial keeps the original wavelengths, their order, the fields
+and the detector plane. Each weight must be positive and finite.
+Multiplying all three weights by two produces the same result and
+retains a compatible pin. Changing the reference or the relative
+line weights prevents a shared comparison. To keep a copy, export
+before opening a different study or returning to the editor.
+
+### Why the distortion changes
+
+At projected field angle θ, the ideal image height is the reference
+line’s effective focal length times tan(θ) for this lens in air.
+The displayed percentage is 100 × (centroid y / ideal y − 1).
+The chief-ray value uses the reference chief’s y in that same ratio.
+Both percentages are undefined on axis. At +6°, the weighted centroid
+is +10.496334378688 mm in both trials.
+
+| Reference | Ideal y (mm) | Centroid distortion (%) | Reference chief distortion (%) |
+| --- | ---: | ---: | ---: |
+| F | +10.516395345 | −0.190758956 | −0.061792215 |
+| d | +10.510423487 | −0.134048912 | −0.012498912 |
+
+The [independent check](../tools/test_common_focus.py) traces 6,144
+area rays through the achromat at the original 95.39 mm gap. It
+computes both ideal heights from a separate paraxial transfer.
+The [worker tests](../prototypes/workbench/src/study_job.rs)
+use absolute tolerances of 10⁻⁹ mm for image heights, 10⁻⁹ percentage
+points for distortion and 10⁻⁸ µm for RMS. Axial color is the signed
+difference in back focal lengths between F and C. It stays at
+−2.0578 × 10⁻⁸ mm (checked to 10⁻¹² mm against the unrounded value).
+These are checks of the sampled prescription. They give no estimate
+of the manufacturing accuracy of a physical doublet.
+
+Run the I32 checks above with `cargo test --locked spectral_trials`
+and `cargo test --locked proportional_weights` for the additional
+worker cases. The Linux study test also compares the pixels within
+the spot after changing only the reference.
+
 ## Try another glass
 
 1. Start with **Crown**, **0°**, **All**. Choose **Glass…** or press

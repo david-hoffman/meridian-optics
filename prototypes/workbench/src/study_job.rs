@@ -6,7 +6,7 @@ use meridian_core::glass::Glass;
 use meridian_project::{
     Design, DesignError,
     job::JobError,
-    schema::FieldSpec,
+    schema::{FieldSpec, Prescription},
     storage::StudyInput,
     worker::{ComparisonWorker, ImagingSnapshot},
 };
@@ -31,6 +31,12 @@ pub(crate) enum Source {
     Fields {
         base: Arc<Design>,
         fields: Vec<FieldSpec>,
+    },
+    /// The weights correspond to the original line order in the project.
+    Spectrum {
+        base: Arc<Design>,
+        weights: Vec<f64>,
+        reference: usize,
     },
     /// Frozen base and zero-based surface index. Retrying never reopens a file.
     Trial {
@@ -88,6 +94,7 @@ pub(crate) enum StudyError {
     Example(DesignError),
     Trial(JobError),
     Fields(JobError),
+    Spectrum(JobError),
     WrongVersion,
     Reference(JobError),
     Comparison(JobError),
@@ -100,6 +107,7 @@ impl fmt::Display for StudyError {
         match self {
             Self::Open(e) => write!(f, "Could not open the study. {e}"),
             Self::Example(e) => write!(f, "Could not load the example. {e}"),
+            Self::Spectrum(e) => write!(f, "Could not trace this spectrum. {e}"),
             Self::Fields(e) => write!(f, "Could not trace these fields. {e}"),
             Self::Trial(e) => write!(f, "Could not prepare the glass trial. {e}"),
             Self::WrongVersion => f.write_str("Choose a version 1.1 imaging project. Open version 1.0 in the prescription editor."),
@@ -153,6 +161,17 @@ fn trial_error(base: &Design, surface: usize, glass: &Glass, error: DesignError)
     StudyError::Trial(error.into())
 }
 
+// Revalidate totals, sampling limits and serialization on the loader.
+fn compile_trial(base: &Design, trial: Prescription) -> Result<StudyInput, JobError> {
+    let revision = base
+        .revision()
+        .checked_add(1)
+        .ok_or("The design revision limit was reached.")?;
+    Ok(StudyInput::Project(Arc::new(Design::compile(
+        trial, revision,
+    )?)))
+}
+
 fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
     let input = match source {
         // Opening a 1.0 file still fails below. Only an in-memory lens
@@ -180,19 +199,32 @@ fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
             StudyInput::Project(Arc::new(trial))
         }
         Source::Fields { base, fields } => {
-            let revision = base.revision().checked_add(1).ok_or_else(|| {
-                StudyError::Fields("The design revision limit was reached.".into())
-            })?;
             let mut trial = base.prescription().clone();
             trial
                 .imaging
                 .as_mut()
                 .ok_or(StudyError::WrongVersion)?
                 .fields = fields;
-            // Revalidate totals, sampling limits and serialization on the loader.
-            let design = Design::compile(trial, revision)
-                .map_err(|error| StudyError::Fields(error.into()))?;
-            StudyInput::Project(Arc::new(design))
+            compile_trial(&base, trial).map_err(StudyError::Fields)?
+        }
+        Source::Spectrum {
+            base,
+            weights,
+            reference,
+        } => {
+            let mut trial = base.prescription().clone();
+            if weights.len() != trial.wavelengths.len() {
+                return Err(StudyError::Spectrum("Provide one weight per line.".into()));
+            }
+            for (line, weight) in trial.wavelengths.iter_mut().zip(weights) {
+                line.weight = weight;
+            }
+            trial
+                .imaging
+                .as_mut()
+                .ok_or(StudyError::WrongVersion)?
+                .reference_line = reference;
+            compile_trial(&base, trial).map_err(StudyError::Spectrum)?
         }
         Source::File(path) => StudyInput::open(path).map_err(StudyError::Open)?,
     };
@@ -535,6 +567,108 @@ mod tests {
             Err(StudyError::Fields(_))
         ));
         assert_eq!(base.imaging().unwrap().fields.len(), 4);
+    }
+
+    #[test]
+    fn spectral_trials_report_reference_ideal_and_weighted_centroid_distortion() {
+        let base = Arc::new(Design::load(ACHROMAT, 31).unwrap());
+        let before = base.to_json().to_owned();
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+
+        for (reference, ideal_mm, distortion_pct, chief_pct) in [
+            (0, 10.516395344671, -0.190758956146, -0.061792215436),
+            (1, 10.510423487019, -0.134048912005, -0.012498911899),
+        ] {
+            job.start(Source::Spectrum {
+                base: base.clone(),
+                weights: vec![2., 1., 3.],
+                reference,
+            });
+            let loaded = finish(&mut job, &wakes).unwrap();
+            let report = &loaded.current.spots.report;
+            let mut expected = base.prescription().clone();
+            for (w, weight) in expected.wavelengths.iter_mut().zip([2., 1., 3.]) {
+                w.weight = weight;
+            }
+            expected.imaging.as_mut().unwrap().reference_line = reference;
+            assert_eq!(loaded.current.design().prescription(), &expected);
+            assert_eq!(report.revision, 32);
+            assert_eq!(report.fields[1].combined.unwrap().distortion_percent, None);
+            assert!(loaded.saved.is_none());
+            let edge = &report.fields[3];
+            let combined = edge.combined.unwrap();
+            let spot = combined.spot.current.unwrap();
+            assert!((spot.centroid_m[1] * 1e3 - 10.496334378688).abs() < 1e-9);
+            assert!((edge.ideal_y_m.unwrap() * 1e3 - ideal_mm).abs() < 1e-9);
+            assert!((combined.distortion_percent.unwrap() - distortion_pct).abs() < 1e-9);
+            assert!((edge.distortion_percent.unwrap() - chief_pct).abs() < 1e-9);
+            assert!((report.axial_color_m.unwrap() * 1e3 + 2.05779532324e-8).abs() < 1e-12);
+            assert!((spot.rms_radius_m * 1e6 - 57.540355696877).abs() < 1e-8);
+            assert!((report.rms_radius_m.unwrap() * 1e6 - 27.328197059995).abs() < 1e-8);
+        }
+        assert_eq!(base.to_json(), before);
+    }
+
+    #[test]
+    fn spectral_trials_reject_bad_reference_and_weight_vectors() {
+        let base = Arc::new(Design::load(ACHROMAT, 41).unwrap());
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        for (weights, reference) in [
+            (vec![2., 1.], 0),
+            (vec![2., 1., 3., 4.], 0),
+            (vec![2., -1., 3.], 0),
+            (vec![2., f64::NAN, 3.], 0),
+            (vec![0., 0., 0.], 0),
+            (vec![f64::MAX, f64::MAX, 1.], 0),
+            (vec![1e-300, 1e50, 1.], 0),
+            (vec![2., 1., 3.], 3),
+        ] {
+            job.start(Source::Spectrum {
+                base: base.clone(),
+                weights,
+                reference,
+            });
+            assert!(matches!(
+                finish(&mut job, &wakes),
+                Err(StudyError::Spectrum(_))
+            ));
+        }
+        assert_eq!(base.prescription().wavelengths.len(), 3);
+    }
+
+    #[test]
+    fn proportional_weights_keep_the_pin_and_every_spectral_ray() {
+        let base = Arc::new(Design::load(ACHROMAT, 13).unwrap());
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        let mut trace = |weights| {
+            job.start(Source::Spectrum {
+                base: base.clone(),
+                weights,
+                reference: 0,
+            });
+            finish(&mut job, &wakes).unwrap().current
+        };
+        let a = trace(vec![2., 1., 3.]);
+        let b = trace(vec![4., 2., 6.]);
+        assert_eq!(
+            meridian_project::comparison::check_sampling(a.design(), b.design()),
+            Ok(())
+        );
+        assert_eq!(a.spots.report.rms_radius_m, b.spots.report.rms_radius_m);
+        for (l, r) in a.spots.report.fields.iter().zip(&b.spots.report.fields) {
+            for (line, other) in l.lines.iter().zip(&r.lines) {
+                assert_eq!(line.samples.len(), 512);
+                assert!(
+                    line.samples
+                        .iter()
+                        .zip(&other.samples)
+                        .all(|(x, y)| x.sensor_m == y.sensor_m)
+                );
+            }
+        }
     }
 
     #[test]

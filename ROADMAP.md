@@ -28,6 +28,8 @@ M3 has a [paired imaging study](docs/imaging-study.md),
 shows what the on-axis spot gives up when one flat detector serves all fields.
 [Try different angles and field weights](docs/imaging-study.md#i32--try-different-fields)
 on a copy and reopen the exported study at the same field and wavelength.
+[Change the distortion reference](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line)
+while keeping the plotted wavelength and detector fixed.
 [Focus a saved design](docs/prescriptions.md#preview-a-detector-change)
 with a fresh trace at the proposed gap. [Compare the saved and focused
 copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
