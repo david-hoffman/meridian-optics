@@ -141,6 +141,32 @@ to the editor and starting another study opens **Spot**.
 
 ![At six degrees the F-line spots and their centroids differ](screenshots/study-pair-six-f.png)
 
+## I31 · Compare two detector positions for the same lens
+
+[Save the RMS focus copy](prescriptions.md#preview-a-detector-change)
+of the achromat as `focused.json`. Both files have the same name
+**inside the prescription**. Check **Detector z** above each spot or
+ray fan. It is measured from the first vertex. In this lens the rear
+vertex is at z = 8 mm, so the 94.938860 mm rear gap on the new copy
+puts its detector at z = 102.938860 mm.
+
+1. In **File → Crown and achromat examples**, use **By path…** to
+   open `examples/achromat.json`. Pin it as the reference. Use **By
+   path…** again to open the focused copy.
+2. Select **0°** and **All**. At z = 103.39 mm the spot has a 1.026 µm
+   RMS radius. The copy reaches 16.172 µm. Both plots use the same scale.
+3. Select **6°**. The radius drops from 58.092 µm to 43.552 µm.
+   Switch to **Ray fan**. Both panels should still identify their
+   detector positions. The shared range is ±200 µm across 63 samples
+   per lens. You can also see the two positions on a 510 × 570 screen.
+4. Export and [reopen the comparison](#reopen-a-study) using
+   `study.json`. Verify the selected field and both detector positions.
+   Choose **Spot** to inspect the recomputed RMS values.
+
+![Saved and weighted-focus achromat at zero degrees on a shared scale](screenshots/focus-file-axis.png)
+
+![At six degrees the two fan titles are identical. Detector z distinguishes them.](screenshots/focus-file-fan.png)
+
 ## Interpret a pair
 
 Both diagrams have the same physical distance per grid interval. Their

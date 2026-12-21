@@ -7,6 +7,8 @@ const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
 const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
+meridian focus DESIGN.json --criterion rms|paraxial [--out NEW.json]
+    Preview one detector gap. Only --out creates a new prescription.
 meridian study-copy DESIGN.json --out NEW.json
     Check a one-wavelength 1.0 lens with a first-surface stop and write a new 1.1 study.
 meridian validate DESIGN.json
@@ -85,6 +87,14 @@ fn run() -> Result<(), String> {
         }
         [command, file, flag, out] if command == "study-copy" && flag == "--out" => {
             return project::study_copy(file, out);
+        }
+        [command, file, flag, criterion] if command == "focus" && flag == "--criterion" => {
+            return project::focus(file, criterion, None);
+        }
+        [command, file, flag, criterion, save, path]
+            if command == "focus" && flag == "--criterion" && save == "--out" =>
+        {
+            return project::focus(file, criterion, Some(path));
         }
         [command, file] if command == "validate" => return project::validate(file),
         _ => {}

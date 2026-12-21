@@ -1,3 +1,6 @@
+mod focus;
+pub use focus::focus;
+
 use meridian_project::{Design, MAX_BYTES, comparison::probe_warning};
 use std::{fs::File, io::Read, path::Path, sync::atomic::AtomicBool};
 

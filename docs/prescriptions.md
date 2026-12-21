@@ -25,6 +25,46 @@ the front radius to 8 mm. Validation identifies `row 1, shape.radius`.
 A sphere of this radius cannot cover a 10 mm semi-diameter. Increase the
 radius or reduce the aperture. No analysis is exported on validation failure.
 
+## Preview a detector change
+
+Start with the [achromat](../examples/achromat.json). The first two
+commands only print a comparison. The third writes a new prescription.
+The last command independently traces the new file and exports it.
+
+```sh
+cargo run --locked -- focus examples/achromat.json --criterion rms
+cargo run --locked -- focus examples/achromat.json --criterion paraxial
+cargo run --locked -- focus examples/achromat.json --criterion rms --out focused.json
+cargo run --locked -- analyze focused.json --out focused-run
+```
+
+* **rms** minimizes the sampled RMS radius about each field's own
+  centroid, using field weights and transmitted spectral energy.
+  The combined radius falls from 27.672 to 22.545 µm at a rear gap of
+  94.938860 mm. The on-axis radius grows from 1.026 to 16.172 µm.
+* **paraxial** sets the rear gap to the back focal length of the
+  reference wavelength, here 587.5618 nm. The radius at 95.368450 mm
+  is 27.235 µm. The reported radii still include all wavelengths.
+
+[The equations and a two-field example](common-focus.md#i29--try-a-focus-before-writing-a-new-prescription)
+explain why these criteria differ. Version 1.0 uses the on-axis launch
+disk and constant indices. With either format, read the per-field rows
+from saved to proposed. A dark field carries no weight and has no
+reported radius. A fully dark image, unresolved area rays or an
+unavailable focus for the selected criterion stop the command.
+Check any failed fan probes before trusting a sampled minimum.
+An [unpowered plate](common-focus.md#i30--when-every-spot-translates-without-changing-size)
+can give the same spot size everywhere.
+
+On Linux and macOS, `--out` requires a new file in an existing directory.
+The command changes only the last gap in the validated prescription,
+keeping its original unit. It recompiles the candidate and traces the
+actual stored gap before saving. Existing destinations, including the
+input, are refused. File formatting can change. Printed digits allow
+numerical comparisons and do not imply physical precision.
+[Compare the two files in the workbench](imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
+to see the change at 0° and 6° with a shared scale.
+
 ## Comparing fields and wavelengths in prescription 1.1
 
 ```sh

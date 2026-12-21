@@ -967,6 +967,51 @@ fn displacement(delta_m: f64) -> String {
     }
 }
 
+fn pair_colors(ui: &Ui) -> [Color; 2] {
+    let dark = ui.visuals().dark_mode;
+    let blue = if dark {
+        Color::from_rgb(124, 191, 255)
+    } else {
+        Color::from_rgb(21, 101, 183)
+    };
+    let teal = if dark {
+        Color::from_rgb(105, 242, 209)
+    } else {
+        Color::from_rgb(8, 119, 109)
+    };
+    [blue, teal]
+}
+
+fn detector_header(ui: &mut Ui, role: &str, design: &Design, accent: Color) -> Color {
+    let secondary = if ui.visuals().dark_mode {
+        Color::from_rgb(178, 199, 216)
+    } else {
+        Color::from_rgb(75, 100, 120)
+    };
+    let z = design.rear_z_m() + design.gap_m();
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(role).size(13.).strong().color(accent));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let value = detector_z(z);
+            let font = FontId::proportional(12.);
+            let full = ui.painter().layout_no_wrap(
+                format!("Detector z  {value}"),
+                font.clone(),
+                secondary,
+            );
+            let title = if full.size().x > ui.available_width() {
+                ui.painter()
+                    .layout_no_wrap(format!("Det. z  {value}"), font, secondary)
+            } else {
+                full
+            };
+            ui.label(title)
+                .on_hover_text(format!("Detector z from the first vertex   {z:?} m"));
+        });
+    });
+    secondary
+}
+
 fn detector_z(m: f64) -> String {
     let mm = m * 1e3;
     if !mm.is_finite() {
@@ -1033,32 +1078,7 @@ impl Plot<'_> {
         status: &str,
         accent: Color,
     ) {
-        let secondary = if ui.visuals().dark_mode {
-            Color::from_rgb(178, 199, 216)
-        } else {
-            Color::from_rgb(75, 100, 120)
-        };
-        let z = self.design.rear_z_m() + self.design.gap_m();
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(role).size(13.).strong().color(accent));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let value = detector_z(z);
-                let font = FontId::proportional(12.);
-                let full = ui.painter().layout_no_wrap(
-                    format!("Detector z  {value}"),
-                    font.clone(),
-                    secondary,
-                );
-                let title = if full.size().x > ui.available_width() {
-                    ui.painter()
-                        .layout_no_wrap(format!("Det. z  {value}"), font, secondary)
-                } else {
-                    full
-                };
-                ui.label(title)
-                    .on_hover_text(format!("Detector z from the first vertex   {z:?} m"));
-            });
-        });
+        let secondary = detector_header(ui, role, self.design, accent);
         ui.add(egui::Label::new(RichText::new(name).size(17.).strong()).truncate())
             .on_hover_text(name);
         let (chart, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
@@ -1109,17 +1129,7 @@ pub(super) fn pair(
     let height = ui.available_height().clamp(485., 760.);
     let gap = 16.;
     let col = (width - gap) * 0.5;
-    let dark = ui.visuals().dark_mode;
-    let blue = if dark {
-        Color::from_rgb(124, 191, 255)
-    } else {
-        Color::from_rgb(21, 101, 183)
-    };
-    let teal = if dark {
-        Color::from_rgb(105, 242, 209)
-    } else {
-        Color::from_rgb(8, 119, 109)
-    };
+    let [blue, teal] = pair_colors(ui);
     // Reserve the same room for every spectrum, including a second
     // legend row and a signed centroid offset where applicable.
     let extra = if a.lines.len() > (width / 143.).floor() as usize {

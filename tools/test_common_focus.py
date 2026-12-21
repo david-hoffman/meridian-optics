@@ -2,10 +2,15 @@
 
 import csv
 from io import StringIO
+import json
+from math import fsum, radians, sqrt
+from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 
-from common_focus_reference import partly_clipped, reference, vertex
+from achromat_reference import SENSOR_Z, design, indices, paraxial, sample, surfaces
+from common_focus_reference import partly_clipped, reference, variance, vertex
 from test_wavefront_plane import ROOT
 
 
@@ -66,6 +71,72 @@ class CommonFocus(unittest.TestCase):
                     a, b, c = (float(row[key]) for row in optima)
                     self.assertLess(abs(c - b), min(bound, 0.3 * abs(b - a)))
         self.assertIsNone(next(rows, None))
+
+    def test_file_focus_without_an_axial_field(self):
+        # I29. Recompute the doublet and the two skew bundles independently.
+        glass = indices()
+        radii = design(glass)
+        lenses = {key: surfaces(radii, g) for key, g in glass.items()}
+        colors = {"F": 2, "d": 1, "C": 3}
+        fields = {-3: 1, 6: 3}
+        rays = {
+            angle: [
+                (ray, colors[key])
+                for key, lens in lenses.items()
+                for ray in sample(lens, radians(angle), 32, 16)
+            ]
+            for angle in fields
+        }
+        for bundle in rays.values():
+            self.assertEqual(len(bundle), 1536)
+
+        def score(z):
+            parts = (w * variance(rays[a], z) for a, w in fields.items())
+            return fsum(parts) / sum(fields.values())
+
+        rear = lenses["F"][-1][0]
+        gaps = {
+            "rms": vertex(SENSOR_Z - rear, *(score(SENSOR_Z + k) for k in (-1, 0, 1))),
+            "paraxial": paraxial(lenses["F"])[1],
+        }
+        source = json.loads(
+            (ROOT / "examples/achromat.json").read_text(encoding="utf-8")
+        )
+        source["imaging"]["reference_line"] = 0
+        source["imaging"]["fields"] = [
+            dict(angle_deg=a, weight=w) for a, w in fields.items()
+        ]
+        for line, w in zip(source["wavelengths"], colors.values(), strict=True):
+            line["weight"] = w
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "two-fields.json"
+            path.write_text(json.dumps(source), encoding="utf-8")
+            for criterion, gap in gaps.items():
+                cmd = (
+                    "cargo run -q --release --offline --locked -p meridian-cli -- focus"
+                )
+                text = subprocess.check_output(
+                    [*cmd.split(), path, "--criterion", criterion], cwd=ROOT, text=True
+                )
+                proposed = next(
+                    s for s in text.splitlines() if s.startswith("Proposed")
+                )
+                self.assertAlmostEqual(float(proposed.split()[3]), gap, delta=1e-9)
+                self.assertAlmostEqual(
+                    float(proposed.split()[-2]),
+                    1000 * sqrt(score(rear + gap)),
+                    delta=1e-8,
+                )
+                for a, weight in fields.items():
+                    start = f"Field {a:+}° · weight {weight} ·"
+                    row = next(s for s in text.splitlines() if s.startswith(start))
+                    for column, z in [(-5, SENSOR_Z), (-2, rear + gap)]:
+                        self.assertAlmostEqual(
+                            float(row.split()[column]),
+                            1000 * sqrt(variance(rays[a], z)),
+                            delta=1e-8,
+                        )
+            self.assertEqual(list(Path(folder).iterdir()), [path])
 
     def test_unavailable_plane(self):
         for planes in ((1.0, 1.0, 1.0), (0.5, 1.0, 2.0)):

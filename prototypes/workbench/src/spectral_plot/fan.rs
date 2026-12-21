@@ -79,11 +79,25 @@ impl View<'_> {
         Some(grid.center() + vec2(x * grid.width(), -y * grid.height()) * 0.5)
     }
 
-    fn panel(&self, ui: &mut Ui, study: &Study, role: &str, name: &str, height: f32) {
+    fn panel(
+        &self,
+        ui: &mut Ui,
+        study: &Study,
+        role: &str,
+        name: &str,
+        height: f32,
+        accent: Option<Color>,
+    ) {
         let design = study.design();
         let report = &study.spots.report.fields[self.field];
         let selected = &report.lines[self.selected.clone()];
-        ui.add(egui::Label::new(RichText::new(format!("{role}   {name}")).strong()).truncate())
+        let title = if let Some(color) = accent {
+            super::detector_header(ui, role, design, color);
+            name.to_owned()
+        } else {
+            format!("{role}   {name}")
+        };
+        ui.add(egui::Label::new(RichText::new(title).strong()).truncate())
             .on_hover_text(name);
         let (rect, info) =
             ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
@@ -288,24 +302,26 @@ pub(crate) fn show(
         ui.label(view.range());
     });
     legend(ui, key, view.selected.clone(), None);
-    let max_height = if reference.is_some() && ui.available_width() < 620. {
-        210.
+    // In the smallest window leave room for the paired detector labels
+    // and the stop coordinates at the bottom of both diagrams.
+    let height = if reference.is_some() && ui.available_width() < 620. {
+        196.
     } else {
-        440.
+        (ui.available_height() - 128.).clamp(210., 440.)
     };
-    let height = (ui.available_height() - 128.).clamp(210., max_height);
     if let Some(other) = reference {
         let [a, b] = pair_names(other.design(), key);
+        let [blue, teal] = super::pair_colors(ui);
         ui.columns(2, |cols| {
-            view.panel(&mut cols[0], other, "Reference", &a, height);
-            view.panel(&mut cols[1], study, "Current", &b, height);
+            view.panel(&mut cols[0], other, "Reference", &a, height, Some(blue));
+            view.panel(&mut cols[1], study, "Current", &b, height, Some(teal));
         });
     } else {
         let mut name = short_name(&key.prescription().name);
         if !materials.is_empty() {
             name = format!("{materials} · {name}");
         }
-        view.panel(ui, study, "Current", &name, height);
+        view.panel(ui, study, "Current", &name, height, None);
     }
     ui.label(
         "Δy is detector y minus the chief ray’s y for each wavelength. Positive is up. Stop x = 0.",

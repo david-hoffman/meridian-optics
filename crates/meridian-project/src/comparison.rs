@@ -222,21 +222,53 @@ fn fractions(values: impl Iterator<Item = f64> + Clone) -> Vec<f64> {
     values.map(|x| x / total).collect()
 }
 
+// Parallel interfaces conserve n sin θ. A curved boundary between equal
+// indices is also neutral. Never infer this property from a small power.
+fn parallel_exit(system: &meridian_core::System) -> Option<f64> {
+    let mut index = 1.;
+    for surface in system.surfaces() {
+        if surface.radius.is_some() && surface.n_after != index {
+            return None;
+        }
+        index = surface.n_after;
+    }
+    Some(index)
+}
+
 struct Job<'a> {
     design: &'a Design,
     disk: Pupil,
     colors: Vec<f64>,
+    parallel_indices: Vec<Option<f64>>,
     spectral_samples: Vec<f64>,
     check: &'a dyn Fn() -> Result<(), JobError>,
 }
 
 impl Job<'_> {
+    // Directions can differ by an ulp after traversing a dispersive
+    // plate. If every surviving color has the same physical slope,
+    // the whole spot translates rigidly even with asymmetric clipping.
+    fn parallel_field(&self, angle_deg: f64, lines: &[LineReport]) -> bool {
+        let mut common = None;
+        for (line, &exit) in lines.iter().zip(&self.parallel_indices) {
+            if line.valid_flux == 0. {
+                continue;
+            }
+            let Some(n) = exit else { return false };
+            if angle_deg != 0. && *common.get_or_insert(n) != n {
+                return false;
+            }
+        }
+        true
+    }
+
     fn metrics(
         &self,
         rays: &[RayResult],
         weights: &[f64],
         ideal_y_m: Option<f64>,
-    ) -> Result<(Analysis, spot::FocusFit), JobError> {
+        parallel: bool,
+    ) -> Result<(Analysis, Option<spot::FocusFit>), JobError> {
         (self.check)()?;
         let d = self.design;
         let (mut m, fit) = imaging::analyze_with_fit_checked(
@@ -247,13 +279,20 @@ impl Job<'_> {
             [0.0, ideal_y_m.unwrap_or(0.0)],
             self.check,
         )?;
+        if parallel {
+            m.spot.best = None;
+            m.tangential_gap_m = None;
+            m.sagittal_gap_m = None;
+            (self.check)()?;
+            return Ok((m, None));
+        }
         // The fit sees sampled exit points. The physical sensor must clear
         // the entire optical train, even where no samples hit the edge.
         m.spot.best = m.spot.best.filter(|s| d.clears_optics(s.gap_m));
         m.tangential_gap_m = m.tangential_gap_m.filter(|&g| d.clears_optics(g));
         m.sagittal_gap_m = m.sagittal_gap_m.filter(|&g| d.clears_optics(g));
         (self.check)()?;
-        Ok((m, fit))
+        Ok((m, Some(fit)))
     }
 
     fn line(
@@ -313,8 +352,13 @@ impl Job<'_> {
         }
         let metrics = if unresolved == 0 {
             Some(
-                self.metrics(&rays[start..], &self.disk.weights, ideal_y_m)?
-                    .0,
+                self.metrics(
+                    &rays[start..],
+                    &self.disk.weights,
+                    ideal_y_m,
+                    self.parallel_indices[index].is_some(),
+                )?
+                .0,
             )
         } else {
             None
@@ -369,11 +413,12 @@ impl Job<'_> {
         let valid_flux = weighted(|line| line.valid_flux);
         let unresolved_flux = weighted(|line| line.unresolved_flux);
         let (combined, fit) = if unresolved_flux == 0.0 {
-            let (mut m, fit) = self.metrics(&rays, &self.spectral_samples, ideal_y_m)?;
+            let parallel = self.parallel_field(angle_deg, &lines);
+            let (mut m, fit) = self.metrics(&rays, &self.spectral_samples, ideal_y_m, parallel)?;
             // Normalize only the reported fluxes, after selecting EE radii.
             m.spot.valid_flux /= m.spot.total_flux;
             m.spot.total_flux = 1.0;
-            (Some(m), Some(fit))
+            (Some(m), fit)
         } else {
             (None, None)
         };
@@ -455,9 +500,11 @@ impl Design {
             return Err("imaging sample weights outside numerical range".into());
         }
         let mut first_order = Vec::with_capacity(lines.len());
+        let mut parallel_indices = Vec::with_capacity(lines.len());
         for i in 0..lines.len() {
             check()?;
             let system = self.system_at(i);
+            parallel_indices.push(parallel_exit(system));
             let diameter = self.beam_diameter_m();
             let entrance = field::pupils(system, self.stop())?.entrance;
             let incident = entrance.map_or(diameter, |p| {
@@ -509,6 +556,7 @@ impl Design {
         }
         let job = Job {
             design: self,
+            parallel_indices,
             spectral_samples,
             disk: spot::disk_checked(
                 self.beam_diameter_m() / 2.0,
@@ -574,6 +622,7 @@ mod tests {
         assert!((x - y).abs() < 1e-12, "{x} vs {y}");
     }
 
+    mod parallel;
     mod probes;
 
     #[test]

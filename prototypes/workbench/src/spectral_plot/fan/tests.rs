@@ -209,3 +209,28 @@ fn empty_chief_zero_and_gaps_render_differently() {
             .all(|[a, b]| (b.x - a.x - spacing).abs() < 0.001)
     );
 }
+
+#[test]
+fn same_name_fans_identify_the_two_detector_planes() {
+    use super::super::tests::{draw_frame, study};
+    let original = Design::load(ACHROMAT, 1).unwrap();
+    let mut p = original.prescription().clone();
+    p.surfaces.last_mut().unwrap().gap = 94.93885960995;
+    let a = study(original);
+    let b = study(Design::compile(p, 2).unwrap());
+    for (width, scale) in [(455., 1.), (455., 1.5), (1230., 1.), (1230., 2.)] {
+        let (output, text) = draw_frame(eframe::egui::vec2(width, 720.), scale, |ui| {
+            super::show(ui, &b, Some(&a), 3, None, "");
+        });
+        let tree = output.platform_output.accesskit_update.unwrap();
+        for z in ["103.39 mm", "102.93886 mm"] {
+            let matches = |label: &str| label.contains("z  ") && label.ends_with(z);
+            assert!(text.iter().any(|s| matches(s)), "{width} {text:?}");
+            assert!(
+                tree.nodes
+                    .iter()
+                    .any(|(_, n)| n.label().is_some_and(matches) || n.value().is_some_and(matches))
+            );
+        }
+    }
+}
