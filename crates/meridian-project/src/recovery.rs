@@ -69,8 +69,16 @@ pub struct Store {
 pub struct Journal {
     store: Store,
     path: PathBuf,
+    state: JournalState,
+}
+
+#[derive(Debug)]
+enum JournalState {
+    Empty,
     // Holding the lock across edits distinguishes a live session from a crash.
-    current: Option<File>,
+    Published(File),
+    // The name is gone, but the directory sync still needs confirmation.
+    Removed,
 }
 
 #[derive(Debug, Default)]
@@ -430,7 +438,7 @@ impl Store {
         Journal {
             store: self.clone(),
             path: self.root.join(format!("meridian-{}.draft", unique())),
-            current: None,
+            state: JournalState::Empty,
         }
     }
 
@@ -589,26 +597,44 @@ impl Journal {
         let next = stage.1.try_clone()?;
         verify(&self.store.root, &self.store.directory)?;
         verify(&stage.0, &stage.1)?;
-        if let Some(previous) = &self.current {
+        if let JournalState::Published(previous) = &self.state {
             verify(&self.path, previous)?;
             fs::rename(&stage.0, &self.path)?;
         } else {
             fs::hard_link(&stage.0, &self.path)?;
         }
-        self.current = Some(next);
+        // A new publication supersedes any pending removal. Even if sync
+        // fails, hold its lock and treat the new name as the current file.
+        self.state = JournalState::Published(next);
         drop(stage);
         self.store.sync()
     }
 
     /// Only after a confirmed save or deliberate discard. Drop alone preserves recovery.
     pub fn clear(&mut self) -> io::Result<()> {
-        if let Some(current) = &self.current {
-            verify(&self.store.root, &self.store.directory)?;
+        self.clear_with(Store::sync)
+    }
+
+    fn clear_with(&mut self, sync: impl FnOnce(&Store) -> io::Result<()>) -> io::Result<()> {
+        if matches!(self.state, JournalState::Empty) {
+            return Ok(());
+        }
+        verify(&self.store.root, &self.store.directory)?;
+        if let JournalState::Published(current) = &self.state {
             verify(&self.path, current)?;
             fs::remove_file(&self.path)?;
-            self.current = None;
-            self.store.sync()?;
+            self.state = JournalState::Removed;
+        } else {
+            // Retry only the sync. A replacement (even a dangling symlink)
+            // belongs to someone else and must never be unlinked here.
+            match self.path.symlink_metadata() {
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+                Ok(_) => return Err(Error::new(ErrorKind::WouldBlock, "recovery path reused")),
+            }
         }
+        sync(&self.store)?;
+        self.state = JournalState::Empty;
         Ok(())
     }
 }
@@ -760,6 +786,82 @@ mod tests {
         assert!(entries[0].timestamp_ms >= entries[1].timestamp_ms);
         assert_ne!(entries[0].name, entries[1].name);
         assert_eq!(fs::read_to_string(source).unwrap(), MODEL);
+    }
+
+    fn fail_sync(_: &Store) -> io::Result<()> {
+        Err(Error::other("simulated directory sync failure"))
+    }
+
+    #[test]
+    fn removed_checkpoint_needs_a_successful_directory_sync() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        let f = Fixture::new();
+        let mut session = f.0.journal();
+        session.clear_with(|_| panic!("empty journal")).unwrap();
+        let design = Design::load(MODEL, 1).unwrap();
+        session.checkpoint(&design, None, None).unwrap();
+        for _ in 0..2 {
+            let error = session.clear_with(fail_sync).unwrap_err();
+            assert_eq!(error.to_string(), "simulated directory sync failure");
+            assert!(!session.path.try_exists().unwrap());
+        }
+        let mut synced = false;
+        session
+            .clear_with(|store| {
+                store.sync()?;
+                synced = true;
+                Ok(())
+            })
+            .unwrap();
+        assert!(synced);
+        session.clear_with(|_| panic!("already synced")).unwrap();
+    }
+
+    #[test]
+    fn removal_retry_refuses_a_substituted_name_or_directory() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        let f = Fixture::new();
+        let root = f.0.root.join("journal");
+        let mut session = Store::at(&root).unwrap().journal();
+        let design = Design::load(MODEL, 1).unwrap();
+        session.checkpoint(&design, None, None).unwrap();
+        session.clear_with(fail_sync).unwrap_err();
+        symlink("missing", &session.path).unwrap();
+        assert!(session.clear().is_err());
+        assert!(session.checkpoint(&design, None, None).is_err());
+        assert!(session.path.is_symlink());
+        fs::remove_file(&session.path).unwrap();
+        let old = f.0.root.join("old");
+        fs::rename(&root, &old).unwrap();
+        Store::at(&root).unwrap();
+        assert!(session.clear().is_err());
+        assert!(session.checkpoint(&design, None, None).is_err());
+        fs::remove_dir(&root).unwrap();
+        fs::rename(&old, &root).unwrap();
+        session.clear_with(fail_sync).unwrap_err();
+        session.clear().unwrap();
+    }
+
+    #[test]
+    fn new_checkpoint_can_supersede_an_unconfirmed_removal() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        let f = Fixture::new();
+        let mut session = f.0.journal();
+        let design = Design::load(MODEL, 1).unwrap();
+        session.checkpoint(&design, None, None).unwrap();
+        session.clear_with(fail_sync).unwrap_err();
+        let draft = DraftText {
+            row: 1,
+            column: Column::Gap,
+            text: "42.8e+ µm".into(),
+        };
+        session.checkpoint(&design, None, Some(&draft)).unwrap();
+        assert_eq!(f.0.scan().unwrap().active, 1);
+        assert_eq!(fs::read_dir(&f.0.root).unwrap().count(), 1);
+        drop(session);
+        let restored = f.entry().restore(2).unwrap();
+        assert_eq!(restored.draft, Some(draft));
+        assert_eq!(restored.design.to_json(), design.to_json());
     }
 
     #[test]

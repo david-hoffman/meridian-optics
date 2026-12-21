@@ -17,6 +17,7 @@ Pass --rapid-only for queued edits, history and optional AT-SPI and discard chec
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --study-only to inspect, export and reopen imaging studies.
 Use --study-sync-failure role or record for a one-shot storage fault and retry.
+Use --recovery-sync-failure with AT-SPI and strace to check recovery cleanup retries.
 Optional --ime also uses
 Fcitx 5 with Pinyin, XIM, Classic UI, D-Bus, gdbus and xprop.
 """
@@ -898,10 +899,92 @@ def interrupted_session(binary, shots, *, compact=False, reader=None, digests=No
     return copy.read_bytes()
 
 
+def recovery_sync_session(w):
+    """Save succeeds, but the journal unlink needs two directory sync retries."""
+    data = Path(os.environ['XDG_DATA_HOME'])
+    check(AT_SPI_PYTHON and data == Path.cwd() / 'XDG_DATA_HOME'
+          and Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Recovery sync test requires AT-SPI and the disposable profile')
+    journal = data / 'meridian-optics/recovery-v1'
+    trace = w.shots / 'sync.trace'
+
+    def synced(count):
+        # Read only complete lines. Ignore PIDs, descriptor numbers and signals.
+        results = []
+        for line in trace.read_text().splitlines(keepends=True):
+            if 'fsync(' not in line or not line.endswith('\n'):
+                continue
+            check(f'<{journal}>' in line, 'Traced a sync outside the recovery directory')
+            result = line.rsplit(' = ', 1)[-1].strip()
+            if result.startswith('-1 EIO ') and 'INJECTED' in result:
+                result = 'EIO'
+            results.append(result)
+        check(results == ['0', 'EIO', 'EIO', '0'][:len(results)],
+              f'Unexpected recovery sync sequence {results!r}')
+        return len(results) >= count
+
+    def warning():
+        return next((label for label in accessibility_snapshot()[0]
+                     if label and label.startswith('Automatic recovery unavailable.')), None)
+
+    source = Path.cwd() / 'Recovery sync lens.json'
+    original = (HERE.parents[1] / 'examples/singlet.json').read_bytes()
+    with source.open('xb') as file:
+        file.write(original)
+    w.path('ctrl+alt+o', source)
+    await_label(source.name)
+    verify_labels('Saved', absent=('Unsaved',))
+    w.key('ctrl+shift+f')
+    await_label('RMS 13.108 µm')
+    wait_for(lambda: synced(1), 'Checkpoint directory sync did not complete')
+    draft, = journal.glob('meridian-*.draft')
+    _, header, body = draft.read_bytes().split(b'\n', 2)
+    header = json.loads(header)
+    check(header['source'] == list(os.fsencode(source)), 'Wrong checkpoint source')
+    expected = body[:header['model_len']]
+    check(source.read_bytes() == original, 'Checkpoint changed the named project')
+    verify_labels(source.name, 'Unsaved', 'RMS 13.108 µm')
+
+    started = time.monotonic()
+    w.key('ctrl+s')
+    await_label('Project saved')
+    alert = wait_for(lambda: synced(2) and warning(), 'Missing recovery clear warning')
+    check('Could not clear the recovery copy.' in alert and 'Retrying automatically.' in alert,
+          f'Unexpected warning {alert!r}')
+    verify_labels('Saved', 'Project saved', alert, absent=('Unsaved',))
+    check(not draft.exists() and source.read_bytes() == expected,
+          'Expected the saved prescription and an already unlinked journal')
+
+    # The first retry is due after 2 seconds, the second after 4 more.
+    wait_for(lambda: synced(3), 'No retry of the failed recovery directory sync')
+    check(time.monotonic() - started >= 1.9, 'First retry skipped backoff')
+    verify_labels('Saved', 'Project saved', alert, absent=('Unsaved',))
+    wait_for(lambda: synced(4), 'No successful sync after the second failure')
+    check(time.monotonic() - started >= 5.9, 'Second retry skipped backoff')
+    wait_for(lambda: not warning(), 'Recovery warning remained after successful sync')
+    verify_labels(source.name, 'Saved', 'Project saved', absent=('Unsaved', alert))
+    w.gap(BEST)
+    saved = source.read_bytes()
+    check(saved == expected and isclose(json.loads(saved)['surfaces'][-1]['gap'], BEST,
+                                        abs_tol=1e-6, rel_tol=0),
+          'Recovery retries changed the saved bytes or detector gap')
+    check(not any(journal.glob('meridian-*.draft')) and synced(4),
+          'Recovery retry changed the journal inventory')
+    print('Recovery sync confirmed after two failures, saved lens unchanged', flush=True)
+
+
 @contextmanager
 def session(binary, shots, *, sync_failure=None):
     launch = [binary]
-    if sync_failure:
+    if sync_failure == 'recovery':
+        # Only trace fsync on the recovery directory in this isolated profile.
+        # Publish once, fail removal and its first retry, then observe success.
+        target = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+        target.mkdir(mode=0o700, parents=True)
+        launch = ['strace', '-D', '-f', '-yy', '-P', target,
+                  '-e', 'trace=fsync', '-e', 'inject=fsync:error=EIO:when=2..3',
+                  '-o', Path(shots) / 'sync.trace', binary]
+    elif sync_failure:
         # Start only this disposable child under strace. Filter on the
         # test-owned directory and detach at the failed call, before retry.
         root = Path.cwd() / PAIR_FOLDER
@@ -2142,6 +2225,9 @@ def exercise(binary, shots, mode, ime, peer=''):
                 unsaved_changes(window)
             with session(binary, shots) as window:
                 resume_after_open(window)
+    if mode == 'recovery-sync':
+        with session(binary, shots, sync_failure='recovery') as window:
+            recovery_sync_session(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
@@ -2194,6 +2280,8 @@ def main():
                       help='Only exercise typed Open and Save As paths')
     mode.add_argument('--recovery-only', dest='mode', action='store_const', const='recovery',
                       help='Only exercise the interrupted grid session')
+    mode.add_argument('--recovery-sync-failure', dest='mode', action='store_const',
+                      const='recovery-sync', help='Fail two directory syncs after a project save')
     parser.add_argument('--recovery-peer', type=Path,
                         help='An older workbench for bidirectional --recovery-only with AT-SPI')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
@@ -2221,9 +2309,9 @@ def main():
             parser.error(f'Missing recovery executable {peer}')
     required = ['xvfb-run', 'Xvfb', 'xauth', 'xdotool', 'xclip', 'dbus-run-session',
                 'import', 'identify']
-    if args.mode in ('role', 'record'):
+    if args.mode in ('role', 'record', 'recovery-sync'):
         if not AT_SPI_PYTHON or args.ime:
-            parser.error('--study-sync-failure requires AT_SPI_PYTHON and a run without --ime')
+            parser.error('Sync failure checks require AT_SPI_PYTHON and a run without --ime')
         required.append('strace')
     if args.mode in ('all', 'blank'):
         required.append('convert')
