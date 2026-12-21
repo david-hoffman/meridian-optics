@@ -6,6 +6,7 @@ use meridian_core::glass::Glass;
 use meridian_project::{
     Design, DesignError,
     job::JobError,
+    schema::FieldSpec,
     storage::StudyInput,
     worker::{ComparisonWorker, ImagingSnapshot},
 };
@@ -26,6 +27,11 @@ pub(crate) enum Source {
     File(PathBuf),
     /// Frozen, committed 1.0 design. Only an explicit editor command sets this.
     Lens(Arc<Design>),
+    /// Replace the full ordered list together. The editor is never involved.
+    Fields {
+        base: Arc<Design>,
+        fields: Vec<FieldSpec>,
+    },
     /// Frozen base and zero-based surface index. Retrying never reopens a file.
     Trial {
         base: Arc<Design>,
@@ -81,6 +87,7 @@ pub(crate) enum StudyError {
     Open(io::Error),
     Example(DesignError),
     Trial(JobError),
+    Fields(JobError),
     WrongVersion,
     Reference(JobError),
     Comparison(JobError),
@@ -93,6 +100,7 @@ impl fmt::Display for StudyError {
         match self {
             Self::Open(e) => write!(f, "Could not open the study. {e}"),
             Self::Example(e) => write!(f, "Could not load the example. {e}"),
+            Self::Fields(e) => write!(f, "Could not trace these fields. {e}"),
             Self::Trial(e) => write!(f, "Could not prepare the glass trial. {e}"),
             Self::WrongVersion => f.write_str("Choose a version 1.1 imaging project. Open version 1.0 in the prescription editor."),
             Self::Reference(e) => write!(f, "Could not trace the saved reference. {e}"),
@@ -170,6 +178,21 @@ fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
                 .trial_glass(&row.id, glass.name, glass.source_sha256, revision)
                 .map_err(|e| trial_error(&base, surface, glass, e))?;
             StudyInput::Project(Arc::new(trial))
+        }
+        Source::Fields { base, fields } => {
+            let revision = base.revision().checked_add(1).ok_or_else(|| {
+                StudyError::Fields("The design revision limit was reached.".into())
+            })?;
+            let mut trial = base.prescription().clone();
+            trial
+                .imaging
+                .as_mut()
+                .ok_or(StudyError::WrongVersion)?
+                .fields = fields;
+            // Revalidate totals, sampling limits and serialization on the loader.
+            let design = Design::compile(trial, revision)
+                .map_err(|error| StudyError::Fields(error.into()))?;
+            StudyInput::Project(Arc::new(design))
         }
         Source::File(path) => StudyInput::open(path).map_err(StudyError::Open)?,
     };
@@ -423,6 +446,95 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn field_trial_uses_mixed_spectrum_and_only_the_replacement_off_axis_fields() {
+        let mut input = Design::load(ACHROMAT, 17).unwrap().prescription().clone();
+        for (line, weight) in input.wavelengths.iter_mut().zip([2.0, 1.0, 3.0]) {
+            line.weight = weight;
+        }
+        input.imaging.as_mut().unwrap().reference_line = 0;
+        let base = Arc::new(Design::compile(input, 17).unwrap());
+        let before = base.to_json().to_owned();
+        let fields = vec![
+            FieldSpec {
+                angle_deg: -3.0,
+                weight: 1.0,
+            },
+            FieldSpec {
+                angle_deg: 6.0,
+                weight: 3.0,
+            },
+        ];
+
+        let mut expected_input = base.prescription().clone();
+        expected_input.imaging.as_mut().unwrap().fields = fields.clone();
+
+        let (wake, wakes) = mpsc::channel();
+        let mut job = StudyJob::new(move || wake.send(()).unwrap()).unwrap();
+        job.start(Source::Fields {
+            base: base.clone(),
+            fields,
+        });
+        let loaded = finish(&mut job, &wakes).unwrap();
+        assert!(loaded.saved.is_none());
+        let trial = loaded.current.design();
+        let report = &loaded.current.spots.report;
+        assert_eq!(
+            (base.revision(), trial.revision(), report.revision),
+            (17, 18, 18)
+        );
+        assert_eq!(trial.prescription(), &expected_input);
+        assert_eq!(report.fields.len(), 2);
+        assert_eq!(report.unresolved_flux, 0.);
+        assert_eq!(report.valid_flux, 1.);
+        // Independent skew traces in docs/imaging-study.md. Check signed
+        // centroids and the F-line reference separately from the RMS radii.
+        assert!((report.rms_radius_m.unwrap() * 1e6 - 50.35654914117).abs() < 1e-8);
+        for (field, (um, y_mm)) in report.fields.iter().zip([
+            (14.50691436727, -5.235142511198),
+            (57.54035569688, 10.496334378688),
+        ]) {
+            assert_eq!(field.valid_flux, 1.);
+            let spot = field.combined.unwrap().spot.current.unwrap();
+            assert!((spot.rms_radius_m * 1e6 - um).abs() < 1e-8);
+            assert!((spot.centroid_m[1] * 1e3 - y_mm).abs() < 1e-9);
+        }
+        assert!((report.fields[1].ideal_y_m.unwrap() * 1e3 - 10.516395345).abs() < 1e-9);
+        assert_eq!(base.to_json(), before);
+    }
+
+    #[test]
+    fn field_trials_reject_invalid_values_and_sampling_or_revision_overflow() {
+        let base = Arc::new(Design::load(ACHROMAT, 11).unwrap());
+        let field = |angle_deg, weight| FieldSpec { angle_deg, weight };
+        for fields in [
+            vec![],
+            vec![field(90., 1.)],
+            vec![field(0., 0.)],
+            vec![field(0., f64::MAX); 2],
+            vec![field(0., 1e-290), field(1., 1e100)],
+            vec![field(0., 1.); 683], // 683 × 3 × 512 exceeds the area sample budget.
+            vec![field(0., 1.); 1366], // At most 4096 field/line combinations.
+        ] {
+            assert!(matches!(
+                load(Source::Fields {
+                    base: base.clone(),
+                    fields
+                }),
+                Err(StudyError::Fields(_))
+            ));
+        }
+        let latest = Arc::new(Design::load(ACHROMAT, u64::MAX).unwrap());
+        assert!(matches!(
+            load(Source::Fields {
+                base: latest,
+                fields: vec![field(0., 1.)]
+            }),
+            Err(StudyError::Fields(_))
+        ));
+        assert_eq!(base.imaging().unwrap().fields.len(), 4);
     }
 
     #[test]

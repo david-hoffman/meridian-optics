@@ -1704,6 +1704,68 @@ def retry_sync_error(w, destination):
     w.key('Return')
 
 
+def field_trial(w, original, snapshot):
+    """Edit a weighted, off-axis achromat on a copy. Recompute from its record."""
+    source = Path.cwd() / 'Mixed spectrum.json'
+    destination = Path.cwd() / 'Two fields'
+    project = json.loads((HERE.parents[1] / 'examples/achromat.json').read_bytes())
+    project['imaging'] = {
+        'fields': [{'angle_deg': a, 'weight': 1} for a in (-3, 3)],
+        'reference_line': 0,
+    }
+    for line, weight in zip(project['wavelengths'], (2, 1, 3), strict=True):
+        line['weight'] = weight
+    source.write_text(json.dumps(project))
+    original[source] = snapshot(source)
+    w.path('ctrl+alt+o', source)
+    await_label('14.5069 µm')
+    w.key('ctrl+Right', 'ctrl+shift+f')
+    verify_labels('Try different fields', entry=('Field 2 angle (degrees)', ''))
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.key('ctrl+a')
+    w.paste('90')
+    w.key('Return')
+    w.capture('study-field-invalid', (510, 570))
+    verify_labels('Field 2 needs an angle strictly between −90° and 90°.',
+                  entry=('Field 2 angle (degrees)', ''))
+    w.key('ctrl+a')
+    w.paste('6')
+    w.key('Tab', 'ctrl+a')
+    w.paste('0')
+    w.key('Return')
+    verify_labels('Field 2 needs a positive weight.', entry=('Field 2 weight', ''))
+    w.key('ctrl+a')
+    w.paste('3')
+    w.capture('study-field-input', (510, 570))
+    w.key('Return')
+    trial = 'Field trial · original unchanged'
+    await_label(trial)
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.capture('study-field-result')
+    values = ('Field 2   6°   ·   All', 'Weight 3', 'Reference   F   486.1327 nm',
+              '50.3565 µm', '57.54 µm', '1536 of 1536 hits shown')
+    verify_labels(trial, *values)
+
+    w.key('ctrl+shift+e')
+    w.submit_path(destination)
+    marker = destination / 'study.json'
+    wait_for(lambda: marker.is_file() and marker.stat().st_size, 'Field trial export failed')
+    await_label('Study exported')
+    record = json.loads(marker.read_bytes())
+    embedded = json.loads((destination / 'current/prescription.json').read_bytes())
+    project['imaging']['fields'][1] = {'angle_deg': 6, 'weight': 3}
+    check(record['inputs']['current'] == embedded == project,
+          'The copy must change only the requested field angle and weight')
+    check((record['field'], record['line'], record['reference']) == (1, None, None),
+          'Field trial exported a stale selection or reference')
+    w.key('Return', 'ctrl+Left', 'ctrl+Down')
+    w.path('ctrl+alt+o', marker)
+    await_label('Recomputed from embedded prescriptions')
+    w.capture('study-field-reopened')
+    verify_labels('Recomputed from embedded prescriptions', *values, absent=(trial,))
+    check(snapshot(source) == original[source], 'Field trial changed its source file')
+
+
 def study_session(w, *, sync_failure=None):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Study test requires the disposable profile')
@@ -2018,6 +2080,7 @@ def study_session(w, *, sync_failure=None):
     w.key('ctrl+shift+d', 'ctrl+shift+r')
     await_label('Pin reference')
 
+    field_trial(w, original, snapshot)
     w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
     w.path('ctrl+alt+o', malformed)
     check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')

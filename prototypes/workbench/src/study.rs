@@ -9,6 +9,8 @@ use eframe::egui::{self, Align, Color32, Context, Key, Layout, Modifiers, RichTe
 use meridian_project::comparison::{SamplingMismatch, check_sampling};
 use std::sync::Arc;
 
+#[path = "field_trial.rs"]
+mod field_trial;
 #[path = "glass_trial.rs"]
 mod glass_trial;
 
@@ -26,6 +28,7 @@ pub(super) struct Workspace {
     pub open: bool,
     pub export: Option<crate::study_export::Export>,
     trial: Option<glass_trial::Trial>,
+    fields: Option<field_trial::Trial>,
     job: StudyJob,
     source: Source,
     result: Option<Arc<Study>>,
@@ -72,6 +75,7 @@ impl Bench {
                 open: false,
                 export: None,
                 trial: None,
+                fields: None,
                 job,
                 source: Source::Example(CROWN),
                 result: None,
@@ -101,6 +105,7 @@ impl Bench {
         study.open = false;
         study.job.cancel();
         study.trial = None;
+        study.fields = None;
         study.source = Source::Example(CROWN);
         study.reference = None;
         study.result = None;
@@ -117,6 +122,7 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         let enabled = !self.dialogs.pending() && !study.modal_open();
         let mut glass = false;
+        let mut fields = false;
         let mut export = false;
         let command = Modifiers::COMMAND;
         let mut back = false;
@@ -129,6 +135,8 @@ impl Bench {
                 picker = Some(false);
             } else if pressed(ctx, Key::E, command | Modifiers::SHIFT) {
                 export = study.result.is_some();
+            } else if pressed(ctx, Key::F, command | Modifiers::SHIFT) {
+                fields = study.result.is_some();
             } else if pressed(ctx, Key::G, command | Modifiers::SHIFT) {
                 glass = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
@@ -292,13 +300,15 @@ impl Bench {
                         scroll.show(ui, |ui| {
                                 if matches!(study.source, Source::Lens(_)) {
                                     ui.label("Checked copy of the edited lens");
+                                } else if matches!(study.source, Source::Fields { .. }) {
+                                    ui.label("Field trial · original unchanged");
                                 } else if study.restored {
                                     ui.label("Recomputed from embedded prescriptions");
                                 }
                                 if let Some(reference) = &study.reference {
                                     match comparison {
                                         Some(Ok(())) => {
-                                            paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height, study.ray_fan);
+                                            fields |= paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height, study.ray_fan);
                                             return;
                                         }
                                         Some(Err(reason)) => {
@@ -311,7 +321,7 @@ impl Bench {
                                         }
                                     }
                                 }
-                                render(
+                                fields |= render(
                                     ui,
                                     result,
                                     &mut study.field,
@@ -329,6 +339,14 @@ impl Bench {
                     }
                 });
             });
+        if study.fields.is_some() {
+            study.paint_fields(ctx);
+            return;
+        }
+        if fields && !export && !back && picker.is_none() && study.result.is_some() {
+            study.open_fields(ctx);
+            return;
+        }
         if study.trial.is_some() {
             study.paint_trial(ctx);
             return;
@@ -391,7 +409,7 @@ impl Bench {
 
 impl Workspace {
     pub(super) fn modal_open(&self) -> bool {
-        self.export.is_some() || self.trial.is_some()
+        self.export.is_some() || self.trial.is_some() || self.fields.is_some()
     }
 
     fn toggle_reference(&mut self) {
@@ -408,6 +426,7 @@ impl Workspace {
 
     pub(super) fn load(&mut self, source: Source) {
         self.trial = None;
+        self.fields = None;
         if let Some(reference) = &mut self.reference {
             reference.comparison = None;
         }
@@ -595,7 +614,8 @@ fn render(
     source: &Source,
     height: f32,
     ray_fan: bool,
-) {
+) -> bool {
+    let mut edit_fields = false;
     let width = ui.available_width();
     ui.set_min_width(width);
     let design = s.design();
@@ -651,7 +671,7 @@ fn render(
                 |ui| {
                     card(ui).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
-                        controls(ui, s, field, line);
+                        edit_fields = controls(ui, s, field, line);
                     });
                     card(ui).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
@@ -673,7 +693,7 @@ fn render(
     } else {
         card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            controls(ui, s, field, line);
+            edit_fields = controls(ui, s, field, line);
         });
         card(ui).show(ui, |ui| {
             ui.allocate_ui(vec2(ui.available_width(), 420.), |ui| {
@@ -686,6 +706,7 @@ fn render(
             details(ui, s, *field, *line);
         });
     }
+    edit_fields
 }
 
 // Keep the selection visible even when the controls scroll off screen.
@@ -732,7 +753,8 @@ fn paired(
     line: &mut Option<usize>,
     height: f32,
     ray_fan: bool,
-) {
+) -> bool {
+    let mut edit_fields = false;
     let header = card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         let gap = ui.spacing().item_spacing.x;
@@ -741,7 +763,7 @@ fn paired(
             for col in cols.iter_mut() {
                 col.spacing_mut().item_spacing.x = gap;
             }
-            field_control(&mut cols[0], current, field);
+            edit_fields = field_control(&mut cols[0], current, field);
             let sampling = &current.design().prescription().analysis;
             cols[0].label(pupil(sampling.rings, sampling.azimuths));
             wavelength_control(&mut cols[1], current, line);
@@ -763,17 +785,19 @@ fn paired(
             },
         );
     });
+    edit_fields
 }
 
-fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>) {
-    field_control(ui, s, field);
+fn controls(ui: &mut Ui, s: &Study, field: &mut usize, line: &mut Option<usize>) -> bool {
+    let edit_fields = field_control(ui, s, field);
     ui.separator();
     wavelength_control(ui, s, line);
+    edit_fields
 }
 
-fn control_heading(ui: &mut Ui, title: &str, weight: f64) {
+fn control_heading<T>(ui: &mut Ui, weight: f64, title: impl FnOnce(&mut Ui) -> T) -> T {
     ui.horizontal(|ui| {
-        ui.strong(title);
+        let result = title(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if weight > 0. {
                 let text = if weight.to_string().len() > 9 {
@@ -787,10 +811,12 @@ fn control_heading(ui: &mut Ui, title: &str, weight: f64) {
                 ui.label("Weighted");
             }
         });
-    });
+        result
+    })
+    .inner
 }
 
-fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
+fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) -> bool {
     let fields = &s.design().imaging().unwrap().fields;
     let short = fields.len() <= 4
         && fields.iter().enumerate().all(|(i, f)| {
@@ -805,7 +831,18 @@ fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
             format!("#{}   {}°", i + 1, number(theta, 8))
         }
     };
-    control_heading(ui, "Field", fields[*field].weight);
+    let edit = control_heading(ui, fields[*field].weight, |ui| {
+        let modifier = if ui.ctx().os().is_mac() {
+            "Command"
+        } else {
+            "Ctrl"
+        };
+        let button = ui.button("Fields…").on_hover_text(format!(
+            "Try different angles and weights on a copy ({modifier} + Shift + F)"
+        ));
+        reveal(&button);
+        button.clicked()
+    });
     if short {
         ui.horizontal_wrapped(|ui| {
             for i in 0..fields.len() {
@@ -827,6 +864,7 @@ fn field_control(ui: &mut Ui, s: &Study, field: &mut usize) {
             node.set_label(format!("Field {}", angle(*field)));
         });
     }
+    edit
 }
 
 fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
@@ -834,7 +872,9 @@ fn wavelength_control(ui: &mut Ui, s: &Study, line: &mut Option<usize>) {
     let lines = s.design().wavelengths();
     let lambda = |i: usize| spectral_plot::wavelength(s.design(), i);
     let tag = |i: usize| spectral_plot::line_label(s.design(), i);
-    control_heading(ui, "Wavelength", line.map_or(0., |i| lines[i].weight));
+    control_heading(ui, line.map_or(0., |i| lines[i].weight), |ui| {
+        ui.strong("Wavelength")
+    });
     if lines.len() <= 3 {
         ui.horizontal_wrapped(|ui| {
             reveal(&ui.selectable_value(line, None, "All"));
@@ -1148,7 +1188,7 @@ fn loading_shortcuts_cannot_change_a_new_result_before_its_first_paint() {
 }
 
 #[cfg(test)]
-mod glass_tests {
+mod trial_tests {
     use super::*;
     use egui::{Event, RawInput, accesskit::TreeUpdate};
     use std::time::{Duration, Instant};
@@ -1207,6 +1247,138 @@ mod glass_tests {
             .bounds()
             .unwrap();
         egui::pos2(((r.x0 + r.x1) / 2.) as f32, ((r.y0 + r.y1) / 2.) as f32)
+    }
+
+    #[test]
+    fn field_trial_retraces_a_copy_without_mispairing_the_pinned_design() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        let w = b.study.as_mut().unwrap();
+        w.load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let w = b.study.as_mut().unwrap();
+        w.field = 3;
+        w.line = Some(0);
+        w.toggle_reference();
+        let original = w.result.clone().unwrap();
+        let editor = b.editor.design().to_json().to_owned();
+        click(&mut b, &ctx, size, "Fields…");
+        frame(&mut b, &ctx, size, vec![]);
+        for _ in 0..2 {
+            click(&mut b, &ctx, size, "Remove field 2");
+            frame(&mut b, &ctx, size, vec![]);
+        }
+        click(&mut b, &ctx, size, "Trace copy");
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        let pin = w.reference.as_ref().unwrap();
+        assert!(Arc::ptr_eq(&pin.snapshot, &original));
+        assert_eq!(pin.comparison, Some(Err(SamplingMismatch::Fields)));
+        assert_eq!((w.field, w.line), (1, Some(0)));
+        let mut expected = original.design().prescription().clone();
+        expected.imaging.as_mut().unwrap().fields.drain(1..3);
+        assert_eq!(
+            w.result.as_ref().unwrap().design().prescription(),
+            &expected
+        );
+        assert_eq!(b.editor.design().to_json(), editor);
+    }
+
+    #[test]
+    fn field_cancel_beats_completion_and_blocks_study_shortcuts() {
+        let (mut b, ctx) = ready();
+        let size = vec2(1280., 820.);
+        let original = b.study.as_ref().unwrap().result.clone().unwrap();
+        let command = Modifiers::COMMAND | Modifiers::SHIFT;
+        frame(&mut b, &ctx, size, key(Key::F, command));
+        frame(&mut b, &ctx, size, vec![]);
+        for k in [Key::R, Key::G, Key::E] {
+            frame(&mut b, &ctx, size, key(k, command));
+        }
+        frame(&mut b, &ctx, size, key(Key::A, Modifiers::COMMAND));
+        frame(&mut b, &ctx, size, vec![Event::Paste("2.5".into())]);
+        frame(&mut b, &ctx, size, key(Key::Enter, Modifiers::NONE));
+        assert!(b.study.as_ref().unwrap().job.phase().is_some());
+        frame(&mut b, &ctx, size, key(Key::Escape, Modifiers::NONE));
+        frame(&mut b, &ctx, size, vec![]);
+        let w = b.study.as_ref().unwrap();
+        assert!(w.open && !w.modal_open() && w.reference.is_none());
+        assert!(w.job.phase().is_none());
+        assert_eq!((w.field, w.line), (1, None));
+        assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
+    }
+
+    #[test]
+    fn malformed_paste_or_composition_never_submits_a_previous_number() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        let original = b.study.as_ref().unwrap().result.clone().unwrap();
+        let enter = || key(Key::Enter, Modifiers::NONE);
+        click(&mut b, &ctx, size, "Fields…");
+        frame(&mut b, &ctx, size, vec![]);
+        for text in [
+            "2\t3".to_owned(),
+            "1".repeat(129),
+            "1e-999".into(),
+            "NaN".into(),
+        ] {
+            frame(&mut b, &ctx, size, key(Key::A, Modifiers::COMMAND));
+            frame(&mut b, &ctx, size, vec![Event::Paste(text)]);
+            frame(&mut b, &ctx, size, enter());
+            let w = b.study.as_ref().unwrap();
+            assert!(w.modal_open() && w.job.phase().is_none());
+            assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
+        }
+        frame(&mut b, &ctx, size, key(Key::A, Modifiers::COMMAND));
+        let mut commit = vec![Event::Ime(egui::ImeEvent::Commit("−4.5".into()))];
+        commit.extend(enter());
+        frame(&mut b, &ctx, size, commit);
+        assert!(b.study.as_ref().unwrap().job.phase().is_none());
+        frame(&mut b, &ctx, size, enter());
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        let fields = &w
+            .result
+            .as_ref()
+            .unwrap()
+            .design()
+            .imaging()
+            .unwrap()
+            .fields;
+        assert_eq!(fields[1].angle_deg, -4.5);
+    }
+
+    #[test]
+    fn new_fields_keep_their_drafts_across_pages_and_select_the_last_addition() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        click(&mut b, &ctx, size, "Fields…");
+        frame(&mut b, &ctx, size, vec![]);
+        for angle in ["-6", "9", "12"] {
+            click(&mut b, &ctx, size, "Add field");
+            frame(&mut b, &ctx, size, vec![]);
+            frame(&mut b, &ctx, size, vec![Event::Paste(angle.into())]);
+        }
+        click(&mut b, &ctx, size, "Previous");
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "Trace copy");
+        wait(&mut b, &ctx);
+        let w = b.study.as_ref().unwrap();
+        assert!(!w.modal_open());
+        let fields = &w
+            .result
+            .as_ref()
+            .unwrap()
+            .design()
+            .imaging()
+            .unwrap()
+            .fields;
+        assert_eq!(fields.len(), 7);
+        assert_eq!(w.field, 6);
+        assert_eq!(
+            fields[4..].iter().map(|f| f.angle_deg).collect::<Vec<_>>(),
+            [-6., 9., 12.]
+        );
     }
 
     #[test]

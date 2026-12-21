@@ -3,13 +3,21 @@
 import csv
 from io import StringIO
 import json
-from math import fsum, radians, sqrt
+from math import fsum, radians, sqrt, tan
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from achromat_reference import SENSOR_Z, design, indices, paraxial, sample, surfaces
+from achromat_reference import (
+    SENSOR_Z,
+    design,
+    indices,
+    intercept,
+    paraxial,
+    sample,
+    surfaces,
+)
 from common_focus_reference import partly_clipped, reference, variance, vertex
 from test_wavefront_plane import ROOT
 
@@ -93,6 +101,18 @@ class CommonFocus(unittest.TestCase):
         def score(z):
             parts = (w * variance(rays[a], z) for a, w in fields.items())
             return fsum(parts) / sum(fields.values())
+
+        # I32. These are also the native worker fixtures. The field RMS alone
+        # cannot establish either the direction or the paraxial reference.
+        for angle, y_mm in [(-3, -5.235142511198), (6, 10.496334378688)]:
+            bundle = rays[angle]
+            sy = fsum(w * intercept(ray, SENSOR_Z)[1] for ray, w in bundle)
+            self.assertAlmostEqual(sy / fsum(w for _, w in bundle), y_mm, delta=1e-9)
+        ideal = paraxial(lenses["F"])[0] * tan(radians(6))
+        self.assertAlmostEqual(ideal, 10.516395345, delta=1e-9)
+        self.assertAlmostEqual(1000 * sqrt(score(SENSOR_Z)), 50.35654914117, delta=1e-8)
+        equal = fsum(variance(bundle, SENSOR_Z) for bundle in rays.values()) / 2
+        self.assertAlmostEqual(1000 * sqrt(equal), 41.96035687517, delta=1e-8)
 
         rear = lenses["F"][-1][0]
         gaps = {

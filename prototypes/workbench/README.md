@@ -19,6 +19,10 @@ Run `python3 smoke-x11.py --lens-study-only` on Linux to check export,
 reopening, return to the editor and rejection of a rear stop.
 
 Choose **File → Crown and achromat examples** or press Command/Control + Shift + I.
+Choose **Fields…** (Command/Control + Shift + F) to [change field angles
+and weights on a copy](../../docs/imaging-study.md#i32--try-different-fields).
+**Trace copy** keeps the detector and spectrum fixed. Export to keep the trial.
+
 Choose **Glass…** (Command/Control + Shift + G) to [try a glass
 change](../../docs/imaging-study.md#try-another-glass) at one interface.
 **Pin & compare** keeps the original on the left after the trial succeeds.

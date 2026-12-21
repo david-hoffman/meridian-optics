@@ -40,42 +40,48 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `995f475` (#366).
-The stack below is under review. Fetch first and check for newer work.
-The top branch has 134 of 144 M2 rows, 29 of 31 M3 rows and 29 of 32
-M4 rows done. These counts do not pass the gates.
+**Integration order.** Latest main checked here is `a721021`. The
+[detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
+merged with the reviewed `66a9690` tree and six successful checks.
+#362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
+confirmed both endpoints in three builds and 31,908 of 41,088 header
+pixels. Private read 9 used framebuffer 0 and GL_BACK with no GL error.
+U109 still needs evidence from an actual failure.
 
-1. [#369](https://github.com/david-hoffman/meridian-optics/pull/369)
-   U144 on `development/detector-sweep` at `66a9690` targets main.
-2. [#371](https://github.com/david-hoffman/meridian-optics/pull/371)
-   W32 on `development/dispersive-cutoff` at `42bed16` starts from #369.
-3. `development/focus-file` starts from #371. Its separate commits
-   cover I30 (#368), I29 (#367) and I31 (#370). Find its PR by head.
+1. [#371](https://github.com/david-hoffman/meridian-optics/pull/371)
+   on `development/dispersive-cutoff` targets main. The integration
+   at `009edc5` has the same tree as the independently reviewed
+   `42bed16`. Check all six jobs before merging.
+2. [#372](https://github.com/david-hoffman/meridian-optics/pull/372)
+   on `development/focus-file` starts at #371. Its reviewed head
+   `6d3d113` covers I30 (#368), I29 (#367) and I31 (#370).
+3. `development/field-trial` starts at #372. I32 covers #373.
+   Find the latest branch and PR by head. This checkpoint has
+   134 of 144 M2 rows, 30 of 32 M3 rows and 29 of 32 M4 rows done.
+   These counts do not pass the gates.
 
-After each squash, fetch main, merge it into the next development branch
-without rewriting history and retarget that PR to main. Check the tree
-and exact head, review any differences and require successful CI on
-the resulting integration before squashing. Keep the development
-branches until all dependent PRs have moved. Confirm issue closure.
+After each squash, fetch main and compare its tree to the reviewed
+parent. If identical, merge main into the next branch without rewriting
+history and check the whole result against the reviewed child tree.
+Retarget to main before the integration push. Review any differences
+and require successful CI on the exact head before merging. Keep
+dependent branches and confirm issue closure.
 
-**Hosted Mac queue.** The [Mac job after #364](https://github.com/david-hoffman/meridian-optics/actions/runs/50771264845/job/156674275334)
-ran zero steps. GitHub reported a runner acquisition failure and macOS
-arm64 capacity limits. The [newer native main job](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502295/job/156681730022)
-passed with 31,908 header pixels and no GL error on private read 9.
-The first Mac jobs for [main Check](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
-and [#369 native](https://github.com/david-hoffman/meridian-optics/actions/runs/50773594948)
-hit the same capacity failure before starting. Only failed jobs were
-resubmitted. Inspect attempt 2 on each. For actual test failures
-follow test triage and the U109 guide. Look for the U144 marker in
-the stock and private logs. A hosted pass cannot qualify physical input.
+**Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
+twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
+The [newer main check](https://github.com/david-hoffman/meridian-optics/actions/runs/50777895961)
+passed. The [first Mac check on #372](https://github.com/david-hoffman/meridian-optics/actions/runs/50776539618)
+also failed to acquire a runner. Only the failed job was resubmitted.
+Check annotations and attempt numbers before a retry. For actual
+test failures follow test triage and the U109 guide.
 
-**Next actionable work.** Verify the integration above and check #254
-for updates. For independent I04 work, try a field change on a copy
-of the achromat using the I29 two-field case below. Preserve the
-reference and spectral weights, reject invalid angle and weight edits
-atomically, and verify the recomputed values after reopening. Keep
-the Quick Focus and Analysis layout in designer review. W02 depends
-on I05 and W03 on W02. Standalone references do not pass either gate.
+**Next actionable work.** Verify integration above and check #254.
+For [I33](https://github.com/david-hoffman/meridian-optics/issues/374)
+use the same copy workflow to vary spectral weights and reference
+line separately. Verify the ideal height and signed distortion while
+the chosen plot line stays fixed. Keep Quick Focus and Analysis layout
+in designer review. I05 follows I04, W02 follows I05 and W03 follows
+W02. Standalone references do not pass those gates.
 
 ### Designer review
 
@@ -921,6 +927,28 @@ Keep regular installed Mac bundle recovery open.
   148 Python tests, six Chromium cases, locked release tests and
   independent numerical and code review passed. Keep physical and
   human validation open.
+* [I32](docs/imaging-study.md#i32--try-different-fields)
+  covers [#373](https://github.com/david-hoffman/meridian-optics/issues/373).
+  On Debian 13, editing the two fields on a copy preserved the editor,
+  lens, detector and original spectrum. A pinned reference remains
+  available. Incompatible field lists suppress a paired plot and export.
+  The smoke test began with ±3°, an F reference and line weights 2, 1, 3.
+  Reopening the saved −3° and +6° trial recovered field 2, weight 3,
+  All and an overall RMS of 50.3565 µm. Independent skew traces matched
+  both signed centroids, the F ideal height and RMS to 10⁻⁹ mm for
+  heights and 10⁻⁸ µm for radii. The study workflow passed 42 captures
+  and 48 AT-SPI checks. The private bus still reports cache warnings.
+  Another ten captures covered the dark four-field example, row removal
+  by pointer and the fan. The first driver expected a trailing zero on
+  57.54 µm. The distance formatter removes it. The underlying value is
+  57.540355697 µm. A negative control also exposed Enter submitting
+  the old number after a rejected multiline paste. The draft now
+  requires a correction. Paged addition, cancellation, invalid samples,
+  overflow and composition passed. Workbench Clippy and 274 tests
+  passed with two opt-in probes excluded. Both independent reviews
+  found no blocker. The two release worker tests passed, as did
+  precommit, pinned Ruff, make check with 148 Python tests, six
+  offline Chromium checks and the locked release workspace suite.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
