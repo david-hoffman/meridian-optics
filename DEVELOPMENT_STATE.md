@@ -11,13 +11,16 @@ branch lists, counts and next steps as historical.
 ### Desktop checks and next work
 
 [U136](docs/path-entry.md#u136--an-object-disappears-during-a-redraw)
-on `development/atspi-disappearing-node` fixes an interrupted AT-SPI
-test read at Undo in the [dense X11 workflow](docs/dense-plots.md).
+merged in [#335](https://github.com/david-hoffman/meridian-optics/pull/335)
+as `f3cd2f9` with the reviewed `c8aaee2` tree. All six PR checks passed.
+It fixes an interrupted AT-SPI test read at Undo in the
+[dense X11 workflow](docs/dense-plots.md).
 A repeat passed before the fix. Closing a real path dialog during
 role lookup reproduced the interruption separately. The reader now
 discards partial focus and labels, then checks a complete new tree.
 The three-attempt limit and all label assertions remain. Two release
-runs passed with 1,048,576 rays in each spot layer. The unrelated
+runs passed with 1,048,576 rays in each spot layer. The full X11
+run passed with 99 captures and 179 AT-SPI checks. The unrelated
 AT-SPI cache warning still appears. See [#333](https://github.com/david-hoffman/meridian-optics/issues/333).
 
 On Debian 13, the [200-row X11 trial](docs/long-prescription.md)
@@ -27,7 +30,10 @@ release processes](docs/dense-plots.md#u01--december-repeat-on-a-shared-linux-ho
 the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
 at default CPU affinity. Keep physical presentation latency open.
 
-**Next for M2.** Check [U111](https://github.com/david-hoffman/meridian-optics/issues/254)
+**Next for M2.** Follow [U109](docs/mac-readback.md) on Mac. The
+renderer callback ran before a transparent image. Distinguish a
+read that leaves memory untouched from one that writes zeros.
+Check [U111](https://github.com/david-hoffman/meridian-optics/issues/254)
 for new designer comments. Continue active U01 with the offline
 walkthrough on clean Linux and Mac desktops. U16 needs affirmative
 native Mac choices, U23 needs listeners, and U17 needs redistribution
@@ -35,8 +41,10 @@ review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
 **Next independent reference.** Take [W28](https://github.com/david-hoffman/meridian-optics/issues/334)
-from the tracker. Start with a known clipped area and compare the
-power before any diffraction normalization. W02 still depends on I05,
+from the tracker. Compare power with the [known clipped area](https://github.com/david-hoffman/meridian-optics/issues/334#issuecomment-7902782561)
+before any diffraction normalization. Both [64-ring midpoint grids](https://github.com/david-hoffman/meridian-optics/issues/334#issuecomment-7902860670)
+missed the blocked crescent and gave the wrong centroid sign.
+W02 still depends on I05,
 and W03 depends on W02. A standalone reference does not pass either
 gate.
 
@@ -131,8 +139,12 @@ workflows passed. The study image matched the earlier build exactly
 at 1,024 × 642. A missing callback, stale frame, dimension mismatch,
 transparent buffer and other negative controls stopped on the first
 request. No fallback image or relaxed threshold. Keep #250 open.
-Retain the first failing request, readback and pixel lines from the
-next Mac recurrence to isolate the cause.
+The [next failure](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7903003099)
+on `eb4bfd0` came from the reopened +6° F-line comparison. The callback
+ran at frame 140 and pass 152 with the expected size. The next frame
+returned a fully transparent buffer. The [two Linux controls](docs/mac-readback.md)
+distinguished skipped and zero-filled reads. Both failed at the original
+header check. The Mac cause remains open.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
