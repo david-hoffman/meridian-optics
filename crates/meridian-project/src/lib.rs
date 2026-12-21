@@ -160,7 +160,11 @@ fn spectrum(p: &Prescription) -> Result<Vec<Wavelength>, DesignError> {
                 "expected a positive wavelength",
             ));
         }
-        sum += line.weight;
+        // Version 1.0 uses an ordinary sum. Imaging checks its compensated
+        // totals once both axes and the sample count are known.
+        if p.imaging.is_none() {
+            sum += line.weight;
+        }
         if !positive(line.weight) || !sum.is_finite() {
             return Err(invalid(
                 &format!("wavelengths[{i}].weight"),

@@ -199,7 +199,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I31 | M3 | Done | I27,I29 | Ray fan detector | Verified two same-name prescriptions by detector z after focus, export and reopen, including compact dark mode. See docs/imaging-study.md. #370. |
 | I32 | M3 | Done | I29,I31 | Try different fields | Traced signed angles and weights on a copy. Checked independent centroids, RMS and reference height, export and reopen in docs/imaging-study.md. #373. |
 | I33 | M3 | Done | I32 | Spectral weights and reference | Verified independent chief and centroid distortion, a fixed C plot with F reference, and restored weights in docs/imaging-study.md. #374. |
-| I34 | M3 | Active | I32 | Smallest ray weight | Align compiler and tracer limits for field and spectral weights, verify both sides of the normal boundary. #375. |
+| I34 | M3 | Done | I32 | Smallest ray weight | Shared the compensated sums and checked both sides of the normal boundary for field and spectral weights in docs/prescriptions.md. #375. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |

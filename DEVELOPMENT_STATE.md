@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `7f7857d` (#371). The
+**Integration order.** Latest main checked here is `465fc36` (#372). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -49,25 +49,26 @@ pixels. Private read 9 used framebuffer 0 and GL_BACK with no GL error.
 U109 still needs evidence from an actual failure.
 
 [W32](https://github.com/david-hoffman/meridian-optics/pull/371)
-merged after six green checks on `009edc5`. Its tree matches the
-independently reviewed `42bed16` and #365 closed.
+merged as `7f7857d` after six green checks on `009edc5`. Its tree
+matches the independently reviewed `42bed16` and #365 closed.
+Both main workflows passed.
 
-1. [#372](https://github.com/david-hoffman/meridian-optics/pull/372)
-   on `development/focus-file` targets main. Integration `50e365b` has
-   the reviewed tree of `6d3d113` covering I30 (#368), I29 (#367) and
-   I31 (#370). Check the six new jobs before merging.
-2. `development/field-trial` starts at #372. Separate commits cover
-   I32 (#373) at `d8045d8` and I33 (#374). I34 (#375) is active.
-   Find the PR by head. This checkpoint has 134 of 144 M2 rows,
-   31 of 34 M3 rows and 29 of 32 M4 rows done. These counts do not
-   pass the gates.
+[#372](https://github.com/david-hoffman/meridian-optics/pull/372)
+merged after all six checks passed on `50e365b`. Its main tree matches
+the independently reviewed `6d3d113`. I30 (#368), I29 (#367) and I31
+(#370) closed. The [arm64 native run](https://github.com/david-hoffman/meridian-optics/actions/runs/50781675129/job/156709350522)
+verified 12 frames in each build. Both measured mastheads had 31,908
+of 41,088 pixels. Private read 9 used framebuffer 0, GL_BACK, no GL
+errors and returned other pixels. Check main runs 50783915688 and
+50783915602. Keep U109 open.
 
-After each squash, fetch main and compare its tree to the reviewed
-parent. If identical, merge main into the next branch without rewriting
-history and check the whole result against the reviewed child tree.
-Retarget to main before the integration push. Review any differences
-and require successful CI on the exact head before merging. Keep
-dependent branches and confirm issue closure.
+`development/field-trial` covers I32 (#373) at `d8045d8`, I33 (#374)
+at `37a3b75` and I34 (#375) below. Find the PR by head. Integrate
+`465fc36` without rewriting history. Check that the result matches
+the reviewed child tree, require successful CI on that head and check
+issue closure after squash. This checkpoint has 134 of 144 M2 rows,
+32 of 34 M3 rows and 29 of 32 M4 rows done. These counts do not
+pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
 twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
@@ -78,13 +79,13 @@ Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
 **Next actionable work.** Verify integration above and check #254.
-[I34](https://github.com/david-hoffman/meridian-optics/issues/375)
-must reconcile the compiler’s plain sums with the compensated totals
-used for comparison. The release CLI accepted a one-field input with
-weights 1, 2⁻⁵³, 2⁻⁵³ and 512 × 2⁻¹⁰²² then failed to analyze it at
-32 × 16. Check the normal boundary in both directions and keep the
-version 1.0 rules intact. Keep Quick Focus and Analysis layout
-in designer review. I05 follows I04, W02 follows I05 and W03 follows
+[U145](https://github.com/david-hoffman/meridian-optics/issues/376)
+will compare the stock and U65 clients under KWin 6.3.6 nested in
+an isolated X server. Verify the prepared application against the
+exact I34 source, inventory and private binary. Check actual Wayland
+protocols, edit and save, then reopen. Keep the private changes local.
+Keep the Quick Focus and Analysis layout in designer review.
+I05 follows I04, W02 follows I05 and W03 follows
 W02. Standalone references do not pass those gates.
 
 ### Designer review
@@ -965,8 +966,29 @@ Keep regular installed Mac bundle recovery open.
   centroid distortion. The native tests passed 278 cases with two
   opt-in probes excluded, 18 release worker cases and all 12 frames
   of the Linux control for the Mac harness. Pinned Ruff, Clippy and
-  the independent skew check passed. The full desktop repeat and
-  final repository checks belong to the I34 handoff.
+  the independent skew check passed. The full Linux desktop repeat
+  passed 134 captures and 239 AT-SPI checks. The existing cache
+  warnings persisted.
+* [I34](docs/prescriptions.md#i34--check-the-smallest-ray-weight)
+  covers [#375](https://github.com/david-hoffman/meridian-optics/issues/375).
+  At `d8045d8` the release CLI accepted a 32 × 16 sample request
+  that comparison rejected. Three failing controls covered rounding
+  on either side of the normal boundary and total overflow. Validation
+  and tracing now share the same compensated normalizer. Keep 1.0
+  ordinary sums and the independent covariance limit. Both Debian
+  CLI profiles rejected the three subnormal examples before export,
+  naming the affected field and line. The neighboring field and joint
+  cases exported 2,136 and 4,272 records respectively with byte-identical
+  debug and release files. RMS matched the independent +6° F result
+  of 56.981042315 µm within 10⁻⁸ µm. A tiny spectral weight alone
+  can still trigger a numerical diagnostic in the covariance fit.
+  At 510 × 570 the Linux worker rejected 1e−322 on F, retained the
+  draft and accepted the correction through export and reopen.
+  Cancelling after a similar d-line rejection in dark mode kept
+  42.4305 µm. Independent numerical and code reviews, 278 native
+  tests, Clippy, pinned Ruff, make check with 149 Python tests and
+  six offline Chromium cases passed. Locked release workspace tests
+  passed, including all five I34 cases.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

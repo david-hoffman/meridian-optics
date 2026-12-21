@@ -93,6 +93,40 @@ For version 1.1, set `schema.minor` to 1 and make these changes together.
   weighted rays total and 1,048,576 surface and wavelength pairs. Weights
   must have finite positive sums with representable normalized contributions.
 
+### I34 · Check the smallest ray weight
+
+For version 1.1 the compiler and tracer both use compensated binary64
+sums in file order, separately for fields and lines. For field weight
+`f`, line weight `c`, totals `F`, `C` and `N = rings × azimuths`, compute
+`((f / F) × (c / C)) / N`. Every result must be normal, at least
+2⁻¹⁰²². A diagnostic names the first affected field and line, counting
+from one. Check the relative weights on both axes. Changing all the
+weights by the same factor leaves their ratios unchanged. Version 1.0
+retains its ordinary wavelength sum.
+
+To reproduce, copy the achromat, keep the +6° field at weight 1, set
+`reference_line` to 0 and append 520 nm after F, d and C. Use weights
+1, 2⁻⁵³, 2⁻⁵³ and 512 × 2⁻¹⁰²². At 32 × 16 the two half-ulp additions
+round away separately in a plain sum. Compensation gives 1 + 2⁻⁵².
+The last ray weight rounds to the largest subnormal. Both `validate`
+and `analyze` reject field 1 and line 4 before tracing.
+
+For a successful boundary case add a −3° field of weight 2⁻⁵⁰⁶ and
+change the fourth line weight to the next binary64 number above 2⁻⁵⁰⁷.
+The faintest ray now weighs exactly 2⁻¹⁰²². The all-field RMS agrees
+with the dominant +6° F line from the [independent skew trace](achromat.md)
+at 56.981042315 µm within 10⁻⁸ µm. One step down on that line fails at
+field 2 and line 4. Run `cargo test --locked -p meridian-project --test imaging_weights`
+for both boundaries, sum overflow and the legacy rule.
+
+Normal input weights alone cannot guarantee a resolved focus. With the
+original single field, raising only the last weight by one representable
+step passes the weight check. The first 520 nm ray still has a nonzero
+[weighted covariance product below the normal range](spot.md#covariance-at-very-small-scales).
+The analysis reports a numerical error and withholds the result.
+
+### Read a multi-field analysis
+
 A 1.1 analysis exports a complete `prescription.json`, a
 `meridian-imaging-1` summary and a detector table. The saved detector stays
 fixed. Diagnostic best gaps are reported separately for each field and line

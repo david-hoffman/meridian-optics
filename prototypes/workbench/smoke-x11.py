@@ -1788,6 +1788,15 @@ def spectrum_trial(w, original, snapshot):
     w.paste('0')
     w.key('Return')
     verify_labels('Line 1 needs a positive weight.', entry=('Line 1 weight', ''))
+    # I34. A valid decimal can still underflow when divided among rays.
+    # Correct the retained draft after the worker's rejection.
+    w.key('ctrl+a')
+    w.paste('1e-322')
+    w.key('Return')
+    await_label('Could not trace this spectrum. imaging: normalized sample weight outside '
+                'numerical range. Check field 1 and line 1 against the other weights.')
+    w.capture('study-spectrum-range', (510, 570))
+    w.click(270, 265)
     w.key('ctrl+a')
     w.paste('2')
     w.click(389, 270)  # F becomes the reference. Keep the C plot.
