@@ -135,3 +135,113 @@ Run `cargo test --locked -p meridian-core first_order`. The following hand calcu
 * **Diverging train in immersion.** A plane enters index 1.5, a sphere of radius +100 mm at z = 30 mm exits to air, and a sphere of radius −50 mm at z = 70 mm enters index 1.25. The reduced gaps are 20 and 40 mm. Both powers are −1/200 mm⁻¹. For arbitrary input (y, u), the height at the second surface is y + 20u and its outgoing reduced angle is y/200 + 1.1u. At the third surface the height becomes 1.2y + 64u and the outgoing reduced angle becomes 0.011y + 1.42u. Hence the image EFL is −1250/11 mm and the back focus −1500/11 mm. This case checks the sign, the two unequal principal offsets and the image-index factor.
 * **Afocal telescope.** Powers of 1/100 and 1/200 mm⁻¹ separated by 450 mm of index 1.5 give a reduced separation of 300 mm. A parallel ray at height y reaches the second surface at −2y. The two changes in reduced angle cancel. Increasing the separation by 10⁻¹² m must resolve negative EFL. A plane plate is a second afocal case.
 * **Weak power.** A sphere of radius 5 × 10¹⁵ m into index 1.5 followed 5 mm later by a plane with no index change has both principal planes at the first vertex. This stress test checks the EFL of 1.5 × 10¹⁶ m to relative tolerance 10⁻¹² and the rear principal offset of −5 mm to absolute tolerance 10⁻¹² m.
+
+## I39 · Where does a finite object form an image?
+
+Put an object **100 mm in front** of the first vertex of the
+[singlet](optics.md). Its paraxial image lies **100 mm behind**
+the last vertex, inverted at unit magnification. Moving the object
+to 50 mm sends the image more than three metres away. At 25 mm
+the outgoing rays diverge. Their backward extensions form an upright
+virtual image. None of those gaps equals the 49.153 mm back focal
+length for collimated input.
+
+| Object distance d (mm) | Signed image gap g (mm) | Magnification m | Paraxial image of +1 mm | Traced y at stop heights −5, 0, +5 mm |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | +100 | −1 | −1 mm | −0.883506, −0.999994, −1.114835 mm |
+| 50 | +3100 | −60 | −60 mm | −53.545579, −59.998818, −64.116047 mm |
+| 25 | −57.894737 | +2.105263 | +2.105263 mm | +1.657852, +2.105145, +2.306075 mm |
+
+Run the [example](../crates/meridian-core/examples/conjugate.rs)
+and its checks with the locked dependencies available.
+
+```sh
+cargo run --release --locked -p meridian-core --example conjugate
+cargo test --release --locked -p meridian-core first_order
+cargo test --release --locked -p meridian-core --test conjugate_rays -- --nocapture
+python3 -B tools/test_conjugate.py -v
+```
+
+The final column gives **three different intercepts** at the same
+paraxial plane. At d = 100 mm the two outer rays land about 231 µm
+apart. A sharp image of a point would put them together. To study
+those departures, aim rays at the actual front cap with
+[`Field::Finite`](field.md) using absolute object coordinates and
+check every trace. A virtual image uses the straight extension of
+the final ray in its exit medium. No light propagates back through
+the lens in this calculation.
+
+### Distance, sign and magnification
+
+[`first_order::conjugate`](../crates/meridian-core/src/first_order/finite.rs)
+takes a validated train and **positive distance d in metres** from
+a real object in air to the first vertex. The signed gap g starts
+at the last vertex and increases along +z. Multiply each transverse
+object coordinate by m. The sign reverses for an inverted image.
+This calculation makes no decision about aperture, image clearance,
+working f-number, best RMS focus or [telecentricity](imaging.md#why-one-angle-cannot-establish-telecentricity).
+
+Start a paraxial ray at zero object height with unit reduced angle.
+It arrives at the first vertex with height d. The final height H
+and reduced angle U are the second column of the transfer starting
+at the object. In terms of the vertex matrix above,
+
+```text
+H = A d + B                   U = C d + D
+0 = H + (g/n′) U              g = −n′ H/U
+m = A + (g/n′) C = (AD − BC)/U = 1/U
+```
+
+Only the gap converts reduced angle to physical angle using the
+image index n′. The [immersed train](#transfer-matrix-checks) at
+d = 100 mm gives g = −5750/63 mm and m = 25/63. A 5 mm plane
+plate in air with index 1.5 gives g = −310/3 mm and m = 1. Even
+an afocal telescope has finite conjugates. For the telescope above
+H = 300 − 2d in mm and U = −1/2. At d = 150 mm the image coincides
+with the last vertex.
+
+### Independent reference and limits
+
+Use vergence V in inverse mm, with a positive sign for a point
+ahead of the ray. Start with −1/d. At each surface add its power
+and across a gap t in index n use V/(1 − tV/n). The singlet
+adds 1/100 twice, separated by 5 mm at index 1.5. The intermediate
+bundle is parallel for d = 100 mm. The output vergence is
+(59d − 2900) / [100 (29d + 100)]. Inverting gives g in mm.
+Using the principal planes above, m = −3000/(59d − 2900).
+At d = 2900/59 mm the image is at infinity.
+
+The solver advances (d, 1) directly through each translation and
+refraction. It carries outward-rounded intervals alongside the
+binary64 values. The stored surface parameters are treated as exact.
+Include the two adjacent object distances and round each interval
+operation outwards. If U can contain zero, report an unresolved
+direction. If H can contain zero, report an unresolved gap. Check
+both immediate neighbors of the front focal and contact distances.
+Reject nonfinite arithmetic and results differing from an interval
+endpoint by more than √ε times the result magnitude. This guard
+can reject hard cases even with a known sign. It does not bound
+lens fabrication errors or the uncertainty of file-unit conversion.
+
+For a conservative rejection control, use two powers of 8 m⁻¹,
+separated by 375 mm in index 1.5, with 125 mm air spaces on either
+end. Each such relay has transfer −I. One and two relays give −1
+and +1 magnification for a real object at 62.5 mm. Twelve preserve
+an exact identity matrix in binary64. The successive interval
+updates lose the correlation between height and angle, so the
+solver rejects this last result as numerically unresolved.
+
+* The [60-digit reference](../tools/test_conjugate.py) also traces
+  the nine rays by joining the independent W18 calculation at
+  z = −1 mm. Require relative agreement within 10⁻¹² for the
+  paraxial quantities and absolute agreement within 10⁻¹⁰ mm for
+  the traced heights. The largest observed height error on Debian
+  13 was 6.13 × 10⁻¹⁴ mm.
+* [Intersect the two outer rays](../crates/meridian-core/tests/conjugate_rays.rs)
+  for d = 100 and 25 mm. Halve both object height and stop offsets
+  ten times. By the third halving, each gap and magnification error
+  must fall to 0.24…0.26 of its preceding value. This tests the
+  quadratic approach to the paraxial limit. After four halvings
+  the real-image gap still differed by 8.92 µm. After ten the
+  differences were 2.18 and 3.33 nm respectively. Require less
+  than 5 nm in gap and 5 × 10⁻⁸ in magnification for these cases.
