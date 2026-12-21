@@ -40,13 +40,11 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next independent reference.** Take [W28](https://github.com/david-hoffman/meridian-optics/issues/334)
-from the tracker. Compare power with the [known clipped area](https://github.com/david-hoffman/meridian-optics/issues/334#issuecomment-7902782561)
-before any diffraction normalization. Both [64-ring midpoint grids](https://github.com/david-hoffman/meridian-optics/issues/334#issuecomment-7902860670)
-missed the blocked crescent and gave the wrong centroid sign.
-W02 still depends on I05,
-and W03 depends on W02. A standalone reference does not pass either
-gate.
+**Next independent reference.** [W29](https://github.com/david-hoffman/meridian-optics/issues/338)
+tests a pupil map that folds. Locate
+the first loss of invertibility independently before interpreting
+a local area factor as irradiance. W02 depends on I05 and W03 on W02.
+Standalone references do not pass either gate.
 
 ### Designer review
 
@@ -60,7 +58,10 @@ unclear. The designer wanted to see a ray fan for the lens being edited.
 Quadoa from four independent reviews of vendor documentation. In the
 Debian 13 CLI, changing the rear radius to −51 mm gave 13.004 µm at the
 original gap. Reopening the refocused copy gave 12.725 µm at 49.114016 mm.
-Proposal on `development/workflow-comparison` for [#254](https://github.com/david-hoffman/meridian-optics/issues/254).
+[Proposal posted to #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7903809318)
+with [#337](https://github.com/david-hoffman/meridian-optics/pull/337).
+Merged as `88ff3f2` with the reviewed `abc5c42` tree. All four PR
+checks and six local offline browser cases passed.
 Keep the editor (U02), linked plots (U04) and imaging workspace (I04)
 requests there. No vendor software was run and no layout has been chosen.
 
@@ -717,8 +718,16 @@ Keep regular installed Mac bundle recovery open.
   derivative checked three fields. Removing or transposing the shear,
   shifting the launch disk, adding a cosine and using uniform exit
   irradiance all failed. See [#331](https://github.com/david-hoffman/meridian-optics/issues/331).
-  W02 still needs clipped and non-invertible pupil cases. W03 needs
-  wavelength-specific traces for dispersive designs.
+  W03 needs wavelength-specific traces for dispersive designs.
+* [W28](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
+  on `development/clipped-pupil` checks flux before normalization.
+  At +0.05 both naive 64-ring grids gave the wrong sign. Resolving
+  the rim gave 78.414502103 µW and −3.927234 µm at 64 rings. The
+  independent overlap and chord calculation gave 78.414502300 µW
+  and −3.927303 µm. On Debian 13 the reversed field, clear disk,
+  centered 64% throughput, blocked annulus and unexpected losses
+  passed the release checks. See [#334](https://github.com/david-hoffman/meridian-optics/issues/334).
+  The example assumes an unvignetted rear surface and supplies no PSF.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
