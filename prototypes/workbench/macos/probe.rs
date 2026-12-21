@@ -562,24 +562,25 @@ struct ImageRequest {
     frame: u64,
     pass: u64,
     sent: Instant,
+    readback: Option<Paint>,
 }
 
-// A logical size change does not certify that the renderer has processed
-// the new layout. Observe a paint of the reconstructed lens before
-// queuing its single screenshot. This callback draws and reads no pixels.
-struct ConstructedPaint {
+// Record the frame that reached Glow, independently of logical layout.
+// This callback draws and reads no pixels.
+struct Paint {
     frame: u64,
+    pass: u64,
     size: Arc<OnceLock<[u32; 2]>>,
 }
 
-impl ConstructedPaint {
+impl Paint {
     fn observe(ctx: &Context) -> Self {
         let size = Arc::new(OnceLock::new());
         let painted = size.clone();
         let callback = eframe::egui_glow::CallbackFn::new(move |info, _| {
             painted
                 .set(info.screen_size_px)
-                .expect("duplicate construction paint");
+                .expect("duplicate paint callback");
         });
         ctx.debug_painter().add(egui::PaintCallback {
             rect: ctx.content_rect(),
@@ -587,22 +588,24 @@ impl ConstructedPaint {
         });
         Self {
             frame: ctx.cumulative_frame_nr(),
+            pass: ctx.cumulative_pass_nr(),
             size,
         }
     }
 
-    fn verify(&self, ctx: &Context) {
+    fn verify(&self, ctx: &Context, label: &str) -> [u32; 2] {
         let [w, h] = *self
             .size
             .get()
-            .expect("renderer missed the constructed lens");
+            .unwrap_or_else(|| panic!("renderer missed {label}"));
         let size = ctx.content_rect().size() * ctx.pixels_per_point();
+        println!(
+            "U109 {label} frame={} size={w} × {h} pass={}",
+            self.frame, self.pass
+        );
         assert!(ctx.cumulative_frame_nr() > self.frame);
         assert!((size.x - w as f32).abs() < 2. && (size.y - h as f32).abs() < 2.);
-        println!(
-            "U109 painted constructed frame={} size={w} × {h}",
-            self.frame
-        );
+        [w, h]
     }
 }
 
@@ -626,7 +629,7 @@ struct Probe {
     wait_since: Option<Instant>,
     step: usize,
     handled: bool,
-    constructed_paint: Option<ConstructedPaint>,
+    constructed_paint: Option<Paint>,
     requested_image: Option<ImageRequest>,
     image: Option<Arc<egui::ColorImage>>,
 }
@@ -858,6 +861,20 @@ impl eframe::App for Probe {
             }
             out.commands.clear();
         });
+        // eframe 0.33.3 processes viewport commands after swap. The next
+        // paint precedes the pending GL read, and the image arrives as
+        // input on a later frame. Install a callback in each layout pass
+        // of that next frame. Only the final pass reaches the renderer.
+        if self.image.is_none()
+            && let Some(request) = &mut self.requested_image
+            && ctx.cumulative_frame_nr() > request.frame
+            && request
+                .readback
+                .as_ref()
+                .is_none_or(|paint| paint.size.get().is_none())
+        {
+            request.readback = Some(Paint::observe(ctx));
+        }
         if std::mem::replace(&mut self.handled, true) {
             return; // another layout pass in this native frame
         }
@@ -902,11 +919,11 @@ impl eframe::App for Probe {
                             let design = &self.bench.display.as_ref().unwrap().design;
                             let Some(paint) = &self.constructed_paint else {
                                 self.lens = Some(design.clone());
-                                self.constructed_paint = Some(ConstructedPaint::observe(ctx));
+                                self.constructed_paint = Some(Paint::observe(ctx));
                                 ctx.request_repaint();
                                 return;
                             };
-                            paint.verify(ctx);
+                            paint.verify(ctx, "painted constructed");
                             assert!(Arc::ptr_eq(design, self.lens.as_ref().unwrap()));
                         }
                     }
@@ -918,6 +935,7 @@ impl eframe::App for Probe {
                         frame: ctx.cumulative_frame_nr(),
                         pass: ctx.cumulative_pass_nr(),
                         sent: Instant::now(),
+                        readback: None,
                     });
                     ctx.request_repaint();
                     return;
@@ -945,6 +963,10 @@ impl eframe::App for Probe {
                     ctx.cumulative_frame_nr() > request.frame,
                     "early image for {name}"
                 );
+                let paint = request.readback.expect("no layout before image readback");
+                let [w, h] = paint.verify(ctx, &format!("readback {name}"));
+                assert!(paint.frame > request.frame && paint.pass > request.pass);
+                assert_eq!(image.size, [w as usize, h as usize]);
                 capture(ctx, name, &image);
             }
             Accessibility(phase) => {

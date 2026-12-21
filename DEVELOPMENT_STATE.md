@@ -44,8 +44,15 @@ The [next blank image](https://github.com/david-hoffman/meridian-optics/issues/2
 came from the study at step 68 on `28f05f7`, after the constructed lens
 passed. It was entirely transparent. The [unchanged rerun](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156453055542)
 passed all 29 captures. Both study images had 31,017 header pixels.
-Record the paint immediately before the pending readback. Keep the
-single request and original pixel threshold. The cause remains open.
+The [new capture check](prototypes/workbench/macos/README.md#u109--which-paint-preceded-the-readback)
+on `development/capture-paint` observes the intervening renderer
+callback for each pending read. All 48 Linux captures across four
+workflows passed. The study image matched the earlier build exactly
+at 1,024 × 642. A missing callback, stale frame, dimension mismatch,
+transparent buffer and other negative controls stopped on the first
+request. No fallback image or relaxed threshold. Keep #250 open.
+Retain the first failing request, readback and pixel lines from the
+next Mac recurrence to isolate the cause.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -130,8 +137,9 @@ also checked the gap and RMS after correction and Undo.
 No recordings or private speech tools are part of the repository.
 
 [U127](docs/screen-reader.md#u127--hear-which-action-could-discard-your-edits)
-on `development/unsaved-changes` ([#299](https://github.com/david-hoffman/meridian-optics/issues/299))
-focuses Keep editing on entry to the unsaved changes prompt. A delayed
+merged in [#300](https://github.com/david-hoffman/meridian-optics/pull/300)
+as `8b71a72`, matching the reviewed `288e7ea` tree. Six checks passed.
+It focuses Keep editing on entry to the unsaved changes prompt. A delayed
 accessibility click from a previous prompt no longer targets the
 current buttons. X11 retained the invalid radius of 0 on Escape and
 Enter. Cancelling Open kept the unsaved minimum-RMS detector gap.
@@ -417,7 +425,8 @@ Keep regular installed Mac bundle recovery open.
   spaced too coarsely to resolve 10⁻⁸ waves. Keep losses unphased.
 * [W19](docs/wavefront-reference.md#w19--modes-over-the-launch-disk)
   merged in [#298](https://github.com/david-hoffman/meridian-optics/pull/298)
-  as `2ce8d83` with the reviewed `40d3d65` tree. All eight checks passed.
+  as `2ce8d83` with the reviewed `40d3d65` tree. Eight PR checks
+  and six post-merge checks passed.
   It projects W18 phase over a uniformly illuminated launch disk. Reversing
   the incident slope flips the fitted x tilt from +0.74922460 to
   −0.74922460 waves. The residual stays at 0.39747772 waves.
