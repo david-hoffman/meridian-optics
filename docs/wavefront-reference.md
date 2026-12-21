@@ -259,6 +259,9 @@ These launch-area coefficients cannot establish image contrast.
 
 ## W20 · Phase at the exit pupil
 
+[W27](field-illumination.md) uses the same plane to check how a tilted
+beam changes the illuminated footprint and its irradiance.
+
 For the W18 singlet the 5 mm marginal ray has **−3.23763607 waves**
 at the virtual exit pupil. The value at the physical plane 1 mm
 behind the glass was −3.22844952 waves. Moving the evaluation plane

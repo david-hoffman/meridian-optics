@@ -265,8 +265,10 @@ covers one revision and no mutation before Enter. The combined
 workbench suite passed 241 tests with two opt-in probes excluded.
 
 [U135](docs/editing.md#u135--correct-a-rejected-row-move)
-on `development/reorder-and-contrast` fixes a lost keyboard target
-after a rejected row move. The original X11 workbench left the cell
+and W26 merged in [#330](https://github.com/david-hoffman/meridian-optics/pull/330)
+as `b9fe0da` with the reviewed `6e8f4d2` tree. All eight PR checks
+passed. U135 fixes a lost keyboard target after a rejected row
+move. The original X11 workbench left the cell
 highlighted but Copy returned nothing. The regression failed before
 the fix. Pointer and AccessKit activation now return focus to the
 original cell and retain the error. On Debian 13 the corrected −51 mm
@@ -276,12 +278,22 @@ All 2,048 rays passed. The 3,421.323 µm RMS matched an independent
 ring calculation. The workbench passed 242 tests with two opt-in
 probes excluded. See [#329](https://github.com/david-hoffman/meridian-optics/issues/329).
 
-Next, use the [offline walkthrough](Desktop-check.html) to collect
-physical desktop evidence together. Repeat U135 on installed Linux
-and Mac desktops. Continue W02 finite-field illumination and W03
-dispersive retracing while awaiting those results. Keep the toolkit
-decision, desktop redistribution, native Mac approval and U23
-listening open.
+The [private Debian trial](https://github.com/david-hoffman/meridian-optics/issues/329#issuecomment-7902339041)
+reproduced the clipboard failure in the earlier build. The upgraded
+application passed the correction, and the rolled-back application
+reopened the moved lens and saved an identical copy. Purge preserved
+the project. [Scaled X11 trials](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7902349624)
+passed at 1×, 1.5× and 2×, including compact 1× and 2× windows.
+The known AT-SPI cache warning recurred. The [Linux job](https://github.com/david-hoffman/meridian-optics/actions/runs/50733237585/job/156551732710)
+also checked the native labels and saved files. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50733237585/job/156551732380)
+passed the focus regression in the test harness.
+
+Next for U01 and U02, use the [offline walkthrough](Desktop-check.html)
+on clean installed Linux and Mac desktops and repeat the U135 move
+with physical input. Keep the toolkit decision, desktop redistribution,
+native Mac approval and U23 listening open. While awaiting those
+results, check the edge of a vignetted beam under W02 and retrace
+dispersive glass by wavelength under W03.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -635,9 +647,16 @@ Keep regular installed Mac bundle recovery open.
   Two independent integrals agreed. At 32 bins the spectral and pupil
   errors nearly cancelled. Missing phase scaling, flat energy and a
   shifted bin center each failed the checks. See [#327](https://github.com/david-hoffman/meridian-optics/issues/327).
-  Keep W02 and W03 open. Compare a finite field with an independent
-  pupil flux calculation and retrace dispersive glass by wavelength
-  before reporting diffraction for the saved comparison lenses.
+* [W27](docs/field-illumination.md) on `development/field-illumination`
+  checks the area map of a tilted beam on the virtual exit plane.
+  At slope +0.05 the chief crossed at −0.091 µm, the illuminated
+  area center was +3.598 µm and the power center was +2.556 µm.
+  Independent rim and launch-disk integrals and a complex-step
+  derivative checked three fields. Removing or transposing the shear,
+  shifting the launch disk, adding a cosine and using uniform exit
+  irradiance all failed. See [#331](https://github.com/david-hoffman/meridian-optics/issues/331).
+  W02 still needs clipped and non-invertible pupil cases. W03 needs
+  wavelength-specific traces for dispersive designs.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
