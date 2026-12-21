@@ -90,6 +90,7 @@ jobs:
           python3 -B test_measure_x11.py -v
           python3 -B test_rapid_history.py -v
           python3 -B test_wayland_move.py -v
+          python3 -B test_kwin.py -v
       - run: cargo build --locked --offline
       - name: Match the Apple Silicon compiler inputs to the reviewed archives
         if: runner.os == 'macOS'

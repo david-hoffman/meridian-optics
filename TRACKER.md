@@ -37,7 +37,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
 | U16 | M2 | Blocked | U11 | File dialogs | Linux dialogs and native Mac cancellation passed. AppKit approval requires a person. Use macos/smoke.py --manual-native on a Mac. #29. |
-| U17 | M2 | Active | U06 | Desktop notices | Verified the pending-review release check. Review KDE blur, SDK-derived code and dispatch attribution for the final package. #33. |
+| U145 | M2 | Done | U65,U119 | Nested KWin comparison | Stock and U65 clients matched focused spots and saved files on native Wayland under nested KWin. See docs/kde-blur.md. #376. |
+| U17 | M2 | Active | U06,U145 | Desktop notices | Verified the pending-review release check. Review KDE blur, SDK-derived code and dispatch attribution for the final package. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |

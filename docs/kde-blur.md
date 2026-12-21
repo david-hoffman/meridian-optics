@@ -101,6 +101,68 @@ For a private installation, retain the whole prepared root and use the
 [U69 pilot](debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices)
 to include matching notices during upgrade and rollback.
 
+## U145 · Compare the clients under KWin
+
+On Debian 13 amd64, the stock and U65 release builds saved **the same
+focused singlet**. All five pairs of screenshots matched byte for byte
+in both complete comparisons. The driver checks the detector marks
+independently of the text and window border.
+
+The [nested test](../prototypes/workbench/smoke-kwin.py) uses two
+disposable profiles. Each has its own D-Bus session and KWin 6.3.6
+with Qt 6.8.2 and Breeze decorations. Xvfb hosts the compositor and
+receives mouse and keyboard events from XTest. The workbench has no
+`DISPLAY`. It connects to KWin over Wayland. XWayland is disabled.
+
+1. Start from the default 128 × 16 singlet and click **Best RMS**.
+   With all 2,048 area rays transmitted, the radius falls from 39.263
+   to 13.108 µm. The two spot images must differ.
+2. Double-click the title bar to maximize and restore. Read the configure
+   event and require a fresh buffer of the requested size attached and
+   committed on the original surface. The client area goes from 1280 × 820
+   to 1460 × 904 and back. Compare the restored detector with the focused one.
+3. Undo and refocus by keyboard. Save to a new file, open the blank
+   starter and reopen the saved design. The gap was 48.62540776710226 mm,
+   within 10⁻⁹ mm of the [independent 128-ring estimate](validation.md#error-budgets).
+   All other prescription values must match the example. The 410 × 260
+   detector crop must return to the same pixels. The two builds must
+   agree on the initial, focused and maximized crops and every saved byte.
+
+The compositor used QPainter. Both clients saw the KDE server-decoration
+manager and left it unbound. They used the standard xdg-decoration manager
+and received mode 2 (server-side). **Neither session offered blur.** The
+previous [registry comparison](#check-a-local-release-build) exercises an
+advertised blur manager. A physical KWin desktop with blur enabled remains
+a separate check. The accessibility service reported its usual cache
+warning. KWin also reported missing menu and PipeWire services. No menu
+integration, screencast or speech is assessed here.
+
+To reproduce, first follow [U49](#u49--reproduce-the-private-linux-build)
+through the release build, keeping the prepared source tree intact.
+Use the [X11 and AT-SPI prerequisites](../prototypes/workbench/README.md)
+plus `xwininfo`, `kwin-wayland` and `kwin-style-breeze`. Run from a trusted
+checkout with committed application inputs. The driver expects the
+Debian 13 title bar geometry, English labels and software rendering.
+It checks the private preparation against HEAD, runs the inventory and
+binary audits, and builds stock offline with the locked manifest.
+
+```sh
+python3 -B prototypes/workbench/test_kwin.py -v
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B prototypes/workbench/smoke-kwin.py "$root"
+```
+
+The Linux CI job runs the protocol controls. The full nested comparison
+is a local diagnostic. Keep the logs, builds and test profiles private.
+The test prints the location of its images and protocol logs. The
+source comparison and binary audit assume trusted build tools and
+artifacts. They do not establish permission to redistribute.
+
+| Input or result at `5c986f0` | SHA-256 |
+| --- | --- |
+| Stock release | `622ef688ef86af9f8f68108c769306b92c9f81f743a02641d8fcc53086e4850b` |
+| U65 release | `81c70d5493642caceb900bfea8bb5802f9193136333cdfa66278da51cffca9a4` |
+| Both focused prescriptions | `3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c` |
+
 ## Original U49 evidence
 
 ### Source and notices
