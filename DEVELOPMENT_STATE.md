@@ -107,7 +107,7 @@ After U146, integrate the matching main tree on
 `development/chief-angle` (I37, #385). Look up PRs by head. Verify
 each reviewed tree against main after the squash. Preserve history.
 
-This checkpoint has 136 of 146 M2 rows, 35 of 37 M3 rows and 30 of
+This checkpoint has 136 of 147 M2 rows, 35 of 37 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -124,8 +124,19 @@ Copy, Paste, Undo, Redo and three canonical files survived upgrade and
 rollback, but the upper row leaked three pixels into the static column
 heading. Native X11 reproduced a [saved reordering from a drop on the
 heading](https://github.com/david-hoffman/meridian-optics/issues/386#issuecomment-7911508260).
-Fix U147 (#386) at both grid edges, including clicks and drags.
-Repeat the installed test. Keep physical desktop checks open.
+U147 (#386) on `development/row-viewport` follows `1523d90` (I37).
+The first three regression cases failed on both painting and input.
+Removing egui’s extra clip margin stopped the overlap and the drop
+but still allowed the nearest cell to take the click. A direct hit
+on the heading or readout now keeps the pointer off the row. All
+288 enabled debug workbench tests passed. In a native X11 repeat
+y = 205…208 no longer selected the hidden gap, y = 209…211 still
+selected row 194, and the formerly destructive drop preserved the
+saved model. Next check native release, installed upgrade and rollback,
+then review and integrate. Keep physical checks open. Follow with I38
+[#387](https://github.com/david-hoffman/meridian-optics/issues/387)
+to compare the full two-field native export against the independent
+tracer before and after reopen.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
