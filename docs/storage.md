@@ -223,3 +223,44 @@ the CRLF original backup and earlier checkpoint intact.
 The operating system kept running. The new handle has no record of
 the interrupted folder sync. An unchanged save after reopening does
 not retry that sync or prove durability after power loss.
+
+### Installed Linux trial
+
+A [private Debian 13 pilot](debian-pilot.md) repeated U134 in the
+installed workbench after upgrade and again after rollback. The two
+local debug builds used the U134 tree from #323 and the application
+sources from #325. Both package archives reproduced byte for byte.
+The distribution hold remains in place.
+
+To repeat the interruption use a new disposable profile and project
+directory at each phase, outside the package root. Use only the
+synthetic [singlet](../examples/singlet.json). Check the installed
+executable digest and the running process image as in the pilot.
+
+1. Start the installed process on a private X11 display under
+   `strace -D -f -yy -P "$project_folder" -e trace=fsync -e inject=fsync:error=EIO:signal=SIGKILL:when=2`.
+   Supply its absolute executable path as the last argument. The
+   filter must name the existing test folder. Keep the recovery
+   directory separate.
+2. Open the singlet, apply Best RMS and wait for the completed
+   checkpoint with gap 48.62540776710226 mm. Record its bytes.
+   Set mode 0500 on **only that test profile’s recovery directory**
+   to keep the checkpoint from advancing.
+3. Set the detector gap to 48 mm, press Enter and Save. Confirm the
+   backup folder sync returned zero and the second call was interrupted
+   by SIGKILL. The second call may be marked unfinished. Restore mode
+   0700 on the test recovery directory before relaunch.
+4. Confirm the backup matches the original and the project holds
+   48 mm. Start normally. Check **Source changed on disk** and choose
+   **Open a copy**. Save it to a new path and confirm 48.62540776710226 mm.
+   Check the first checkpoint, backup and project again.
+
+Both installed trials restored 13.108 µm RMS. AT-SPI exposed the changed
+source, copy action, saved status and RMS. The known AT-SPI cache
+warnings recurred. The observations establish the labels available
+to assistive software. A listener still needs to check speech.
+After purge all eight files across the two interruptions remained
+byte-identical, including the checkpoints. This local driver extended
+the pilot during the trial. The stock pilot runs its normal launch and
+focus checks. A clean OS, physical input and macOS installation remain
+separate qualifications.

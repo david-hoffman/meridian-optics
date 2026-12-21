@@ -1,16 +1,18 @@
-"""F08. Exercise the generated HTML in an isolated, offline Chromium profile."""
+"""F08–F09. Exercise the generated HTML in an isolated, offline Chromium profile."""
 
 from base64 import b64decode
 from collections.abc import Callable
 from pathlib import Path
 import re
 import shutil
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 
 import board
 import long_prescription as lens
 
 try:
-    from playwright.sync_api import Browser, Page, Request, expect, sync_playwright
+    from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 except ModuleNotFoundError as error:
     if error.name != "playwright":
         raise
@@ -48,6 +50,7 @@ def check_board(page: Page) -> None:
     page.get_by_role("searchbox").fill("u100")
     expect(page.locator("article .code")).to_have_text(["U100"])
     page.locator("#lablink").click()
+    expect(page).to_have_url(re.compile(r"#focus$"))
     gap = page.locator("#gap")
     for preset, rms, start in [
         ("minimum", "13.11 µm", 48.625408),
@@ -66,27 +69,45 @@ def check_board(page: Page) -> None:
     page.locator("#roadlink").click()
     expect(page.locator("article .code")).to_have_text(["U100"])
 
+    # Reopening the bookmarked section runs startup routing without a click.
+    page.goto(page.url.partition("#")[0] + "#focus")
+    page.reload()
+    expect(page.locator("#lab")).to_be_visible()
+    expect(page.locator("#roadmap")).to_be_hidden()
+    expect(page.locator("#lablink")).to_have_attribute("aria-current", "page")
+    expect(page.locator("#rms")).to_have_text("39.26 µm")
+
 
 def check_desktop(page: Page) -> None:
+    with TemporaryDirectory(prefix="Row 200 ") as folder:
+        compare_files(page, Path(folder))
+
+
+def compare_files(page: Page, folder: Path) -> None:
     with page.expect_download() as pending:
         page.get_by_role("link", name="Download long.json").click()
     download = pending.value
     require(download.suggested_filename == "long.json", "Unexpected fixture name")
-    original = download.path().read_bytes()
-    require(original == lens.fixture(lens.INITIAL), "Downloaded prescription differs")
+    original = folder / "long.json"
+    download.save_as(original)
+    require(
+        original.read_bytes() == lens.fixture(lens.INITIAL),
+        "Downloaded prescription differs",
+    )
     # The canonical desktop output has a separately pinned byte fingerprint.
     html = (ROOT / "Desktop-check.html").read_text(encoding="utf-8")
     _, encoded = re.findall(r'atob\("([^"]+)"\)', html)
     saved = b64decode(encoded, validate=True)
     lens.verify_edited_bytes(saved)
 
-    def select(field: str, data: bytes) -> None:
-        page.locator("#" + field).set_input_files(
-            {"name": "lens.json", "mimeType": "application/json", "buffer": data}
-        )
+    edited = folder / "edited µm.json"
+    edited.write_bytes(saved)
+
+    def select(field: str, path: Path) -> None:
+        page.locator("#" + field).set_input_files(path)
 
     summary = page.locator("#summary")
-    select("original", saved)
+    select("original", edited)
     expect(page.locator("#first")).to_contain_text("Files reversed")
     select("original", original)
     expect(summary).to_contain_text("One matched")
@@ -94,16 +115,18 @@ def check_desktop(page: Page) -> None:
     require(
         changed != saved and len(changed) == len(saved), "Invalid one-digit control"
     )
-    select("edited", changed)
+    wrong = folder / "one digit.json"
+    wrong.write_bytes(changed)
+    select("edited", wrong)
     expect(page.locator("#second")).to_contain_text("Bytes differ")
     expect(summary).to_have_attribute("data-result", "fail")
-    select("edited", saved)
+    select("edited", edited)
     expect(summary).to_have_text("Both files matched byte for byte.")
     page.get_by_role("button", name="Clear selections").press("Enter")
     expect(summary).to_have_text("Two files to check.")
     for field in ("original", "edited"):
         expect(page.locator("#" + field)).to_have_value("")
-    select("edited", saved)
+    select("edited", edited)
     select("original", original)
     expect(summary).to_have_attribute("data-result", "pass")
 
@@ -150,6 +173,9 @@ def run_page(
     filename: str,
     check: Callable[[Page], None],
 ) -> None:
+    # Give the document a real base URL so missing relative assets show up
+    # as requests. Fulfill only the tested HTML and never start a server.
+    url = "https://meridian.invalid/" + quote("Lens #1 µm/" + filename)
     print(f"{filename} at {width} × {height}", flush=True)
     page = browser.new_page(
         viewport={"width": width, "height": height},
@@ -158,16 +184,27 @@ def run_page(
     )
     errors = []
 
-    def check_request(request: Request) -> None:
-        if request.url.startswith(("http:", "https:")):
-            errors.append(f"External {request.resource_type} request")
+    def standalone(route: Route) -> None:
+        request = route.request
+        if (
+            request.url.partition("#")[0] == url
+            and request.is_navigation_request()
+            and request.frame == page.main_frame
+            and request.method == "GET"
+        ):
+            route.fulfill(path=ROOT / filename, content_type="text/html")
+            return
+        errors.append(f"Unexpected {request.resource_type} request")
+        route.abort()
 
+    page.context.route("**/*", standalone)
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("request", check_request)
     page.on("websocket", lambda _: errors.append("WebSocket connection"))
     page.set_default_timeout(5000)
     try:
-        page.set_content((ROOT / filename).read_text(encoding="utf-8"))
+        page.goto(url)
+        expect(page).to_have_url(url)
+        require(page.evaluate("document.characterSet") == "UTF-8", "Expected UTF-8")
         check(page)
         require(
             page.evaluate("document.documentElement.scrollWidth") <= width,
