@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `f732ab8` (#380). The
+**Integration order.** Latest main checked here is `f343b6c` (#383). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -80,19 +80,27 @@ reported 31,908 of 41,088 for both header counts, GL_BACK, no errors
 and other pixels at read 9. Main check 50789697170 passed.
 The first native Linux job passed. Main [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50789697361/job/156736532919)
 had no steps. GitHub reported hosted arm64 capacity. Only the failed
-job was retried. Check the new attempt of 50789697361.
+job was retried. The [retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50789697361/job/156745417569)
+passed all three sets of 12 frames, including 31,908 of 41,088 pixels
+in both measured headers. Read 9 on the private probe reported other
+pixels with framebuffer 0, GL_BACK and no GL errors.
 
 [PR #383](https://github.com/david-hoffman/meridian-optics/pull/383)
-covers I35 and I36 on `development/study-focus`. Its `4a7f75e` tree
-matches `22cfa82`. Review both platform results in 50791361075
-and the four repository checks. [#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7910665688)
-has a walkthrough of the field, spectrum and focus trials. Check
-for designer feedback before changing the workflow.
-`development/installed-wayland` starts from `4a7f75e` and covers
-U146 (#382). Verify the #383 squash tree before integrating main
-and look up the U146 PR by head. Preserve history.
+merged I35 and I36 as `f343b6c`. The main tree matches `4a7f75e`
+and `22cfa82`. All six checks passed. #378 and #379 closed.
+The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50791361075/job/156742130887)
+matched the retry results above. [#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7910665688)
+has the field, spectrum and common focus walkthrough. Check for
+designer feedback before changing the workflow. Check main runs
+50793590738 and 50793590817.
 
-This checkpoint has 136 of 146 M2 rows, 34 of 36 M3 rows and 29 of
+[PR #384](https://github.com/david-hoffman/meridian-optics/pull/384)
+on `development/installed-wayland` carries U146 (#382) on `9bb1cf0`.
+Its tree matches `420f43a`. Review the six results and verify its
+squash tree before integrating main on `development/axial-contrast`
+for W33 (#381). Look up the latter PR by head. Preserve history.
+
+This checkpoint has 136 of 146 M2 rows, 34 of 36 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -103,12 +111,13 @@ also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
-**Next actionable work.** Check the two integrations and the main
-Mac retry. U17 and physical desktop checks remain open.
-For W33 [#381](https://github.com/david-hoffman/meridian-optics/issues/381)
-compare W31 axial contrast at the saved and I35 common RMS gaps of
-the stock achromat. Recompute OPD and pitch. Hold phase fixed as a
-negative control. The two-field I36 fixture has no axial field.
+**Next actionable work.** Check hosted CI and the two integrations.
+Continue U01 through the installed application with the 200-row
+keyboard, clipboard and history check. A virtual display can expose
+input defects but cannot qualify a physical desktop. While awaiting
+physical and review evidence, I37 [#385](https://github.com/david-hoffman/meridian-optics/issues/385)
+can measure signed chief-ray angle in image space. Verify against
+a two-plane detector shift in the selected line and both samples.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -1291,6 +1300,21 @@ Keep regular installed Mac bundle recovery open.
   release example tests, repository checks (147 Python tests), six
   offline browser cases, locked release tests, precommit, Ruff and
   independent review passed. These two cases leave W02 and W03 open.
+* [W33](docs/dispersive-pupil.md#w33--axial-contrast-after-common-focus)
+  measures a real tradeoff on the saved four-field achromat. I35
+  reduces the weighted geometric RMS from 27.672 to 22.545 µm,
+  but signed axial transfer at 100 cycles/mm changes from +0.302439
+  to −0.013148. Keeping the old phase predicts +0.305056.
+  The first new test assumed a shift above one wave in every color.
+  Independent 60-digit traces show a roughly 568 nm rim change, more
+  than one wave only for F. Check the signed OPD and unwrapped waves
+  of all three colors. Independent radial gradients and direct pupil
+  correlation verified all 40 half-cell samples, with worst signed
+  transfer difference below 3.89 × 10⁻⁸. The W31 and W32 CSVs match
+  their previous versions byte for byte. On Debian 13, Ruff, the five
+  example tests, make check (152 Python tests), all six browser cases
+  and the locked workspace release suite passed. See [#381](https://github.com/david-hoffman/meridian-optics/issues/381).
+  Keep off-axis diffraction and the general product gates open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
