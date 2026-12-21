@@ -8,6 +8,9 @@ use meridian_project::{
 };
 use std::sync::{Arc, Weak};
 
+mod sweep;
+pub(super) use sweep::Sweep;
+
 #[derive(Clone, Default)]
 pub struct Curve {
     exits: Weak<Exits>,
@@ -119,6 +122,69 @@ struct Chart {
 }
 
 impl Chart {
+    fn bounded(fit: Fit, lo: f64, hi: f64, limited: bool) -> Result<Self, &'static str> {
+        // Norms of affine functions are convex. Only the endpoints
+        // are needed to set an upper bound on the vertical scale.
+        let bound = fit.um(lo).ok_or(LIMIT)?.max(fit.um(hi).ok_or(LIMIT)?);
+        let top = if bound == 0. { 1. } else { bound * 1.10 };
+        if !top.is_finite() {
+            return Err(LIMIT);
+        }
+        Ok(Self {
+            fit,
+            lo,
+            hi,
+            limited,
+            top,
+        })
+    }
+
+    fn contains(&self, gap_m: f64) -> bool {
+        (self.lo..=self.hi).contains(&gap_m)
+    }
+
+    fn interval(&self, design: &Design, near_mm: f64, far_mm: f64) -> Result<Self, &'static str> {
+        if !near_mm.is_finite() || !far_mm.is_finite() || near_mm <= 0. {
+            return Err("Enter two positive, finite gaps in mm.");
+        }
+        if far_mm <= near_mm {
+            return Err("The far gap must exceed the near gap.");
+        }
+        let (lo, hi) = (near_mm * 1e-3, far_mm * 1e-3);
+        let clear = |g| g > self.fit.clearance && design.clears_optics(g);
+        if !clear(lo) || !clear(hi) {
+            return Err("Both planes must clear the lens and transmitted exits.");
+        }
+        // The plot uses a 128-step mesh. Reject indistinguishable axis
+        // labels and endpoints that collapse at the last vertex.
+        if design.rear_z_m() + lo >= design.rear_z_m() + hi
+            || lo + (hi - lo) / 128. == lo
+            || hi - (hi - lo) / 128. == hi
+            || Self::precision(lo, hi) > 9
+        {
+            return Err("Widen the range to distinguish the two gaps.");
+        }
+        Self::bounded(self.fit, lo, hi, false)
+    }
+
+    // Keep rounding below one mesh interval. Comparing only the two
+    // rounded endpoints fails for a short sweep across a rounding boundary.
+    fn precision(lo: f64, hi: f64) -> usize {
+        let step = (hi - lo) / 128.;
+        (hi.log10().floor() - step.log10().floor()).max(3.) as usize
+    }
+
+    fn gap_text(&self, gap_m: f64) -> String {
+        let mm = gap_m * 1e3;
+        let digits = Self::precision(self.lo, self.hi).min(9);
+        if (0.001..10000.).contains(&mm) {
+            let places = (digits as i32 - mm.log10().floor() as i32).max(0) as usize;
+            format!("{mm:.places$}")
+        } else {
+            format!("{mm:.digits$e}")
+        }
+    }
+
     fn gap(&self, fraction: f64) -> f64 {
         (self.hi - self.lo)
             .mul_add(fraction, self.lo)
@@ -180,20 +246,7 @@ impl Curve {
         if !valid(lo) || !valid(hi) || lo >= hi || !(hi * 1e3).is_finite() {
             return Err(LIMIT);
         }
-        // Norms of affine functions are convex. Only the endpoints
-        // are needed to set an upper bound on the vertical scale.
-        let bound = fit.um(lo).ok_or(LIMIT)?.max(fit.um(hi).ok_or(LIMIT)?);
-        let top = if bound == 0. { 1. } else { bound * 1.10 };
-        if !top.is_finite() {
-            return Err(LIMIT);
-        }
-        Ok(Chart {
-            fit,
-            lo,
-            hi,
-            limited,
-            top,
-        })
+        Chart::bounded(fit, lo, hi, limited)
     }
 
     /// One click returns a proposed gap in mm, never a model mutation.
@@ -206,8 +259,25 @@ impl Curve {
                 return None;
             }
         };
-        let (area, response) =
-            ui.allocate_exact_size(vec2(ui.available_width(), 152.), Sense::click());
+        chart.draw(ui, design, frame, true)
+    }
+}
+
+impl Chart {
+    fn draw(
+        &self,
+        ui: &mut egui::Ui,
+        design: &Design,
+        frame: &Frame,
+        editable: bool,
+    ) -> Option<f64> {
+        let chart = self;
+        let sense = if editable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), 152.), sense);
         let plot = Rect::from_min_max(area.min + vec2(65., 48.), area.max - vec2(16., 25.));
         let p = ui.painter_at(area);
         let ink = ui.visuals().text_color();
@@ -236,17 +306,20 @@ impl Curve {
         if plot.width() < 190. {
             return None;
         }
-        let best = frame.report.spot.best;
+        let best = frame.report.spot.best.filter(|b| self.contains(b.gap_m));
+        let current = frame.report.spot.current.filter(|c| self.contains(c.gap_m));
         let top = area.top() + 10.;
         let end = area.right() - 4.;
         let current_x = end - if best.is_some() { 124. } else { 58. };
-        p.circle_filled(pos2(current_x, top), 3.8, blue);
-        label(
-            pos2(current_x + 9., top),
-            Align2::LEFT_CENTER,
-            if ui.is_enabled() { "Current" } else { "Shown" },
-            blue,
-        );
+        if current.is_some() {
+            p.circle_filled(pos2(current_x, top), 3.8, blue);
+            label(
+                pos2(current_x + 9., top),
+                Align2::LEFT_CENTER,
+                if ui.is_enabled() { "Current" } else { "Shown" },
+                blue,
+            );
+        }
         if best.is_some() {
             p.circle_stroke(pos2(end - 47., top), 4., (1.7, teal));
             label(pos2(end, top), Align2::RIGHT_CENTER, "Best", teal);
@@ -267,6 +340,7 @@ impl Curve {
                 chart.fit.um(g).map(|y| (g, y))
             });
         let hint = match best {
+            _ if !editable => "Read only",
             None if chart.fit.qq == 0. => "Flat curve · no unique focus",
             None if chart.limited => "Optics limit · no valid minimum",
             None => "No reachable minimum",
@@ -274,7 +348,8 @@ impl Curve {
             Some(_) if !ui.is_enabled() => "Read only",
             Some(_) => "Click to set gap",
         };
-        let readout = hover.map(|(g, y)| format!("{} mm   ·   {} µm", number(g * 1e3), number(y)));
+        let readout =
+            hover.map(|(g, y)| format!("{} mm   ·   {} µm", chart.gap_text(g), number(y)));
         label(
             pos2(end, sub),
             Align2::RIGHT_CENTER,
@@ -287,12 +362,8 @@ impl Curve {
             label(l - vec2(7., 0.), Align2::RIGHT_CENTER, &number(y), ink);
         }
         let baseline = plot.bottom() + 15.;
-        label(
-            pos2(plot.left(), baseline),
-            Align2::LEFT_CENTER,
-            &number(chart.lo * 1e3),
-            ink,
-        );
+        let [near, far] = [chart.lo, chart.hi].map(|gap| chart.gap_text(gap));
+        label(pos2(plot.left(), baseline), Align2::LEFT_CENTER, &near, ink);
         label(
             pos2(plot.center().x, baseline),
             Align2::CENTER_CENTER,
@@ -302,11 +373,13 @@ impl Curve {
         label(
             pos2(plot.right(), baseline),
             Align2::RIGHT_CENTER,
-            &number(chart.hi * 1e3),
+            &far,
             ink,
         );
         let mut gaps: Vec<_> = (0..=128).map(|i| chart.gap(i as f64 / 128.)).collect();
-        gaps.push(design.gap_m());
+        if let Some(c) = current {
+            gaps.push(c.gap_m);
+        }
         if let Some(b) = best {
             gaps.push(b.gap_m);
         }
@@ -336,10 +409,11 @@ impl Curve {
             let at = chart.at(plot, b.gap_m, b.rms_radius_m * 1e6);
             p.circle_stroke(at, 6., (2., teal));
         }
-        let now = frame.report.spot.current?;
-        let at = chart.at(plot, now.gap_m, now.rms_radius_m * 1e6);
-        p.line_segment([at, pos2(at.x, plot.bottom())], (1.3, blue));
-        p.circle_filled(at, 4., blue);
+        if let Some(now) = current {
+            let at = chart.at(plot, now.gap_m, now.rms_radius_m * 1e6);
+            p.line_segment([at, pos2(at.x, plot.bottom())], (1.3, blue));
+            p.circle_filled(at, 4., blue);
+        }
         let (g, value) = hover?;
         let selected = chart.at(plot, g, value);
         p.line_segment(
@@ -350,6 +424,9 @@ impl Curve {
             (1., ink),
         );
         p.circle_filled(selected, 3., ink);
+        if !editable {
+            return None;
+        }
         let mm = g * 1e3;
         let clicked = response.clicked();
         response
@@ -423,6 +500,77 @@ mod tests {
         (sum / flux).sqrt() * 1e6
     }
 
+    fn cpu_radius(d: &Design, f: &Frame, g: f64) -> f64 {
+        meridian_core::spot::analyze(&f.exits.results, &f.exits.pupil.weights, d.rear_z_m(), g)
+            .unwrap()
+            .current
+            .unwrap()
+            .rms_radius_m
+            * 1e6
+    }
+
+    #[test]
+    fn read_only_intervals_match_independent_signed_angle_traces() {
+        let mut w = worker();
+        for (clear, radii) in [
+            (
+                10.,
+                [15.790817089, 17.946734319, 35.806668093, 42.418218856],
+            ),
+            (4., [18.928979259, 6.725528837, 17.221979253, 22.490332037]),
+        ] {
+            let mut p = input();
+            p.surfaces[0].semi_diameter = clear;
+            let (d, f) = run(&mut w, p);
+            let mut curve = Curve::default();
+            curve.prepare(&d, &f, &|| Ok(())).unwrap();
+            let auto = curve.chart(&d, &f).unwrap();
+            // Independent meridional Snell trace, projected at each gap.
+            // Current is outside the first interval. Best is below the second.
+            for (lo, hi, expected) in [(48.5, 48.8, &radii[..2]), (49.1, 49.2, &radii[2..])] {
+                let chart = auto.interval(&d, lo, hi).unwrap();
+                for (gap, y) in [(chart.lo, expected[0]), (chart.hi, expected[1])] {
+                    let predicted = chart.fit.um(gap).unwrap();
+                    assert!((predicted - direct(&d, &f, gap)).abs() < 1e-8);
+                    assert!((predicted - y).abs() < 1e-8);
+                    assert!((predicted - cpu_radius(&d, &f, gap)).abs() < 1e-8);
+                    assert!(predicted <= chart.top);
+                }
+                assert_eq!(
+                    chart.contains(f.report.spot.current.unwrap().gap_m),
+                    lo > 49.
+                );
+            }
+            for (a, b) in [
+                (0., 1.),
+                (f64::NAN, 1.),
+                (48., f64::INFINITY),
+                (49., 48.),
+                (49., 49.),
+                (49., 49_f64.next_up()),
+                (1., 1e308),
+            ] {
+                assert!(auto.interval(&d, a, b).is_err(), "{a} .. {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn narrow_ranges_use_consistent_axis_and_hover_precision() {
+        let (d, f) = run(&mut worker(), input());
+        let mut curve = Curve::default();
+        curve.prepare(&d, &f, &|| Ok(())).unwrap();
+        let auto = curve.chart(&d, &f).unwrap();
+        for (a, b) in [(48.60499, 48.60501), (48.6254, 48.6255), (49.1, 49.2)] {
+            let chart = auto.interval(&d, a, b).unwrap();
+            for i in 0..=128 {
+                let g = chart.gap(i as f64 / 128.);
+                let label: f64 = chart.gap_text(g).parse().unwrap();
+                assert!((label - g * 1e3).abs() < (b - a) / 128.);
+            }
+        }
+    }
+
     #[test]
     fn sampled_curve_matches_direct_projections_and_cpu() {
         let mut w = worker();
@@ -437,17 +585,7 @@ mod tests {
                 let g = chart.gap(i as f64 / 32.);
                 assert!(d.clears_optics(g));
                 let y = chart.fit.um(g).unwrap();
-                let cpu = meridian_core::spot::analyze(
-                    &f.exits.results,
-                    &f.exits.pupil.weights,
-                    d.rear_z_m(),
-                    g,
-                )
-                .unwrap()
-                .current
-                .unwrap()
-                .rms_radius_m
-                    * 1e6;
+                let cpu = cpu_radius(&d, &f, g);
                 assert!((y - direct(&d, &f, g)).abs() < 1e-8);
                 assert!((y - cpu).abs() < 1e-8);
             }
@@ -505,6 +643,8 @@ mod tests {
         let chart = curve.chart(&d, &f).unwrap();
         assert!(f.report.spot.best.is_none());
         assert!(chart.limited && chart.lo > 0.01 && chart.lo <= d.gap_m());
+        assert!(chart.interval(&d, 10., 11.).is_err());
+        assert!(chart.interval(&d, 10.01, 11.).is_ok());
         assert!(chart.fit.um(chart.lo).unwrap() < chart.fit.um(chart.hi).unwrap());
         for g in [chart.lo, chart.hi] {
             assert!((chart.fit.um(g).unwrap() - direct(&d, &f, g)).abs() < 1e-8);

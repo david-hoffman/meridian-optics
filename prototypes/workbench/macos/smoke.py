@@ -424,6 +424,9 @@ def main():
             check_composition(work, report, backend)
             check_project_path_copies(work)
             check_project_path_report(report, backend)
+            sweep = 'U144 verified 48.5 and 48.8 mm on the unchanged clipped lens'
+            if report.splitlines().count(sweep) != 1:
+                raise RuntimeError('Missing or duplicate through-focus sweep on the clipped lens')
             if clip.read_bytes() != original_clip:
                 raise RuntimeError('Inspecting a clipped ray changed the lens')
             frames['rejected-path'] = capture(work, 'rejected-path')

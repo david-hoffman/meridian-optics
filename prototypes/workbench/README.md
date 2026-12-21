@@ -91,6 +91,9 @@ to the built-in example. Save your work before discarding any edits.
 1. Check the initial detector gap of **49.152542 mm** behind the rear vertex.
    The spot shows **39.263 µm** geometric RMS radius about the centroid. Click
    **Pin baseline** and **Lock scale** to keep the original image for comparison.
+   Choose **Sweep…** or press Command/Control + Shift + T to
+   [inspect 48.5 to 48.8 mm](../../docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens)
+   without moving the detector. Return with Escape.
 2. Select **Best RMS** or press Command/Control + Shift + F. The gap becomes
    **48.625408 mm**, with RMS **13.108 µm**. All 2,048 rays still reach the
    detector. [Zoom the comparison](../../docs/linked-views.md#u140--zoom-a-locked-comparison)
@@ -103,7 +106,7 @@ to the built-in example. Save your work before discarding any edits.
    When unlocked, it fits the results again on release. Escape cancels
    a drag. The − and + controls in the detector panel step by 1 µm. When the window
    is tall enough, click the [through-focus curve](../../docs/focus-curve.md)
-   to inspect a position. Select **Paraxial** or press Command/Control +
+   to move the detector. Select **Paraxial** or press Command/Control +
    Shift + P for the current lens's signed back focal length. This can
    differ from the saved gap by one binary64 step. Undo restores each
    previous full-precision setting. The [placement check](../../docs/first-order.md)

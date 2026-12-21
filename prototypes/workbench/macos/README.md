@@ -132,6 +132,15 @@ aperture fixture. Check the [linked selection and coordinates](../../../docs/lin
 in `rejected-path.png`. Browsing with End must leave the rear row
 selected. Enter on ray 2047 must select S1 in the plots and grid.
 
+## U144 · Read a detector interval
+
+On the same clipped lens, the probe opens [Sweep](../../../docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens)
+with Command-Shift-T. The endpoint RMS radii should read 18.929 and
+6.726 µm. The current gap is above both limits. Escape must leave
+the file, detector and clean history intact. Look for one
+`U144 verified 48.5 and 48.8 mm` line in the log. This sequence uses
+egui events in the window and adds no readbacks.
+
 ## U103 · Recover the rejected gap in a new process
 
 The automated walkthrough also runs the [interruption check](../../../docs/recovery.md#u103--restore-the-last-gap-on-row-200).

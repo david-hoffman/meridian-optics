@@ -108,6 +108,8 @@ enum Step {
     PasteLens,
     PasteExport(&'static str),
     PasteGap(&'static str),
+    PasteLimit(&'static str),
+    SweepClosed,
     SelectedRow(usize),
     RearGap(u64),
     Send(Shortcut),
@@ -493,6 +495,19 @@ const EDIT_LONG: &[Step] = &[
     Paste(CLIPPED),
     Submit(CLIPPED),
     Reopened(CLIPPED),
+    // Inspect the aperture-limited footprint without moving the detector.
+    // Keep all twelve readbacks in their original order for U109.
+    Command(Key::T, Modifiers::SHIFT),
+    Command(Key::A, Modifiers::NONE),
+    PasteLimit("48.5"),
+    Press(Key::Tab),
+    Command(Key::A, Modifiers::NONE),
+    PasteLimit("48.8"),
+    Find("RMS radius  18.929 µm"),
+    Find("RMS radius  6.726 µm"),
+    Find("Current   49.152542 mm   ·   19.968 µm   ·   above range"),
+    Press(Key::Escape),
+    SweepClosed,
     Find("rear"),
     Pointer(true),
     Pointer(false),
@@ -814,6 +829,11 @@ impl eframe::App for Probe {
                 );
                 assert!(!Path::new(folder).try_exists().unwrap());
                 raw.events.push(Event::Paste((*folder).into()));
+                return;
+            }
+            Some(PasteLimit(value)) => {
+                assert!(self.bench.sweep.is_some());
+                raw.events.push(Event::Paste((*value).into()));
                 return;
             }
             Some(PasteGap(value)) => {
@@ -1389,6 +1409,19 @@ impl eframe::App for Probe {
                     return;
                 }
                 println!("U103 draft recovered");
+            }
+            PasteLimit(_) => assert!(self.bench.sweep.is_some()),
+            SweepClosed => {
+                let b = &self.bench;
+                assert!(!b.blocked() && !b.dirty() && b.current());
+                assert!(!b.editor.can_undo() && !b.editor.can_redo());
+                assert_eq!(b.editor.design().revision(), 1);
+                assert_eq!(b.files.path().unwrap(), fs::canonicalize(CLIPPED).unwrap());
+                assert_eq!(
+                    b.display.as_ref().unwrap().frame.report.spot.transmitted,
+                    1312
+                );
+                println!("U144 verified 48.5 and 48.8 mm on the unchanged clipped lens");
             }
             PasteGap(value) => {
                 let draft = self.bench.editor.draft().expect("Missing detector draft");

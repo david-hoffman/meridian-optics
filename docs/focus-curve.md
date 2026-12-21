@@ -4,9 +4,64 @@ The curve shows how the geometric RMS radius about the moving centroid
 changes as the detector moves. For the [singlet](../examples/singlet.json),
 the blue marker starts at a gap of about 49.153 mm and an RMS radius of
 39.26 µm. The ring marks the sampled minimum near 48.625 mm and 13.11 µm.
-Hover to read a value. Click inside the plotting area to propose a detector
+Hover to read a value. Click inside the inline plot to propose a detector
 gap. The horizontal position determines the gap, regardless of the height
 of the pointer. The worker calculates the committed result on CPU.
+
+## U144 · Explore a range without changing the lens
+
+Open the [singlet](../examples/singlet.json). In the Detector panel
+choose **Sweep…** or press **Ctrl + Shift + T** (Command on macOS).
+This also works when the window is too short for the inline curve.
+The sweep uses the current committed trace, so finish any edit and
+wait for the worker to finish first.
+
+1. Enter **48.5** in **Near gap (mm)**. Press Tab and enter **48.8**
+   in **Far gap (mm)**. The endpoint RMS radii are **15.791 µm** and
+   **17.947 µm**. The best radius lies between them at a rear gap of
+   48.625408 mm. The blue dot is absent because the detector remains
+   at 49.152542 mm, above this range.
+2. Change the bounds to **49.1** and **49.2**. The blue dot is now
+   visible. **Best** is below the chosen interval. Its 13.108 µm value
+   still refers to the minimum over all admissible positions.
+3. Move the pointer along the curve to inspect intermediate values.
+   Clicking this diagram leaves the gap alone. **Automatic range**
+   restores the initial limits. **Done** and Escape return to editing.
+   No sweep setting enters the file or its Undo history. Use **Best RMS**
+   in the editor if you want to move the detector to the minimum.
+
+| Minimum inside the interval | Current detector inside the interval |
+| --- | --- |
+| ![48.5 to 48.8 mm in the minimum window](screenshots/sweep-narrow.png) | ![49.1 to 49.2 mm in dark mode](screenshots/sweep-dark.png) |
+
+The values update as you type. A missing or invalid number removes
+the old curve and its predictions. Enter positive finite numbers in mm,
+with the far gap greater than the near gap. Both planes must clear
+every surface and transmitted exit. If the sweep is too narrow to
+label the 128 steps reliably, widen it. The axis and hover readings
+use the same precision, including across a decimal rounding boundary.
+
+### Check the sweep numerically
+
+A signed-angle calculation traces the two spheres at
+`5 sqrt((i + 0.5) / 128)` mm for rings 0 through 127. Revolve the signed
+height through 16 azimuths. At each gap, project every surviving ray,
+recompute the two-dimensional centroid and average the squared distances
+from it. Take the square root and convert mm to µm. The results below
+are RMS **radii**. Reducing the front clear semi-diameter to 4 mm leaves
+82 complete rings. Reducing it to 0.3 mm blocks the first ring at
+0.3125 mm and every subsequent ring. There is then no curve.
+
+| Front clear semi-diameter | Hits | 48.5 mm | 48.8 mm | 49.1 mm | 49.2 mm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 mm | 2,048 | 15.790817089 | 17.946734319 | 35.806668093 | 42.418218856 |
+| 4 mm | 1,312 | 18.928979259 | 6.725528837 | 17.221979253 | 22.490332037 |
+
+[Curve tests](../prototypes/workbench/src/focus_curve.rs) compare each
+endpoint with these targets, direct projection of the worker exits
+and the CPU spot calculation within 10⁻⁸ µm. The separate moving-centroid
+test below avoids relying on symmetry. Reproduce the interaction on
+Linux with `python3 -B smoke-x11.py --sweep-only` from the built workbench.
 
 ## Geometry and calibration
 

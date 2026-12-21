@@ -40,8 +40,10 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U144](https://github.com/david-hoffman/meridian-optics/issues/362)
-will expose user limits for through focus, including in short windows.
+**Next actionable work.** [W32](https://github.com/david-hoffman/meridian-optics/issues/365)
+checks spectral cutoff against the mapped disks of the two saved designs.
+[I29](https://github.com/david-hoffman/meridian-optics/issues/367) will
+preview one common focus for a user prescription.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -480,6 +482,30 @@ In the [hosted Mac probe](https://github.com/david-hoffman/meridian-optics/actio
 read 9 counted 31,908 of 41,088 header pixels after the label change.
 The GL error flags were clear. Keep U109 open for an actual failure.
 
+[U144](docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens)
+on `development/detector-sweep` addresses
+[#362](https://github.com/david-hoffman/meridian-optics/issues/362).
+The modal inspects two limits in mm using the committed exit bundle.
+Only the inline curve changes the detector on click. The initial X11
+checks found a missing action, header overlap at 955 × 570 and a near
+label at x = −33 after resizing. The compact header and recentering
+fixes kept the controls visible down to 510 × 570. Done and Escape
+preserved the selected cell, file bytes and Undo history. The sweep
+passed at 1×, 1.5× and 2× in separate X11 sessions.
+
+The four clear and four clipped endpoint radii agreed with independent
+signed meridional traces, direct projections and the CPU to 10⁻⁸ µm.
+The Mac script's first Linux control used the wrong 19.939 µm target
+for the current gap. That was the 8 mm **beam** with 2,048 hits.
+The 4 mm front **aperture** with a 10 mm beam passes 1,312 rays. The
+independent trace gave 19.967618203 µm, matching the earlier X11 result.
+The corrected control passed all 12 frames with the original readback order.
+Debian 13 passed workbench Clippy, 267 tests (two opt-in probes excluded),
+125 full X11 captures and 224 AT-SPI assertions. The usual AT-SPI cache
+warning persisted. Ruff, repository checks, six browser cases, locked
+release tests, precommit and independent numerical and UI review passed.
+Keep U111, VoiceOver and physical keyboard checks open.
+
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
 vendored dependency and 258 texts on Debian 13. Ordinary verification
@@ -809,7 +835,10 @@ Keep regular installed Mac bundle recovery open.
   passed all 12 frames in stock and private runs. Read 9 again counted
   32,286 header pixels with no GL errors.
 * [I28](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
-  on `development/sampled-rim` addresses
+  merged in [#366](https://github.com/david-hoffman/meridian-optics/pull/366)
+  as `995f475` with the reviewed `c3b3bc6` tree. All six PR checks passed.
+  The [Mac readback](https://github.com/david-hoffman/meridian-optics/actions/runs/50771360517/job/156674590886)
+  still showed 31,908 header pixels without a GL error on read 9. See
   [#361](https://github.com/david-hoffman/meridian-optics/issues/361).
   The CLI originally said 100.000% transmitted and X11 showed 100.00%
   without a warning for the I25 crown on axis. Six actual zero-weight
