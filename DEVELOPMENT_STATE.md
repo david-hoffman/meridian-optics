@@ -40,23 +40,42 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Check [#369](https://github.com/david-hoffman/meridian-optics/pull/369)
-first. W32 on `development/dispersive-cutoff` starts at its reviewed
-tree. After each squash, integrate the new main into the next
-development branch and verify the resulting tree and target. Require
-independent review and green CI against main before merging. The
-[Mac job after #364](https://github.com/david-hoffman/meridian-optics/actions/runs/50771264845/job/156674275334)
-ran zero steps. GitHub reported a hosted runner acquisition failure
-and macOS arm64 capacity limits. The newer #366 Mac job passed.
-Distinguish runner availability from the U109 image problem.
+**Integration order.** Latest main checked here is `995f475` (#366).
+The stack below is under review. Fetch first and check for newer work.
+The top branch has 134 of 144 M2 rows, 29 of 31 M3 rows and 29 of 32
+M4 rows done. These counts do not pass the gates.
 
-**Next actionable work.** [I30](https://github.com/david-hoffman/meridian-optics/issues/368)
-must distinguish a rigid translation from a true weak-power focus
-before [I29](https://github.com/david-hoffman/meridian-optics/issues/367)
-offers a common detector for a user prescription.
-Keep the desktop Quick Focus and Analysis layout in designer review.
-W02 depends on I05 and W03 on W02. Standalone references do not pass
-either gate.
+1. [#369](https://github.com/david-hoffman/meridian-optics/pull/369)
+   U144 on `development/detector-sweep` at `66a9690` targets main.
+2. [#371](https://github.com/david-hoffman/meridian-optics/pull/371)
+   W32 on `development/dispersive-cutoff` at `42bed16` starts from #369.
+3. `development/focus-file` starts from #371. Its separate commits
+   cover I30 (#368), I29 (#367) and I31 (#370). Find its PR by head.
+
+After each squash, fetch main, merge it into the next development branch
+without rewriting history and retarget that PR to main. Check the tree
+and exact head, review any differences and require successful CI on
+the resulting integration before squashing. Keep the development
+branches until all dependent PRs have moved. Confirm issue closure.
+
+**Hosted Mac queue.** The [Mac job after #364](https://github.com/david-hoffman/meridian-optics/actions/runs/50771264845/job/156674275334)
+ran zero steps. GitHub reported a runner acquisition failure and macOS
+arm64 capacity limits. The [newer native main job](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502295/job/156681730022)
+passed with 31,908 header pixels and no GL error on private read 9.
+The first Mac jobs for [main Check](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
+and [#369 native](https://github.com/david-hoffman/meridian-optics/actions/runs/50773594948)
+hit the same capacity failure before starting. Only failed jobs were
+resubmitted. Inspect attempt 2 on each. For actual test failures
+follow test triage and the U109 guide. Look for the U144 marker in
+the stock and private logs. A hosted pass cannot qualify physical input.
+
+**Next actionable work.** Verify the integration above and check #254
+for updates. For independent I04 work, try a field change on a copy
+of the achromat using the I29 two-field case below. Preserve the
+reference and spectral weights, reject invalid angle and weight edits
+atomically, and verify the recomputed values after reopening. Keep
+the Quick Focus and Analysis layout in designer review. W02 depends
+on I05 and W03 on W02. Standalone references do not pass either gate.
 
 ### Designer review
 
@@ -867,6 +886,41 @@ Keep regular installed Mac bundle recovery open.
   passed. The known cache warning persisted. No XIO at teardown on this run.
   Ruff, repository checks, six offline Chromium cases, release workspace
   tests, precommit and independent review passed. Keep physical checks open.
+* [I30](docs/common-focus.md#i30--when-every-spot-translates-without-changing-size)
+  in `c293494` fixes [#368](https://github.com/david-hoffman/meridian-optics/issues/368).
+  In the I29 negative control the all-plane crown returned a focus at
+  21,594,391,719.746 m in debug and release. With image air all its
+  colors must move together. The guard checks the actual interfaces
+  and surviving lines. It keeps a genuine 365.622989 mm minimum for a
+  clipped dispersive image and a 10¹⁵ m minimum for a weak singlet.
+  The four independent controls passed in both profiles. Another
+  initial fixture treated a dark crown as unresolved. The exported
+  rows showed 6,144 known rear clips. A separate sphere case tests
+  unresolved rays.
+* [I29](docs/prescriptions.md#preview-a-detector-change) in `b761497`
+  addresses [#367](https://github.com/david-hoffman/meridian-optics/issues/367).
+  Both focus criteria recompile and retrace the trial before creating
+  a new file. Independent skew projections without an axial field
+  gave 94.189363 mm for RMS and 95.418576 mm for paraxial F.
+  The CLI matched within 10⁻⁹ mm and 10⁻⁸ µm. Reopening copies in m,
+  mm and µm preserved every other prescription value. The full X11
+  run before I31 passed 125 captures and 224 AT-SPI checks.
+* [I31](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
+  addresses [#370](https://github.com/david-hoffman/meridian-optics/issues/370).
+  A native trial of the CLI copy showed two identical titles without
+  positions in the ray fan. The new shared header identifies each
+  detector. A 510 × 570 trial exposed a clipped chart edge. The
+  compact fan now fits at 196 points high. The final paired trial
+  verified both positions at 0° and 6°, a compact dark fan and export
+  and reopen with the original files unchanged. The private display
+  logged a disconnect after the last assertion. The driver exited
+  successfully. The separate study run passed 38 captures and 43
+  AT-SPI checks. Usual AT-SPI cache warnings persisted.
+  On Debian 13 the workbench passed Clippy and 268 tests (two opt-in
+  probes excluded). Pinned Ruff, precommit, repository checks with
+  148 Python tests, six Chromium cases, locked release tests and
+  independent numerical and code review passed. Keep physical and
+  human validation open.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
@@ -1040,6 +1094,7 @@ Keep regular installed Mac bundle recovery open.
   This model assumes lossless scalar diffraction at the saved detector.
   Keep general off-axis predictions and the product workflow open.
 * [W32](docs/dispersive-pupil.md#w32--which-colors-still-carry-contrast)
+  in [#371](https://github.com/david-hoffman/meridian-optics/pull/371)
   on `development/dispersive-cutoff` addresses
   [#365](https://github.com/david-hoffman/meridian-optics/issues/365).
   The new bins reuse each W31 transform. At 187.5 cycles/mm, only F

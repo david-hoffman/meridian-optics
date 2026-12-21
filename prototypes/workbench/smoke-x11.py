@@ -1995,6 +1995,29 @@ def study_session(w, *, sync_failure=None):
     verify_labels('Pin reference', absent=(paired_warning, warning,
                   'Reference · 2 blocked fan probes · refine pupil sampling'))
 
+    # A common-focus copy has the same name and prescription except for
+    # the last gap. The two plots must identify their own physical planes.
+    at_focus = Path.cwd() / 'Weighted detector.json'
+    saved = HERE.parents[1] / 'examples/achromat.json'
+    focused = json.loads(saved.read_bytes())
+    focused['surfaces'][-1]['gap'] = 94.93885960995  # I24 independent projection
+    at_focus.write_text(json.dumps(focused))
+    original[at_focus] = snapshot(at_focus)
+    w.path('ctrl+alt+o', saved)
+    await_label('27.6723 µm')
+    w.key('ctrl+shift+r')
+    await_label('Unpin')
+    w.path('ctrl+alt+o', at_focus)
+    await_label('Shared scale')
+    w.key('ctrl+Right')
+    planes = ('Detector z  103.39 mm', 'Detector z  102.93886 mm')
+    verify_labels('1.026 µm', '16.172 µm', *planes)
+    w.key('ctrl+Right', 'ctrl+Right', 'ctrl+shift+d')
+    w.capture('study-focus-fan')
+    verify_labels('Ray fan', '63 departures', 'Δy ±200 µm', *planes)
+    w.key('ctrl+shift+d', 'ctrl+shift+r')
+    await_label('Pin reference')
+
     w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
     w.path('ctrl+alt+o', malformed)
     check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')

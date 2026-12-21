@@ -26,6 +26,11 @@ M3 has a [paired imaging study](docs/imaging-study.md),
 [signed ray fans for an edited lens](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens) and
 [independent replay](docs/trace-evidence.md). The [common focus comparison](docs/common-focus.md)
 shows what the on-axis spot gives up when one flat detector serves all fields.
+[Focus a saved design](docs/prescriptions.md#preview-a-detector-change)
+with a fresh trace at the proposed gap. [Compare the saved and focused
+copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
+by detector position in both spots and fans. The solver distinguishes
+[a translating spot from a real minimum](docs/common-focus.md#i30--when-every-spot-translates-without-changing-size).
 [Two boundary integrals](docs/common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)
 show why 64 rings can still miss a clipped edge. The native spot diagram
 and CLI [flag failed probes when the area grid misses the loss](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100).

@@ -82,7 +82,12 @@ only the blue line still carries modulation in either lens.
 ```sh
 cargo run --locked -- analyze examples/crown.json --out crown-run
 cargo run --locked -- analyze examples/achromat.json --out doublet-run
+cargo run --locked -- focus examples/achromat.json --criterion rms
 ```
+
+[Preview a detector change](docs/prescriptions.md#preview-a-detector-change)
+for your own lens. Use `--criterion paraxial` to compare the reference
+line's back focal length. Add `--out NEW.json` to keep a focused copy.
 
 ## Try the offline experiment
 
