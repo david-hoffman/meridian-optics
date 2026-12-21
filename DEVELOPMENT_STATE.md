@@ -202,21 +202,46 @@ passed all 41 captures, the row 200 recovery in both directions and
 the install, replacement and rollback checks. Both logged paired
 headers gave 31,908 of 41,088 pixels. Read 9 used framebuffer 0 and
 GL_BACK with no GL errors and result `other`. The [GPU job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830810780/job/156913183194)
-passed. Main check 50842729182 and GPU 50842729291 passed.
+passed. Main check 50842729182, GPU 50842729291 and native
+50842729055 passed. The [main Mac repeat](https://github.com/david-hoffman/meridian-optics/actions/runs/50842729055/job/156918869816)
+matched the frame counts, both header counts and read 9.
 
 [PR #407](https://github.com/david-hoffman/meridian-optics/pull/407)
 combines U149 (`707efde`, #400), U150 (`0ffd21d`, #402) and U151
 (`f50f6a5`, #403). The integrated tree `fe12f2d` matches `f50f6a5`.
-Verify all six checks before merging.
+On `fe12f2d` the Linux native test missed the narrower Plots tab.
+The Mac push check ran zero steps. [The fix](https://github.com/david-hoffman/meridian-optics/pull/407#issuecomment-7919085778)
+at `014189d` changes only the two compact clicks and this log. On
+Debian 13 the full X11 run passed with 154 captures and 285 AT-SPI
+checks. Both native jobs in 50845704337 passed. The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704337/job/156929244661)
+verified 41 frames, row 200 in both directions and both installed
+payloads through rollback. Both paired headers had 31,908 of
+41,088 pixels. Read 9 again reported other bytes with clear flags.
+The push check 50845692120 passed on retry. Jobs 156929246197,
+156940159347, 156951152336 and 156962186735 in [50845704553](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704553)
+never acquired an arm64 runner. All four ran zero steps. The
+[fifth attempt](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704553/job/156973034947)
+passed. All six checks succeeded. #407 merged as `055d8db` with the
+exact `014189d` tree and #400, #402 and #403 closed. Main runs
+50861009951 and 50861009583 started. Check their results.
 
-**Installed workflow and U109.** Look up the PR by head
+**Installed workflow and U109.** The next branch after #407 is
 `development/readback-evidence`. It includes the installed version
 checks (`279453a`, #405), the [desktop walkthrough](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7917190930)
 (`453fd73`) and [evidence retention](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7917493256)
 (`d99abc4`). All three push checks passed, the last after a Mac
-capacity retry. Check the final head, its independent review and all
-six jobs before merging. Compare the resulting main tree with the PR
-tip and inspect both Mac readback series. Keep #5 and #250 open.
+capacity retry. `ed01671` added the reviewed private debug reader.
+`cc835c8` integrated the two corrected X11 clicks. The combined tree
+passed make preview, pinned Ruff, staged precommit, make check
+(167 Python tests), all six browser cases and the locked release
+suite. The reviewed content already includes the exact #407
+tree. Compare the integration against `cc835c8` except for this
+checkpoint. Find the PR by head and check all six jobs before
+merging. Compare main with the PR tip and inspect both Mac readback
+series. Close only #405 with that PR. Keep #5 and #250 open.
+[The installed trial](https://github.com/david-hoffman/meridian-optics/issues/5)
+and [Mac diagnostics](https://github.com/david-hoffman/meridian-optics/issues/250)
+track follow-up evidence, including the final merge and CI results.
 
 This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
