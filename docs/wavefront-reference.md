@@ -175,4 +175,84 @@ A failed reference prevents evaluation. Each lost sample keeps its ray
 ID and first failure, with no phase. This calculation follows one ray
 branch. The caller chooses the reference and plane. The grid carries
 no area or flux weights. Exit pupil construction, finite object fields,
-vignetting, caustics and mode projection on traced pupils remain open.
+vignetting and caustics remain open. W19 uses explicit launch coordinates.
+
+## W19 · Modes over the launch disk
+
+For the [W18 singlet](#w18--signed-phase-on-a-traced-plane), changing
+the incident x slope from +0.05 to −0.05 reverses the fitted x tilt.
+The residual stays at 0.39747772 waves. The fit uses uniform projected
+area on the **launch disk**, centered on the chosen reference ray. Each
+ray carries its signed phase from the common observation plane back
+to its launch label. A 5 mm on-axis rim maps to about 4.726 mm at
+that plane. These are different coordinates and different area measures.
+
+The [CPU projection](../crates/meridian-core/src/wavefront/disk.rs)
+uses the four real W05 modes in the same order and normalization.
+Write X and Y for the transverse offsets from the reference launch
+divided by the launch radius. For each phase W in waves, average W
+times each mode over the disk. The modes are orthonormal with the
+probability measure du dθ/(2π), where u = X² + Y². The coefficients
+are signed and the piston is the mean, even though W is referenced
+to a single ray.
+
+Use P equal panels in u. Panel j from zero contributes the two nodes
+(j + 1/2 ± √3/6)/P. At each node, sample A azimuths equally spaced
+from +x toward +y, starting at zero. Each of the 2PA samples has
+weight 1/(2PA). Accumulate coefficients with compensated sums. In a
+second pass evaluate all four RMS values directly from the samples.
+The final residual removes piston, both tilts and defocus. Subtracting
+large integrated energies can lose a small residual. A unit piston
+with an added 10⁻⁹-wave RMS astigmatism tests this case.
+
+### Reproduce the projection
+
+```sh
+cargo run --offline --locked -q -p meridian-core --example launch_disk
+python3 -B tools/test_launch_disk.py -v
+cargo test --offline --locked -p meridian-core --test launch_disk
+```
+
+The [CSV example](../crates/meridian-core/examples/launch_disk.rs) varies
+the field slope and reference focus shift from W18. At 128 panels and
+32 azimuths the following values are in waves. The y tilt is zero
+within 10⁻⁸ waves in these examples.
+
+| Slope | Shift (mm) | Piston | x tilt | Defocus | Raw RMS | Without piston | Without piston and tilts | Residual |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | −1.07481281 | 0 | −0.93151215 | 1.44261264 | 0.96224147 | 0.96224147 | 0.24123383 |
+| +0.05 | 0 | −1.68144672 | +0.74922460 | −1.28054865 | 2.27736558 | 1.53594625 | 1.34081818 | 0.39747772 |
+| −0.05 | 0 | −1.68144672 | −0.74922460 | −1.28054865 | 2.27736558 | 1.53594625 | 1.34081818 | 0.39747772 |
+| 0 | +0.1 | −1.48235868 | 0 | −1.16593360 | 1.90122459 | 1.19049052 | 1.19049052 | 0.24055461 |
+
+### Independent checks and limits
+
+The [60-digit calculation](../tools/test_launch_disk.py) traces the
+reference and sample rays with the independent W18 geometry. It uses
+Gauss–Legendre quadrature on the full u interval with 8, 16 and 32
+nodes and twice as many azimuths. It derives residuals from the mean
+square and the squared fitted coefficients. The Rust example refines
+from 8 × 8 to 128 × 32 panels and angles in five steps. For each of
+the four cases, require at least an eightfold decrease in the largest
+error at each step and at most 10⁻⁸ waves at the final grid. The worst
+final discrepancy on Linux was 4.494 × 10⁻¹⁰ waves.
+
+An [analytic control](../crates/meridian-core/tests/launch_disk.rs)
+traces a tilted plane wave in air and integrates a degree-30 expansion
+of its reference sphere using exact disk moments. Rotating the incident
+direction from (3, 4, 12) to (−4, 3, 12) rotates the signed tilt pair
+from (0.40366618, 0.53822157) to (−0.53822157, 0.40366618) waves.
+
+Refine radius and angle separately when interpreting a new phase map.
+A single panel can fit u² with just piston and defocus at both nodes,
+although the true residual is 1/√180 waves. Four angles overestimate
+the RMS of √6 (X² − Y²) by a factor of √2. Eight give unit RMS.
+
+The API requires a positive normal radius in metres, at least one panel
+and three angles, and at most 1,048,576 samples. It rejects launch offsets
+that move by more than 10⁻¹² of the radius in either coordinate after
+rounding. A failed sample stops the projection and identifies the ray.
+No node is on the rim. A clear sample grid cannot prove absence of
+vignetting. A call with cancellation discards partial results. W02 still
+needs exit pupil geometry, finite fields and weights for obscured pupils.
+These launch-area coefficients cannot establish image contrast.

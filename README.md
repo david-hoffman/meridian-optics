@@ -86,6 +86,8 @@ the example singlet. This includes propagation before and after the glass.
 To compare [signed phase on a common plane](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane),
 run `cargo run --locked -q -p meridian-core --example wavefront`. The
 CSV shows how moving the reference focus changes phase across the beam.
+The [launch disk example](docs/wavefront-reference.md#w19--modes-over-the-launch-disk)
+reports piston, both tilts, defocus and residual RMS in waves.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 
