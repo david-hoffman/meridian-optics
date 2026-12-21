@@ -218,3 +218,127 @@ fn long_sphere_excess_can_be_unresolved_even_with_short_paths() {
         Error::UnresolvedPath
     );
 }
+
+#[test]
+fn rounded_down_pupil_must_not_admit_an_upstream_center() {
+    // All lens inputs and the true image gap are dyadic. B = 7/768 m,
+    // power = 128/m, D = −1/6. Rounding B puts −B/D three steps low.
+    let front = Surface {
+        vertex_z: 0.,
+        radius: None,
+        semi_diameter: 1. / 1024.,
+        n_after: 1.5,
+    };
+    let rear = Surface {
+        vertex_z: 7. / 512.,
+        radius: Some(-1. / 256.),
+        n_after: 1.,
+        ..front
+    };
+    let system = System::new(vec![front, rear]).unwrap();
+    let focus: f64 = 7. / 128.;
+    let project = |f| {
+        Reference::new(&system, axial(), 1. / 1024., f, 500e-9)
+            .unwrap()
+            .exit_pupil(0)
+    };
+    let results = [focus, focus.next_down(), focus.next_down().next_down()]
+        .map(|f| project(f).map(|p| p.geometry().z_m));
+    assert_eq!(results, [Err(Error::InvalidFocus); 3]);
+    assert!(project(focus + 1. / 1024.).is_ok());
+}
+
+#[test]
+fn immersed_internal_stop_can_underestimate_the_gap_by_nineteen_steps() {
+    let front = Surface {
+        vertex_z: -1. / 512.,
+        radius: None,
+        semi_diameter: 1. / 1024.,
+        n_after: 1.5,
+    };
+    let lens = System::new(vec![
+        front,
+        Surface {
+            vertex_z: 0.,
+            semi_diameter: 1. / 8192.,
+            n_after: 1.,
+            ..front
+        },
+        Surface {
+            vertex_z: 19. / 512.,
+            radius: Some(1. / 256.),
+            ..front
+        },
+        Surface {
+            vertex_z: 33. / 512.,
+            radius: Some(-1. / 512.),
+            n_after: 1.25,
+            ..front
+        },
+    ])
+    .unwrap();
+    // Launch a unit reduced angle at the internal stop. Both powers
+    // are 128/m. The first refraction leaves −15/4, so translation
+    // by 7/384 m gives B = −1/32 m. Then D = +1/4 and g = 5/32 m.
+    let ray = Ray {
+        position: [0., 0., -1. / 256.],
+        ..axial()
+    };
+    let exact: f64 = 5. / 32.;
+    let project = |f| {
+        Reference::new(&lens, ray, 1. / 1024., f, 500e-9)
+            .unwrap()
+            .exit_pupil(1)
+    };
+    let mut gap = exact;
+    for _ in 0..19 {
+        assert_eq!(project(gap).unwrap_err(), Error::InvalidFocus);
+        gap = gap.next_down();
+    }
+    let pupil = project(exact + 1. / 1024.).unwrap();
+    near(pupil.geometry().z_m, 113. / 512., 1e-15);
+    assert_eq!(
+        pupil
+            .sample(1, [0., 0.])
+            .unwrap()
+            .point
+            .unwrap()
+            .phase
+            .waves,
+        0.
+    );
+}
+
+#[test]
+fn almost_collimated_stop_pencil_still_requires_a_downstream_center() {
+    // Approach D = 0 while keeping the exact image gap near 23 mm.
+    // L = 2^(-8-k), thickness = (3+2^-k)L, power = 1/(2L).
+    // Then D = -2^-k/3 and the gap is (6 + 2^(1-k))/256 m.
+    for k in 0..=44 {
+        let step = 2.0_f64.powi(-k);
+        let length = step / 256.;
+        let front = Surface {
+            vertex_z: 0.,
+            radius: None,
+            semi_diameter: length / 4.,
+            n_after: 1.5,
+        };
+        let rear = Surface {
+            vertex_z: (3. + step) * length,
+            radius: Some(-length),
+            n_after: 1.,
+            ..front
+        };
+        let system = System::new(vec![front, rear]).unwrap();
+        let gap = (6. + 2. * step) / 256.;
+        let project = |f| {
+            Reference::new(&system, axial(), 1. / 1024., f, 500e-9)
+                .unwrap()
+                .exit_pupil(0)
+        };
+        for focus in [gap.next_down(), gap] {
+            assert_eq!(project(focus).unwrap_err(), Error::InvalidFocus, "k={k}");
+        }
+        assert!(project(2. * gap).is_ok(), "k={k}");
+    }
+}

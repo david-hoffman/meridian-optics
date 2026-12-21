@@ -116,8 +116,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |
 | U129 | M2 | Done | U128,U123 | Retry recovery removal | Two sync failures kept the warning visible. Retry and orderly exit rechecked cleanup, and a new edit survived interruption. See docs/recovery.md. #304. |
 | U130 | M2 | Done | U129,U118 | Distinguish recovery from Save | Orca played the confirmed Save and cleanup warning once each through two injected errors. See docs/recovery.md. #308. |
-| U131 | M2 | Open | U128 | Return from the recovery picker | Escape and Close should return focus to the rejected entry without replacing it. Check keyboard copy and successful recovery. #310. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U131 | M2 | Done | U128 | Return from the recovery picker | Escape and Close returned focus and exact clipboard text to the rejected draft. Successful recovery replaced it. See docs/recovery.md. #310. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
@@ -195,7 +195,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W18 | M4 | Done | W05,W17 | Signed phase on a plane | Verified 729 samples with a separate decimal tracer. Includes launch tilt, reference shift and a detector in glass. See docs/wavefront-reference.md. #291. |
 | W19 | M4 | Done | W05,W18 | Launch disk modes | Verified piston, signed tilts, defocus and residual RMS over uniform launch area with independent integration at 20 grids. See docs/wavefront-reference.md. #296. |
 | W20 | M4 | Done | I02,W18,W19 | Phase at the exit pupil | Compared 1,458 virtual pupil samples against a 70-digit trace. An immersed real pupil and resolution controls passed. See docs/wavefront-reference.md. #305. |
-| W02 | M4 | Open | I05,W05,W17,W18,W19,W20 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
+| W21 | M4 | Done | W20 | Certify pupil ordering | Exact slopes checked 3,691 focus positions. All 1,036 on or upstream of the pupil failed safely. See docs/wavefront-reference.md. #309. |
+| W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |

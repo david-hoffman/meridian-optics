@@ -43,9 +43,9 @@ impl fmt::Display for Error {
             Self::InvalidStop => f.write_str("stop is outside the optical system"),
             Self::InfinitePupil => f.write_str("no finite paraxial exit pupil"),
             Self::UnresolvedPath => f.write_str("phase inputs cannot resolve 1e-8 waves"),
-            Self::InvalidFocus => {
-                f.write_str("focus must be representably downstream of the observation plane")
-            }
+            Self::InvalidFocus => f.write_str(
+                "focus must be resolvably downstream of the observation plane and any chosen pupil",
+            ),
             Self::ReferenceLost {
                 id,
                 surface,

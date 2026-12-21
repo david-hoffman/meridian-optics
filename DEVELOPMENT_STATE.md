@@ -179,20 +179,28 @@ and survived interruption. All 16 journal tests passed, including
 substituted names and directories. Device power loss remains untested.
 
 [U130](docs/recovery.md#u130--which-copy-needs-attention)
-on `development/recovery-messages` separates cleanup from recovery
+merged in [#311](https://github.com/david-hoffman/meridian-optics/pull/311)
+as `7b7e29b` with the reviewed `5d6ce53` tree. All six PR checks
+passed. It separates cleanup from recovery
 updates and unavailable storage. In two private Debian 13 runs Orca
 finished “Project saved” followed by the cleanup warning once. Two
 injected failures left the saved bytes intact. In a separate run a
 fresh edit replaced the warning and survived termination. All 236
 enabled workbench tests passed. Repeat with a listener and VoiceOver.
 
-Next, fix the [W21 pupil ordering](https://github.com/david-hoffman/meridian-optics/issues/309)
-boundary. The rounded gap admits an exactly coincident focus and two
-upstream neighbors in the first reproduction. The separate
-[U131](https://github.com/david-hoffman/meridian-optics/issues/310)
-keyboard focus loss after closing the recovery picker is reproducible
-with Escape and Close. The invalid text survives. Keep the physical
-desktop checks together in the [offline walkthrough](Desktop-check.html).
+[U131](docs/recovery.md#u131--return-to-an-unfinished-edit)
+on `development/pupil-order-and-recovery` restores keyboard focus when
+a user leaves the recovery picker. Escape at 1,280 × 820 and Close at
+510 × 570 both returned the exact rejected paste in the Debian 13 X11
+workbench. The old build left no entry focused. A separate interruption
+test kept the draft after cancelling replacement and restored a
+51.125 mm radius after confirming. The original checkpoint stayed
+unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
+
+Next, use the [offline walkthrough](Desktop-check.html) to collect
+physical desktop evidence together. Continue W02 with a finite object
+reference while awaiting those checks. Keep the toolkit decision,
+desktop redistribution, native Mac approval and U23 listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -492,6 +500,15 @@ Keep regular installed Mac bundle recovery open.
   path terms and OPD. Continue W02 with finite fields and pupil
   weighting. No diffraction prediction follows from these samples.
   I05 and the physical desktop gate stay open.
+* [W21](docs/wavefront-reference.md#w21--is-the-focus-beyond-the-pupil)
+  on `development/pupil-order-and-recovery` requires the sphere center
+  to be provably beyond the exit pupil. The old Linux build accepted
+  40 out of 1,036 positions on or upstream of the exact pupil. The
+  fixed debug and release builds rejected all 1,036 and passed all
+  1,714 separated controls. They also rejected 941 unresolved
+  downstream neighbors. The W20 results matched byte for byte.
+  See [#309](https://github.com/david-hoffman/meridian-optics/issues/309).
+  Ordering alone cannot bound the phase error near collimation.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

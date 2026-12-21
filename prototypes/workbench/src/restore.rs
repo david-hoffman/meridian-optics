@@ -597,7 +597,7 @@ impl Recovery {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use meridian_project::editor::Column;
     use std::{
@@ -609,7 +609,7 @@ mod tests {
     const SOURCE: &str = include_str!("../../../examples/singlet.json");
     const MULTI: &str = include_str!("../../../examples/crown.json");
 
-    struct Fixture(PathBuf, Store);
+    pub(crate) struct Fixture(PathBuf, Store);
 
     impl Fixture {
         fn new() -> Self {
@@ -643,6 +643,14 @@ mod tests {
         fn mode(&self, mode: u32) {
             fs::set_permissions(&self.0, fs::Permissions::from_mode(mode)).unwrap();
         }
+    }
+
+    pub(crate) fn visible_picker(ctx: &Context) -> (Recovery, Fixture) {
+        let fixture = Fixture::new();
+        let mut recovery = fixture.start(ctx);
+        settle(&mut recovery);
+        recovery.visible = true;
+        (recovery, fixture)
     }
 
     impl Drop for Fixture {

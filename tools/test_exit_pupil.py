@@ -1,8 +1,11 @@
-"""W20. Signed continuation from the singlet's last hit to its virtual exit pupil."""
+"""W20–W21. Signed exit phase and strict ordering at the paraxial pupil."""
 
 import csv
 from decimal import Decimal as D, localcontext
+from fractions import Fraction as F
 from io import StringIO
+from itertools import product
+from math import inf, nextafter
 import subprocess
 import unittest
 
@@ -81,7 +84,83 @@ def reference():
                     )
 
 
+def order_cases():
+    """Refract slopes about each local normal using exact rational arithmetic."""
+    for n0, n1, n2, t, u, r1, r2 in product(
+        (1, F(3, 2)),
+        (F(5, 4), F(3, 2), F(7, 4)),
+        (1, F(5, 4)),
+        (5, 7, 19),
+        (3, 14, 21),
+        (-3, -2, 1, 2),
+        (-4, -1, 2, 3),
+    ):
+        z1, z2 = F(t, 512), F(t + u, 512)
+        first, second = F(r1, 512), F(r2, 512)
+        lens = (n0, z1, first, n1, z2, second, n2)
+        # Unit slope at the stop. A positive radius tilts the normal
+        # towards the axis at a positive height.
+        height, slope = F(0), F(1)
+        for gap, radius, before, after in [
+            (z1, first, n0, n1),
+            (z2 - z1, second, n1, n2),
+        ]:
+            height += slope * gap
+            normal = -height / radius
+            slope = normal + F(before, after) * (slope - normal)
+        if not slope:
+            continue
+        gap = -height / slope
+        if not gap or abs(gap) > 2:
+            continue
+        if gap <= F(1, 1024):
+            yield lens, gap, 1 / 512, True
+            continue
+        rounded = float(gap)
+        for f in (nextafter(rounded, -inf), rounded, nextafter(rounded, inf)):
+            yield lens, gap, f, False
+        yield lens, gap, rounded + 1 / 1024, True
+
+
 class ExitPupil(unittest.TestCase):
+    def test_exact_pupil_order(self):
+        cases = list(order_cases())
+        inputs = "".join(
+            " ".join(str(float(x)) for x in (focus, *lens)) + "\n"
+            for lens, _, focus, _ in cases
+        )
+        output = subprocess.check_output(
+            [
+                "cargo",
+                "run",
+                "--offline",
+                "--locked",
+                "-q",
+                "-p",
+                "meridian-core",
+                "--example",
+                "pupil_order_probe",
+            ],
+            input=inputs,
+            cwd=ROOT,
+            text=True,
+        )
+        upstream = clear = 0
+        for case, decision in zip(cases, output.splitlines(), strict=True):
+            _, exact, focus, well_separated = case
+            self.assertIn(decision, ("accepted", "rejected"))
+            if well_separated:
+                self.assertGreater(F(focus), exact)
+                self.assertEqual(decision, "accepted", case)
+                clear += 1
+            elif F(focus) <= exact:
+                self.assertEqual(decision, "rejected", case)
+                upstream += 1
+            # For downstream neighbors within rounding uncertainty,
+            # either a certified acceptance or a rejection is safe.
+        self.assertEqual((len(cases), upstream, clear), (3691, 1036, 1714))
+        print(f"W21 checked {len(cases):,} focus positions against exact slopes.")
+
     def test_virtual_pupil_from_both_air_planes(self):
         output = subprocess.check_output(
             [

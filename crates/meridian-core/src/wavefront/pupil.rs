@@ -1,6 +1,7 @@
 //! W20. Sample the outgoing wave on the paraxial image of a centered stop.
 use super::{Arrival, Error, Outcome, Phase, Reference, Trace};
 use crate::field::{self, AimError, Pupil};
+use crate::{Surface, span::Span};
 
 /// Paraxial pupil geometry paired with a physical plane-wave reference.
 #[derive(Clone, Debug)]
@@ -26,9 +27,30 @@ pub struct PupilSample {
     pub point: Option<PupilPoint>,
 }
 
+// Bound the height B and reduced angle D of a unit-angle ray from
+// the stop center. At the focus gap f, its height is B + f D/n.
+// A focus strictly beyond the axis crossing has the sign of D.
+// This avoids dividing by a possibly ill-conditioned D.
+fn beyond_pupil(suffix: &[Surface], focus: f64) -> bool {
+    let (mut b, mut d) = (Span::ZERO, Span::point(1.));
+    for pair in suffix.windows(2) {
+        let (front, rear) = (pair[0], pair[1]);
+        let gap = Span::difference(rear.vertex_z, front.vertex_z).over(front.n_after);
+        b = b + gap * d;
+        if let Some(radius) = rear.radius {
+            let power = Span::difference(rear.n_after, front.n_after).over(radius);
+            d = d - power * b;
+        }
+    }
+    let index = suffix.last().unwrap().n_after;
+    let height = Span::point(index) * b + Span::point(focus) * d;
+    (d.0 > 0. && height.0 > 0.) || (d.1 < 0. && height.1 < 0.)
+}
+
 impl<'a> Reference<'a> {
     /// Project to the finite paraxial exit pupil of a zero-based stop.
-    /// The sphere center must be downstream of both planes. As with
+    /// The sphere center must be provably downstream of both planes.
+    /// Uncertain pupil ordering returns [Error::InvalidFocus]. As with
     /// [Reference::sample], supply a chief ray if that is the desired reference.
     pub fn exit_pupil(&self, stop: usize) -> Result<ExitPupil<'a>, Error> {
         let (pupil, gap_m) = field::exit_image(self.system, stop)
@@ -37,7 +59,10 @@ impl<'a> Reference<'a> {
                 _ => Error::Numerical,
             })?
             .ok_or(Error::InfinitePupil)?;
-        if self.focus_gap_m <= gap_m || self.center[2] <= pupil.z_m {
+        if self.focus_gap_m <= gap_m
+            || self.center[2] <= pupil.z_m
+            || !beyond_pupil(&self.system.surfaces()[stop..], self.focus_gap_m)
+        {
             return Err(Error::InvalidFocus);
         }
         let reference = self.project(self.reference, self.exit_direction, pupil.z_m, gap_m)?;
