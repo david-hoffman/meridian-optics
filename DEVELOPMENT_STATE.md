@@ -624,13 +624,20 @@ Keep regular installed Mac bundle recovery open.
   +0.113623 at minimum RMS and −0.005983 at 48.75 mm, all at
   100 cycles/mm. The finest FFT agreed within 0.000060. The coarsest
   grid missed the reversal with no phase warning. See [#324](https://github.com/david-hoffman/meridian-optics/issues/324).
-  Keep W02 and W03 open. Next compare a finite field against an
-  independent flux calculation and test spectral refinement before
-  showing results for the saved comparison lenses.
   The [first Linux packaging check](https://github.com/david-hoffman/meridian-optics/actions/runs/50730132791/job/156541890914)
   rejected two example test entries in the pinned core manifest.
   Run both example suites explicitly in `make check` alongside the
   benchmark. The manifest and packaging checks remain unchanged.
+* [W26](docs/singlet-contrast.md#w26--can-one-wavelength-predict-the-sign)
+  integrates a synthetic 500–730 nm band with the constant-index
+  singlet at 48.75 mm. The continuous transfer at 100 cycles/mm
+  changed from −0.003856 at the midpoint to +0.001656 across the band.
+  Two independent integrals agreed. At 32 bins the spectral and pupil
+  errors nearly cancelled. Missing phase scaling, flat energy and a
+  shifted bin center each failed the checks. See [#327](https://github.com/david-hoffman/meridian-optics/issues/327).
+  Keep W02 and W03 open. Compare a finite field with an independent
+  pupil flux calculation and retrace dispersive glass by wavelength
+  before reporting diffraction for the saved comparison lenses.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

@@ -207,7 +207,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W23 | M4 | Done | W06,W07 | Sampled diffraction | Checked a monochromatic PSF and complex OTF against direct sums, signed tilts, disk refinement and crop loss. See docs/sampled-diffraction.md. #314. |
 | W24 | M4 | Done | W23 | Incoherent spectral diffraction | Weighted PSF and complex OTF matched direct sums. Opposite shifts cancelled at 250 cycles/mm. See docs/sampled-diffraction.md. #322. |
 | W25 | M4 | Done | W20,W23 | Singlet pupil flux | Three traced singlet gaps agreed with radial and overlap integrals within 0.0001 in signed transfer. See docs/singlet-contrast.md. #324. |
-| W03 | M4 | Open | W02,W06,W07,W23,W24,W25 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W26 | M4 | Done | W24,W25 | Broadband singlet contrast | At 100 cycles/mm the midpoint reversed contrast and the full band preserved its sign. Separate quadratures checked both errors. See docs/singlet-contrast.md. #327. |
+| W03 | M4 | Open | W02,W06,W07,W23,W24,W25,W26 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |

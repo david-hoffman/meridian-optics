@@ -161,5 +161,7 @@ nonzero weighted pixel masses fail the calculation. At M = 2,048
 the field and compensated sums together use 128 MiB plus inputs and
 transform roots. The sum buffer is released before creating the
 output density. This example assumes supplied pupils and two discrete
-lines. W02 still needs traced pupil weights. W03 still needs spectral
-convergence on real designs and desktop presentation.
+lines. [W26](singlet-contrast.md#w26--can-one-wavelength-predict-the-sign)
+checks a continuous spectral band on the traced axial singlet.
+W02 still needs field-dependent pupil weights. W03 still needs
+dispersive designs and desktop presentation.
