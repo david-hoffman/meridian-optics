@@ -1849,6 +1849,129 @@ def spectrum_trial(w, original, snapshot):
     check(snapshot(source) == original[source], 'Spectrum trial changed the source file')
 
 
+def focus_trial(w, original, snapshot):
+    """One gap per study. The line shown, paraxial reference and pin stay independent."""
+    stock = HERE.parents[1] / 'examples/achromat.json'
+    original[stock] = snapshot(stock)
+    w.path('ctrl+alt+o', stock)
+    await_label('27.6723 µm')
+    w.key('ctrl+Right')
+    w.click(673, 67)  # Focus…
+    await_label('Focus a study copy')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('study-focus-dialog', (510, 570))
+    verify_labels('94.938860 mm', '95.368450 mm', 'Back focal length at reference d · 587.5618 nm',
+                  button=('Pin & compare', ''))
+    w.key('Escape')
+    verify_labels('1.026 µm', '27.6723 µm', absent=('Focus a study copy', 'Unpin'))
+    w.key('ctrl+shift+p')
+    await_label('Pin & compare')
+    w.key('Return')
+    minimum = 'Minimum RMS copy · All fields RMS   27.6723 → 22.5446 µm'
+    await_label(minimum)
+    w.capture('study-focus-compact', (510, 570))
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.capture('study-focus-trial')
+    verify_labels(minimum, '1.026 µm', '16.172 µm', 'Detector z  103.39 mm',
+                  'Detector z  102.93886 mm', 'Field 2   0°   ·   All')
+    # An existing pin stays on the left even after a second focus move.
+    w.key('ctrl+shift+p')
+    await_label('Already at 94.938860 mm')
+    verify_labels('95.368450 mm', button=('Compare', ''))
+    w.key('Return')
+    paraxial = 'Paraxial copy · All fields RMS   27.6723 → 27.2350 µm'
+    await_label(paraxial)
+    verify_labels('1.026 µm', '1.375 µm', 'Detector z  103.39 mm', 'Detector z  103.36845 mm')
+    w.key('ctrl+shift+r')
+
+    source = Path.cwd() / 'Weighted achromat.json'
+    project = json.loads(stock.read_bytes())
+    project['imaging'] = {'reference_line': 0, 'fields': [
+        {'angle_deg': -3, 'weight': 1}, {'angle_deg': 6, 'weight': 3}]}
+    for line, weight in zip(project['wavelengths'], (2, 1, 3), strict=True):
+        line['weight'] = weight
+    source.write_text(json.dumps(project))
+    original[source] = snapshot(source)
+    w.path('ctrl+alt+o', source)
+    await_label('50.3565 µm')
+    w.key('ctrl+Right', 'ctrl+Up', 'ctrl+shift+d', 'ctrl+shift+p')
+    await_label('Focus a study copy')
+    w.key('Down')
+    verify_labels('94.189363 mm', '95.418576 mm', 'Back focal length at reference F · 486.1327 nm',
+                  button=('Pin & compare', ''))
+    w.key('Return')
+    await_label('Paraxial copy · All fields RMS   50.3565 → 51.2347 µm')
+    selection = ('Field 2   6°   ·   C', 'Reference   F   486.1327 nm', 'Weight 3')
+    w.capture('study-focus-paraxial-fan')
+    verify_labels(*selection, '21 departures', 'Detector z  103.418576 mm')
+    w.key('ctrl+shift+d', 'ctrl+shift+p')
+    await_label('Already at 95.418576 mm')
+    w.key('Return')
+    trial = 'Minimum RMS copy · All fields RMS   50.3565 → 26.1447 µm'
+    await_label(trial)
+    pair = (*selection, '57.43 µm', '24.207 µm', 'Detector z  103.39 mm',
+            'Detector z  102.189363 mm')
+    w.capture('study-focus-weighted-c')
+    verify_labels(trial, *pair)
+
+    folder = Path.cwd() / 'Focused pair'
+    w.key('ctrl+shift+e')
+    w.submit_path(folder)
+    marker = folder / 'study.json'
+    await_label('Study exported')
+    manifest = json.loads(marker.read_bytes())
+    check((manifest['field'], manifest['line']) == (1, 2), 'Lost +6° or C selection')
+    # Independent skew projections in docs/common-focus.md. Compare all
+    # fields, including the one whose image got worse at the new detector.
+    for role, gap, overall, fields in (
+            ('reference', 95.39, 50.356549141171, (14.506914367274, 57.540355696877)),
+            ('current', 94.189363124199, 26.144685219048, (30.934853861928, 24.339358231431))):
+        embedded = manifest['inputs'][role]
+        check(embedded == json.loads((folder / role / 'prescription.json').read_bytes()),
+              f'{role} prescription disagrees with the manifest')
+        stored = embedded['surfaces'][-1]['gap']
+        embedded['surfaces'][-1]['gap'] = 95.39
+        check(embedded == project and isclose(stored, gap, rel_tol=0, abs_tol=1e-9),
+              f'Unexpected {role} detector gap or prescription change')
+        summary = json.loads((folder / role / 'summary.json').read_bytes())
+        radii = [summary['rms_radius_m']]
+        radii.extend(f['combined']['current']['rms_radius_m'] for f in summary['fields'])
+        check(all(isclose(a * 1e6, b, rel_tol=0, abs_tol=1e-8)
+                  for a, b in zip(radii, (overall, *fields), strict=True)),
+              f'Wrong {role} weighted or individual RMS')
+    w.key('Return', 'ctrl+shift+r', 'ctrl+Left', 'ctrl+Down')
+    w.path('ctrl+alt+o', marker)
+    await_label('Recomputed from embedded prescriptions')
+    verify_labels(*pair, absent=(trial,))
+    w.key('ctrl+Down', 'ctrl+Left')
+    w.capture('study-focus-weighted-minus')
+    verify_labels('14.507 µm', '30.935 µm', 'Field 1   -3°   ·   All')
+    w.key('ctrl+shift+r')
+    check(snapshot(source) == original[source], 'Focus changed the source file')
+
+
+def unavailable_focus(w, original, snapshot):
+    """With no sampled light, never offer a provisional focus or drop the study."""
+    source = Path.cwd() / 'Dark pupil.json'
+    project = json.loads((HERE.parents[1] / 'examples/crown.json').read_bytes())
+    project['name'] = 'Dark sampled pupil'
+    project['surfaces'][1]['semi_diameter'] = 0.01
+    project['imaging']['fields'] = [{'angle_deg': 0, 'weight': 1}]
+    source.write_text(json.dumps(project))
+    original[source] = snapshot(source)
+    w.path('ctrl+alt+o', source)
+    await_label('No transmitted area samples at this setting.')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.key('ctrl+shift+p')
+    w.capture('study-focus-dark', (510, 570))
+    verify_labels('Focus a study copy', 'No transmitted area rays', button=('Close', ''),
+                  absent=('Pin & compare', 'Compare'))
+    w.key('Return')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    await_label('Pin reference')
+    verify_labels('Dark sampled pupil', absent=('Focus a study copy', 'Unpin'))
+
+
 def study_session(w, *, sync_failure=None):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Study test requires the disposable profile')
@@ -2125,7 +2248,10 @@ def study_session(w, *, sync_failure=None):
     w.key('ctrl+Right')  # On axis every area sample passes.
     w.capture('study-rim')
     verify_labels('20.856 µm', 'Sampled flux', '100.00%', warning, '1536 of 1536 hits shown')
-    w.key('ctrl+shift+r')
+    w.key('ctrl+shift+p')
+    await_label('Focus a study copy')
+    verify_labels('Some rays are blocked or unresolved. Refine pupil sampling before relying on this focus.')
+    w.key('Escape', 'ctrl+shift+r')
     await_label('Unpin')
     w.path('ctrl+alt+o', clear)
     await_label('Shared scale')
@@ -2165,6 +2291,8 @@ def study_session(w, *, sync_failure=None):
 
     field_trial(w, original, snapshot)
     spectrum_trial(w, original, snapshot)
+    focus_trial(w, original, snapshot)
+    unavailable_focus(w, original, snapshot)
     w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
     w.path('ctrl+alt+o', malformed)
     check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')

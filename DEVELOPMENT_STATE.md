@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `2241c1a` (#377). The
+**Integration order.** Latest main checked here is `f732ab8` (#380). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -69,19 +69,25 @@ All six checks passed. I32 (#373), I33 (#374) and I34 (#375) closed.
 The [Mac pilot](https://github.com/david-hoffman/meridian-optics/actions/runs/50784523181/job/156719108839)
 passed all three runs with 12 frames each. Both header measurements
 were 31,908 of 41,088. Read 9 on the private probe reported other
-pixels in GL_BACK on framebuffer 0 with no GL errors. Check main
-runs 50786938802 and 50786938781.
+pixels in GL_BACK on framebuffer 0 with no GL errors. Both main
+runs 50786938802 and 50786938781 passed with the same read 9.
 
-1. `development/kwin-wayland` covers U145 (#376) at `271680c`.
-   Check the PR by head and the integration with `2241c1a`.
-2. `development/study-focus` starts from `271680c`. I35 (#378)
-   prepares the native focus choices for I36 (#379). After the U145
-   squash, verify the new main tree against the reviewed U145 tree
-   before integrating without rewriting history. Check the actual
-   result and require successful CI on the merge head.
+[#380](https://github.com/david-hoffman/meridian-optics/pull/380)
+merged U145 as `f732ab8`. The tree matches `271680c` and `d7f3525`.
+Six checks passed, #376 closed and [#33](https://github.com/david-hoffman/meridian-optics/issues/33#issuecomment-7910460917)
+records the KWin result and distribution limits. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50787266409/job/156728377958)
+reported 31,908 of 41,088 for both header counts, GL_BACK, no errors
+and other pixels at read 9. Main check 50789697170 passed. Check
+native run 50789697361, including the Mac queue.
 
-This checkpoint has 135 of 145 M2 rows, 33 of 36 M3 rows and 29 of
-32 M4 rows done. These counts do not pass the gates.
+`development/study-focus` starts from `271680c` with I35 at `0f606ed`
+and I36 (#379). Check the open PR by branch, wait for successful
+Linux and Mac runs on the actual head and match the tree after squash.
+Check #254 before changing the designer workflow. No other writer
+or PR was active when #380 merged.
+
+This checkpoint has 135 of 146 M2 rows, 34 of 36 M3 rows and 29 of
+33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
 twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
@@ -91,13 +97,15 @@ also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
-**Next actionable work.** Verify integration above and check #254.
-[I36](https://github.com/david-hoffman/meridian-optics/issues/379)
-can now compare the focused copy and the starting plane within a
-study. Use the immutable snapshot to read both choices, a cancellable
-worker to recompile and trace the new gap, and the existing trial
-controls to keep the previous result until success. Verify the pin,
-field, line, fan, modal keyboard controls and export/reopen.
+**Next actionable work.** U146 [#382](https://github.com/david-hoffman/meridian-optics/issues/382)
+combines the installed Debian lifecycle with a native Wayland client.
+Use the U60 isolated local pilot and trusted release binaries. Require
+an actual mapped surface without XWayland and reopen the saved file
+on upgrade and rollback. Keep U17 and physical desktop checks open.
+For W33 [#381](https://github.com/david-hoffman/meridian-optics/issues/381)
+compare W31 axial contrast at the saved and I35 common RMS gaps of
+the stock achromat. Recompute OPD and pitch. Hold phase fixed as a
+negative control. The two-field I36 fixture has no axial field.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -1037,8 +1045,40 @@ Keep regular installed Mac bundle recovery open.
   −3° radius more than doubled. The F paraxial gap was 95.418575539 mm.
   The afocal clipped-color stack retained its real RMS minimum.
   On Debian 13, 38 focused release cases, workspace Clippy and two
-  independent reviews passed. Check the combined repository suite
-  and native workflows again for I36.
+  independent reviews passed.
+* [I36](docs/imaging-study.md#i36--focus-a-study-copy)
+  covers [#379](https://github.com/david-hoffman/meridian-optics/issues/379).
+  Choose Focus… or Ctrl/Command + Shift + P. Minimum RMS uses the whole
+  sampled image. Paraxial uses the reference line. Only a recompiled,
+  freshly traced copy can replace the result. Cancel takes precedence
+  over a simultaneous reply. The plot settings and existing pin survive.
+  The summary compares that pin with the current copy, including after
+  a second detector move. Export keeps the resulting prescriptions
+  and selected field and line. It does not record the transient command.
+  On Debian 13, the initial 700 px frame shortened the selection to
+  “#…”. Text bounds in the accessibility tree could extend beyond the
+  window even when visible. Both now use the same measured text and
+  leave room for the indices. Fourteen tested widths and nine X11 captures
+  cover the compact, intermediate and wide toolbars. Clippy, 283
+  workbench tests with two opt-in probes excluded, 37 release study
+  tests and two independent UI reviews passed. The native trial verified
+  both detector choices, the disabled choices for a dark pupil, a C fan with an F
+  reference, +6° after reopening and both roles' exported field radii.
+  The weighted example fell from 50.3565 to 26.1447 µm. The [−3° spot](docs/screenshots/study-focus-weighted-minus.png)
+  grew from 14.507 to 30.935 µm.
+  A full X11 pass recorded 142 captures and 252 AT-SPI checks.
+  The editor exercises started before the toolbar correction. The
+  study process used the corrected binary, also checked separately
+  with the stock and weighted trials.
+  The Linux control for the Mac probe verified the two choices,
+  reload and all 12 frames. It supplies egui events. It cannot qualify
+  physical keyboard input, VoiceOver or native panel approval.
+  A [clean Debian install](docs/debian-pilot.md#repeat-with-the-i36-release-build)
+  of the two stock release builds also passed the I21 detached-pair
+  sequence through upgrade, rollback and purge. The independent
+  comparison covered 12,816 rays and 32 metrics in each replay.
+  Pinned Ruff, staged checks, make check with 149 Python cases, the
+  six offline Chromium checks and locked release workspace tests passed.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

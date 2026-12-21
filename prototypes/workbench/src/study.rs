@@ -12,8 +12,8 @@ use std::sync::Arc;
 #[path = "sampling_trial.rs"]
 mod sampling_trial;
 use sampling_trial::Setting;
-#[path = "glass_trial.rs"]
-mod glass_trial;
+#[path = "copy_trial.rs"]
+mod copy_trial;
 
 struct Reference {
     snapshot: Arc<Study>,
@@ -28,7 +28,7 @@ const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
 pub(super) struct Workspace {
     pub open: bool,
     pub export: Option<crate::study_export::Export>,
-    trial: Option<glass_trial::Trial>,
+    trial: Option<copy_trial::Trial>,
     sampling: Option<sampling_trial::Trial>,
     job: StudyJob,
     source: Source,
@@ -123,6 +123,7 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         let enabled = !self.dialogs.pending() && !study.modal_open();
         let mut glass = false;
+        let mut focus = false;
         let mut setting = None;
         let mut export = false;
         let command = Modifiers::COMMAND;
@@ -140,6 +141,8 @@ impl Bench {
                 setting = Some(Setting::Fields);
             } else if pressed(ctx, Key::L, command | Modifiers::SHIFT) {
                 setting = Some(Setting::Spectrum);
+            } else if pressed(ctx, Key::P, command | Modifiers::SHIFT) {
+                focus = study.result.is_some();
             } else if pressed(ctx, Key::G, command | Modifiers::SHIFT) {
                 glass = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
@@ -223,10 +226,12 @@ impl Bench {
             .show(ctx, |ui| {
                 ui.add_enabled_ui(enabled, |ui| {
                     ui.horizontal(|ui| {
-                        if ui.available_width() < 620. {
-                            // Keep the field and line visible while a chart scrolls.
-                            ui.spacing_mut().item_spacing.x = 4.;
-                            ui.spacing_mut().button_padding.x = 5.;
+                        let width = ui.available_width();
+                        // Leave room for both indices even at the smallest size.
+                        let tight = width < 550.;
+                        if width < 760. {
+                            ui.spacing_mut().item_spacing.x = if tight { 3. } else { 4. };
+                            ui.spacing_mut().button_padding.x = if tight { 3. } else { 5. };
                         }
                         if ui
                             .button("Open…")
@@ -238,8 +243,8 @@ impl Bench {
                         if ui.button("By path…").clicked() {
                             picker = Some(true);
                         }
-                        ui.separator();
-                        if ui.available_width() > 460. {
+                        if !tight { ui.separator(); }
+                        if width >= 660. {
                             ui.label("Examples");
                         }
                         for (label, text) in [("Crown", CROWN), ("Achromat", ACHROMAT)] {
@@ -257,22 +262,22 @@ impl Bench {
                             .on_hover_text(format!("Try a different glass in a copy ({modifier} + Shift + G)"))
                             .clicked();
                         if let Some(result) = &study.result {
-                            ui.separator();
+                            if !tight { ui.separator(); }
                             let shortcut = format!("Switch between geometric spot and ray fan ({modifier} + Shift + D)");
-                            if ui.available_width() > 245. {
+                            if ui.available_width() > 270. {
                                 ui.selectable_value(&mut study.ray_fan, false, "Spot").on_hover_text(&shortcut);
                                 ui.selectable_value(&mut study.ray_fan, true, "Ray fan").on_hover_text(&shortcut);
                             } else if ui.button(if study.ray_fan { "Spot" } else { "Ray fan" })
                                 .on_hover_text(shortcut).clicked() {
                                 study.ray_fan = !study.ray_fan;
                             }
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let detail = selection(ui, result, study.field, study.line);
-                                let angle = result.design().imaging().unwrap().fields[study.field].angle_deg;
-                                ui.add(egui::Label::new(detail).truncate()).on_hover_text(format!(
-                                    "Field angle {angle:?}°\n{modifier} + Left or Right changes field.\n{modifier} + Up or Down changes wavelength."
-                                ));
-                            });
+                            focus |= ui.button("Focus…").on_hover_text(format!(
+                                "Try a common detector position on a copy ({modifier} + Shift + P)"
+                            )).clicked();
+                            let angle = result.design().imaging().unwrap().fields[study.field].angle_deg;
+                            selection(ui, result, study.field, study.line).on_hover_text(format!(
+                                "Field angle {angle:?}°\n{modifier} + Left or Right changes field.\n{modifier} + Up or Down changes wavelength."
+                            ));
                         }
                     })
                 });
@@ -307,6 +312,21 @@ impl Bench {
                                     ui.label("Field trial · original unchanged");
                                 } else if matches!(study.source, Source::Spectrum { .. }) {
                                     ui.label("Spectrum trial · original unchanged");
+                                } else if let Source::Focus { criterion, .. } = study.source {
+                                    let label = match criterion {
+                                        meridian_project::focus::FocusCriterion::Rms => "Minimum RMS",
+                                        meridian_project::focus::FocusCriterion::Paraxial => "Paraxial",
+                                    };
+                                    // A second focus trial may start from a different
+                                    // plane than the reference still plotted on the left.
+                                    let lhs = study.reference.as_ref()
+                                        .filter(|r| r.comparison == Some(Ok(())))
+                                        .and_then(|r| r.snapshot.spots.report.rms_radius_m)
+                                        .map(|v| format!("{} → ", number(v * 1e6, 4)))
+                                        .unwrap_or_default();
+                                    let rhs = number(result.spots.report.rms_radius_m.unwrap() * 1e6, 4);
+                                    ui.label(format!("{label} copy · All fields RMS   {lhs}{rhs} µm"))
+                                        .on_hover_text("Weighted across all fields and wavelengths. The left value, when present, is the pinned reference.");
                                 } else if study.restored {
                                     ui.label("Recomputed from embedded prescriptions");
                                 }
@@ -359,6 +379,10 @@ impl Bench {
         }
         if study.trial.is_some() {
             study.paint_trial(ctx);
+            return;
+        }
+        if focus && !export && !back && picker.is_none() && study.result.is_some() {
+            study.open_focus(ctx);
             return;
         }
         if glass && !export && !back && picker.is_none() && study.result.is_some() {
@@ -720,7 +744,7 @@ fn render(
 }
 
 // Keep the selection visible even when the controls scroll off screen.
-fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
+fn selection(ui: &mut Ui, s: &Study, field: usize, line: Option<usize>) -> egui::Response {
     let angle = s.design().imaging().unwrap().fields[field].angle_deg;
     let angle = spectral_plot::field_angle(angle);
     let tag = line.map_or_else(
@@ -728,17 +752,22 @@ fn selection(ui: &Ui, s: &Study, field: usize, line: Option<usize>) -> String {
         |i| spectral_plot::line_label(s.design(), i),
     );
     let label = format!("Field {}   {angle}°   ·   {tag}", field + 1);
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let width = ui
-        .painter()
-        .layout_no_wrap(label.clone(), font, ui.visuals().text_color())
-        .size()
-        .x;
-    if width > ui.available_width() {
-        format!("#{} · {tag}", field + 1)
-    } else {
-        label
+    let measure = |text: String, style: egui::TextStyle| {
+        ui.painter()
+            .layout_no_wrap(text, style.resolve(ui.style()), ui.visuals().text_color())
+    };
+    let mut galley = measure(label, egui::TextStyle::Body);
+    if galley.size().x.ceil() > ui.available_width() {
+        let short = format!("#{} · {tag}", field + 1);
+        galley = measure(short.clone(), egui::TextStyle::Body);
+        if galley.size().x.ceil() > ui.available_width() {
+            galley = measure(short, egui::TextStyle::Small);
+        }
     }
+    // Keep the painted text and its accessibility bounds in the same
+    // left-to-right coordinate system, even when aligning to the far edge.
+    ui.add_space((ui.available_width() - galley.size().x.ceil()).max(0.));
+    ui.add(egui::Label::new(galley))
 }
 
 // A stacked layout can scroll every selector off screen. Follow Tab and
@@ -1456,6 +1485,136 @@ mod trial_tests {
             w.result.as_ref().unwrap().design().prescription(),
             &expected
         );
+        assert_eq!(b.editor.design().to_json(), editor);
+    }
+
+    #[test]
+    fn study_toolbar_keeps_focus_and_selection_visible_at_width_transitions() {
+        let (mut b, ctx) = ready();
+        for width in [
+            510, 573, 574, 610, 644, 683, 684, 700, 740, 783, 784, 800, 815, 1280,
+        ] {
+            let size = vec2(width as f32, 570.);
+            let tree = frame(&mut b, &ctx, size, vec![]);
+            let rect = |labels: &[&str]| {
+                tree.nodes
+                    .iter()
+                    .find_map(|(_, node)| {
+                        (labels.contains(&node.value().or(node.label())?))
+                            .then(|| node.bounds().unwrap())
+                    })
+                    .unwrap_or_else(|| panic!("Missing {labels:?} at {width}"))
+            };
+            let focus = rect(&["Focus…"]);
+            let selection = rect(&["#2 · All", "Field 2   0°   ·   All"]);
+            assert!(
+                focus.x1 < selection.x0
+                    && selection.x1 <= f64::from(width)
+                    && selection.x1 - selection.x0 >= 40.
+                    && focus.y1 - focus.y0 <= 30.,
+                "Toolbar at {width} px: {focus:?} and {selection:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn focus_shortcut_enters_rms_copy_and_pins_it() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let original = b.study.as_ref().unwrap().result.clone().unwrap();
+        let editor = b.editor.design().to_json().to_owned();
+
+        let shortcut = Modifiers::COMMAND | Modifiers::SHIFT;
+        frame(&mut b, &ctx, size, key(Key::P, shortcut));
+        frame(&mut b, &ctx, size, vec![]);
+        frame(&mut b, &ctx, size, key(Key::Enter, Modifiers::NONE));
+        wait(&mut b, &ctx);
+
+        let w = b.study.as_ref().unwrap();
+        assert!(matches!(&w.source, Source::Focus { .. }));
+        assert!((w.result.as_ref().unwrap().design().gap_m() * 1e3 - 94.938859609950).abs() < 1e-9);
+        assert_eq!((w.field, w.line, w.ray_fan), (1, None, false));
+        assert!(Arc::ptr_eq(
+            &w.reference.as_ref().unwrap().snapshot,
+            &original
+        ));
+        assert_eq!(b.editor.design().to_json(), editor);
+    }
+
+    #[test]
+    fn pointer_focus_cancel_before_and_during_trace_keeps_original_and_pin() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let w = b.study.as_mut().unwrap();
+        w.field = 3;
+        w.line = Some(2);
+        w.ray_fan = true;
+        w.toggle_reference();
+        let original = w.result.clone().unwrap();
+        let pin = w.reference.as_ref().unwrap().snapshot.clone();
+
+        click(&mut b, &ctx, size, "Focus…");
+        frame(&mut b, &ctx, size, vec![]);
+        frame(&mut b, &ctx, size, key(Key::Escape, Modifiers::NONE));
+        assert!(Arc::ptr_eq(
+            b.study.as_ref().unwrap().result.as_ref().unwrap(),
+            &original
+        ));
+
+        click(&mut b, &ctx, size, "Focus…");
+        frame(&mut b, &ctx, size, vec![]);
+        click(&mut b, &ctx, size, "Paraxial");
+        click(&mut b, &ctx, size, "Compare");
+        assert!(b.study.as_ref().unwrap().job.phase().is_some());
+        frame(&mut b, &ctx, size, key(Key::Escape, Modifiers::NONE));
+        frame(&mut b, &ctx, size, vec![]);
+        let w = b.study.as_ref().unwrap();
+        assert!(Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
+        assert!(Arc::ptr_eq(&w.reference.as_ref().unwrap().snapshot, &pin));
+        assert_eq!((w.field, w.line, w.ray_fan), (3, Some(2), true));
+    }
+
+    #[test]
+    fn paraxial_focus_keeps_selected_c_line_fan_and_existing_pin() {
+        let (mut b, ctx) = ready();
+        let size = vec2(510., 570.);
+        b.study.as_mut().unwrap().load(Source::Example(ACHROMAT));
+        wait(&mut b, &ctx);
+        let w = b.study.as_mut().unwrap();
+        w.field = 3;
+        w.line = Some(2);
+        w.ray_fan = true;
+        w.toggle_reference();
+        let original = w.result.clone().unwrap();
+        let pin = w.reference.as_ref().unwrap().snapshot.clone();
+        let editor = b.editor.design().to_json().to_owned();
+
+        click(&mut b, &ctx, size, "Focus…");
+        frame(&mut b, &ctx, size, vec![]);
+        let tree = frame(&mut b, &ctx, size, key(Key::ArrowDown, Modifiers::NONE));
+        let focused = tree.focus;
+        assert_eq!(
+            tree.nodes
+                .iter()
+                .find(|(id, _)| *id == focused)
+                .unwrap()
+                .1
+                .label(),
+            Some("Compare")
+        );
+        frame(&mut b, &ctx, size, key(Key::Enter, Modifiers::NONE));
+        wait(&mut b, &ctx);
+
+        let w = b.study.as_ref().unwrap();
+        assert!(matches!(&w.source, Source::Focus { .. }));
+        assert!((w.result.as_ref().unwrap().design().gap_m() * 1e3 - 95.368450026491).abs() < 1e-9);
+        assert_eq!((w.field, w.line, w.ray_fan), (3, Some(2), true));
+        assert!(Arc::ptr_eq(&w.reference.as_ref().unwrap().snapshot, &pin));
+        assert!(!Arc::ptr_eq(w.result.as_ref().unwrap(), &original));
         assert_eq!(b.editor.design().to_json(), editor);
     }
 

@@ -169,7 +169,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U122 | M2 | Done | U121,U98,U93 | Mac project path | Probe checks the active Unicode path after a collision and return to row 200. See prototypes/workbench/macos/README.md. #274. |
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
-| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
+| U146 | M2 | Active | U07,U60,U145 | Installed Wayland launch | Verify the installed release under private native Wayland, including keyboard save, rollback and purge. #382. |
+| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99,U146 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
@@ -202,7 +203,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I33 | M3 | Done | I32 | Spectral weights and reference | Verified independent chief and centroid distortion, a fixed C plot with F reference, and restored weights in docs/imaging-study.md. #374. |
 | I34 | M3 | Done | I32 | Smallest ray weight | Shared the compensated sums and checked both sides of the normal boundary for field and spectral weights in docs/prescriptions.md. #375. |
 | I35 | M3 | Done | I29,I30,I34 | Share detector choices | Read two gaps from one snapshot, retraced each copy and verified independent failure modes. See docs/common-focus.md. #378. |
-| I36 | M3 | Open | I31,I32,I33,I35 | Try one detector across a study | Compare a focused copy at the selected field and line, keep the pin and reopen the chosen plane. #379. |
+| I36 | M3 | Done | I31,I32,I33,I35 | Try one detector across a study | Verified both gaps, a retained C fan with F reference and both roles after reopening. See docs/imaging-study.md. #379. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
@@ -237,7 +238,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W25 | M4 | Done | W20,W23 | Singlet pupil flux | Three traced singlet gaps agreed with radial and overlap integrals within 0.0001 in signed transfer. See docs/singlet-contrast.md. #324. |
 | W26 | M4 | Done | W24,W25 | Broadband singlet contrast | At 100 cycles/mm the midpoint reversed contrast and the full band preserved its sign. Separate quadratures checked both errors. See docs/singlet-contrast.md. #327. |
 | W32 | M4 | Done | W31 | Spectral cutoffs | Measured all six limits. Only F contributes at 187.5 cycles/mm. Coarse sampling reversed both high-frequency crown F signs. See docs/dispersive-pupil.md. #365. |
-| W03 | M4 | Open | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W33 | M4 | Open | I35,W31,W32 | Contrast after geometric focus | Retrace the axial pupil at the whole-field minimum. Check signed contrast and density against independent integrals. #381. |
+| W03 | M4 | Open | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32,W33 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |

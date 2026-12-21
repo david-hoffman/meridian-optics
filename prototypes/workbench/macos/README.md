@@ -39,7 +39,14 @@ result. The package pilot and manual acceptance keep the original five frames.
 
 Before saving the constructed lens, the automated probe sends
 Command + Shift + I. It waits for the crown singlet's on-axis RMS
-radius of 20.856 µm, clicks **Achromat** and checks for 1.026 µm.
+radius of 20.856 µm, cancels **Focus…**, clicks **Achromat** and
+checks for 1.026 µm. Command + Shift + P opens the
+[I36 focus choices](../../../docs/imaging-study.md#i36--focus-a-study-copy).
+The probe checks both gaps, presses Enter and waits for 27.6723 → 22.5446 µm
+overall and 1.026 and 16.172 µm on the two plots. Keeping the original
+pinned, it reopens the dialog and compares the paraxial plane. It checks
+27.6723 → 27.2350 µm overall and 1.026 and 1.375 µm on axis. It then
+unpins and reloads the saved example.
 Command + Right twice selects +6° with 1,536 hits and 58.092 µm RMS.
 Command + Down selects F at 486.1327 nm with 512 hits and 56.981 µm RMS.
 The values follow the [independent calculation](../../../docs/achromat.md)

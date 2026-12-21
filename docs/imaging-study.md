@@ -467,6 +467,75 @@ and `cargo test --locked proportional_weights` for the additional
 worker cases. The Linux study test also compares the pixels within
 the spot after changing only the reference.
 
+## I36 · Focus a study copy
+
+**Which field pays for a smaller overall spot?** Choose **Achromat**,
+**0°** and **All** with no pin. Choose **Focus…** or press **Ctrl +
+Shift + P** (Command on macOS). The two values are gaps from the rear
+vertex. **Detector z** on the plot includes the preceding 8 mm.
+
+![The two detector choices at the saved achromat gap](screenshots/study-focus-dialog.png)
+
+1. Choose **Minimum RMS**. Press Enter on **Pin & compare**.
+   The [two spots share a scale](screenshots/study-focus-trial.png).
+   The all-field RMS radius falls from 27.6723 to 22.5446 µm, but
+   the on-axis radius grows from **1.026 to 16.172 µm**.
+   The [compact view](screenshots/study-focus-compact.png) keeps
+   the field and wavelength above the scrolling plots.
+2. Open **Focus…** again. The copy already sits at the minimum.
+   **Paraxial** places the detector at the back focal length for the
+   d line. Press **Compare**. The original stays pinned. The pair
+   now reads **27.6723 → 27.2350 µm** overall and **1.026 → 1.375 µm**
+   on axis.
+3. To compare with another lens, pin it before opening the achromat.
+   The arrow above the plots always compares the pin with the current
+   copy. If their sampling differs, the workbench explains the mismatch
+   and shows only the current result. Unpin to make it your next reference.
+
+Use ↑ and ↓ to switch between available choices. Escape cancels even
+while the worker traces. The starting study stays available if the
+copy fails. A [dark sampled image](screenshots/study-focus-dark.png)
+or an unresolved area ray prevents a weighted comparison. A missing
+paraxial focus can still leave an RMS minimum available. Read the
+[focus checks](common-focus.md#i35--read-both-focus-choices-from-the-same-trace)
+and [rim warning](#i28--check-the-rim-when-the-spot-reports-100)
+before trusting a partly clipped pupil. A sampled minimum depends on
+the pupil grid.
+
+### Try an edge-weighted detector
+
+Choose **Achromat** again and unpin. In **Fields…** keep only −3°
+and +6°, with weights **1** and **3**. In **Spectrum…** give F, d
+and C weights **2**, **1** and **3**. Use F as the reference.
+Select **+6°**, **C** and **Ray fan**. The plot now follows C.
+The [paraxial trial](screenshots/study-focus-paraxial-fan.png) still
+uses F. The weighted minimum includes all three lines and both fields,
+with each field measured about its own combined centroid.
+
+| Choice | Rear gap (mm) | Overall RMS (µm) | −3° RMS (µm) | +6° RMS (µm) |
+| --- | ---: | ---: | ---: | ---: |
+| Saved | 95.390000 | 50.3565 | 14.507 | 57.540 |
+| Paraxial F | 95.418576 | 51.2347 | 15.396 | 58.489 |
+| Minimum RMS | 94.189363 | 26.1447 | 30.935 | 24.339 |
+
+Choose **Spot**, then **Focus… → Minimum RMS → Compare**. At +6°
+the [C radius](screenshots/study-focus-weighted-c.png) falls from
+57.430 to 24.207 µm. Choose **Export…** and open the new
+`study.json`. The workbench recomputes both prescriptions with the
+detector gaps, reference line and selection intact. Choose **All**
+and **−3°** to see the cost at the opposite field.
+
+![At minus three degrees the focused copy has the larger spot](screenshots/study-focus-weighted-minus.png)
+
+The [native Linux test](../prototypes/workbench/smoke-x11.py)
+checks the embedded prescriptions and both summaries against
+[independent projections](common-focus.md#i29--try-a-focus-before-writing-a-new-prescription)
+to 10⁻⁹ mm in gap and 10⁻⁸ µm in overall and individual field RMS.
+Run the I32 commands with `cargo test --release --locked -- study:: study_job::`
+for the additional worker, cancellation and layout checks.
+The [macOS probe](../prototypes/workbench/macos/README.md) exercises
+the shortcut, cancellation, both choices and reloading the example.
+
 ## Try another glass
 
 1. Start with **Crown**, **0°**, **All**. Choose **Glass…** or press

@@ -1,11 +1,21 @@
-//! A glass change stays provisional until both compilation and tracing succeed.
+//! Pin and compare a glass or detector change. Keep the previous snapshot
+//! and selection live until both compilation and tracing succeed.
 use super::{Reference, Source, Study, Workspace, display_text, pressed};
 use eframe::egui::{self, Align, Context, Key, Layout, Modifiers, Ui, vec2};
 use meridian_core::glass::{CATALOG, Glass};
 use meridian_project::{comparison::check_sampling, schema::Medium};
 use std::sync::Arc;
 
-pub(super) struct Trial {
+#[path = "focus_trial.rs"]
+mod focus_trial;
+use focus_trial::Focus;
+
+pub(super) enum Trial {
+    Glass(GlassTrial),
+    Focus(Focus),
+}
+
+pub(super) struct GlassTrial {
     choices: Vec<(usize, &'static Glass)>,
     selected: usize,
     focus: bool,
@@ -32,12 +42,18 @@ impl Workspace {
             }
         }
         egui::Popup::close_all(ctx);
-        self.trial = Some(Trial {
+        self.trial = Some(Trial::Glass(GlassTrial {
             choices,
             selected: 0,
             focus: true,
             error: None,
-        });
+        }));
+        ctx.request_repaint();
+    }
+
+    pub(super) fn open_focus(&mut self, ctx: &Context) {
+        egui::Popup::close_all(ctx);
+        self.trial = Some(Trial::Focus(Focus::new(self.result.as_ref().unwrap())));
         ctx.request_repaint();
     }
 
@@ -49,8 +65,10 @@ impl Workspace {
             .as_ref()
             .map(|r| Arc::ptr_eq(&r.snapshot, current));
         let busy = self.job.phase().is_some();
-        let response = egui::Modal::new("glass-trial".into())
-            .show(ctx, |ui| trial.content(ui, current, pinned, busy));
+        let response = egui::Modal::new("copy-trial".into()).show(ctx, |ui| match &mut trial {
+            Trial::Glass(t) => t.content(ui, current, pinned, busy),
+            Trial::Focus(t) => t.content(ui, current, pinned, busy),
+        });
         // A cancellation wins even if the reply arrived during this frame.
         if response.should_close() || matches!(response.inner, Action::Cancel) {
             if busy {
@@ -61,7 +79,7 @@ impl Workspace {
         }
         if matches!(response.inner, Action::Submit) {
             self.job.start(trial.source(current));
-            trial.error = None;
+            trial.set_error(None);
             ctx.request_repaint();
         } else if let Some(reply) = self.job.poll() {
             ctx.request_repaint();
@@ -84,8 +102,7 @@ impl Workspace {
                     return;
                 }
                 Err(e) => {
-                    trial.error = Some(e.to_string());
-                    trial.focus = true;
+                    trial.set_error(Some(e.to_string()));
                 }
             }
         }
@@ -94,6 +111,24 @@ impl Workspace {
 }
 
 impl Trial {
+    fn set_error(&mut self, error: Option<String>) {
+        let (focus, message) = match self {
+            Self::Glass(t) => (&mut t.focus, &mut t.error),
+            Self::Focus(t) => (&mut t.focus, &mut t.error),
+        };
+        *focus = error.is_some();
+        *message = error;
+    }
+
+    fn source(&self, current: &Study) -> Source {
+        match self {
+            Self::Glass(t) => t.source(current),
+            Self::Focus(t) => t.source(current),
+        }
+    }
+}
+
+impl GlassTrial {
     fn source(&self, current: &Study) -> Source {
         let (surface, glass) = self.choices[self.selected];
         Source::Trial {
@@ -177,39 +212,57 @@ impl Trial {
         } else {
             "Compare a copy at the same detector. The original will be pinned as the reference."
         });
-        if let Some(error) = &self.error {
-            ui.colored_label(ui.visuals().error_fg_color, display_text(error, 200));
-        }
-        ui.add_space(10.);
-        let mut action = Action::Wait;
-        ui.horizontal(|ui| {
-            if busy {
-                ui.spinner();
-                ui.label("Tracing the trial…");
-            } else if count > 1 {
-                ui.label("↑ ↓   Select surface");
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !busy {
-                    let compare = ui.button(if self.error.is_some() {
-                        "Retry"
-                    } else if pinned.is_some() {
-                        "Compare"
-                    } else {
-                        "Pin & compare"
-                    });
-                    if std::mem::take(&mut self.focus) {
-                        compare.request_focus();
-                    }
-                    if compare.clicked() {
-                        action = Action::Submit;
-                    }
-                }
-                if ui.button("Cancel").clicked() {
-                    action = Action::Cancel;
-                }
-            });
-        });
-        action
+        trial_buttons(
+            ui,
+            pinned.is_some(),
+            busy,
+            &mut self.focus,
+            self.error.as_deref(),
+            (count > 1).then_some("↑ ↓   Select surface"),
+        )
     }
+}
+
+fn trial_buttons(
+    ui: &mut Ui,
+    pinned: bool,
+    busy: bool,
+    focus: &mut bool,
+    error: Option<&str>,
+    hint: Option<&str>,
+) -> Action {
+    if let Some(error) = error {
+        ui.colored_label(ui.visuals().error_fg_color, display_text(error, 200));
+    }
+    ui.add_space(10.);
+    let mut action = Action::Wait;
+    ui.horizontal(|ui| {
+        if busy {
+            ui.spinner();
+            ui.label("Tracing the trial…");
+        } else if let Some(hint) = hint {
+            ui.label(hint);
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if !busy {
+                let compare = ui.button(if error.is_some() {
+                    "Retry"
+                } else if pinned {
+                    "Compare"
+                } else {
+                    "Pin & compare"
+                });
+                if std::mem::take(focus) {
+                    compare.request_focus();
+                }
+                if compare.clicked() {
+                    action = Action::Submit;
+                }
+            }
+            if ui.button("Cancel").clicked() {
+                action = Action::Cancel;
+            }
+        });
+    });
+    action
 }
