@@ -1,14 +1,20 @@
 //! I24. Place one flat detector for all four fields of each I03 design.
 //! Recompile and trace at every reported gap. All source lengths are mm.
 use meridian_project::Design;
-use std::{error::Error, sync::atomic::AtomicBool};
+use std::{error::Error, path::Path, sync::atomic::AtomicBool};
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 const CROWN: &str = include_str!("../../../examples/crown.json");
 const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
 
-fn compare(name: &str, json: &str, rings: usize, clipped: bool) -> Result<()> {
+fn compare(
+    name: &str,
+    json: &str,
+    rings: usize,
+    clipped: bool,
+    export: Option<&Path>,
+) -> Result<()> {
     let mut p = Design::load(json, 1)?.prescription().clone();
     p.analysis.rings = rings;
     p.analysis.azimuths = rings / 2;
@@ -41,7 +47,16 @@ fn compare(name: &str, json: &str, rings: usize, clipped: bool) -> Result<()> {
         ("weighted", common),
     ] {
         p.surfaces.last_mut().unwrap().gap = gap * 1e3;
-        let (report, solved) = Design::compile(p.clone(), 3)?.compare_with_focus(&cancel)?;
+        let trial = Design::compile(p.clone(), 3)?;
+        // I26 uses the same standard reports as the saved CLI exports.
+        // The two original prescriptions are always supplied separately.
+        if let Some(root) = export {
+            if name_of_plane != "saved" {
+                trial.export_comparison(&root.join(format!("{name_of_plane}-{name}")), &cancel)?;
+            }
+            continue;
+        }
+        let (report, solved) = trial.compare_with_focus(&cancel)?;
         if solved != Some(common) {
             return Err(format!("{name}: solved gap changed with starting plane").into());
         }
@@ -117,13 +132,25 @@ fn main() -> Result<()> {
         if arg == "--aperture" && args.next().is_none() {
             return refinement();
         }
-        return Err("Expected no arguments or --aperture".into());
+        if arg == "--export-planes"
+            && let Some(dir) = args.next()
+            && args.next().is_none()
+            && Path::new(&dir).is_dir()
+        {
+            for (name, lens) in [("crown", CROWN), ("achromat", ACHROMAT)] {
+                compare(name, lens, 32, false, Some(Path::new(&dir)))?;
+            }
+            return Ok(());
+        }
+        return Err(
+            "Expected no arguments, --aperture or --export-planes EXISTING_DIRECTORY".into(),
+        );
     }
     println!("design,rings,plane,gap_mm,axis_rms_um,weighted_rms_um,valid_flux");
     for (name, lens) in [("crown", CROWN), ("achromat", ACHROMAT)] {
         for rings in [16, 32, 64] {
-            compare(name, lens, rings, false)?;
+            compare(name, lens, rings, false, None)?;
         }
     }
-    compare("clipped", CROWN, 32, true)
+    compare("clipped", CROWN, 32, true, None)
 }

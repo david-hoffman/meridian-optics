@@ -20,7 +20,8 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 [independent replay](docs/trace-evidence.md). The [common focus comparison](docs/common-focus.md)
 shows what the on-axis spot gives up when one flat detector serves all fields.
 [Two boundary integrals](docs/common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)
-show why 64 rings can still miss a clipped edge.
+show why 64 rings can still miss a clipped edge. The [offline study](docs/comparison.md)
+lets readers compare all four detector choices on the same plot scale.
 M4 has [conic geometry](docs/conics.md),
 [pure conic intersections](docs/conics.md#w12--locate-a-pure-conic-contact-on-a-segment),
 [polynomial contacts](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag),
