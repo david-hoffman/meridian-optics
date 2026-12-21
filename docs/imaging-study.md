@@ -523,7 +523,9 @@ the [C radius](screenshots/study-focus-weighted-c.png) falls from
 57.430 to 24.207 µm. Choose **Export…** and open the new
 `study.json`. The workbench recomputes both prescriptions with the
 detector gaps, reference line and selection intact. Choose **All**
-and **−3°** to see the cost at the opposite field.
+and **−3°** to see the cost at the opposite field. To check the
+unselected lines, [replay the two exports](trace-evidence.md#i38--replay-the-refocused-achromat)
+with the independent tracer.
 
 ![At minus three degrees the focused copy has the larger spot](screenshots/study-focus-weighted-minus.png)
 

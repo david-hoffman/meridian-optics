@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `b46cb9d` (#384). The
+**Integration order.** Latest main checked here is `3cb0c56` (#388). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -105,13 +105,18 @@ has the results and the new finding. Check main runs 50798440115
 and 50798440131. The first passed.
 
 [PR #388](https://github.com/david-hoffman/meridian-optics/pull/388)
-on `development/axial-contrast` (W33, #381) has the same tree at
-`6bd101f` as at `f95c52f`. After all six checks and merge, integrate
-on `development/chief-angle` (I37, #385), then on
-`development/row-viewport` (U147, #386). Look up PRs by head. Verify
-each reviewed tree against main after the squash. Preserve history.
+merged W33 as `3cb0c56`. Its tree matches `6bd101f` and `f95c52f`
+after six green checks. #381 closed. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50798611852/job/156766691753)
+checked 12 frames in each build and 31,908 of 41,088 pixels in both
+headers. Private read 9 used GL_BACK on framebuffer 0, other pixels,
+no GL errors. Check main runs 50801055813 and 50801055626.
 
-This checkpoint has 137 of 147 M2 rows, 35 of 37 M3 rows and 30 of
+Integrate `development/chief-angle` (I37, `1523d90`, #385), then
+`development/row-viewport` (U147, `ab776bc`, #386), then
+`development/replay-weighted` (I38, #387). Look up PRs by head.
+Verify reviewed trees against each squash and preserve history.
+
+This checkpoint has 137 of 147 M2 rows, 35 of 38 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -232,6 +237,24 @@ All 22 portable Debian controls passed. Independent review, the release
 X11 blank and reorder runs, precommit, Ruff, make check with 152 Python
 cases, six offline browser checks and locked workspace release tests
 passed. The AT-SPI cache warning persists. No product dependencies or project formats changed.
+
+### I38 · Independent replay of the weighted study
+
+On `development/replay-weighted`, the [new check](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
+compares both detector planes with a fresh independent projection.
+The first draft reused the saved centroid distortion at the new
+detector. This was wrong by 1.187568 percentage points at −3°.
+Reproject the centroid. A mutation puts that stale value into both
+current files and must fail. The v1 differences reader gained its
+I20 pair mode after recording. The new recipe pins this reader and
+the variance helper separately, leaving all original data intact.
+
+Both actual X11 exports and the Rust fixture passed the two-field
+replay against the independent rays. The largest ray difference was
+2.949 × 10⁻¹⁷ m. The old 12 pair tests and nine initial new tests
+passed. The shorter release workflow must start in the study with
+no pin. The prescription editor cannot open a multi-field project.
+Finish independent review and run the full checks. I05 stays open.
 
 ### Designer review
 

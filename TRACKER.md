@@ -208,7 +208,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I37 | M3 | Done | I27,I31,I36 | Chief angle in image space | Independent angles, two-plane shifts, a paraxially telecentric control and reopened C fans passed. See docs/imaging.md. #385. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
-| I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
+| I38 | M3 | Active | I16,I20,I22,I36,I37 | Replay refocused study | Compare both planes against the independent tracer after export and reopen. Include all rays, signs and weights. #387. |
+| I05 | M3 | Open | I04,I16,I20,I22,I38 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |

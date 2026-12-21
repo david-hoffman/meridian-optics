@@ -1965,6 +1965,15 @@ def focus_trial(w, original, snapshot):
     await_label('Study exported')
     manifest = json.loads(marker.read_bytes())
     check((manifest['field'], manifest['line']) == (1, 2), 'Lost +6° or C selection')
+    def replay(root):
+        report = command(sys.executable, '-B', HERE.parents[1] / 'tools/focus_pair.py', root, timeout=30)
+        print(report, flush=True)
+
+    def saved_study():
+        return {p.relative_to(folder): snapshot(p) for p in folder.rglob('*') if p.is_file()}
+
+    replay(folder)
+    preserved = saved_study()
     # Independent skew projections in docs/common-focus.md. Compare all
     # fields, including the one whose image got worse at the new detector.
     planes = {}
@@ -1999,7 +2008,13 @@ def focus_trial(w, original, snapshot):
     w.path('ctrl+alt+o', marker)
     await_label('Recomputed from embedded prescriptions')
     verify_labels(*pair, absent=(trial,))
-    w.key('ctrl+shift+d')
+    reopened = Path.cwd() / 'Focused pair reopened'
+    w.key('ctrl+shift+e')
+    w.submit_path(reopened)
+    await_label('Study exported')
+    replay(reopened)
+    check(saved_study() == preserved, 'Reopening or exporting modified the pinned study')
+    w.key('Return', 'ctrl+shift+d')
     w.capture('chief-reopened')
     verify_labels(*selection, *chiefs)
     w.key('ctrl+Left')
