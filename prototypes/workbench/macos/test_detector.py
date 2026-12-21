@@ -1,10 +1,10 @@
-"""U106 and U112. Negative controls for the native detector and history reports."""
+"""U106, U109 and U112. Negative controls for the native probe reports."""
 from contextlib import redirect_stdout
 from io import StringIO
 import runpy
 import unittest
 
-from smoke import (ROOT, check_detector, check_history_report,
+from smoke import (ROOT, check_detector, check_history_report, check_readback,
                    check_project_path_copies, check_project_path_report)
 
 
@@ -46,6 +46,20 @@ class DetectorReport(unittest.TestCase):
         rows[0] = 'U106 preview 48.088712585647315 39.896176033754'
         with self.assertRaisesRegex(RuntimeError, 'layout scale'):
             check_detector('\n'.join(rows), MERIDIAN)
+
+
+class ReadbackReport(unittest.TestCase):
+    def test_each_requested_read_has_one_ordered_result(self):
+        row = 'U109 GL read={} size=1024x642 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=other'
+        first, second = row.format(1), row.format(2)
+        good = first + '\n' + second
+        check_readback(good, 2)
+        for bad in (first, good + '\n' + second, second + '\n' + first,
+                    good.replace('read=2', 'read=1'), good.replace('other', 'unchanged-A5'),
+                    good.replace('other', 'all-zero'), good.replace('before=0x0', 'before=0x501'),
+                    good.replace('after=0x0', 'after=0x502')):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                check_readback(bad, 2)
 
 
 class HistoryReport(unittest.TestCase):

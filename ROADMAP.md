@@ -23,8 +23,9 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 [signed phase on a plane](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane),
 [launch disk modes](docs/wavefront-reference.md#w19--modes-over-the-launch-disk),
 [exit pupil phase](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil),
-[finite source phase](docs/wavefront-reference.md#w22--one-finite-object-point)
-and [clipped pupil power](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
+[finite source phase](docs/wavefront-reference.md#w22--one-finite-object-point),
+[clipped pupil power](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
+and [a folded pupil](docs/field-illumination.md#w29--two-clear-rays-reach-one-pupil-point)
 with [diffraction references](docs/diffraction-reference.md),
 [sampled PSF and OTF](docs/sampled-diffraction.md),
 [two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors)

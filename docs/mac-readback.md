@@ -68,11 +68,45 @@ including the paired study. In the remaining **lens-study** image,
 Both lens-study headers counted 31,016 pixels. Both injected faults
 stopped on the first bad image without a retry.
 
+## Reproduce the private readback
+
+From `prototypes/workbench`, run the two commands in order on macOS.
+
+```sh
+python3 -B macos/smoke.py
+python3 -B macos/smoke.py --readback inspect
+```
+
+On an isolated Linux display add `--linux-control` to each command.
+The [temporary reader](../prototypes/workbench/macos/readback.py)
+checks the locked 0.33.3 source digest, copies the crate and changes
+the dependency only in the disposable probe. The normal control
+still uses registry sources. Both builds use Cargo offline and locked.
+The diagnostic writes separate frames and `probe.txt` under
+`target/macos-readback-smoke` or `target/linux-readback`. On failure
+inspect the job log. The original header test still stops at the
+first bad frame. CI attempts to retain completed frames on failure.
+
+Each `U109 GL` line records the read number, dimensions, read framebuffer
+and buffer, one GL error flag immediately before and after the read
+and the resulting byte classification. The pre-read flag can include
+earlier renderer or target-query errors. A nonzero flag fails the
+diagnostic. An uninterrupted run requires 12 ordered reads.
+
+The Debian 13 control at 1,024 × 642 reported framebuffer 0,
+`GL_BACK` (0x405) and both flags zero. The paired header counted
+32,285 pixels and the image matched stock. Eleven of twelve PNGs
+matched. In **lens-study**, 1,060 pixels differed in columns 1,010
+and 1,011. For negative controls replace `inspect` with `skip-ninth`
+or `zero-ninth`. Both commands must fail at the paired header on
+the ninth read. The first returned `unchanged-A5`, the second
+`all-zero`. Neither issued another capture.
+
 ## Next Mac check
 
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
-open. Repeat the nonzero initialization in a private Mac diagnostic
-build alongside the stock control. Record the first failed buffer
+open. Compare the private Mac diagnostic with the stock control.
+Record the first failed buffer
 classification, read target and OpenGL errors. An unchanged fill
 would suggest a read that wrote nothing. A zero result would still
 leave drawing, target selection and the read operation to distinguish.

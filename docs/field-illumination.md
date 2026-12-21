@@ -206,3 +206,82 @@ This fixture requires a convex projected front aperture containing
 the axis and a clear rear surface. It does not reconstruct the complex
 field of a tilted pupil or check whether the exit map folds. W02 and
 W03 remain open.
+
+## W29 · Two clear rays reach one pupil point
+
+A ray can reach the detector even when its projected pupil coordinate
+does not identify a unique launch. In this example **two rays reach
+x = 2 mm** with opposite signs of the area determinant. Both transmitted.
+Dividing by the magnitude of either determinant alone misses a branch.
+
+```sh
+python3 -B tools/pupil_fold_reference.py
+cargo test --release --locked -p meridian-core --example singlet_contrast pupil_fold -- --nocapture
+```
+
+The [CPU regression](../crates/meridian-core/examples/singlet_contrast/pupil_fold.rs) launches
+an axial beam in air from z = −1 mm. The beam radius is 6 mm. Use the
+W20 phase convention at 587.5618 nm with observation and reference focus
+gaps of 3 and 20 mm from the rear vertex. All lengths below are in mm.
+
+| Surface | Vertex z | Radius of curvature | Clear radius | Index after |
+| --- | ---: | ---: | ---: | ---: |
+| Stop | 0 | Plane | 6.1 | 1 |
+| Front | 8 | Plane | 6.2 | 1.5 |
+| Rear | 11 | +10 | 6.2 | 1 |
+
+With reduced angles, B = 8 + 3/1.5 = 10 and D = 1 + 0.05 B = 1.5.
+The virtual pupil lies at z = 11 − B/D = 13/3. All rays reach the
+rear at their launch height r. The largest sag is 2 and the largest
+transmitted sine is 0.9. Neither clipping nor total internal reflection
+explains the missing inverse.
+
+### Independent calculation
+
+Measure the outgoing angle φ from +z. Subtract the incidence angle from
+the refracted angle about the rear normal. Continue backward in air
+to obtain the signed pupil coordinate X. The radial and tangential
+scale factors are X′ and X/r.
+
+```text
+n = 1.5                         A = √(100 − r²)
+C = √(100 − n²r²)               L = 20/3 + 10 − A
+φ = asin(nr/10) − asin(r/10)    t = tan φ = r(nA − C)/(AC + nr²)
+X = r − L t                     J = (X/r) X′
+X′ = 1 − rt/A − L (1 + t²)(n/C − 1/A)
+```
+
+At the origin J = (2/3)² by continuity. For 0 < r ≤ 6, both L
+and φ have positive first and second derivatives. In particular,
+φ″ = r(n³/C³ − 1/A³) > 0. Thus X is strictly concave. X′ falls
+from 2/3 to −1.7913771095, with exactly one zero. Since X(6) =
+1.5290657410 > 0 and X(0) = 0, the tangential scale stays positive.
+
+Solve X′ = 0 between 4 and 5. Then solve X = 2 on either side.
+The [75-digit calculation](../tools/pupil_fold_reference.py) uses the
+radical form and bisection to obtain these limits.
+
+| Launch r | Projected X | Signed J |
+| ---: | ---: | ---: |
+| 3.361354026606155 | 2 | +0.253655349608629 |
+| 4.698427722111800 | 2.333673899920723 | 0 |
+| 5.632200169116283 | 2 | −0.313815635373567 |
+
+### What the regression establishes
+
+Compare 257 signed meridional samples with the angle formula within
+10⁻¹⁰ mm. Centered differences of the traced X locate the turning
+point and estimate both determinants. Halve the step from 0.01 to
+0.00125 mm. The three absolute errors must fall by a factor of
+0.25 ± 0.002 per halving, finishing below 5 × 10⁻⁷ in mm or
+dimensionless units. Each inverse radius must agree within 10⁻¹⁰ mm
+and the peak within 10⁻⁹ mm.
+
+Restricting the beam to 4 mm leaves only the increasing branch.
+The fixture allows 1/J there and refuses a single gain over the
+6 mm beam. An oversized derivative step crossing the physical stop
+returns a clip. An invalid launch is unresolved. The W25 profile
+builder accepts the 4 mm trace and rejects the 6 mm trace at 32,
+128 and 512 rings before forming a normalized image. The proof of a
+single fold is specific to this lens. Endpoint derivatives alone cannot
+establish invertibility in a general optical system.

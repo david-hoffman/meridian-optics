@@ -359,6 +359,15 @@ the 1,024 × 642 Linux image was byte-identical before and after the
 paint check, with 37,948 header pixels. Keep monitoring both Mac
 builds and preserve the first failure log if it recurs.
 
+### U109 · Read target and buffer contents
+
+After the stock run, use `python3 macos/smoke.py --readback inspect`
+to record the GL target, errors and byte classification for all 12
+captures. The [private diagnostic and controls](../../../docs/mac-readback.md#reproduce-the-private-readback)
+use a temporary reader and write to a separate directory. Keep
+[the issue](https://github.com/david-hoffman/meridian-optics/issues/250)
+open until the Mac failure is explained.
+
 ### U109 · Which paint preceded the readback?
 
 The [post-merge job](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156449381780)
