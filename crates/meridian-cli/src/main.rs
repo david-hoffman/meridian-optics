@@ -1,4 +1,4 @@
-//! One on-axis, rotationally symmetric demonstration. All distances here are metres.
+//! Project commands and a reference singlet demonstration. Internal lengths are metres.
 mod project;
 use meridian_core::{Outcome, System, first_order, singlet, trace};
 use std::{env, process::ExitCode};
@@ -9,6 +9,8 @@ const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
 meridian focus DESIGN.json --criterion rms|paraxial [--out NEW.json]
     Preview one detector gap. Only --out creates a new prescription.
+meridian point-source DESIGN.json --distance-mm D --height-mm Y --radius-mm R
+    Preview a finite object and first-face disk on a single-line 1.0 lens.
 meridian study-copy DESIGN.json --out NEW.json
     Check a one-wavelength 1.0 lens with a first-surface stop and write a new 1.1 study.
 meridian validate DESIGN.json
@@ -82,6 +84,9 @@ fn run() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| "Expected UTF-8 arguments"))
         .collect::<Result<Vec<_>, _>>()?;
     match args.as_slice() {
+        [command, file, options @ ..] if command == "point-source" => {
+            return project::point_source(file, options);
+        }
         [command, file, flag, dir] if command == "analyze" && flag == "--out" => {
             return project::analyze(file, dir);
         }

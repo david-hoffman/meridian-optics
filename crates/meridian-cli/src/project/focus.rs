@@ -1,6 +1,6 @@
 //! Preview a detector change without altering a prescription or an export.
 //! Keep compact summaries so only one full set of area rays is live at once.
-use super::{load, sampled_percentage};
+use super::{load, number, sampled_percentage};
 use meridian_project::{
     Design,
     comparison::{ProbeWarning, probe_warning},
@@ -91,14 +91,6 @@ fn trace(d: &Arc<Design>, solve: Option<Criterion>) -> Result<Plane, JobError> {
                 None => None,
             },
         })
-    }
-}
-
-fn number(value: f64) -> String {
-    if value == 0. || (1e-5..1e6).contains(&value) {
-        format!("{value:.9}")
-    } else {
-        format!("{value:.9e}")
     }
 }
 

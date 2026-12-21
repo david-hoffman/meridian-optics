@@ -1,5 +1,7 @@
 mod focus;
+mod point;
 pub use focus::focus;
+pub use point::point_source;
 
 use meridian_project::{Design, MAX_BYTES, comparison::probe_warning};
 use std::{fs::File, io::Read, path::Path, sync::atomic::AtomicBool};
@@ -33,6 +35,14 @@ pub fn study_copy(file: &str, out: &str) -> Result<(), String> {
     ProjectFile::create(out, &copy).map_err(|e| format!("Cannot create {out}: {e}"))?;
     println!("Verified study copy written to {out}");
     Ok(())
+}
+
+fn number(value: f64) -> String {
+    if value == 0. || (1e-5..1e6).contains(&value.abs()) {
+        format!("{value:.9}")
+    } else {
+        format!("{value:.9e}")
+    }
 }
 
 fn sampled_percentage(flux: f64, full: bool) -> String {

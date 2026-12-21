@@ -1,3 +1,4 @@
+mod support;
 use meridian_project::{
     Design,
     schema::{FieldSpec, Medium, Shape},
@@ -8,6 +9,7 @@ use std::{
     process::{Command, Output},
     sync::atomic::AtomicBool,
 };
+use support::Scratch;
 
 const CROWN: &str = include_str!("../../../examples/crown.json");
 const SINGLET: &str = include_str!("../../../examples/singlet.json");
@@ -16,22 +18,7 @@ fn command() -> Command {
     Command::new(env!("CARGO_BIN_EXE_meridian"))
 }
 
-struct Scratch(PathBuf);
-
 impl Scratch {
-    fn new() -> Self {
-        let path =
-            std::env::temp_dir().join(format!("meridian-focus-invalid-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-
-    fn input(&self, name: &str, text: &str) -> PathBuf {
-        let path = self.0.join(name);
-        fs::write(&path, text).unwrap();
-        path
-    }
-
     fn design(&self, name: &str, design: &Design) -> PathBuf {
         self.input(name, design.to_json())
     }
@@ -46,12 +33,6 @@ impl Scratch {
             cmd.arg("--out").arg(path);
         }
         cmd.output().unwrap()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
     }
 }
 
