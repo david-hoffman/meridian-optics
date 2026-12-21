@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `3cb0c56` (#388). The
+**Integration order.** Latest main checked here is `01e215d` (#389). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -110,16 +110,23 @@ merged W33 as `3cb0c56`. Its tree matches `6bd101f` and `f95c52f`
 after six green checks. #381 closed. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50798611852/job/156766691753)
 checked 12 frames in each build and 31,908 of 41,088 pixels in both
 headers. Private read 9 used GL_BACK on framebuffer 0, other pixels,
-no GL errors. Check main runs 50801055813 and 50801055626.
+no GL errors. Main check 50801055813 passed. Main 50801055626
+ran zero steps on Mac due to hosted arm64 capacity. Check attempt 2.
 
 [PR #389](https://github.com/david-hoffman/meridian-optics/pull/389)
-on `development/chief-angle` (I37, #385) has the same tree at
-`ada4241` as at `1523d90`. Check all six results. Then integrate
-`development/row-viewport` (U147, `ab776bc`, #386), then
-`development/replay-weighted` (I38, #387). Look up PRs by head.
-Verify reviewed trees against each squash and preserve history.
+merged I37 as `01e215d`. Its tree matches `ada4241` and `1523d90`.
+All six checks passed. #385 closed. The [Mac pilot](https://github.com/david-hoffman/meridian-optics/actions/runs/50801265098/job/156775690027)
+matched the earlier readbacks. Check main 50803879825 and 50803879913.
+The [designer thread](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7912468651)
+has the signed angles and a separate W33 comparison.
 
-This checkpoint has 137 of 147 M2 rows, 36 of 38 M3 rows and 30 of
+Integrate `development/row-viewport` (U147, `ab776bc`, #386), then
+`development/replay-weighted` (I38, `390883a`, #387), then
+`development/scaled-edit` (U148, #390). Look up PRs by head.
+Require all six green checks and review. Compare reviewed trees
+against each squash and preserve history.
+
+This checkpoint has 138 of 148 M2 rows, 36 of 38 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -147,11 +154,19 @@ selected row 194, and the formerly destructive drop preserved the
 saved model. The release test at the lower edge also distinguished
 y = 463 from y = 465. See [the native reproduction](docs/long-prescription.md#u147--where-the-rows-start-and-stop)
 and [Wayland trial](docs/debian-pilot.md#u147--reopen-the-200-row-project).
-Keep physical checks open. With the I38 replay verified, continue
-U148 [#390](https://github.com/david-hoffman/meridian-optics/issues/390).
-Build the installed singlet by keyboard at 2× in a private Wayland
-session. Check the entire mixed-unit rectangle, a rejected row move,
-correction, Undo, Redo, reopening and the stop after rollback.
+Keep physical checks open. The [2× check](docs/debian-pilot.md#u148--build-and-reorder-a-lens-at-2)
+on Debian 13 verified the entire rejected and corrected paste, saved
+models, history through revision 9 and the reopened 3421.323 µm
+result on rollback. Shift + Tab from the rear radius selects the
+previous row. Esc then Tab reaches Move up with the rear selected.
+The 50 µm ruler spanned 160 physical pixels. The RMS dashes measured
+124.107 px. The independent scalar RMS at −51 mm before moving was
+13.00398358 µm. The package stayed private. Two reviews found no
+blockers. The installed X11 singlet passed with the same full-model
+check. All 24 portable Debian tests, Ruff, precommit, make check
+(164 Python cases), six browser runs and locked release tests passed. Next, address [I39](https://github.com/david-hoffman/meridian-optics/issues/391)
+for finite-object image distance and signed magnification. Cross-check
+the front focal transition, contact and immersion independently.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.

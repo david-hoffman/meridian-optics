@@ -208,11 +208,13 @@ with XWayland disabled. The app receives no X display.
    with only the detector gap changed, to 10⁻⁹ mm. Require identical
    bytes after reopening.
 3. [Check row 200](#u147--reopen-the-200-row-project) in the same window.
-4. Request closure through Sway on that window. Require a normal
+4. [Build and reorder a singlet](#u148--build-and-reorder-a-lens-at-2)
+   on upgrade. Reopen the result after rollback.
+5. Request closure through Sway on that window. Require a normal
    zero exit before cleanup. After purge, verify the package and
    launcher are gone and all projects and the unrelated file survive.
 
-For each full RGB frame, the plot spans 126.5 px from the centroid to
+At 1×, the initial and focused plots span 126.5 px from the centroid to
 either vertical limit. Check the measured bar length to one pixel.
 For an RMS radius *r* and bar length *b* in µm, the expected radius is
 *r* × (bar span in px) / *b*. Locate the white dashes independently
@@ -262,6 +264,53 @@ from the rounded corners. Require at least 100 dark pixels (red below
 original failing frame, 50, 60 and 73 dark pixels from row 194
 entered those last three lines. The [X11 test](long-prescription.md#u147--where-the-rows-start-and-stop)
 also checks the corresponding drop and saved order.
+
+### U148 · Build and reorder a lens at 2×
+
+Run the [Wayland command](#u146--focus-and-reopen-on-native-wayland)
+above. The candidate must support mixed units and keyboard reordering.
+The earlier build must read the resulting 1.0 project. On upgrade
+the same installed app moves from 1× to 2× after saving row 200.
+Sway reports 1280 × 820 logical pixels. The captured frame must be
+2560 × 1640 pixels. AT-SPI observes focus. Use only the keyboard
+from **New** through the last **Save**.
+
+1. Press **Ctrl + N**. Tab to **+ Insert**, press **Space**, then
+   **Home**. Paste the two rows below with tabs between the four
+   columns. Press **Enter**. The [last cell turns red](screenshots/wayland-paste.png).
+   The draft stays open. Both surfaces remain planes at revision 2.
+2. Select the draft with **Ctrl + A** and replace it with the same
+   block ending in **10 mm**. Press **Enter**. Verify 2,048 hits,
+   [39.263 µm RMS](screenshots/wayland-built.png) and the saved lens.
+   Undo once and save. Compare every field with the two planes.
+   Redo and save. Require the exact original singlet bytes.
+3. Press **End**. Use [Esc, Tab and Space](editing.md#u135--correct-a-rejected-row-move)
+   for **Move up**. At −50 mm, check the launch-plane error,
+   unchanged file, rear radius focus and revision 5. Paste **−51 mm**
+   into that cell, commit and save. Verify 13.004 µm RMS.
+4. Move up again. Verify 3421.323 µm RMS. Surface `s1` remains the
+   stop on row 2, followed by 5 mm of glass. Save, Undo, save, Redo
+   and save. The corrected and moved files must each reproduce their
+   own bytes. After rollback at 1× verify the moved order, all 2,048
+   hits and RMS. Verify the file checksum again after purge.
+
+```text
+0.05 m	5000 µm	1.5	10 mm
+−50 mm	0.049152542372881356 m	Air	1 cm
+```
+
+On Debian 13 with Sway 1.10.1 the 50 µm bar spanned 160 physical
+pixels on each of three scanlines. The median dashed radius was
+124.107 physical pixels. Apply the same ruler and quadrant tolerances
+in logical pixels as at 1×. The two images are from a separate run
+of this public input through step 2. These checks cannot establish
+physical monitor behavior, IME operation or speech intelligibility.
+
+| Executable or saved file | SHA-256 |
+| --- | --- |
+| Earlier stock release at `5c986f0` | `622ef688ef86af9f8f68108c769306b92c9f81f743a02641d8fcc53086e4850b` |
+| Candidate release at `7987e4d` | `e67dfefa3f87d6d6a5bbf20520d25c6429c217af07dc89a9e41e98dc9e86cfa8` |
+| Reordered `2x lens.json` | `a07d79227fc62ba2ba1c0d3db81254578fd409265b4a4d5030bf6e02e623494e` |
 
 ### U125 · Recover an interrupted edit
 
