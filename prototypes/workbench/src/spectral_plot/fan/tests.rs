@@ -177,12 +177,16 @@ fn empty_chief_zero_and_gaps_render_differently() {
     let (text, label, curves) = render(&missing);
     assert!(text.iter().any(|t| t == "No chief reference"));
     assert!(label.contains("Δy unavailable. 0 departures. Chiefs blocked 1, unresolved 0"));
+    assert!(label.ends_with("Image-space chief angle unavailable."));
+    assert!(text.iter().any(|t| t == "Chief angle  unavailable"));
     assert!(curves.is_empty());
 
     let zero = study(design(Shape::Plane {}, 0.4, 0.));
     let (text, label, curves) = render(&zero);
     assert!(!text.iter().any(|t| t == "No valid probes"));
     assert!(label.contains("Δy ±1 µm. 1 departure."));
+    assert!(label.ends_with("Image-space chief angle 0°."));
+    assert!(text.iter().any(|t| t == "Chief angle  0°"));
     assert!(curves.is_empty());
 
     let mut partial = study(design(Shape::Sphere { radius: 5. }, 4.1, 0.));
@@ -233,4 +237,52 @@ fn same_name_fans_identify_the_two_detector_planes() {
             );
         }
     }
+}
+
+#[test]
+fn chief_heading_belongs_to_one_color_and_one_lens() {
+    use super::super::tests::{draw_frame, study};
+    use eframe::egui::{Shape as Painted, vec2};
+    let a = study(Design::load(CROWN, 1).unwrap());
+    let b = study(Design::load(ACHROMAT, 1).unwrap());
+    for (width, zoom) in [(455., 1.), (455., 1.5), (1230., 2.)] {
+        for (field, line, expected) in [
+            (3, Some(0), vec!["+5.857672°", "+5.949292°"]),
+            (3, Some(2), vec!["+5.859434°", "+5.946721°"]),
+            (0, Some(1), vec!["-2.929996°", "-2.974007°"]),
+            (1, Some(0), vec!["0°", "0°"]),
+            (3, None, vec![]),
+        ] {
+            let (out, _) = draw_frame(vec2(width, 720.), zoom, |ui| {
+                super::show(ui, &b, Some(&a), field, line, "");
+            });
+            let mut angles = Vec::new();
+            let mut units = Vec::new();
+            for item in &out.shapes {
+                if let Painted::Text(t) = &item.shape {
+                    let bounds = t.galley.rect.translate(t.pos.to_vec2());
+                    if let Some(value) = t.galley.text().strip_prefix("Chief angle  ") {
+                        angles.push((value, bounds.left()));
+                    } else if t.galley.text() == "Δy (µm)" {
+                        units.push(bounds.right());
+                    }
+                }
+            }
+            assert_eq!(units.len(), 2);
+            assert_eq!(angles.len(), expected.len());
+            for (i, value) in expected.into_iter().enumerate() {
+                assert_eq!(angles[i].0, value);
+                assert!(angles[i].1 > units[i] + 5.);
+            }
+        }
+    }
+}
+
+#[test]
+fn tiny_signed_chief_is_not_a_measured_zero() {
+    let field = aperture(Shape::Plane {}, 4.1, -1e-10);
+    assert_eq!(
+        super::chief_reading(&field.lines[..1]).as_deref(),
+        Some("-5.7296e-9°")
+    );
 }

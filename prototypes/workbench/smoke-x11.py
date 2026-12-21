@@ -29,7 +29,7 @@ from contextlib import ExitStack, contextmanager, suppress
 import csv
 import hashlib
 import json
-from math import isclose
+from math import atan2, degrees, isclose
 import os
 from pathlib import Path
 import re
@@ -1903,7 +1903,14 @@ def focus_trial(w, original, snapshot):
     await_label('Paraxial copy · All fields RMS   50.3565 → 51.2347 µm')
     selection = ('Field 2   6°   ·   C', 'Reference   F   486.1327 nm', 'Weight 3')
     w.capture('study-focus-paraxial-fan')
-    verify_labels(*selection, '21 departures', 'Detector z  103.418576 mm')
+
+    def chief_labels(field, half, angle):
+        return tuple(f'{role} ray fan. Cemented achromat · 100 mm. {field}. C 656.2725 nm. '
+                     f'Stop y ±5 mm. Δy ±{half} µm. 21 departures. Image-space chief angle {angle}°.'
+                     for role in ('Reference', 'Current'))
+
+    chiefs = chief_labels('Field 2, 6°', 200, '+5.946721')
+    verify_labels(*selection, '21 departures', 'Detector z  103.418576 mm', *chiefs)
     w.key('ctrl+shift+d', 'ctrl+shift+p')
     await_label('Already at 95.418576 mm')
     w.key('Return')
@@ -1923,6 +1930,7 @@ def focus_trial(w, original, snapshot):
     check((manifest['field'], manifest['line']) == (1, 2), 'Lost +6° or C selection')
     # Independent skew projections in docs/common-focus.md. Compare all
     # fields, including the one whose image got worse at the new detector.
+    planes = {}
     for role, gap, overall, fields in (
             ('reference', 95.39, 50.356549141171, (14.506914367274, 57.540355696877)),
             ('current', 94.189363124199, 26.144685219048, (30.934853861928, 24.339358231431))):
@@ -1934,16 +1942,34 @@ def focus_trial(w, original, snapshot):
         check(embedded == project and isclose(stored, gap, rel_tol=0, abs_tol=1e-9),
               f'Unexpected {role} detector gap or prescription change')
         summary = json.loads((folder / role / 'summary.json').read_bytes())
+        planes[role] = summary
         radii = [summary['rms_radius_m']]
         radii.extend(f['combined']['current']['rms_radius_m'] for f in summary['fields'])
         check(all(isclose(a * 1e6, b, rel_tol=0, abs_tol=1e-8)
                   for a, b in zip(radii, (overall, *fields), strict=True)),
               f'Wrong {role} weighted or individual RMS')
+    # In image space the chief ray follows a straight line. Subtract
+    # nearer from farther to keep +z forward, irrespective of pin order.
+    near, far = sorted(planes.values(), key=lambda plane: plane['sensor_z_m'])
+    dz = far['sensor_z_m'] - near['sensor_z_m']
+    for field, angles in enumerate(((-2.974947475859, -2.974007275789, -2.973668140452),
+                                    (5.949291666435, 5.947402657833, 5.946721473610))):
+        for index, expected in enumerate(angles):
+            lo, hi = (s['fields'][field]['lines'][index]['chief_m'][1] for s in (near, far))
+            check(isclose(degrees(atan2(hi - lo, dz)), expected, abs_tol=1e-9, rel_tol=0),
+                  f'Chief angle disagrees with exported planes at field {field}, line {index}')
     w.key('Return', 'ctrl+shift+r', 'ctrl+Left', 'ctrl+Down')
     w.path('ctrl+alt+o', marker)
     await_label('Recomputed from embedded prescriptions')
     verify_labels(*pair, absent=(trial,))
-    w.key('ctrl+Down', 'ctrl+Left')
+    w.key('ctrl+shift+d')
+    w.capture('chief-reopened')
+    verify_labels(*selection, *chiefs)
+    w.key('ctrl+Left')
+    w.capture('chief-negative')
+    verify_labels('Field 1   -3°   ·   C', *chief_labels('Field 1, -3°', 60, '-2.973668'),
+                  absent=chiefs)
+    w.key('ctrl+shift+d', 'ctrl+Down')
     w.capture('study-focus-weighted-minus')
     verify_labels('14.507 µm', '30.935 µm', 'Field 1   -3°   ·   All')
     w.key('ctrl+shift+r')
@@ -2079,15 +2105,18 @@ def study_session(w, *, sync_failure=None):
                  'Current ray fan. Cemented achromat · 100 mm.')
         suffix = (' Field 4, 6°. F 486.1327 nm. Stop y ±5 mm. '
                   'Δy ±250 µm. 21 departures.')
+        angles = ('+5.857672', '+5.949292')
+        chiefs = tuple(f'{n}{suffix} Image-space chief angle {a}°.'
+                       for n, a in zip(names, angles, strict=True))
         verify_labels('Read-only', 'Unpin', 'Ray fan', 'Stop y ±5 mm',
-                      'Δy ±250 µm', 'F  486.1327 nm', *(n + suffix for n in names),
+                      'Δy ±250 µm', 'F  486.1327 nm', *chiefs,
                       absent=('±200 µm on both axes',))
         if not compact:
             w.key('ctrl+Up')
             w.capture('study-fan-all')
-            verify_labels('Δy ±250 µm', '63 departures', absent=('21 departures',))
+            verify_labels('Δy ±250 µm', '63 departures', absent=('21 departures', *chiefs))
             w.key('ctrl+Down')
-            verify_labels(*(n + suffix for n in names))
+            verify_labels(*chiefs)
         w.key('ctrl+shift+d')
         restored = source + '-restored'
         w.capture(restored, size)
@@ -2531,7 +2560,7 @@ def lens_study_session(w):
     verify_labels('Checked copy of the edited lens', 'Focus a singlet', 'Ray fan',
                   'Stop y ±5 mm', 'Δy ±25 µm', '13.3892 µm', 'Inspect samples',
                   'Current ray fan. Focus a singlet. Field 1, 0°. All (d 587.5618 nm). '
-                  'Stop y ±5 mm. Δy ±25 µm. 21 departures.',
+                  'Stop y ±5 mm. Δy ±25 µm. 21 departures. Image-space chief angle 0°.',
                   absent=('Geometric spot',))
     w.click(342, 742)  # Inspect samples
     w.capture('lens-study-samples')

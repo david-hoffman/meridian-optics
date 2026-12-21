@@ -75,6 +75,23 @@ pub struct LineReport {
     pub failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
 }
 
+impl LineReport {
+    /// Signed angle of this line's physical chief ray in image space,
+    /// in radians from +z toward +y. A missing detector hit has no
+    /// measured angle. This probe is independent of area transmission.
+    pub fn chief_image_angle_rad(&self) -> Option<f64> {
+        self.chief.sensor_m?;
+        let Outcome::Transmitted {
+            direction: [_, y, z],
+            ..
+        } = self.chief.aimed.ok()?.outcome
+        else {
+            return None;
+        };
+        (y.is_finite() && z.is_finite() && z > 0.).then(|| y.atan2(z))
+    }
+}
+
 /// Non-transmitting, zero-weight meridional probes when every selected
 /// area sample transmits. Counts describe samples, never lost power.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -653,6 +670,7 @@ mod tests {
         assert!((x - y).abs() < 1e-12, "{x} vs {y}");
     }
 
+    mod chief;
     mod parallel;
     mod probes;
 
@@ -871,6 +889,7 @@ mod tests {
         assert!(dark.combined.unwrap().spot.current.is_none());
         assert_eq!(dark.lines[0].status_counts["clipped"], 64 * 8);
         assert!(dark.lines[0].fan.iter().all(|s| s.fan_y_m.is_none()));
+        assert_eq!(dark.lines[0].chief_image_angle_rad(), None);
     }
 
     #[test]
@@ -913,6 +932,7 @@ mod tests {
             assert_eq!(line.status_counts["aim_singular"], 64 * 8);
             assert_eq!(line.samples.len(), 64 * 8);
             assert_eq!(line.chief.aimed, Err(AimError::Singular));
+            assert_eq!(line.chief_image_angle_rad(), None);
             assert!(line.fan.iter().all(|s| s.aimed == Err(AimError::Singular)));
         }
     }

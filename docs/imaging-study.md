@@ -536,6 +536,40 @@ for the additional worker, cancellation and layout checks.
 The [macOS probe](../prototypes/workbench/macos/README.md) exercises
 the shortcut, cancellation, both choices and reloading the example.
 
+## I37 · Follow the chief ray
+
+Choose **Ray fan** in the [reopened pair](#try-an-edge-weighted-detector).
+The curves change with detector position. At +6° with C selected,
+**Chief angle** stays at **+5.946721°** above both plots. It gives
+the direction of the ray through the stop center as it leaves the
+lens. A positive angle points toward +y as z increases. Both fans
+cross zero at the center because each measures departures from its
+own chief.
+
+![The reopened C-line fans at +6° show equal chief angles despite different detector positions](screenshots/chief-reopened.png)
+
+Hold **Ctrl** (Command on macOS) and press **Left** to inspect
+[−3°](screenshots/chief-negative.png). The chief angle is now
+**−2.973668°**. The change of detector z from 103.39 to 102.189363 mm
+moves the C-line chief down 125.063 µm at +6° and up 62.369 µm at −3°.
+The [angle calculation](imaging.md#i37--chief-angle-in-image-space)
+explains why the shifts have opposite signs.
+
+* Choose one wavelength with **Ctrl + Up** or **Ctrl + Down**.
+  A multi-line overlay has no single chief angle. A blocked or
+  unresolved chief reads **unavailable**. **0°** is a measurement.
+* To compare different lenses, pin the crown and select the achromat.
+  At +6° in F the [compact view](screenshots/chief-compact.png) shows
+  +5.857672° and +5.949292°. Equal detector positions alone imply
+  nothing about the directions.
+* To check an angle from the exported files, compare the **same**
+  lens, field and wavelength at two distinct detector positions.
+  In the two `summary.json` files read `sensor_z_m` and the y component
+  of `fields[i].lines[j].chief_m`. Sort by increasing z, then take
+  atan2 of the change in y and change in z, in that order. For the
+  two-field example above, i = 1 and j = 2 select +6° and C.
+  The [study files](study-export.md) keep the existing format.
+
 ## Try another glass
 
 1. Start with **Crown**, **0°**, **All**. Choose **Glass…** or press
