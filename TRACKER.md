@@ -127,7 +127,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U148 | M2 | Done | U133,U135,U147 | Installed keyboard editing at 2× | Verified mixed-unit paste, rejection, reorder, history and the full model after rollback. See docs/debian-pilot.md. #390. |
 | U149 | M2 | Done | U147,I44 | Visible precision | Verified shortened labels and exact clipboard, history and saved data on both sides of a critical angle. See docs/editing.md. #400. |
 | U150 | M2 | Done | U149,U144 | Single-ring focus | Verified sampling warnings, cached refocus and independent full-aperture checks in docs/spot.md. #402. |
-| U151 | M2 | Active | U150 | Refine the pupil | Double the ring count without moving the detector. Check off-grid focus, edit history, limits and reopening. #403. |
+| U151 | M2 | Done | U150 | Refine the pupil | Doubled rings at a fixed detector, checked clipping, history, limits, recovery and reopening in docs/spot.md. #403. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139,U147,U148,U149 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |

@@ -2837,6 +2837,76 @@ def precision_session(w):
     check(lens.read_bytes() == saved, 'The critical lens changed on disk')
 
 
+def refine_session(w):
+    """Hold the gap found on the coarsest grid while doubling pupil rings."""
+    source = Path.cwd() / 'One ring.json'
+    saved = Path.cwd() / 'Refined pupil.json'
+    lens = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    lens['analysis']['rings'] = 1
+    source.write_text(json.dumps(lens))
+    original = source.read_bytes()
+    w.path('ctrl+alt+o', source)
+    sampling = 'Only one sampled radius contributes. Increase the ring count to check focus.'
+    await_label(sampling)
+    verify_labels('Double pupil rings', '16 / 16 rays')
+    w.key('ctrl+shift+f')
+    await_label('Revision 2')
+    gap = w.gap(48.759503063471434)
+    w.capture('one-ring-focus')
+
+    # Independent fixed-gap radii from the disk check in docs/spot.md.
+    for rings, rms in [(2, '13.907'), (4, '15.607'), (8, '16.008'), (16, '16.107')]:
+        w.key('ctrl+alt+r')
+        await_label(f'RMS {rms} µm')
+        verify_labels(f'{16 * rings} / {16 * rings} rays', absent=(sampling,))
+        w.gap(gap)
+    verify_labels('Through focus', '16 rings × 16 azimuths   ·   Detector unchanged')
+    w.capture('refined-focus')
+    w.key('ctrl+z')
+    await_label('RMS 16.008 µm')
+    verify_labels('128 / 128 rays')
+    w.key('ctrl+shift+z')
+    await_label('RMS 16.107 µm')
+    w.gap(gap)
+    w.path('ctrl+alt+s', saved)
+    wait_for(saved.is_file, 'Could not save the refined pupil')
+    lens['analysis']['rings'] = 16
+    lens['surfaces'][-1]['gap'] = float(gap)
+    check(json.loads(saved.read_bytes()) == lens, 'Save As changed the optical model')
+    w.path('ctrl+alt+o', saved)
+    await_label('Revision 1')
+    verify_labels(saved.name, '256 / 256 rays', 'RMS 16.107 µm', absent=(sampling,))
+    check(source.read_bytes() == original, 'Refinement changed the source file')
+    verify_labels('Through focus')
+
+    # Only one radius still passes after the first doubling at 2 mm.
+    clipped = Path.cwd() / 'Clipped ring.json'
+    lens['analysis']['rings'] = 4
+    lens['surfaces'][0]['semi_diameter'] = 2
+    clipped.write_text(json.dumps(lens))
+    w.path('ctrl+alt+o', clipped)
+    await_label('16 / 64 rays')
+    w.key('ctrl+shift+f')
+    await_label('Revision 2')
+    gap = w.gap(49.05478076353024)
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('four-rings', (510, 570))
+    w.click(394, 69)  # 2× rings
+    await_label('RMS 1.204 µm')
+    verify_labels(sampling, '16 / 128 rays', '8 rings × 16 azimuths   ·   Detector unchanged')
+    w.capture('eight-rings', (510, 570))
+    w.click(394, 69)
+    await_label('RMS 1.014 µm')
+    verify_labels('48 / 256 rays', absent=(sampling,))
+    w.capture('sixteen-rings', (510, 570))
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.gap(gap)
+    w.key('ctrl+z', 'ctrl+z', 'ctrl+z')
+    await_label('Saved')
+    verify_labels('16 / 64 rays')
+    print('Verified radial refinement at a fixed detector, history and reopen', flush=True)
+
+
 def sweep_session(w):
     """Inspect both sides of focus without submitting the detector."""
     lens = Path.cwd() / 'Before sweep.json'
@@ -3216,6 +3286,8 @@ def exercise(binary, shots, mode, ime, peer=''):
             grazing_session(window)
         with session(binary, shots) as window:
             precision_session(window)
+        with session(binary, shots) as window:
+            refine_session(window)
     if mode in ('all', 'wheel'):
         with session(binary, shots) as window:
             wheel_session(window)

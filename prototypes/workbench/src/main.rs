@@ -112,6 +112,7 @@ struct Bench {
     show_plots: bool,
     focus_origin: f64,
     announced_gap: Option<u64>,
+    refined: Option<u64>,
 }
 
 impl Bench {
@@ -171,6 +172,7 @@ impl Bench {
             show_plots: false,
             focus_origin: 0.,
             announced_gap: None,
+            refined: None,
         };
         bench.load(design);
         bench.theme(ctx);
@@ -236,6 +238,7 @@ impl Bench {
         self.notice = text.into();
         self.error = error;
         self.save_confirmation = false;
+        self.refined = None;
         self.file_announcement = None;
     }
 
@@ -3254,6 +3257,50 @@ mod tests {
         assert_eq!(b.editor.design().to_json(), before);
         b.editor.redo().unwrap();
         assert_eq!(b.editor.design().gap_m(), expected);
+    }
+
+    #[test]
+    fn doubling_rings_ignores_pending_input_and_key_repeat() {
+        let modifier = Modifiers::COMMAND | Modifiers::ALT;
+        let stroke = |repeat| Event::Key {
+            key: Key::R,
+            physical_key: None,
+            pressed: true,
+            repeat,
+            modifiers: modifier,
+        };
+        let (mut b, ctx) = radius_draft("0");
+        study_key(&mut b, &ctx, Key::R, modifier);
+        assert_eq!(b.editor.draft().unwrap().text, "0");
+        assert!(!b.editor.can_undo());
+
+        let (mut b, ctx) = with_radius_selected();
+        let original = b.editor.design().prescription().clone();
+        paint(
+            &mut b,
+            &ctx,
+            true,
+            vec![Event::Paste("51".into()), stroke(false)],
+        );
+        assert_eq!(b.editor.design().prescription(), &original);
+        assert_eq!(b.editor.draft().unwrap().text, "51");
+
+        let (mut b, ctx) = start();
+        paint(&mut b, &ctx, false, vec![stroke(false)]);
+        assert!(!b.editor.can_undo());
+        study_key(&mut b, &ctx, Key::R, modifier);
+        paint(&mut b, &ctx, true, vec![stroke(true)]);
+        await_display(&mut b);
+        let mut expected = original.clone();
+        expected.analysis.rings *= 2;
+        assert_eq!(b.editor.design().prescription(), &expected);
+        assert_eq!(b.refined, Some(b.editor.design().revision()));
+        assert_eq!(b.display.as_ref().unwrap().frame.exits.results.len(), 4096);
+        study_key(&mut b, &ctx, Key::Z, Modifiers::COMMAND);
+        await_display(&mut b);
+        assert_eq!(b.editor.design().prescription(), &original);
+        assert_eq!(b.display.as_ref().unwrap().frame.exits.results.len(), 2048);
+        assert!(!b.dirty());
     }
 
     #[test]

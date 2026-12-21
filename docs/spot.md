@@ -142,6 +142,52 @@ cuts the error by more than 14×. The last error is below 0.001 µm.
 A 32,768-ring midpoint check agrees within 10⁻⁷ µm. These tolerances
 apply to these two smooth transmitted disks with aligned clip boundaries.
 
+## U151 · Check a fixed detector in the editor
+
+Use **2× rings** next to **Beam**, or press **Ctrl + Alt + R** on Linux
+or **Command + Option + R** on macOS. This doubles the number of rays.
+The detector, beam and azimuth count stay fixed. The current RMS tells
+you what happens at the same physical plane. **Min RMS** predicts what
+you could get if you moved the detector. Use **Best RMS** only when
+you intend to move it.
+
+Try the first [one-ring example](#u150--when-one-radius-predicts-zero-blur).
+Select **Best RMS** once. Double the rings four times, keeping the gap
+at 48.759503 mm. The sampled RMS at that plane goes from effectively
+zero to 13.907, 15.607, 16.008 and 16.107 µm. The independent disk
+integral gives 16.139 µm. The small residual at the original crossing
+comes from floating-point arithmetic. Extra display digits help compare
+calculations and do not imply physical precision.
+
+![A sixteen-ring trace with the original detector, the current and best spots on the focus curve, and a 16.107 µm RMS radius](screenshots/refined-focus.png)
+
+For a clipping check, set the front semi-diameter to 2 mm, start with
+4 rings × 16 azimuths and choose **Best RMS** once. Keep the detector
+at 49.054781 mm. A second independent Snell calculation reproduced
+these fixed-plane results within 0.001 µm in the release workbench.
+
+| Launch rings | Transmitted radii | Transmission | RMS at the fixed gap |
+| ---: | ---: | ---: | ---: |
+| 4 | 1 | 25% | ≈ 0 µm |
+| 8 | 1 | 12.5% | 1.204 µm |
+| 16 | 3 | 18.75% | 1.014 µm |
+| Continuous pupil | All heights through 2 mm | 16% | 0.914 µm |
+
+The true illuminated fraction is `(2/5)²`. A launch survives when
+`(i + 0.5)/N ≤ 0.16`. Doubling from four to eight rings moves the one
+surviving radius inward. Doubling again admits three distinct radii.
+The warning clears even though the relative error in sampled power
+is still about 17%. Repeat until the measurements you need stabilize.
+
+Each doubling is one undoable edit to a 1.0 project. After a new
+trace the previous ray ID no longer identifies the same launch.
+The pin retains its original sample and revision. **Cancel** stops
+the calculation. **Retry** traces the edited model and **Undo** restores
+the previous grid. **Save As** keeps the chosen sampling when reopened.
+The workbench refuses a step that would exceed 1,048,576 rays or the
+8 MiB file limit. The [Linux workflow](../prototypes/workbench/smoke-x11.py)
+includes the keyboard and 510 × 570 pointer tests under `--sweep-only`.
+
 ## Spot definition
 
 Distances are in metres. Let `z₀` be the last vertex and `g` a detector gap

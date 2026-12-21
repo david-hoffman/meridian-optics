@@ -2914,6 +2914,97 @@ mod tests {
     }
 
     #[test]
+    fn refining_the_pupil_replaces_ray_ids_but_keeps_the_pin() {
+        let (mut b, ctx) = navigation_bench(false);
+        let mut lens = b.editor.design().prescription().clone();
+        lens.analysis.rings = 1;
+        lens.surfaces.last_mut().unwrap().gap = 48.759503063471434;
+        b.load(Design::compile(lens.clone(), 5).unwrap());
+        ready(&mut b);
+        let click = |b: &mut crate::Bench, label| {
+            let pos = visible_text(&panels(b, &ctx, vec![]), label).center();
+            let _ = panels(b, &ctx, vec![Event::PointerMoved(pos), primary(pos, true)]);
+            let _ = panels(b, &ctx, vec![primary(pos, false)]);
+        };
+        click(&mut b, "Pin baseline");
+        let previous = b.display.as_ref().unwrap().frame.exits.clone();
+        b.plots.selected_ray = Some(7);
+        click(&mut b, "2× rings");
+        lens.analysis.rings = 2;
+        assert_eq!(b.editor.design().prescription(), &lens);
+        let old = panels(&mut b, &ctx, vec![]);
+        visible_text(&old, "Lens revision 6  ·  Plot revision 5");
+        assert_eq!(b.plots.selected_ray, Some(7));
+        b.worker.cancel();
+        b.cancelled = true;
+        let cancelled = panels(&mut b, &ctx, vec![]);
+        visible_text(&cancelled, "Cancelled  ·  previous plots");
+        assert_eq!(b.plots.selected_ray, Some(7));
+        click(&mut b, "Retry");
+        ready(&mut b);
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(&frame, "RMS 13.907 µm");
+        visible_text(&frame, "2 rings × 16 azimuths   ·   Detector unchanged");
+        visible_text(&frame, "Through focus");
+        visible_text(
+            &frame,
+            "Pinned revision 5 uses only one sampled radius. Check focus with more rings.",
+        );
+        assert_eq!(b.plots.selected_ray, None);
+        assert_eq!(b.plots.selected_surface, Some(0));
+        assert_eq!(b.plots.reference.as_ref().unwrap().points.len(), 16);
+        // The worker can finish the new trace before cancellation reaches
+        // it. Retry may reuse those exits, but never the one-ring exits.
+        let refined = &b.display.as_ref().unwrap().frame.exits;
+        assert!(!Arc::ptr_eq(&previous, refined));
+        assert_eq!((previous.results.len(), refined.results.len()), (16, 32));
+    }
+
+    #[test]
+    fn ring_control_is_visible_and_accessible_at_minimum_width() {
+        let (mut b, ctx) = navigation_bench(false);
+        ready(&mut b);
+        for width in [510., 954., 955., 1280.] {
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(width, 570.));
+            let mut paint = || {
+                ctx.run(
+                    RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| b.panels(ctx, false),
+                )
+            };
+            let _ = paint();
+            let frame = paint();
+            let rings = visible_text(&frame, "2× rings");
+            let beam = visible_text(
+                &frame,
+                if width < 955. {
+                    "Beam…"
+                } else {
+                    "Beam 10.000 mm…"
+                },
+            );
+            assert!(beam.left() > rings.right() && screen.contains_rect(beam));
+            if width < 955. {
+                assert!(visible_text(&frame, "Plots").right() < rings.left());
+            }
+            assert!(
+                frame
+                    .platform_output
+                    .accesskit_update
+                    .unwrap()
+                    .nodes
+                    .iter()
+                    .any(|(_, n)| n.label() == Some("Double pupil rings")
+                        && n.description()
+                            .is_some_and(|s| s.contains("256 rings") && s.contains("4096 rays")))
+            );
+        }
+    }
+
+    #[test]
     fn one_radius_warning_follows_the_live_trace_on_both_tabs() {
         let (mut b, ctx) = navigation_bench(false);
         let mut lens = b.editor.design().prescription().clone();

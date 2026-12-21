@@ -16,6 +16,8 @@ const STUDY: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::I);
 const STUDY_LENS: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::ALT), Key::I);
+const DOUBLE_RINGS: egui::KeyboardShortcut =
+    egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::ALT), Key::R);
 const NEW: egui::KeyboardShortcut = egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
 const NAVY: Color = Color::from_rgb(20, 41, 63);
 const MINT: Color = Color::from_rgb(101, 232, 209);
@@ -154,6 +156,68 @@ impl Bench {
         if let Err(e) = result {
             self.message(e.to_string(), true);
         }
+    }
+
+    fn double_rings(&mut self) {
+        if self.blocked()
+            || self.preview.is_some()
+            || self.table.editing()
+            || self.editor.has_draft()
+        {
+            return;
+        }
+        match self.editor.double_rings() {
+            Ok(true) => {
+                self.message("", false);
+                self.refined = Some(self.editor.design().revision());
+                self.submit();
+            }
+            Ok(false) => {}
+            Err(e) => self.message(e.to_string(), true),
+        }
+    }
+
+    fn refinement_status(&self, ui: &mut Ui) {
+        if self.refined != Some(self.editor.design().revision()) || !self.grid_traced() {
+            return;
+        }
+        let a = self.editor.design().prescription().analysis;
+        let result = format!(
+            "{} rings × {} azimuths   ·   Detector unchanged",
+            a.rings, a.azimuths
+        );
+        let response = ui.label(RichText::new(&result).size(13.));
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_live(egui::accesskit::Live::Polite);
+            #[cfg(target_os = "macos")]
+            node.set_value(result);
+        });
+    }
+
+    fn ring_button(&self, ui: &mut Ui) -> bool {
+        let a = self.editor.design().prescription().analysis;
+        let rays = a.rings * a.azimuths;
+        let action = if rays > meridian_core::spot::MAX_SAMPLES / 2 {
+            "Doubling would exceed the limit of 1,048,576 rays.".to_owned()
+        } else {
+            format!(
+                "Double to {} rings and {} rays. Keep the detector in place.",
+                2 * a.rings,
+                2 * rays
+            )
+        };
+        let hint = format!("{action} ({})", ui.ctx().format_shortcut(&DOUBLE_RINGS));
+        let button = ui
+            .add_enabled(
+                !self.editor.has_draft() && !self.table.editing(),
+                Button::new("2× rings"),
+            )
+            .on_hover_text(&hint);
+        ui.ctx().accesskit_node_builder(button.id, |node| {
+            node.set_label("Double pupil rings");
+            node.set_description(hint);
+        });
+        button.clicked()
     }
 
     fn best(&self) -> Option<f64> {
@@ -426,6 +490,11 @@ impl Bench {
             {
                 self.dialogs.location(ctx, self.files.path());
                 self.table.remember_save_cell(ctx, &self.editor);
+            } else if pressed(ctx, DOUBLE_RINGS.logical_key, DOUBLE_RINGS.modifiers)
+                && !Self::queued_edit(ctx)
+                && ctx.input_mut(|i| i.consume_shortcut(&DOUBLE_RINGS))
+            {
+                self.double_rings();
             } else if pressed(ctx, Key::T, shift) && !Self::queued_edit(ctx) {
                 self.begin_sweep(ctx);
             } else if hit(shift, Key::B) {
@@ -544,6 +613,9 @@ impl Bench {
                 }
                 ui.add_enabled_ui(!self.blocked() && self.preview.is_none(), |ui| {
                     ui.horizontal(|ui| {
+                        if ui.available_width() < 535. {
+                            ui.spacing_mut().button_padding.x = 6.;
+                        }
                         ui.menu_button("File", |ui| {
                             if ui
                                 .add(Button::new("New").shortcut_text(ctx.format_shortcut(&NEW)))
@@ -684,6 +756,7 @@ impl Bench {
                                     "Edit incident beam diameter (Command/Control + Shift + B)",
                                 )
                                 .clicked();
+                            let refine = self.ring_button(ui);
                             if !narrow {
                                 ui.label(format!(
                                     "{} rays    ·    {:.3} nm",
@@ -694,6 +767,8 @@ impl Bench {
                             }
                             if edit {
                                 self.begin_beam(ctx);
+                            } else if refine && !Self::queued_text(ctx) {
+                                self.double_rings();
                             }
                         });
                     });
@@ -749,7 +824,16 @@ impl Bench {
                         }
                     });
                 }
-                reserve_row(ui)
+                if Self::narrow(ctx) {
+                    self.refinement_status(ui);
+                }
+                let row = reserve_row(ui);
+                // A completed trace can add a sampling warning above the
+                // readout. The bottom panel starts with its previous height.
+                if row.max_rect().bottom() > ctx.content_rect().bottom() {
+                    ctx.request_discard("Fit the result and its sampling warning");
+                }
+                row
             })
             .inner
     }
@@ -857,6 +941,11 @@ impl Bench {
                         }
                         return;
                     }
+                }
+                // Reuse the wide status line so refinement leaves room
+                // for the through-focus curve above it.
+                if !narrow {
+                    self.refinement_status(ui);
                 }
                 let s = &d.frame.report.spot;
                 let count = d.frame.exits.results.len();

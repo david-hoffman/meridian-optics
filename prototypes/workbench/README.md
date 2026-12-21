@@ -225,6 +225,13 @@ After a failed project file operation, open **File**. Review the
 before choosing **Copy file report**. Use this preview for support.
 The local error text and recovery data may contain private information.
 
+## Check the sampling
+
+Choose **2× rings** next to Beam to [check the same detector](../../docs/spot.md#u151--check-a-fixed-detector-in-the-editor)
+with twice as many rays. Use Control + Alt + R on Linux or Command +
+Option + R on Mac. Each step is undoable and saved with the project.
+Inspect the current RMS before choosing Best RMS again.
+
 ## Change the incident beam
 
 Open **Beam** or press Command/Control + Shift + B. With the example
@@ -261,6 +268,8 @@ restarts it and checks the restored draft, source and separate Save As.
 Use `python3 smoke-x11.py --recovery-only` for the interrupted grid edit.
 Use `--blank-only` to build the singlet and visit row 200, `--paths-only` for
 typed Open and Save As, or `--beam-only` for the diameter workflow.
+Use `--sweep-only` for the detector sweep, uncertain hits, critical
+angle and fixed-detector refinement checks.
 The optional Pinyin check
 adds `--ime` and [extra dependencies](../../docs/beam.md). Set
 `AT_SPI_PYTHON=/usr/bin/python3` with PyGObject, the Atspi 2.0 typelib,
