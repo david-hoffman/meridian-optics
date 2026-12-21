@@ -41,7 +41,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
-| U23 | M2 | Active | U06 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
+| U127 | M2 | Done | U117,U121 | Focus the safe choice | Keep editing preserved a live draft. Orca read each pending action and both choices. See docs/screen-reader.md. #299. |
+| U23 | M2 | Active | U06,U127 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -111,7 +112,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U90 | M2 | Done | U25,U67 | Compact draft recovery | Restored a rejected paste after interruption in Plots. Checked focus, diagnostic, repair and Undo. See docs/recovery.md. #197. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
-| U126 | M2 | Done | U103,U95 | Mac probe recovery | Check both directions between the stock and private probes. Linux controls restored the canonical row 200 copy. See docs/recovery.md. #295. |
+| U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
@@ -132,7 +133,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | The Mac returned a completely uniform image. Verify a render pass before capturing the constructed lens and monitor both builds. See #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | A Mac study frame was transparent after an earlier successful paint. Check the render pass immediately before readback. See #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Active | U25,U41 | Designer feedback | Review focus, plot revisions and recovered edits in #254. Link changes and check them with the designer. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |

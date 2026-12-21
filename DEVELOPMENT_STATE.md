@@ -38,7 +38,14 @@ capture. Five negative controls failed on Linux and the valid 1,024 × 642
 image matched the original bytes. The [Mac rerun](https://github.com/david-hoffman/meridian-optics/actions/runs/50694797920/job/156430039030)
 on `ebec001` matched all 29 requests. Both constructed views painted
 frame 59 and counted 37,951 of 41,088 header pixels on the single
-request at frame 60. Keep monitoring. The cause remains open.
+request at frame 60.
+
+The [next blank image](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7897835414)
+came from the study at step 68 on `28f05f7`, after the constructed lens
+passed. It was entirely transparent. The [unchanged rerun](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156453055542)
+passed all 29 captures. Both study images had 31,017 header pixels.
+Record the paint immediately before the pending readback. Keep the
+single request and original pixel threshold. The cause remains open.
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -121,6 +128,18 @@ the same gap error for different bad pastes, then announced −51 mm
 after correction and −50 mm after Undo. The [X11 replay](docs/screen-reader.md#correct-several-errors-without-leaving-the-field)
 also checked the gap and RMS after correction and Undo.
 No recordings or private speech tools are part of the repository.
+
+[U127](docs/screen-reader.md#u127--hear-which-action-could-discard-your-edits)
+on `development/unsaved-changes` ([#299](https://github.com/david-hoffman/meridian-optics/issues/299))
+focuses Keep editing on entry to the unsaved changes prompt. A delayed
+accessibility click from a previous prompt no longer targets the
+current buttons. X11 retained the invalid radius of 0 on Escape and
+Enter. Cancelling Open kept the unsaved minimum-RMS detector gap.
+Orca silently adopted the focused button from window focus, so a
+status message supplies the warning in that case. From a field the
+button description alone avoids duplicate speech. The private Linux
+audio test completed all eight targets. Listening and VoiceOver remain
+open under U23.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -283,7 +302,8 @@ matched a settled sequence byte for byte in three million-ray trials.
 
 [U125](docs/recovery.md#u125--recover-after-an-installed-upgrade-or-rollback)
 merged in [#297](https://github.com/david-hoffman/meridian-optics/pull/297)
-as `28f05f7`, matching the reviewed `a0e1f47` tree. Six checks passed.
+as `28f05f7`, matching the reviewed `a0e1f47` tree. Six PR checks passed.
+Four post-merge checks passed after the U109 rerun above.
 The [installed trials](https://github.com/david-hoffman/meridian-optics/issues/293)
 exercised three private Debian 13 builds in two pairs. Both restored a rejected paste
 in an untitled copy and saved the committed detector gap exactly.
@@ -396,13 +416,14 @@ Keep regular installed Mac bundle recovery open.
   radius error. Using the relative gaps fixed it. Reject absolute paths
   spaced too coarsely to resolve 10⁻⁸ waves. Keep losses unphased.
 * [W19](docs/wavefront-reference.md#w19--modes-over-the-launch-disk)
-  on `development/launch-disk-modes` ([#296](https://github.com/david-hoffman/meridian-optics/issues/296))
-  projects W18 phase over a uniformly illuminated launch disk. Reversing
+  merged in [#298](https://github.com/david-hoffman/meridian-optics/pull/298)
+  as `2ce8d83` with the reviewed `40d3d65` tree. All eight checks passed.
+  It projects W18 phase over a uniformly illuminated launch disk. Reversing
   the incident slope flips the fitted x tilt from +0.74922460 to
   −0.74922460 waves. The residual stays at 0.39747772 waves.
   Debug and release CSVs matched exactly on Linux. An independent 60-digit
   integration checked all 20 projections. The worst final discrepancy
-  was 4.494 × 10⁻¹⁰ waves. Refine both radial and angular sampling.
+  was 4.494 × 10⁻¹⁰ waves on both hosts. Refine both grid dimensions.
   A lost ray rejects the fit. The grid excludes the rim. W02 still
   needs a traced pupil, finite objects and weights for vignetted fields.
   I05 and the physical desktop gate stay open.

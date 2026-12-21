@@ -3,6 +3,8 @@
 
 mod beam;
 mod dialogs;
+#[cfg(test)]
+mod discard_tests;
 mod files;
 mod focus_curve;
 mod optics;
@@ -53,6 +55,20 @@ enum Action {
     Quit,
 }
 
+impl Action {
+    fn discard_warning(self) -> &'static str {
+        match self {
+            Action::New => "Unsaved changes. Starting a new prescription will discard your edits.",
+            Action::Open(_) => "Unsaved changes. Opening another project will discard your edits.",
+            Action::Reset => {
+                "Unsaved changes. Loading the example singlet will discard your edits."
+            }
+            Action::Restore => "Unsaved changes. Restoring a copy will discard your current edits.",
+            Action::Quit => "Unsaved changes. Quitting will discard your edits.",
+        }
+    }
+}
+
 // A path from Files always takes precedence over the untitled label.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Untitled {
@@ -86,6 +102,9 @@ struct Bench {
     save_confirmation: bool,
     file_announcement: Option<&'static str>,
     confirm: Option<Action>,
+    confirm_id: u64,
+    focus_keep: bool,
+    announce_confirm: bool,
     quitting: bool,
     dark: bool,
     show_plots: bool,
@@ -140,6 +159,9 @@ impl Bench {
             save_confirmation: false,
             file_announcement: None,
             confirm: None,
+            confirm_id: 0,
+            focus_keep: false,
+            announce_confirm: false,
             quitting: false,
             dark: false,
             show_plots: false,
@@ -334,6 +356,12 @@ impl Bench {
         }
         if self.dirty() {
             self.confirm = Some(action);
+            self.confirm_id = self.confirm_id.wrapping_add(1);
+            self.focus_keep = true;
+            // With focus on the window itself, Orca can adopt the new
+            // button silently while processing a shortcut. A transfer
+            // from another widget already reads the button description.
+            self.announce_confirm = ctx.memory(|m| m.focused().is_none());
         } else {
             self.execute(ctx, action);
         }
@@ -486,7 +514,11 @@ impl Bench {
         }
         ctx.accesskit_node_builder(egui::Id::new("file-result"), |node| {
             node.set_role(egui::accesskit::Role::Status);
-            if let Some(text) = self.file_announcement {
+            let warning = self
+                .confirm
+                .filter(|_| self.announce_confirm)
+                .map(Action::discard_warning);
+            if let Some(text) = warning.or(self.file_announcement) {
                 node.set_label(text);
                 // AccessKit on macOS announces the value.
                 #[cfg(target_os = "macos")]

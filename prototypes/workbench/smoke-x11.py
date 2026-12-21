@@ -13,7 +13,7 @@ to also validate accessibility labels and focus (requires gdbus and at-spi2-core
 Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
 Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ray layers.
-Pass --rapid-only for queued multi-cell editing, history and optional AT-SPI actions.
+Pass --rapid-only for queued edits, history and optional AT-SPI and discard checks.
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --study-only to inspect, export and reopen imaging studies.
 Use --study-sync-failure role or record for a one-shot storage fault and retry.
@@ -1087,6 +1087,52 @@ def pinyin_session(enabled):
                     process.wait()
 
 
+def unsaved_changes(w):
+    # After the current lens changes, entry must focus the safe choice.
+    new = 'Unsaved changes. Starting a new prescription will discard your edits.'
+    opening = 'Unsaved changes. Opening another project will discard your edits.'
+    keep, discard = 'Keep editing', 'Discard and continue'
+    w.key('ctrl+shift+f')
+    verify_labels('Unsaved', 'RMS 13.108 µm')
+    w.key('ctrl+n')
+    verify_labels(new, button=(keep, new))
+    w.key('Escape')
+    verify_labels('Unsaved', absent=(new, keep, discard))
+    w.click(*RADIUS_CELL)
+    w.key('0', 'Return')
+    for keys in [('Tab', 'Escape'), ('Return',)]:
+        w.key('ctrl+n')
+        verify_labels('Unsaved', button=(keep, new), absent=(new,))
+        w.key(*keys)
+        verify_labels('Unsaved', absent=(new, keep, discard))
+        w.key('ctrl+a')
+        w.expect('0')
+    w.key('Escape')
+    w.expect('50')
+
+    # Consent to Open, then cancel in the path field. Only a successful
+    # Open should replace this unsaved prescription.
+    w.key('ctrl+alt+o')
+    verify_labels('Unsaved', button=(keep, opening))
+    w.key('Tab')
+    verify_labels('Unsaved', button=(discard, opening))
+    w.key('Return')
+    verify_labels('Open project', absent=(keep, discard, opening))
+    w.key('Escape')
+    verify_labels('Unsaved', 'RMS 13.108 µm', absent=(opening, 'Open project'))
+    w.gap(BEST)
+    w.key('ctrl+n')
+    verify_labels('Unsaved', button=(keep, new))
+    w.key('Tab')
+    verify_labels('Unsaved', button=(discard, new))
+    w.key('Return')
+    verify_labels('Afocal', 'RMS 3535.534 µm', absent=('Unsaved', new, keep, discard))
+    w.gap('5')
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    wait_for(lambda: not list(journal.glob('*.draft')), 'New left an unsaved checkpoint')
+    print('U127 kept the invalid draft and unsaved focus until deliberate New', flush=True)
+
+
 def path_session(w, ime):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Path test requires the disposable profile')
@@ -2035,6 +2081,8 @@ def exercise(binary, shots, mode, ime, peer=''):
             with session(binary, shots) as window:
                 accessible_entry(window)
                 repeated_errors(window)
+            with session(binary, shots) as window:
+                unsaved_changes(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)

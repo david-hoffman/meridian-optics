@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus|charts|trial|paste|files|location) ;; *) echo "usage: $0 keyboard|focus|charts|trial|paste|files|location executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts|trial|paste|files|location|discard) ;; *) echo "usage: $0 keyboard|focus|charts|trial|paste|files|location|discard executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -118,7 +118,7 @@ if test "$MODE" = files || test "$MODE" = location; then
     # still be buffered here. Check the utterance in the completed capture.
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-elif test "$MODE" != charts && test "$MODE" != trial; then
+elif test "$MODE" != charts && test "$MODE" != trial && test "$MODE" != discard; then
     for i in {1..24}; do
         key .75 Tab
         if grep -q 'SPEECH: .*Radius mm' orca.log; then break; fi
@@ -134,6 +134,18 @@ if test "$MODE" = keyboard; then
     key .65 Right
     key 10 Down
     key 10 ctrl+shift+f
+elif test "$MODE" = discard; then
+    # Start from window focus. Allow each button and its description
+    # to finish before the next key. Escape never discards the change.
+    key 9 ctrl+shift+f
+    key 9 ctrl+n
+    key 9 Tab
+    key 9 shift+Tab
+    key 3 Escape
+    key 9 ctrl+alt+o
+    key 3 Escape
+    key 9 ctrl+n
+    key 3 Escape
 elif test "$MODE" = paste; then
     # In this private display, reject a two-cell edit from the rear radius.
     # Compare automatic speech with Orca's Where Am I command on the entry.
