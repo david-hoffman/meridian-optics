@@ -1,6 +1,6 @@
 //! W18. Signed phase samples on a plane in the final homogeneous medium.
 //!
-//! One incident plane wave, one wavelength and one chosen reference ray.
+//! One incident plane wave or finite object point at one wavelength.
 //! The reference sphere sets the phase on the plane. Its center is the
 //! reference ray's intercept at a specified downstream focus gap. The
 //! caller chooses the plane. W20 can project to the paraxial exit pupil.
@@ -173,7 +173,19 @@ impl<'a> Reference<'a> {
     /// Reject absolute path spacing above 1e−8 waves. This is a resolution
     /// check. Accumulated intersection and refraction errors may be larger.
     pub fn sample(&self, id: u64, xy: [f64; 2]) -> Result<Sample, Error> {
-        let (launch, trace) = self.trace(id, xy)?;
+        self.sample_ray(self.plane_launch(id, xy))
+    }
+
+    /// Trace from the reference ray's object point in air. Supply a forward
+    /// direction, for example from [crate::field::Aimer] for the same point.
+    /// The optical path starts at the shared point, with zero launch phase.
+    /// Like [Self::sample], a lost ray keeps its failure and has no phase.
+    pub fn sample_from_point(&self, id: u64, direction: [f64; 3]) -> Result<Sample, Error> {
+        self.sample_ray(self.point_launch(id, direction))
+    }
+
+    fn sample_ray(&self, launch: Ray) -> Result<Sample, Error> {
+        let trace = self.trace(launch)?;
         let phase = trace
             .detector
             .map(|hit| self.phase(launch, hit, self.reference, self.plane_gap_m))
@@ -181,18 +193,29 @@ impl<'a> Reference<'a> {
         Ok(Sample { trace, phase })
     }
 
-    fn trace(&self, id: u64, [x, y]: [f64; 2]) -> Result<(Ray, Trace), Error> {
-        let launch = Ray {
+    fn plane_launch(&self, id: u64, [x, y]: [f64; 2]) -> Ray {
+        Ray {
             id,
             position: [x, y, self.launch.position[2]],
             ..self.launch
-        };
+        }
+    }
+
+    fn point_launch(&self, id: u64, direction: [f64; 3]) -> Ray {
+        Ray {
+            id,
+            direction,
+            ..self.launch
+        }
+    }
+
+    fn trace(&self, launch: Ray) -> Result<Trace, Error> {
         let trace =
             optical_path::trace(self.system, launch, self.plane_gap_m).map_err(Error::Trace)?;
         if trace.detector.is_some() {
             self.check_sag_resolution(&trace)?;
         }
-        Ok((launch, trace))
+        Ok(trace)
     }
 
     // A curved hit stores vertex + sag in absolute coordinates. Even a
@@ -223,7 +246,8 @@ impl<'a> Reference<'a> {
         let mut opd = Sum::default();
         let mut longest = hit.optical_path_m.abs().max(reference.optical_path_m.abs());
         // The common incident wave has transverse phase gradients d_x, d_y
-        // in optical metres per metre. The launch medium is air.
+        // in optical metres per metre. For a point source both offsets
+        // are exactly zero. The full path already starts at the object.
         for i in 0..2 {
             let offset = launch.position[i] - self.launch.position[i];
             longest = longest.max((offset * self.direction[i]).abs());

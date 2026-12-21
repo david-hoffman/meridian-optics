@@ -180,8 +180,8 @@ substituted names and directories. Device power loss remains untested.
 
 [U130](docs/recovery.md#u130--which-copy-needs-attention)
 merged in [#311](https://github.com/david-hoffman/meridian-optics/pull/311)
-as `7b7e29b` with the reviewed `5d6ce53` tree. All six PR checks
-passed. It separates cleanup from recovery
+as `7b7e29b` with the reviewed `5d6ce53` tree. Six PR checks and
+four post-merge checks passed. It separates cleanup from recovery
 updates and unavailable storage. In two private Debian 13 runs Orca
 finished “Project saved” followed by the cleanup warning once. Two
 injected failures left the saved bytes intact. In a separate run a
@@ -189,7 +189,9 @@ fresh edit replaced the warning and survived termination. All 236
 enabled workbench tests passed. Repeat with a listener and VoiceOver.
 
 [U131](docs/recovery.md#u131--return-to-an-unfinished-edit)
-on `development/pupil-order-and-recovery` restores keyboard focus when
+merged in [#313](https://github.com/david-hoffman/meridian-optics/pull/313)
+as `8c9d9f6` with the reviewed `b5e65b0` tree. All eight PR checks
+passed. It restores keyboard focus when
 a user leaves the recovery picker. Escape at 1,280 × 820 and Close at
 510 × 570 both returned the exact rejected paste in the Debian 13 X11
 workbench. The old build left no entry focused. A separate interruption
@@ -198,8 +200,8 @@ test kept the draft after cancelling replacement and restored a
 unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
 
 Next, use the [offline walkthrough](Desktop-check.html) to collect
-physical desktop evidence together. Continue W02 with a finite object
-reference while awaiting those checks. Keep the toolkit decision,
+physical desktop evidence together. Continue W02 pupil weighting and
+W03 spectral checks while awaiting those results. Keep the toolkit decision,
 desktop redistribution, native Mac approval and U23 listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
@@ -497,11 +499,11 @@ Keep regular installed Mac bundle recovery open.
   Debug and release CSVs matched byte for byte. The real pupil in
   index 1.2 gave +52.44017636 waves. Four deliberate errors failed
   their controls. Reject inadequate spacing in curved surface z,
-  path terms and OPD. Continue W02 with finite fields and pupil
-  weighting. No diffraction prediction follows from these samples.
+  path terms and OPD. Continue W02 with pupil weighting. No diffraction prediction follows from these samples.
   I05 and the physical desktop gate stay open.
 * [W21](docs/wavefront-reference.md#w21--is-the-focus-beyond-the-pupil)
-  on `development/pupil-order-and-recovery` requires the sphere center
+  merged with U131 in [#313](https://github.com/david-hoffman/meridian-optics/pull/313).
+  It requires the sphere center
   to be provably beyond the exit pupil. The old Linux build accepted
   40 out of 1,036 positions on or upstream of the exact pupil. The
   fixed debug and release builds rejected all 1,036 and passed all
@@ -509,6 +511,23 @@ Keep regular installed Mac bundle recovery open.
   downstream neighbors. The W20 results matched byte for byte.
   See [#309](https://github.com/david-hoffman/meridian-optics/issues/309).
   Ordering alone cannot bound the phase error near collimation.
+* [W22](docs/wavefront-reference.md#w22--one-finite-object-point)
+  on `development/finite-source-and-diffraction` traces from a common
+  object point with changing direction. [#312](https://github.com/david-hoffman/meridian-optics/issues/312)
+  compares 1,012 plane and pupil samples against a 70-digit calculation.
+  The largest Linux discrepancy was 3.261 × 10⁻¹¹ waves. Debug and
+  release CSVs matched exactly. Correcting an omitted 3 mm stop offset
+  in the independent skew construction gave +4,443.59579 waves at the
+  virtual pupil. A curved stop test checks both signs. The W20 CSV
+  stayed byte-identical.
+* [W23](docs/sampled-diffraction.md) on the same branch computes a
+  monochromatic point spread and complex transfer from a supplied
+  pupil. On Linux the W07 tilt moved the peak by (+1, −0.5) µm.
+  Reversal conjugated the transfer at 250 cycles/mm. A separate
+  correlation checked all 64 asymmetric bins. The 2,048² release
+  case retained 90.5953% within 4 µm. See [#314](https://github.com/david-hoffman/meridian-optics/issues/314).
+  Keep W02 and W03 open for traced pupil weights, spectral sampling
+  on common physical axes and desktop presentation.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
