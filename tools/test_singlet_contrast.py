@@ -55,11 +55,21 @@ def field(rho, distance, wavelength):
 
 
 def reference(gap, order, wavelength=WAVELENGTH):
-    rule = [(float(t), float(w)) for t, w in gauss(order)]
     distance = 5 + gap - PUPIL_Z
-    rim = trace(5)[0]
+    return integrate_pupil(
+        trace(5)[0],
+        distance,
+        wavelength,
+        order,
+        lambda r: field(r, distance, wavelength),
+    )
+
+
+def integrate_pupil(rim, distance, wavelength, order, sample):
+    """Continuous circular pupil from a lossless 5 mm launch disk."""
+    rule = [(float(t), float(w)) for t, w in gauss(order)]
     # Integrate in squared exit radius, with the same field magnitude for zero phase.
-    terms = [w * field(rim * math.sqrt(t), distance, wavelength) for t, w in rule]
+    terms = [w * sample(rim * math.sqrt(t)) for t, w in rule]
     axis = abs(sum(terms)) ** 2
     density = math.pi * rim**4 * axis / (25 * (wavelength * distance) ** 2) * 1e-6
     relative = axis / sum(map(abs, terms)) ** 2
@@ -74,8 +84,8 @@ def reference(gap, order, wavelength=WAVELENGTH):
         width = height - half
         for u, wu in rule:
             x = width * u
-            a = field(math.hypot(x - half, y), distance, wavelength)
-            b = field(math.hypot(x + half, y), distance, wavelength)
+            a = sample(math.hypot(x - half, y))
+            b = sample(math.hypot(x + half, y))
             integral += wt * wu * limit * height * width * (a * b.conjugate()).real
     return density, relative, 4 * integral / (math.pi * 25)
 

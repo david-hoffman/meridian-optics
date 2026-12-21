@@ -24,12 +24,15 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 [launch disk modes](docs/wavefront-reference.md#w19--modes-over-the-launch-disk),
 [exit pupil phase](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil),
 [finite source phase](docs/wavefront-reference.md#w22--one-finite-object-point),
-[clipped pupil power](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
-and [a folded pupil](docs/field-illumination.md#w29--two-clear-rays-reach-one-pupil-point)
+[clipped pupil power](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid),
+[a folded pupil](docs/field-illumination.md#w29--two-clear-rays-reach-one-pupil-point)
+and [wavelength-specific pupils](docs/dispersive-pupil.md)
 with [diffraction references](docs/diffraction-reference.md),
 [sampled PSF and OTF](docs/sampled-diffraction.md),
-[two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
-and [traced singlet contrast](docs/singlet-contrast.md). Product
+[two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors),
+[traced singlet contrast](docs/singlet-contrast.md)
+and [contrast in the saved lenses](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector).
+Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.
 See [current work](DEVELOPMENT_STATE.md), the [task tracker](TRACKER.md)

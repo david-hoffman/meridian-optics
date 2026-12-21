@@ -2,28 +2,20 @@
 //! See docs/singlet-contrast.md for the scalar approximation and its limits.
 use meridian_core::{
     LAUNCH_Z, Ray, System,
-    diffraction::{Grid, Image, Line, Sample, monochromatic, polychromatic},
+    diffraction::{Image, Line, monochromatic, polychromatic},
     singlet,
     wavefront::Reference,
 };
-use std::{error::Error, f64::consts::PI, io};
+use std::{error::Error, f64::consts::PI};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const WAVELENGTH: f64 = 587.5618e-9;
 const RADIUS: f64 = 0.005;
-const FREQUENCY: f64 = 100_000.; // cycles/m
 const GAPS: [f64; 3] = [2.9 / 59., 48.62540776710226e-3, 48.75e-3];
 
-struct Node {
-    radius_squared: f64,
-    waves: f64,
-}
-
-struct Profile {
-    nodes: Vec<Node>,
-    distance_m: f64,
-    incident_step: f64,
-}
+#[path = "singlet_contrast/radial.rs"]
+mod radial;
+use radial::Profile;
 
 impl Profile {
     fn trace(lens: &System, gap: f64, rings: usize) -> Result<Self> {
@@ -33,109 +25,7 @@ impl Profile {
             direction: [0., 0., 1.],
         };
         let reference = Reference::new(lens, chief, 0.001, gap, WAVELENGTH)?;
-        Self::from_reference(&reference, RADIUS, rings)
-    }
-
-    fn from_reference(reference: &Reference<'_>, radius: f64, rings: usize) -> Result<Self> {
-        if rings == 0 || !radius.is_normal() || radius <= 0. {
-            return Err("expected a nonempty radial grid".into());
-        }
-        let pupil = reference.exit_pupil(0)?;
-        let mut nodes = Vec::with_capacity(rings + 1);
-        for i in 0..=rings {
-            let r = radius * (i as f64 / rings as f64).sqrt();
-            let sample = pupil.sample(i as u64 + 1, [r, 0.])?;
-            let point = sample.point.ok_or_else(|| {
-                io::Error::other(format!(
-                    "lost ray at ring {i}: {:?}",
-                    sample.trace.ray.outcome
-                ))
-            })?;
-            let [x, y, _] = point.position_m;
-            if y != 0. || x < 0. || (i == 0 && x != 0.) {
-                return Err("expected a centered, upright meridional pupil".into());
-            }
-            nodes.push(Node {
-                radius_squared: x * x,
-                waves: point.phase.waves,
-            });
-        }
-        let profile = Self {
-            nodes,
-            distance_m: reference.center_m()[2] - pupil.geometry().z_m,
-            incident_step: radius.powi(2) / rings as f64,
-        };
-        profile.validate()?;
-        Ok(profile)
-    }
-
-    fn validate(&self) -> Result<()> {
-        if self.nodes.len() < 2
-            || self
-                .nodes
-                .iter()
-                .any(|node| !node.radius_squared.is_finite() || !node.waves.is_finite())
-            || self
-                .nodes
-                .windows(2)
-                .any(|pair| pair[1].radius_squared <= pair[0].radius_squared)
-        {
-            return Err("unresolved or folded annular mapping".into());
-        }
-        Ok(())
-    }
-
-    // d(r²)/d(ρ²) is the ratio of incident to exit annulus areas.
-    // Interpolate phase in the same squared-radius coordinate.
-    fn sample(&self, rho2: f64) -> Sample {
-        let i = self
-            .nodes
-            .partition_point(|node| node.radius_squared < rho2)
-            .max(1);
-        if i == self.nodes.len() {
-            return Sample {
-                amplitude: 0.,
-                waves: 0.,
-            };
-        }
-        let (left, right) = (&self.nodes[i - 1], &self.nodes[i]);
-        let span = right.radius_squared - left.radius_squared;
-        let fraction = (rho2 - left.radius_squared) / span;
-        Sample {
-            amplitude: (self.incident_step / span).sqrt(),
-            waves: left.waves + fraction * (right.waves - left.waves),
-        }
-    }
-
-    fn pupil(&self, lag: usize, vacuum_m: f64) -> Result<(Grid, Vec<Sample>)> {
-        // Pin 100 cycles/mm to an exact bin at every focus and resolution.
-        let d = vacuum_m * self.distance_m * FREQUENCY / lag as f64;
-        let n = 4 * lag;
-        let m = 2 * n;
-        if self.nodes.last().unwrap().radius_squared > (0.5 * n as f64 * d).powi(2) {
-            return Err("pupil does not fit the sampling square".into());
-        }
-        let grid = Grid {
-            side: n,
-            padded_side: m,
-            pupil_pitch_m: d,
-            distance_m: self.distance_m,
-            vacuum_m,
-            image_index: 1.,
-        };
-        // The example uses a constant index at every wavelength. The
-        // traced path in metres stays fixed, but phase in waves changes.
-        let phase_scale = WAVELENGTH / vacuum_m;
-        let mut samples = Vec::with_capacity(n * n);
-        let coord = |i| (i as f64 + 0.5 - 0.5 * n as f64) * d;
-        for y in (0..n).map(coord) {
-            for x in (0..n).map(coord) {
-                let mut sample = self.sample(x * x + y * y);
-                sample.waves *= phase_scale;
-                samples.push(sample);
-            }
-        }
-        Ok((grid, samples))
+        Self::from_reference(&reference, 0, RADIUS, rings)
     }
 
     fn measure(&self, lag: usize) -> Result<Metrics> {
@@ -172,7 +62,11 @@ fn band(profile: &Profile, count: usize, lag: usize) -> Result<Image> {
     let mut pupils = Vec::with_capacity(count);
     for i in 0..count {
         let t = (i as f64 + 0.5) / count as f64;
-        let (grid, samples) = profile.pupil(lag, (500. + 230. * t) * 1e-9)?;
+        // Only the constant-index W26 example can reuse physical OPD.
+        let (grid, mut samples) = profile.pupil(lag, (500. + 230. * t) * 1e-9)?;
+        for sample in &mut samples {
+            sample.waves *= WAVELENGTH / grid.vacuum_m;
+        }
         pupils.push((grid, samples, 1. + 2. * t));
     }
     let lines: Vec<_> = pupils
