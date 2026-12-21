@@ -88,25 +88,35 @@ pub fn pupils(system: &System, stop: usize) -> Result<Pupils, AimError> {
     let s = system.surfaces();
     let aperture = s.get(stop).ok_or(AimError::InvalidStop)?.semi_diameter;
     let [[a, b], _] = transfer(&s[..=stop])?;
-    let [[_, g], [_, d]] = transfer(&s[stop..])?;
-    let back = s[s.len() - 1];
-    let image = |z: f64, offset: f64, denom: f64| {
-        if denom.abs() <= RESOLUTION {
-            return Ok(None);
-        }
-        let z_m = z + offset / denom;
-        let radius_m = aperture / denom.abs();
-        if !z_m.is_finite() || !radius_m.is_finite() || radius_m == 0.0 {
-            return Err(AimError::Numerical);
-        }
-        Ok(Some(Pupil { z_m, radius_m }))
-    };
-    // Refraction at the stop itself changes neither A,B of the prefix nor
-    // B,D of the suffix. The incident medium of the whole system is air.
+    // Refraction at the stop changes neither A,B of the prefix nor B,D of
+    // the suffix. The incident medium of the whole system is air.
     Ok(Pupils {
-        entrance: image(s[0].vertex_z, b, a)?,
-        exit: image(back.vertex_z, -back.n_after * g, d)?,
+        entrance: image(s[0].vertex_z, b, a, aperture)?.map(|(p, _)| p),
+        exit: exit_image(system, stop)?.map(|(p, _)| p),
     })
+}
+
+pub(crate) fn exit_image(system: &System, stop: usize) -> Result<Option<(Pupil, f64)>, AimError> {
+    let s = system.surfaces();
+    let aperture = s.get(stop).ok_or(AimError::InvalidStop)?.semi_diameter;
+    let [[_, b], [_, d]] = transfer(&s[stop..])?;
+    let back = s[s.len() - 1];
+    image(back.vertex_z, -back.n_after * b, d, aperture)
+}
+
+// Preserve the vertex-relative gap for phase calculations. Subtracting a
+// large absolute vertex coordinate again can erase a small displacement.
+fn image(z: f64, offset: f64, denom: f64, aperture: f64) -> Result<Option<(Pupil, f64)>, AimError> {
+    if denom.abs() <= RESOLUTION {
+        return Ok(None);
+    }
+    let gap = offset / denom;
+    let z_m = z + gap;
+    let radius_m = aperture / denom.abs();
+    if !z_m.is_finite() || !radius_m.is_finite() || radius_m == 0.0 {
+        return Err(AimError::Numerical);
+    }
+    Ok(Some((Pupil { z_m, radius_m }, gap)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

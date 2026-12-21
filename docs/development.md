@@ -37,7 +37,8 @@ make lint-python
 ```
 
 Lint covers Python across the repository. The formatting check covers
-the staged-file and README progress tools. Use `ruff format path/to/file.py` for new
+the staged-file and README progress tools and the exit pupil reference.
+Use `ruff format path/to/file.py` for new
 files and add them to the format list in the Makefile. Keep large
 format-only conversions separate from numerical changes. Ruff and the
 test runner below are development tools. Neither ships with the app.

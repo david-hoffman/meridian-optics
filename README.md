@@ -88,6 +88,10 @@ run `cargo run --locked -q -p meridian-core --example wavefront`. The
 CSV shows how moving the reference focus changes phase across the beam.
 The [launch disk example](docs/wavefront-reference.md#w19--modes-over-the-launch-disk)
 reports piston, both tilts, defocus and residual RMS in waves.
+To evaluate phase at the [exit pupil](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil),
+run `cargo run --locked -q -p meridian-core --example exit_pupil`.
+The singlet's virtual pupil is at z = 1.551724 mm. Two observation
+planes give the same projected phase to within 10⁻⁸ waves.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 

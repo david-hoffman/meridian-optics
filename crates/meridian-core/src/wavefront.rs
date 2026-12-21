@@ -3,7 +3,7 @@
 //! One incident plane wave, one wavelength and one chosen reference ray.
 //! The reference sphere sets the phase on the plane. Its center is the
 //! reference ray's intercept at a specified downstream focus gap. The
-//! caller chooses the plane and is responsible for any pupil mapping.
+//! caller chooses the plane. W20 can project to the paraxial exit pupil.
 use crate::{
     Failure, Outcome, Ray, System, batch,
     optical_path::{self, Arrival, Trace},
@@ -11,14 +11,20 @@ use crate::{
 };
 use std::{f64::consts::TAU, fmt};
 
+const RESOLUTION_WAVES: f64 = 1e-8;
+
 mod disk;
 pub use disk::{DiskModes, ProjectionError};
+mod pupil;
+pub use pupil::{ExitPupil, PupilPoint, PupilSample};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidWavelength,
     UnresolvedPath,
     InvalidFocus,
+    InvalidStop,
+    InfinitePupil,
     ReferenceLost {
         id: u64,
         surface: usize,
@@ -34,7 +40,9 @@ impl fmt::Display for Error {
             Self::InvalidWavelength => {
                 f.write_str("expected a positive normal vacuum wavelength in metres")
             }
-            Self::UnresolvedPath => f.write_str("absolute optical paths cannot resolve 1e-8 waves"),
+            Self::InvalidStop => f.write_str("stop is outside the optical system"),
+            Self::InfinitePupil => f.write_str("no finite paraxial exit pupil"),
+            Self::UnresolvedPath => f.write_str("phase inputs cannot resolve 1e-8 waves"),
             Self::InvalidFocus => {
                 f.write_str("focus must be representably downstream of the observation plane")
             }
@@ -86,8 +94,9 @@ pub struct Reference<'a> {
     wavelength_m: f64,
     image_index: f64,
     reference: Arrival,
+    exit_direction: [f64; 3],
     center: [f64; 3],
-    separation_m: f64,
+    focus_gap_m: f64,
 }
 
 impl<'a> Reference<'a> {
@@ -116,13 +125,16 @@ impl<'a> Reference<'a> {
             return Err(Error::InvalidWavelength);
         }
         let trace = optical_path::trace(system, launch, plane_gap_m).map_err(Error::Trace)?;
-        if let Outcome::Failed { surface, reason } = trace.ray.outcome {
-            return Err(Error::ReferenceLost {
-                id: launch.id,
-                surface,
-                reason,
-            });
-        }
+        let exit_direction = match trace.ray.outcome {
+            Outcome::Transmitted { direction, .. } => direction,
+            Outcome::Failed { surface, reason } => {
+                return Err(Error::ReferenceLost {
+                    id: launch.id,
+                    surface,
+                    reason,
+                });
+            }
+        };
         let reference = trace.detector.ok_or(Error::Numerical)?;
         let (rear, image_index) = system
             .surfaces()
@@ -135,7 +147,7 @@ impl<'a> Reference<'a> {
         let [x, y] = spot::intercept(trace.ray.outcome, rear, focus_gap_m)
             .map_err(Error::Trace)?
             .ok_or(Error::Numerical)?;
-        Ok(Self {
+        let reference = Self {
             system,
             launch,
             direction: batch::incident_direction(launch).ok_or(Error::Numerical)?,
@@ -143,9 +155,12 @@ impl<'a> Reference<'a> {
             wavelength_m: vacuum_wavelength_m,
             image_index,
             reference,
+            exit_direction,
             center: [x, y, z],
-            separation_m: focus_gap_m - plane_gap_m,
-        })
+            focus_gap_m,
+        };
+        reference.check_sag_resolution(&trace)?;
+        Ok(reference)
     }
 
     /// Absolute center of the reference sphere in metres.
@@ -157,7 +172,16 @@ impl<'a> Reference<'a> {
     /// incident direction and launch z are common to the plane wave.
     /// Reject absolute path spacing above 1e−8 waves. This is a resolution
     /// check. Accumulated intersection and refraction errors may be larger.
-    pub fn sample(&self, id: u64, [x, y]: [f64; 2]) -> Result<Sample, Error> {
+    pub fn sample(&self, id: u64, xy: [f64; 2]) -> Result<Sample, Error> {
+        let (launch, trace) = self.trace(id, xy)?;
+        let phase = trace
+            .detector
+            .map(|hit| self.phase(launch, hit, self.reference, self.plane_gap_m))
+            .transpose()?;
+        Ok(Sample { trace, phase })
+    }
+
+    fn trace(&self, id: u64, [x, y]: [f64; 2]) -> Result<(Ray, Trace), Error> {
         let launch = Ray {
             id,
             position: [x, y, self.launch.position[2]],
@@ -165,28 +189,53 @@ impl<'a> Reference<'a> {
         };
         let trace =
             optical_path::trace(self.system, launch, self.plane_gap_m).map_err(Error::Trace)?;
-        let phase = trace
-            .detector
-            .map(|hit| self.phase(launch, hit))
-            .transpose()?;
-        Ok(Sample { trace, phase })
+        if trace.detector.is_some() {
+            self.check_sag_resolution(&trace)?;
+        }
+        Ok((launch, trace))
     }
 
-    fn phase(&self, launch: Ray, hit: Arrival) -> Result<Phase, Error> {
+    // A curved hit stores vertex + sag in absolute coordinates. Even a
+    // short ray can lose the sag before we form its optical path. Planes
+    // add no sag and the sphere comparison uses relative gaps.
+    fn check_sag_resolution(&self, trace: &Trace) -> Result<(), Error> {
+        let mut before = 1.0_f64;
+        for (s, hit) in self.system.surfaces().iter().zip(&trace.ray.path) {
+            if s.radius.is_some() {
+                let z = s.vertex_z.abs().max(hit.position[2].abs());
+                let spacing = (z.next_up() - z) * before.max(s.n_after);
+                if spacing / self.wavelength_m > RESOLUTION_WAVES {
+                    return Err(Error::UnresolvedPath);
+                }
+            }
+            before = s.n_after;
+        }
+        Ok(())
+    }
+
+    fn phase(
+        &self,
+        launch: Ray,
+        hit: Arrival,
+        reference: Arrival,
+        gap: f64,
+    ) -> Result<Phase, Error> {
         let mut opd = Sum::default();
+        let mut longest = hit.optical_path_m.abs().max(reference.optical_path_m.abs());
         // The common incident wave has transverse phase gradients d_x, d_y
         // in optical metres per metre. The launch medium is air.
         for i in 0..2 {
             let offset = launch.position[i] - self.launch.position[i];
+            longest = longest.max((offset * self.direction[i]).abs());
             opd.add_product(1., offset, self.direction[i])
                 .map_err(|_| Error::Numerical)?;
         }
-        opd.add(hit.optical_path_m - self.reference.optical_path_m);
+        opd.add(hit.optical_path_m - reference.optical_path_m);
         let excess = sphere_excess(
             self.center,
             hit.position_m,
-            self.reference.position_m,
-            self.separation_m,
+            reference.position_m,
+            self.focus_gap_m - gap,
         )?;
         opd.add_product(self.image_index, excess, 1.)
             .map_err(|_| Error::Numerical)?;
@@ -196,10 +245,14 @@ impl<'a> Reference<'a> {
         if opd_m != 0. && (!opd_m.is_normal() || !waves.is_normal() || !radians.is_normal()) {
             return Err(Error::Numerical);
         }
-        // Absolute path subtraction cannot resolve our test tolerance if
-        // even one spacing at the larger path exceeds that tolerance.
-        let longer = hit.optical_path_m.max(self.reference.optical_path_m);
-        if (longer.next_up() - longer) / self.wavelength_m > 1e-8 {
+        // Check individual terms as well as the result. Cancellation can
+        // leave a short OPD even when a term was too coarse.
+        self.resolve(
+            longest
+                .max((self.image_index * excess).abs())
+                .max(opd_m.abs()),
+        )?;
+        if waves.abs().next_up() - waves.abs() > RESOLUTION_WAVES {
             return Err(Error::UnresolvedPath);
         }
         Ok(Phase {
@@ -207,6 +260,16 @@ impl<'a> Reference<'a> {
             waves,
             radians,
         })
+    }
+
+    fn resolve(&self, length: f64) -> Result<(), Error> {
+        if !length.is_finite() {
+            return Err(Error::Numerical);
+        }
+        if (length.next_up() - length) / self.wavelength_m > RESOLUTION_WAVES {
+            return Err(Error::UnresolvedPath);
+        }
+        Ok(())
     }
 }
 

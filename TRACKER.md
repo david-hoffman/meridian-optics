@@ -192,7 +192,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W17 | M4 | Done | W05,D03,D04 | CPU optical path | Verified 12,878 detector paths and 128 missing arrivals with the v1 cases. See docs/optics.md. #289. |
 | W18 | M4 | Done | W05,W17 | Signed phase on a plane | Verified 729 samples with a separate decimal tracer. Includes launch tilt, reference shift and a detector in glass. See docs/wavefront-reference.md. #291. |
 | W19 | M4 | Done | W05,W18 | Launch disk modes | Verified piston, signed tilts, defocus and residual RMS over uniform launch area with independent integration at 20 grids. See docs/wavefront-reference.md. #296. |
-| W02 | M4 | Open | I05,W05,W17,W18,W19 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
+| W20 | M4 | Done | I02,W18,W19 | Phase at the exit pupil | Compared 1,458 virtual pupil samples against a 70-digit trace. An immersed real pupil and resolution controls passed. See docs/wavefront-reference.md. #305. |
+| W02 | M4 | Open | I05,W05,W17,W18,W19,W20 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |

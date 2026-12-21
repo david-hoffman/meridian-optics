@@ -155,7 +155,7 @@ open under U23.
 
 [U128](docs/path-entry.md#u128--return-to-an-unfinished-edit)
 merged in [#303](https://github.com/david-hoffman/meridian-optics/pull/303)
-as `12ad6f8`, matching the reviewed `12d9d15` tree. All six checks
+as `12ad6f8`, matching the reviewed `12d9d15` tree. Six PR checks and four post-merge checks
 passed. It returns keyboard focus to a live
 prescription draft when Open is cancelled or fails. The original
 Debian 13 X11 build lost focus on cancellation, a missing file and a
@@ -166,7 +166,9 @@ All 235 enabled workbench tests passed in debug and release. Two
 opt-in probes stayed excluded. Repeat native dialogs on real desktops.
 
 [U129](docs/recovery.md#u129--when-recovery-cleanup-fails-after-save)
-on `development/recovery-unlink` keeps a failed directory sync pending
+merged in [#306](https://github.com/david-hoffman/meridian-optics/pull/306)
+as `e510bf9`, matching the reviewed `cfd45d4` tree.
+All six PR checks passed. It keeps a failed directory sync pending
 after removing a recovery checkpoint. The old Debian 13 X11 build
 cleared the warning at two seconds without a second call. With the fix
 two injected I/O errors left the warning visible until the next sync
@@ -460,8 +462,17 @@ Keep regular installed Mac bundle recovery open.
   Debug and release CSVs matched exactly on Linux. An independent 60-digit
   integration checked all 20 projections. The worst final discrepancy
   was 4.494 × 10⁻¹⁰ waves on both hosts. Refine both grid dimensions.
-  A lost ray rejects the fit. The grid excludes the rim. W02 still
-  needs a traced pupil, finite objects and weights for vignetted fields.
+  A lost ray rejects the fit. The grid excludes the rim.
+* [W20](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil)
+  on `development/exit-pupil` continues each outgoing ray to the
+  paraxial image of the stop. The axial 5 mm singlet ray gives
+  −3.23763607 waves at the virtual pupil. On Linux, 1,458 samples
+  agreed with a 70-digit direct calculation to 5.482 × 10⁻¹² waves.
+  Debug and release CSVs matched byte for byte. The real pupil in
+  index 1.2 gave +52.44017636 waves. Four deliberate errors failed
+  their controls. Reject inadequate spacing in curved surface z,
+  path terms and OPD. Continue W02 with finite fields and pupil
+  weighting. No diffraction prediction follows from these samples.
   I05 and the physical desktop gate stay open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
