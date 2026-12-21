@@ -1,8 +1,8 @@
-//! W25. Radial flux transfer for the on-axis, lossless example singlet only.
+//! W25–W26. Radial flux transfer for the on-axis, lossless example singlet only.
 //! See docs/singlet-contrast.md for the scalar approximation and its limits.
 use meridian_core::{
     LAUNCH_Z, Ray, System,
-    diffraction::{Grid, Sample, monochromatic},
+    diffraction::{Grid, Image, Line, Sample, monochromatic, polychromatic},
     singlet,
     wavefront::Reference,
 };
@@ -103,9 +103,9 @@ impl Profile {
         }
     }
 
-    fn measure(&self, lag: usize) -> Result<Metrics> {
+    fn pupil(&self, lag: usize, vacuum_m: f64) -> Result<(Grid, Vec<Sample>)> {
         // Pin 100 cycles/mm to an exact bin at every focus and resolution.
-        let d = WAVELENGTH * self.distance_m * FREQUENCY / lag as f64;
+        let d = vacuum_m * self.distance_m * FREQUENCY / lag as f64;
         let n = 4 * lag;
         let m = 2 * n;
         if self.nodes.last().unwrap().radius_squared > (0.5 * n as f64 * d).powi(2) {
@@ -116,16 +116,28 @@ impl Profile {
             padded_side: m,
             pupil_pitch_m: d,
             distance_m: self.distance_m,
-            vacuum_m: WAVELENGTH,
+            vacuum_m,
             image_index: 1.,
         };
+        // The example uses a constant index at every wavelength. The
+        // traced path in metres stays fixed, but phase in waves changes.
+        let phase_scale = WAVELENGTH / vacuum_m;
         let mut samples = Vec::with_capacity(n * n);
         let coord = |i| (i as f64 + 0.5 - 0.5 * n as f64) * d;
         for y in (0..n).map(coord) {
             for x in (0..n).map(coord) {
-                samples.push(self.sample(x * x + y * y));
+                let mut sample = self.sample(x * x + y * y);
+                sample.waves *= phase_scale;
+                samples.push(sample);
             }
         }
+        Ok((grid, samples))
+    }
+
+    fn measure(&self, lag: usize) -> Result<Metrics> {
+        let (grid, samples) = self.pupil(lag, WAVELENGTH)?;
+        let d = grid.pupil_pitch_m;
+        let m = grid.padded_side;
         let power = samples.iter().map(|s| s.amplitude.powi(2)).sum::<f64>() * d * d;
         let clear_field = samples.iter().map(|s| s.amplitude).sum::<f64>() * d * d;
         let clear_peak = (clear_field / (WAVELENGTH * self.distance_m)).powi(2) / power;
@@ -150,8 +162,60 @@ struct Metrics {
     alias: bool,
 }
 
+// W26. Equal-width midpoint bins over 500–730 nm. The common bin
+// width cancels when polychromatic normalizes the detected energies.
+fn band(profile: &Profile, count: usize, lag: usize) -> Result<Image> {
+    let mut pupils = Vec::with_capacity(count);
+    for i in 0..count {
+        let t = (i as f64 + 0.5) / count as f64;
+        let (grid, samples) = profile.pupil(lag, (500. + 230. * t) * 1e-9)?;
+        pupils.push((grid, samples, 1. + 2. * t));
+    }
+    let lines: Vec<_> = pupils
+        .iter()
+        .map(|(grid, samples, weight)| Line {
+            grid: *grid,
+            samples,
+            weight: *weight,
+        })
+        .collect();
+    Ok(polychromatic(&lines)?)
+}
+
+fn print_band(lens: &System) -> Result<()> {
+    let profile = Profile::trace(lens, GAPS[2], 4096)?;
+    println!("lines,lag,center_per_um2,otf_re_100_per_mm,otf_im_100_per_mm,phase_alias_risk");
+    for (count, lag) in [
+        (1, 128),
+        (2, 64),
+        (2, 128),
+        (2, 256),
+        (4, 128),
+        (8, 128),
+        (16, 128),
+        (32, 128),
+    ] {
+        let image = band(&profile, count, lag)?;
+        let center = (image.side / 2) * (image.side + 1);
+        let [re, im] = image.otf[center + lag];
+        println!(
+            "{count},{lag},{},{re},{im},{}",
+            image.psf_per_m2[center] * 1e-12,
+            image.phase_alias_risk
+        );
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let lens = System::new(singlet().to_vec())?;
+    let mut args = std::env::args_os().skip(1);
+    if let Some(arg) = args.next() {
+        if arg == "--band" && args.next().is_none() {
+            return print_band(&lens);
+        }
+        return Err("usage: singlet_contrast [--band]".into());
+    }
     println!(
         "gap_mm,lag,power_ratio,center_per_um2,relative_center,otf_re_100_per_mm,otf_im_100_per_mm,phase_alias_risk"
     );
