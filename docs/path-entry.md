@@ -25,6 +25,24 @@ operating system can reject a shorter name. The native chooser is
 separate. The existing [file safeguards](storage.md) still apply after
 either route selects a path.
 
+## U128 · Return to an unfinished edit
+
+If Open asks about unsaved changes, **Keep editing** returns to the
+current draft. **Discard and continue** lets you choose a file. The
+old lens and draft stay in place until the new project opens. If you
+cancel or Open fails, continue typing in the original field. Use
+Select All and Copy to inspect the text, or Escape to abandon the draft.
+
+The [X11 keyboard check](../prototypes/workbench/smoke-x11.py) starts at
+minimum RMS and pastes `−8.125 mm` and `42.8e+ µm` into the rear radius
+and gap. The incomplete exponent rejects both cells. Cancel Open by
+path, try a missing file, then try the version 1.1 crown study through
+the single-lens editor. Each time the focused entry must still identify
+the gap error, Copy must return both fields with their tab, and the
+recovery file must be unchanged. Reopening the original singlet clears
+the draft, returns RMS from 13.108 to 39.263 µm and leaves the source
+bytes intact. Run with AT-SPI and `--rapid-only`.
+
 ## U121 · Which project will Save update?
 
 If you have two files named `Lens.json`, choose **File → Show project

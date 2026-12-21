@@ -1133,6 +1133,63 @@ def unsaved_changes(w):
     print('U127 kept the invalid draft and unsaved focus until deliberate New', flush=True)
 
 
+def resume_after_open(w):
+    """Consent to replacement with a rejected paste still in the editor."""
+    examples = HERE.parents[1] / 'examples'
+    source = Path.cwd() / 'Unfinished lens.json'
+    study = Path.cwd() / 'Imaging study.json'
+    original = (examples / 'singlet.json').read_bytes()
+    source.write_bytes(original)
+    study.write_bytes((examples / 'crown.json').read_bytes())
+    w.path('ctrl+alt+o', source)
+    await_label(source.name)
+    w.key('ctrl+shift+f')
+    await_label('RMS 13.108 µm')
+    w.click(180, 270)
+    w.expect('-50')
+    raw = '−8.125 mm\t42.8e+ µm'
+    w.paste(raw)
+    w.key('Return')
+    verify_labels(PASTE_ERROR, 'No cells changed', entry=REJECTED_ENTRY)
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+
+    def checkpoint():
+        for path in journal.glob('meridian-*.draft'):
+            with suppress(FileNotFoundError):
+                data = path.read_bytes()
+                if raw.encode() in data:
+                    return data
+        return None
+
+    saved = wait_for(checkpoint, 'Missing checkpoint of the rejected paste')
+    opening = 'Unsaved changes. Opening another project will discard your edits.'
+    for path in (None, Path.cwd() / 'Missing lens.json', study, source):
+        w.key('ctrl+alt+o')
+        verify_labels('Unsaved', button=('Keep editing', opening))
+        w.key('Tab', 'Return')
+        verify_labels('Open project', entry=('Project path', ''))
+        if path is None:
+            w.key('Escape')
+        else:
+            w.submit_path(path)
+            if path == source:
+                break
+            await_label('Open failed')
+        verify_labels(source.name, 'Unsaved', PASTE_ERROR, 'No cells changed',
+                      'RMS 13.108 µm', entry=REJECTED_ENTRY, absent=('Open project',))
+        w.key('ctrl+a')
+        w.expect(raw)
+        check(checkpoint() == saved, 'Unsuccessful Open changed the recovery copy')
+
+    await_label('RMS 39.263 µm')
+    verify_labels(source.name, 'Project opened', 'Saved',
+                  absent=('Unsaved', 'No cells changed', PASTE_ERROR, 'Open failed'))
+    w.gap(INITIAL)
+    wait_for(lambda: not list(journal.glob('*.draft')), 'Open left a discarded draft')
+    check(source.read_bytes() == original, 'Open changed the source lens')
+    print('U128 returned to the rejected paste until a successful Open', flush=True)
+
+
 def path_session(w, ime):
     check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
           'Path test requires the disposable profile')
@@ -2083,6 +2140,8 @@ def exercise(binary, shots, mode, ime, peer=''):
                 repeated_errors(window)
             with session(binary, shots) as window:
                 unsaved_changes(window)
+            with session(binary, shots) as window:
+                resume_after_open(window)
     if mode in ('all', 'blank'):
         with session(binary, shots) as window:
             build_singlet(window)
