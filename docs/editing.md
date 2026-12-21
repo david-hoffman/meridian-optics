@@ -119,7 +119,14 @@ does not exercise a schema upgrade.
 ## U135 · Correct a rejected row move
 
 Open the [singlet](../examples/singlet.json) and save a working copy.
-Select the rear radius and choose **Move up**. The workbench should
+Select the rear radius and choose **Move up**. To do this by
+keyboard, finish any draft, press **Esc** to leave the grid and
+press **Tab** until **Move up** has focus. Press **Space**.
+Going straight to **Shift + Tab** from the rear radius selects
+the previous row, which cannot move up. See the [installed
+walkthrough](debian-pilot.md#u148--build-and-reorder-a-lens-at-2).
+
+The workbench should
 explain that the launch plane must precede the clear edge of row 1.
 The order, stop and file stay unchanged. Copy should still give
 `-50` from the selected cell.

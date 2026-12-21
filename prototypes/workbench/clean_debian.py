@@ -4,7 +4,7 @@ Add --build-singlet for the U99 installed editor trial on the upgraded build.
 Use --study-rollback for the same trial plus I19 study checks on both builds.
 Use --pair-rollback for I21 multi-field export and replay on both builds.
 Use --recovery-rollback for U125 installed recovery in both directions.
-Use --wayland-rollback for U146 and U147 on Sway without XWayland.
+Use --wayland-rollback for U146 to U148 on Sway without XWayland.
 """
 
 import argparse
@@ -73,7 +73,7 @@ done
 dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
 mode=${3:-focus}
 deadline=90
-case "$mode" in study|pair|recovery) deadline=140 ;; esac
+case "$mode" in study|pair|recovery|wayland) deadline=140 ;; esac
 if test "$mode" = wayland; then
     offline install """ + WAYLAND + ' ' + ACCESSIBILITY + r"""
     for X in Xvfb Xwayland Xorg; do
@@ -117,6 +117,7 @@ exercise() {
         if test "$mode" = wayland; then
             remember "$stage long.json"
             if test "$stage" = fresh; then remember 'public long.json'; fi
+            if test "$stage" = upgrade; then remember '2x lens.json'; fi
         fi
     fi
     if test "$mode" = recovery; then
@@ -174,6 +175,21 @@ def tab_to(window, snapshot, role, name, *, reverse=False):
     raise RuntimeError(f'Could not reach {role} {name} by keyboard')
 
 
+def check_singlet(raw, *, corrected=False, moved=False):
+    """Compare the whole project, including the starter metadata, stop and following media."""
+    examples = HERE.parents[1] / 'examples'
+    blank = json.loads((examples / 'blank.json').read_bytes())
+    expected = json.loads((examples / 'singlet.json').read_bytes())
+    expected.update(name=blank['name'], source=blank['source'], stop='s1')
+    for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
+        row['id'] = identifier
+    if corrected or moved:
+        expected['surfaces'][1]['shape']['radius'] = -51
+    if moved:
+        expected['surfaces'].reverse()
+    check(json.loads(raw) == expected, 'Installed construction differs from the singlet')
+
+
 def installed_singlet(window):
     """Build a new design in the same installed app that saved the upgrade copy."""
     smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
@@ -209,13 +225,7 @@ def installed_singlet(window):
     wait(path.name)
     labels('Saved', original, rays)
     raw = path.read_bytes()
-    examples = HERE.parents[1] / 'examples'
-    blank = json.loads((examples / 'blank.json').read_bytes())
-    expected = json.loads((examples / 'singlet.json').read_bytes())
-    expected.update(name=blank['name'], source=blank['source'], stop='s1')
-    for row, identifier in zip(expected['surfaces'], ('s1', 's2')):
-        row['id'] = identifier
-    check(json.loads(raw) == expected, 'Installed construction differs from the singlet')
+    check_singlet(raw)
     tab_to(window, snapshot, 'button', 'Pin baseline')
     window.key('space')
     wait('Unpin')
@@ -440,7 +450,7 @@ def phase(stage, mode='focus'):
             PILOT['registration']('/', stage, name)
         else:
             harness = runpy.run_path(str(HERE / 'installed_wayland.py'))
-            harness['exercise'](PILOT, stage, name)
+            harness['exercise'](PILOT, stage, name, tab_to=tab_to, check_singlet=check_singlet)
         return
     check(mode in ('focus', 'singlet', 'study', 'pair', 'recovery'), 'Unknown installed workflow')
     build = stage == 'upgrade' and mode in ('singlet', 'study')
@@ -493,7 +503,7 @@ def payload(tmp, sources, *, mode='focus'):
         check(len(binaries) == 2, 'Supply two different workbench builds for the upgrade test')
         add('records.json', json.dumps(records).encode())
         add('examples/singlet.json', (HERE.parents[1] / 'examples/singlet.json').read_bytes())
-        if mode in ('singlet', 'study'):
+        if mode in ('singlet', 'study', 'wayland'):
             add('examples/blank.json', (HERE.parents[1] / 'examples/blank.json').read_bytes())
         if mode == 'study':
             add('prototypes/workbench/verify_installed_study.py',

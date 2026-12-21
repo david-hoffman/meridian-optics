@@ -1,4 +1,5 @@
 """Portable U60 controls. No Docker daemon or package installation required."""
+from copy import deepcopy
 from hashlib import sha256
 import io
 import json
@@ -15,6 +16,39 @@ import installed_recovery as recovery
 
 
 class CleanDebian(unittest.TestCase):
+    def test_singlet_check_compares_the_complete_starter_based_model(self):
+        blank = json.loads((pilot.HERE.parents[1] / 'examples/blank.json').read_bytes())
+        singlet = json.loads((pilot.HERE.parents[1] / 'examples/singlet.json').read_bytes())
+        singlet.update(name=blank['name'], source=blank['source'], stop='s1')
+        for row, identifier in zip(singlet['surfaces'], ('s1', 's2')):
+            row['id'] = identifier
+
+        def raw(model):
+            return json.dumps(model).encode()
+
+        pilot.check_singlet(raw(singlet))
+        corrected = deepcopy(singlet)
+        corrected['surfaces'][1]['shape']['radius'] = -51
+        pilot.check_singlet(raw(corrected), corrected=True)
+        moved = deepcopy(corrected)
+        moved['surfaces'].reverse()
+        pilot.check_singlet(raw(moved), moved=True)
+
+        wrong_stop = deepcopy(singlet)
+        wrong_stop['stop'] = 's2'
+        wrong_gap = deepcopy(singlet)
+        wrong_gap['surfaces'][0]['gap'] = 6
+        wrong_medium = deepcopy(singlet)
+        wrong_medium['surfaces'][0]['medium']['index'] = 1.6
+        for label, model, options in (
+                ('stop', wrong_stop, {}), ('gap', wrong_gap, {}),
+                ('medium', wrong_medium, {}), ('uncorrected', singlet,
+                                                 {'corrected': True}),
+                ('unmoved', corrected, {'corrected': True, 'moved': True})):
+            with self.subTest(label=label), self.assertRaisesRegex(
+                    RuntimeError, 'differs from the singlet'):
+                pilot.check_singlet(raw(model), **options)
+
     def test_keyboard_traversal_observes_role_and_focus(self):
         keys = []
         window = SimpleNamespace(key=keys.append)
@@ -208,7 +242,7 @@ class CleanDebian(unittest.TestCase):
                         members = ['previous.deb', 'candidate.deb', 'records.json']
                         fixed = ['examples/singlet.json', 'prototypes/workbench/clean_debian.py',
                                  'prototypes/workbench/pilot-deb.py', 'prototypes/workbench/smoke-x11.py']
-                        if mode in ('singlet', 'study'):
+                        if mode in ('singlet', 'study', 'wayland'):
                             fixed.append('examples/blank.json')
                         if mode == 'study':
                             fixed.append('prototypes/workbench/verify_installed_study.py')
@@ -240,7 +274,9 @@ class WaylandDisplay(unittest.TestCase):
     def test_only_the_verified_installed_stages_open_a_wayland_window(self):
         calls = []
 
-        def launch(checked, stage, name):
+        def launch(checked, stage, name, *, tab_to, check_singlet):
+            self.assertIs(tab_to, pilot.tab_to)
+            self.assertIs(check_singlet, pilot.check_singlet)
             self.assertIs(checked, pilot.PILOT)
             calls.append((stage, name))
 
@@ -275,22 +311,29 @@ class WaylandDisplay(unittest.TestCase):
         from math import cos, sin, tau
         import installed_wayland as client
 
-        def synthetic(radius, bar, stop=360):
-            pixels = bytearray(3 * client.WIDTH * client.HEIGHT)
+        def synthetic(radius, bar, stop=360, *, scale=1):
+            width = client.WIDTH * scale
+            pixels = bytearray(3 * width * client.HEIGHT * scale)
 
             def point(x, y):
-                i = 3 * (client.WIDTH * y + x)
+                i = 3 * (width * y + x)
                 pixels[i:i + 3] = bytes((225, 225, 225))
 
-            for x in range(519, 520 + bar):
-                point(x, 756)
+            for x in range(519 * scale, 519 * scale + bar + 1):
+                for y in ([756] if scale == 1 else [1511, 1512, 1513]):
+                    point(x, y)
+            center = (762.5, 617) if scale == 1 else (1525.5, 1234.5)
             for i in range(stop):
-                point(round(762.5 + radius * cos(i * tau / 360)),
-                      round(617 + radius * sin(i * tau / 360)))
+                point(round(center[0] + radius * cos(i * tau / 360)),
+                      round(center[1] + radius * sin(i * tau / 360)))
             return pixels
 
         client.check_spot(synthetic(62, 79), focused=False)
         client.check_spot(synthetic(55, 84), focused=True)
+        client.check_spot(synthetic(124, 160, scale=2), focused=False, scale=2)
+        for radius, bar in ((62, 160), (124, 79), (62, 79)):
+            with self.assertRaises(RuntimeError):
+                client.check_spot(synthetic(radius, bar, scale=2), focused=False, scale=2)
         for pixels in (synthetic(55, 79), synthetic(62, 84), synthetic(55, 84, 270)):
             with self.assertRaises(RuntimeError):
                 client.check_spot(pixels, focused=True)
@@ -338,6 +381,25 @@ class WaylandDisplay(unittest.TestCase):
                            b'\xff' * len(pattern)):
                 with self.assertRaises(RuntimeError):
                     client.rendered(header + pixels)
+
+    def test_rendered_checks_physical_frame_size_and_paint_at_each_scale(self):
+        import installed_wayland as client
+
+        for scale in (1, 2):
+            width, height = client.WIDTH * scale, client.HEIGHT * scale
+            navy = bytes((15, 32, 54))
+            light = bytes((235, 235, 235))
+            pixels = navy * (width * 40 * scale) + light * (width * (height - 40 * scale))
+            header = f'P6\n{width} {height}\n255\n'.encode()
+            self.assertEqual(client.rendered(header + pixels, scale=scale), pixels)
+
+            for frame, wrong_scale in (
+                    (header + pixels[:-1], scale),
+                    (header + bytes(len(pixels)), scale),
+                    (header + pixels, 2 if scale == 1 else 1)):
+                with self.subTest(scale=scale, wrong_scale=wrong_scale, size=len(frame)), \
+                        self.assertRaises(RuntimeError):
+                    client.rendered(frame, scale=wrong_scale)
 
 
 class InstalledRecovery(unittest.TestCase):
