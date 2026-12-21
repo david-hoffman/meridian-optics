@@ -27,19 +27,23 @@ struct Profile {
 
 impl Profile {
     fn trace(lens: &System, gap: f64, rings: usize) -> Result<Self> {
-        if rings == 0 {
-            return Err("expected a nonempty radial grid".into());
-        }
         let chief = Ray {
             id: 0,
             position: [0., 0., LAUNCH_Z],
             direction: [0., 0., 1.],
         };
         let reference = Reference::new(lens, chief, 0.001, gap, WAVELENGTH)?;
+        Self::from_reference(&reference, RADIUS, rings)
+    }
+
+    fn from_reference(reference: &Reference<'_>, radius: f64, rings: usize) -> Result<Self> {
+        if rings == 0 || !radius.is_normal() || radius <= 0. {
+            return Err("expected a nonempty radial grid".into());
+        }
         let pupil = reference.exit_pupil(0)?;
         let mut nodes = Vec::with_capacity(rings + 1);
         for i in 0..=rings {
-            let r = RADIUS * (i as f64 / rings as f64).sqrt();
+            let r = radius * (i as f64 / rings as f64).sqrt();
             let sample = pupil.sample(i as u64 + 1, [r, 0.])?;
             let point = sample.point.ok_or_else(|| {
                 io::Error::other(format!(
@@ -59,7 +63,7 @@ impl Profile {
         let profile = Self {
             nodes,
             distance_m: reference.center_m()[2] - pupil.geometry().z_m,
-            incident_step: RADIUS.powi(2) / rings as f64,
+            incident_step: radius.powi(2) / rings as f64,
         };
         profile.validate()?;
         Ok(profile)
@@ -145,7 +149,7 @@ impl Profile {
         let center = (m / 2) * (m + 1);
         let density = image.psf_per_m2[center];
         Ok(Metrics {
-            power_ratio: power / (PI * RADIUS.powi(2)),
+            power_ratio: power / (PI * self.incident_step * (self.nodes.len() - 1) as f64),
             center_per_um2: density * 1e-12,
             relative_center: density / clear_peak,
             transfer: image.otf[center + lag],
@@ -236,6 +240,10 @@ fn main() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "singlet_contrast/pupil_fold.rs"]
+mod pupil_fold;
 
 #[cfg(test)]
 mod tests {

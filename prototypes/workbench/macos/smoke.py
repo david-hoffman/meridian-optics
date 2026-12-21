@@ -26,7 +26,7 @@ BINARY = 'meridian-workbench-probe'
 FRAMES = ('initial', 'best-rms', 'undo', 'dark', 'narrow')
 
 
-def build(tmp):
+def build(tmp, readback=None):
     # Preserve the original source tree's module and include_str! paths.
     for directory in ('examples', 'crates'):
         (tmp / directory).symlink_to(ROOT.parents[1] / directory, target_is_directory=True)
@@ -56,6 +56,8 @@ def build(tmp):
         '#![allow(dead_code)]\n' + original + '\npub mod probe;\n', encoding='utf-8')
     (src / 'probe.rs').symlink_to(ROOT / 'macos/probe.rs')
     (src / 'bin' / f'{BINARY}.rs').symlink_to(ROOT / 'macos/launcher.rs')
+    if readback:
+        runpy.run_path(str(ROOT / 'macos/readback.py'))['prepare'](project, readback)
     args = ['cargo', 'rustc', '--locked', '--offline', '--bin', BINARY,
             '--target-dir', TARGET]
     if sys.platform == 'darwin':
@@ -327,6 +329,16 @@ def check_recovery(binary, work, long, *, reader=None):
     return model
 
 
+def check_readback(report, count):
+    reads = [line for line in report.splitlines() if line.startswith('U109 GL read=')]
+    if len(reads) != count:
+        raise RuntimeError(f'Expected {count} GL reads, got {len(reads)}')
+    for i, line in enumerate(reads, 1):
+        if (not line.startswith(f'U109 GL read={i} ')
+                or not line.endswith(' before=0x0 after=0x0 result=other')):
+            raise RuntimeError(f'Unexpected GL readback at position {i}: {line}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -334,7 +346,11 @@ def main():
                       help='on macOS, ask the operator to approve two fixture paths')
     mode.add_argument('--linux-control', action='store_true',
                       help='exercise the probe on a private Linux test display')
+    parser.add_argument('--readback', choices=('inspect', 'skip-ninth', 'zero-ninth'),
+                        help='instrument a temporary GL reader, optionally injecting a failed read')
     args = parser.parse_args()
+    if args.readback and args.manual_native:
+        parser.error('readback diagnostics require the automated walkthrough')
     expected = 'linux' if args.linux_control else 'darwin'
     if sys.platform != expected:
         parser.error(f'expected {expected}, found {sys.platform}')
@@ -345,7 +361,7 @@ def main():
     TARGET.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=TARGET) as directory:
         tmp = Path(directory)
-        build(tmp)
+        build(tmp, args.readback)
         work = tmp
         command = [TARGET / 'debug' / BINARY]
         if args.manual_native:
@@ -425,6 +441,9 @@ def main():
         if frames['initial'] == frames['best-rms']:
             raise RuntimeError('Best RMS did not change the rendered workbench')
         output = TARGET / ('linux-control' if args.linux_control else 'macos-smoke')
+        if args.readback:
+            check_readback(report, len(frames))
+            output = TARGET / ('linux-readback' if args.linux_control else 'macos-readback-smoke')
         if args.manual_native:
             output = TARGET / 'macos-manual'
         output.mkdir(exist_ok=True)

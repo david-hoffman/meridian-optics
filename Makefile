@@ -36,4 +36,4 @@ precommit:
 
 lint-python:
 	ruff check --no-cache .
-	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_clipped_pupil.py tools/test_finite_source.py tools/test_singlet_contrast.py tools/check_browser.py
+	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_clipped_pupil.py tools/pupil_fold_reference.py tools/test_finite_source.py tools/test_singlet_contrast.py tools/check_browser.py prototypes/workbench/macos/readback.py

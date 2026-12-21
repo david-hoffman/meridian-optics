@@ -30,9 +30,9 @@ release processes](docs/dense-plots.md#u01--december-repeat-on-a-shared-linux-ho
 the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
 at default CPU affinity. Keep physical presentation latency open.
 
-**Next for M2.** Follow [U109](docs/mac-readback.md) on Mac. The
-renderer callback ran before a transparent image. Distinguish a
-read that leaves memory untouched from one that writes zeros.
+**Next for M2.** Inspect [U109](docs/mac-readback.md) on Mac. For
+the first failing capture preserve the stock or private build, frame,
+read target, GL error flags and byte classification where available.
 Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
 Continue active U01 with the offline
 walkthrough on clean Linux and Mac desktops. U16 needs affirmative
@@ -40,10 +40,9 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next independent reference.** [W29](https://github.com/david-hoffman/meridian-optics/issues/338)
-tests a pupil map that folds. Locate
-the first loss of invertibility independently before interpreting
-a local area factor as irradiance. W02 depends on I05 and W03 on W02.
+**Next independent reference.** [W30](https://github.com/david-hoffman/meridian-optics/issues/340)
+checks the on-axis exit pupil and signed phase at each wavelength for
+the saved crown and achromat. W02 depends on I05 and W03 on W02.
 Standalone references do not pass either gate.
 
 ### Designer review
@@ -163,6 +162,16 @@ ran at frame 140 and pass 152 with the expected size. The next frame
 returned a fully transparent buffer. The [two Linux controls](docs/mac-readback.md)
 distinguished skipped and zero-filled reads. Both failed at the original
 header check. The Mac cause remains open.
+
+On `development/readback-and-fold` the [private diagnostic](docs/mac-readback.md#reproduce-the-private-readback)
+instruments a disposable copy of the locked reader alongside the stock
+probe. Both Linux controls passed all 12 frames. The ninth read showed
+framebuffer 0, GL_BACK and both error flags clear. Skipping it left
+the sentinel intact. Simulated zeros produced a separate classification.
+Both failed the original paired header check. The full Linux X11
+walkthrough passed with 85 captures and the workbench tests passed
+with 242 successes and two ignored. Preserve both the stock and
+private results when following [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -720,7 +729,9 @@ Keep regular installed Mac bundle recovery open.
   irradiance all failed. See [#331](https://github.com/david-hoffman/meridian-optics/issues/331).
   W03 needs wavelength-specific traces for dispersive designs.
 * [W28](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
-  on `development/clipped-pupil` checks flux before normalization.
+  merged in [#339](https://github.com/david-hoffman/meridian-optics/pull/339)
+  as `2ac6309` with the reviewed `f690c65` tree. All eight PR checks
+  passed. It checks flux before normalization.
   At +0.05 both naive 64-ring grids gave the wrong sign. Resolving
   the rim gave 78.414502103 µW and −3.927234 µm at 64 rings. The
   independent overlap and chord calculation gave 78.414502300 µW
@@ -728,6 +739,14 @@ Keep regular installed Mac bundle recovery open.
   centered 64% throughput, blocked annulus and unexpected losses
   passed the release checks. See [#334](https://github.com/david-hoffman/meridian-optics/issues/334).
   The example assumes an unvignetted rear surface and supplies no PSF.
+* [W29](docs/field-illumination.md#w29--two-clear-rays-reach-one-pupil-point)
+  on the same branch as U109 locates a radial fold at 4.698427722 mm.
+  Two clear rays reach x = 2 mm. The independent 75-digit calculation
+  and Debian 13 CPU traces agree on opposite determinant signs.
+  At 32, 128 and 512 rings the W25 profile accepts the regular disk
+  and rejects the folded disk before image normalization. See
+  [#338](https://github.com/david-hoffman/meridian-optics/issues/338).
+  The one-fold proof applies only to the example prescription.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
