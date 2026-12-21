@@ -581,6 +581,36 @@ def accessible_entry(w):
                  f'Undo and Save after {action} did not restore the entire prescription')
 
 
+def mixed_unit_paste(w):
+    """U133. Follow one rectangular paste through disk and both history directions."""
+    destination = Path.cwd() / 'Mixed units.json'
+    w.path('ctrl+alt+s', destination)
+    wait_for(destination.is_file, 'Could not save the original singlet')
+    original = destination.read_bytes()
+    expected = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    check(json.loads(original) == expected, 'Unexpected initial prescription')
+    front, rear = expected['surfaces']
+    front['shape']['radius'], front['gap'] = 52, 6.25
+    rear['shape']['radius'], rear['gap'] = -51, 48.125
+
+    w.click(*RADIUS_CELL)
+    w.expect('50')
+    w.paste('0.052 m\t6250 µm\r\n−51 mm\t0.048125 m')
+    w.key('Return')
+    w.gap('48.125')
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(destination.read_bytes()) == expected,
+             'Saving the rectangle changed other cells or lost a unit conversion')
+    edited = destination.read_bytes()
+    for shortcut, gap, saved in [('ctrl+z', INITIAL, original), ('ctrl+shift+z', '48.125', edited)]:
+        w.key(shortcut)
+        w.gap(gap)
+        w.key('ctrl+s')
+        wait_for(lambda: destination.read_bytes() == saved,
+                 f'{shortcut} did not restore the exact saved prescription')
+    print('Mixed-unit paste, Undo and Redo preserved the complete saved files', flush=True)
+
+
 def rapid_entry(w):
     # Queue keys only for our disposable app, as if it were redrawing
     # slowly. Never signal a PID discovered through a window search.
@@ -2252,6 +2282,8 @@ def exercise(binary, shots, mode, ime, peer=''):
     if mode in ('all', 'rapid'):
         with session(binary, shots) as window:
             rapid_entry(window)
+        with session(binary, shots) as window:
+            mixed_unit_paste(window)
         if AT_SPI_PYTHON:
             with session(binary, shots) as window:
                 accessible_entry(window)
