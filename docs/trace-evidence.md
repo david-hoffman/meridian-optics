@@ -115,6 +115,91 @@ gave maximum differences of 6.939 × 10⁻¹⁷ m across the expanded
 length checks and 2.503 × 10⁻¹³ percentage points for distortion.
 These bounds describe the two examples at this sampling.
 
+## I38 · Replay the refocused achromat
+
+In the [two-field trial](imaging-study.md#try-an-edge-weighted-detector),
+reducing the weighted spot size makes the −3° spot more than twice
+as large. Compare the two *individual* fields on each detector.
+
+| Gap (mm) | Field | Combined RMS (µm) | Combined distortion (%) | C fan at +2.5 mm (µm) |
+| ---: | ---: | ---: | ---: | ---: |
+| 95.39 | −3° | 14.506914 | −0.164255 | −7.560403 |
+| 95.39 | +6° | 57.540356 | −0.190759 | −60.772295 |
+| 94.189363124199 | −3° | 30.934854 | −1.351823 | +22.547904 |
+| 94.189363124199 | +6° | 24.339358 | −1.378131 | −29.967781 |
+
+Run the [checker](../tools/focus_pair.py) from the repository root.
+The second command checks an existing export from this exact recipe.
+It reads only fixed filenames. Use a local copy of the public example.
+
+```sh
+python3 -B tools/test_focus_pair.py -v
+python3 -B tools/focus_pair.py "Focused pair"
+```
+
+For the native test run `smoke-x11.py --study-only` as described in
+the [workbench guide](../prototypes/workbench/README.md). It selects
++6° C, pins the saved achromat, changes the detector gap on a copy,
+exports the pair, reopens it and exports to a new folder. It verifies
+both exports and checks that the original files and modification
+times stay intact. The [Rust fixture](../crates/meridian-project/tests/study_export.rs)
+uses the same focus and export path without a desktop.
+
+### Reference and weights
+
+The [versioned recipe](../data/validation/focus-v1.json) fixes the
+v1 manifest and the current variance and comparison helpers by digest.
+The [original tracer](../tools/achromat_reference.py), stop generator,
+glass coefficients and sample lens are checked against v1 itself.
+The archived ray order is unchanged. Fields 0 and 3 of the saved
+achromat become fields 0 and 1. Each detector has two fields and
+three lines. For each of the six groups, trace 512 equal-area samples,
+the chief and 21 fan rays. The last 22 have zero area weight.
+Check all 3,204 reference rays against the archive before accepting
+the pair. The other plane needs fresh projections.
+
+1. For each exit ray with intercept (x₀, y₀, z₀), use slopes
+   (dₓ/d_z, dᵧ/d_z). Propagate to z by adding (z − z₀) times
+   the slope to each transverse intercept. All reference geometry
+   uses mm. Convert the reference lengths to SI units before
+   comparing with the export. Keep the sign of the fan departure y − y_chief for
+   its own wavelength. A reversal occurs for C at −3° in the table.
+2. At each z, use spectral weights F, d, C = 2, 1, 3 and one
+   weighted centroid per field. Let V(z) be the sum of the two
+   centered mean square radii with field weights 1 and 3. The
+   all-field RMS is √(V/4). Evaluate V at 103.39 mm and ±1 mm
+   around it. Its [quadratic minimum](common-focus.md) is at
+   z = 102.189363124199 mm. Subtract the 8 mm rear vertex.
+   The all-field RMS falls from 50.356549 to 26.144685 µm.
+3. Use separate x and y variances for sagittal and tangential focus.
+   For EE50 and EE80 take the first radius reaching the requested
+   cumulative weight, including equality. For each line the distances
+   use its own centroid. For the mixture count each hit with its
+   integer spectral multiplicity about the common center.
+4. For both planes use EFL(F) tan θ as the signed ideal height.
+   The field chief distortion at +6° moves from −0.061792% to
+   −1.251532%. The table uses combined centroid distortion. The
+   optimum gaps are independent of detector location. Recompute the
+   chief and centroid positions at each z before evaluating distortion.
+
+### Reproduction limits
+
+The [I16 limits](#acceptance-limits) of 10⁻¹² m on signed lengths
+and the I22 limit of 10⁻⁹ percentage points on distortion cover the
+independent binary64 surface calculations, subtracting nearby
+intercepts and the three-plane fit. On Debian 13 the initial and
+reopened release exports each gave maximum absolute differences of
+2.949 × 10⁻¹⁷ m across 6,408 rays, 6.939 × 10⁻¹⁷ m across lengths
+in the 16 metric rows and summaries, and 3.030 × 10⁻¹³ percentage
+points for distortion. The tests reject stale coordinates in a hidden
+line, a flipped fan in either file, a role exchange, missing or extra
+probes and the wrong reference. Substituting the saved −3° centroid
+distortion in *both* current files fails by 1.187568 percentage points.
+
+This comparison is specific to the two clear fields at 32 × 16.
+It checks the export and geometric fit. Clipping, other designs,
+diffraction and the I05 product gate require separate evidence.
+
 ## Read a record
 
 The key is `case, field, line, kind, ray_id`. Indices start at zero.

@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `b46cb9d` (#384). The
+**Integration order.** Latest main checked here is `3cb0c56` (#388). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -101,17 +101,25 @@ Its tree matches `420f43a` and `9bb1cf0`. The [Mac native job](https://github.co
 passed with the same results. Main check 50793590738 and PR check
 50793662553 each ran zero steps on Mac due to hosted arm64 capacity.
 The failed jobs passed on retry. [U01](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7911677354)
-has the results and the new finding. Check main runs 50798440115
-and 50798440131. The first passed.
+has the results and the new finding. Both main runs 50798440115
+and 50798440131 passed. The [Mac repeat](https://github.com/david-hoffman/meridian-optics/actions/runs/50798440131/job/156766118614)
+gave the same result.
 
 [PR #388](https://github.com/david-hoffman/meridian-optics/pull/388)
-on `development/axial-contrast` (W33, #381) has the same tree at
-`6bd101f` as at `f95c52f`. After all six checks and merge, integrate
-on `development/chief-angle` (I37, #385), then on
-`development/row-viewport` (U147, #386). Look up PRs by head. Verify
-each reviewed tree against main after the squash. Preserve history.
+merged W33 as `3cb0c56`. Its tree matches `6bd101f` and `f95c52f`
+after six green checks. #381 closed. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50798611852/job/156766691753)
+checked 12 frames in each build and 31,908 of 41,088 pixels in both
+headers. Private read 9 used GL_BACK on framebuffer 0, other pixels,
+no GL errors. Check main runs 50801055813 and 50801055626.
 
-This checkpoint has 137 of 147 M2 rows, 35 of 37 M3 rows and 30 of
+[PR #389](https://github.com/david-hoffman/meridian-optics/pull/389)
+on `development/chief-angle` (I37, #385) has the same tree at
+`ada4241` as at `1523d90`. Check all six results. Then integrate
+`development/row-viewport` (U147, `ab776bc`, #386), then
+`development/replay-weighted` (I38, #387). Look up PRs by head.
+Verify reviewed trees against each squash and preserve history.
+
+This checkpoint has 137 of 147 M2 rows, 36 of 38 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -138,10 +146,12 @@ y = 205…208 no longer selected the hidden gap, y = 209…211 still
 selected row 194, and the formerly destructive drop preserved the
 saved model. The release test at the lower edge also distinguished
 y = 463 from y = 465. See [the native reproduction](docs/long-prescription.md#u147--where-the-rows-start-and-stop)
-and [Wayland trial](docs/debian-pilot.md#u147--reopen-the-200-row-project). Keep physical checks open. Follow with I38
-[#387](https://github.com/david-hoffman/meridian-optics/issues/387)
-to compare the full two-field native export against the independent
-tracer before and after reopen.
+and [Wayland trial](docs/debian-pilot.md#u147--reopen-the-200-row-project).
+Keep physical checks open. With the I38 replay verified, continue
+U148 [#390](https://github.com/david-hoffman/meridian-optics/issues/390).
+Build the installed singlet by keyboard at 2× in a private Wayland
+session. Check the entire mixed-unit rectangle, a rejected row move,
+correction, Undo, Redo, reopening and the stop after rollback.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -232,6 +242,32 @@ All 22 portable Debian controls passed. Independent review, the release
 X11 blank and reorder runs, precommit, Ruff, make check with 152 Python
 cases, six offline browser checks and locked workspace release tests
 passed. The AT-SPI cache warning persists. No product dependencies or project formats changed.
+
+### I38 · Independent replay of the weighted study
+
+On `development/replay-weighted`, the [new check](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
+compares both detector planes with a fresh independent projection.
+The first draft reused the saved centroid distortion at the new
+detector. This was wrong by 1.187568 percentage points at −3°.
+Reproject the centroid. A mutation puts that stale value into both
+current files and must fail. The v1 differences reader gained its
+I20 pair mode after recording. The new recipe pins this reader and
+the variance helper separately, leaving all original data intact.
+
+Both actual X11 exports and the Rust fixture passed the two-field
+replay against the independent rays. The largest ray difference was
+2.949 × 10⁻¹⁷ m. The original 12 pair tests and 12 new tests
+passed. The shorter release workflow must start in the study with
+no pin. The prescription editor cannot open a multi-field project.
+The full release X11 study exercised the original and refocused
+replays twice each. The original pair also passed through an offline
+Debian 13 upgrade and rollback. The Linux control for the Mac probe
+passed 12 frames. This control does not run the I38 workflow on macOS.
+Independent reviews passed. Duplicate selection, non-finite weights,
+underflow, visible and hidden signs and a stale half-energy radius
+are among the rejection cases. Ruff, make check with 164 Python
+cases, all six browser checks, locked workspace release tests and
+precommit passed. I05 stays open.
 
 ### Designer review
 

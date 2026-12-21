@@ -46,6 +46,8 @@ even when only one has a physical solution.
 and reopen the pair with both detector positions intact.
 [Follow one chief ray](docs/imaging-study.md#i37--follow-the-chief-ray)
 to see how the intercept moves with the detector.
+[Replay every ray after refocusing](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
+to check the unselected colors and the field whose spot grows.
 [Compare the saved and focused
 copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
 by detector position in both spots and fans. The solver distinguishes

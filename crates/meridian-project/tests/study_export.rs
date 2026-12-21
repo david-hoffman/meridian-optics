@@ -52,6 +52,40 @@ fn export_desktop_pair() {
         .unwrap();
 }
 
+// I38. Match the I36 study with the saved detector pinned and +6° C selected.
+#[test]
+#[ignore = "requires MERIDIAN_FOCUSED_PAIR in a fresh temporary directory"]
+fn export_focused_pair() {
+    use meridian_project::{focus::FocusCriterion, schema::FieldSpec};
+
+    let destination = PathBuf::from(std::env::var_os("MERIDIAN_FOCUSED_PAIR").unwrap());
+    let mut input = Design::load(ACHROMAT, 7).unwrap().prescription().clone();
+    let imaging = input.imaging.as_mut().unwrap();
+    imaging.fields = vec![
+        FieldSpec {
+            angle_deg: -3.,
+            weight: 1.,
+        },
+        FieldSpec {
+            angle_deg: 6.,
+            weight: 3.,
+        },
+    ];
+    imaging.reference_line = 0; // F supplies the ideal image height.
+    for (line, weight) in input.wavelengths.iter_mut().zip([2., 1., 3.]) {
+        line.weight = weight;
+    }
+
+    let original = Arc::new(Design::compile(input, 8).unwrap());
+    let reference = ImagingSnapshot::compute(original, &RUN).unwrap();
+    let gap_m = reference.focus_gap_m(FocusCriterion::Rms).unwrap();
+    let trial = reference.design().trial_detector(gap_m, 9).unwrap();
+    let current = ImagingSnapshot::compute(Arc::new(trial), &RUN).unwrap();
+    current
+        .export_study(&destination, Some(&reference), 1, Some(2), &RUN)
+        .unwrap();
+}
+
 #[test]
 fn exported_roles_reproduce_the_cli_without_changing_the_detector_or_sample_set() {
     let scratch = Scratch::new();
