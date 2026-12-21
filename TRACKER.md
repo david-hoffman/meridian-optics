@@ -125,7 +125,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U144 | M2 | Done | U20 | Through-focus limits | Read-only gap limits matched eight independent endpoints. Both exits, invalid bounds and resizing preserved the detector in X11. See docs/focus-curve.md. #362. |
 | U147 | M2 | Done | U139,U146 | Prescription viewport | Confine partial rows, clicks and drops to the grid. Verified both edges and installed row 200 history in docs/long-prescription.md. #386. |
 | U148 | M2 | Done | U133,U135,U147 | Installed keyboard editing at 2× | Verified mixed-unit paste, rejection, reorder, history and the full model after rollback. See docs/debian-pilot.md. #390. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139,U147,U148 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U149 | M2 | Active | U147,I44 | Visible precision | Distinguish indices either side of a critical angle in narrow cells. Keep exact selection, editing, clipboard and saved data. #400. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139,U147,U148,U149 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |
@@ -211,8 +212,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I40 | M3 | Done | I02,I39,D05 | Finite point illumination | Verified visibility, solid angle and best RMS focus against independent rim calculations. See docs/point-source.md. #393. |
 | I42 | M3 | Done | D07 | Unresolved aperture hits | Checked both curvature signs, aperture and segment limits. See docs/batch.md. #396. |
 | I41 | M3 | Done | I39,I40,I42,D05 | Preview a finite object | Verified both signs, saved and best planes, three units, dark and virtual outcomes. See docs/point-source.md. #394. |
-| I43 | M3 | Open | I42 | Unresolved area samples | Retain diagnostics and withhold affected spots and focus trials in saved projects. #397. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,I39,I40,I41,I43,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I43 | M3 | Done | I42 | Unresolved area samples | Verified retained rays, withheld focus, field weights, stale plots and recovery in docs/batch.md and docs/focus-curve.md. #397. |
+| I44 | M3 | Done | I43,D07 | Critical refraction | Verified both signed limits, rotation, CPU retries and saved diagnostics near total reflection. See docs/batch.md. #398. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,I39,I40,I41,I43,I44,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I38 | M3 | Done | I16,I20,I22,I36,I37 | Replay refocused study | Both exports reproduced 6,408 rays and 16 metric rows at two planes. Signed fans and distortion checked in docs/trace-evidence.md. #387. |
 | I05 | M3 | Open | I04,I16,I20,I22,I38 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |

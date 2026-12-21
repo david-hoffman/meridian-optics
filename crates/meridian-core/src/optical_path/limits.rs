@@ -60,6 +60,7 @@ fn first_failure_and_terminal_hit_match_the_full_batch() {
     let mut backwards = axial(0.0);
     backwards.direction[2] = -1.0;
     for (launch, surface, reason) in [
+        (axial(0.010 / 1.5), 1, Failure::CriticalAngle),
         (axial(0.009), 1, Failure::TotalInternalReflection),
         (axial(0.010), 1, Failure::Grazing),
         (axial(0.011), 0, Failure::Clipped),

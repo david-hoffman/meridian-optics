@@ -755,3 +755,132 @@ fn an_uncertain_double_root_outside_the_segment_is_not_a_proven_miss() {
         );
     }
 }
+
+#[test]
+fn critical_incidence_is_independent_of_the_meridional_plane() {
+    // For an axis-aligned plane the transmitted sine is n * sin(theta).
+    // The critical angle for n = 1.5 is asin(2/3). Rotate in azimuth
+    // and then tilt each plane toward +z to keep the transmitted ray forward.
+    let critical = (2.0_f64 / 3.).asin();
+    for i in 0..64 {
+        let (s, c) = (std::f64::consts::TAU * i as f64 / 64.).sin_cos();
+        for tilt in [0., 0.3_f64] {
+            let (u, w) = tilt.sin_cos();
+            let normal = [c * u, s * u, -w];
+            let launch = |theta: f64| {
+                let (r, z) = (theta - tilt).sin_cos();
+                refract([c * r, s * r, z], normal, 1.5)
+            };
+            for a in [critical.next_down(), critical, critical.next_up()] {
+                assert_eq!(launch(a), Err(Failure::CriticalAngle));
+            }
+            let theta = critical - 1e-8;
+            let out = launch(theta).unwrap();
+            let beta = (1.5 * theta.sin()).asin() - tilt;
+            let expected = [c * beta.sin(), s * beta.sin(), beta.cos()];
+            for k in 0..3 {
+                assert!((out[k] - expected[k]).abs() < 1e-10);
+            }
+            assert_eq!(
+                launch(critical + 1e-8),
+                Err(Failure::TotalInternalReflection)
+            );
+        }
+    }
+}
+
+#[test]
+fn index_contrast_scales_the_uncertainty_in_the_projected_direction() {
+    let axis = [0., 0., 1.];
+    let normal = [0., 0., -1.];
+    let shallow = unit([1., 0., 1e-12]).unwrap();
+    assert_eq!(refract(shallow, normal, 1.), Ok(shallow));
+    let into_glass = refract(shallow, normal, 2. / 3.).unwrap();
+    near(into_glass[0], 2. / 3.);
+    near(into_glass[2], 5_f64.sqrt() / 3.);
+    assert_eq!(
+        refract(shallow, normal, 1_f64.next_down()),
+        Err(Failure::Numerical)
+    );
+    for ratio in [0., f64::INFINITY, f64::NAN] {
+        assert_eq!(refract(axis, normal, ratio), Err(Failure::Numerical));
+    }
+    // A huge ratio can amplify directional roundoff beyond unity,
+    // including when the local direction has rounded to the axis.
+    assert_eq!(refract(axis, normal, 1e8), Ok(axis));
+    assert_eq!(refract(axis, normal, 1e18), Err(Failure::Numerical));
+    // Provenance from the original launch resolves the centred ray.
+    let lens = [plane(0., 1e-18), plane(1., 1.)];
+    assert_eq!(transmitted(&lens, [0., 0.]).1, axis);
+    let tilted = unit([1., 2., 3.]).unwrap();
+    assert_eq!(
+        refract(tilted, tilted.map(|v| -v), 1e18),
+        Err(Failure::Numerical)
+    );
+    let transmit = |x| refract(unit([x, 0., 1.]).unwrap(), normal, 1e8);
+    assert_eq!(transmit(1e-8 + f64::EPSILON), Err(Failure::CriticalAngle));
+    assert_eq!(transmit(1e-8 - f64::EPSILON), Err(Failure::CriticalAngle));
+    assert!(transmit(1e-9).is_ok());
+    assert_eq!(transmit(2e-8), Err(Failure::TotalInternalReflection));
+    assert_eq!(
+        refract([1e-18, 0., 1.], normal, 1e18),
+        Err(Failure::Numerical)
+    );
+}
+
+#[test]
+fn rounded_normal_incidence_can_conceal_a_large_refracted_angle() {
+    // The line misses the centre by 3 ulps of the launch z divided
+    // by 5. Its sine of incidence is 3 ulps / 25. A rounded hit can
+    // still coincide with [3,0,1], yielding exactly opposite vectors.
+    let system = System::new(vec![Surface {
+        radius: Some(5.),
+        semi_diameter: 4.,
+        ..plane(0., 1e-20)
+    }])
+    .unwrap();
+    let ray = Ray {
+        id: 0,
+        position: [6., 0., (-3.0_f64).next_down()],
+        direction: [-3., 0., 4.],
+    };
+    assert_eq!(
+        system.trace(&[ray])[0].outcome,
+        Outcome::Failed {
+            surface: 0,
+            reason: Failure::Numerical
+        }
+    );
+}
+
+#[test]
+fn a_rounded_axial_exit_is_not_proof_of_normal_incidence() {
+    // Solve the first intersection and Snell refraction using the
+    // exact binary64 inputs in high precision. The transverse exit
+    // is 2.42848e-17. Multiplying by 1.5e20 at the plane exceeds 1,
+    // even if that exit has rounded all the way to the axis.
+    let system = System::new(vec![
+        Surface {
+            radius: Some(1.),
+            semi_diameter: 0.75,
+            ..plane(0., 1.5)
+        },
+        Surface {
+            semi_diameter: 0.75,
+            ..plane(1., 1e-20)
+        },
+    ])
+    .unwrap();
+    let ray = Ray {
+        id: 0,
+        position: [0.11858737886574489, 0., -1.],
+        direction: [0.33635023430608757, 0., 1.],
+    };
+    assert_eq!(
+        system.trace(&[ray])[0].outcome,
+        Outcome::Failed {
+            surface: 1,
+            reason: Failure::Numerical,
+        }
+    );
+}

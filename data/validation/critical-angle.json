@@ -1,0 +1,61 @@
+{
+  "schema": {
+    "major": 1,
+    "minor": 0
+  },
+  "name": "Critical ring at the rear surface",
+  "source": "Meridian synthetic critical angle test",
+  "coordinates": "right_handed_positive_z",
+  "units": {
+    "length": "mm",
+    "wavelength": "nm"
+  },
+  "object": {
+    "kind": "collimated_on_axis",
+    "beam_diameter": 16,
+    "launch_z": -1
+  },
+  "wavelengths": [
+    {
+      "value": 587.5618,
+      "weight": 1
+    }
+  ],
+  "stop": "front",
+  "surfaces": [
+    {
+      "id": "front",
+      "shape": {
+        "kind": "plane"
+      },
+      "semi_diameter": 4.6,
+      "gap": 4,
+      "medium": {
+        "kind": "constant",
+        "index": 1.5
+      }
+    },
+    {
+      "id": "rear",
+      "shape": {
+        "kind": "sphere",
+        "radius": -6
+      },
+      "semi_diameter": 5,
+      "gap": 12,
+      "medium": {
+        "kind": "constant",
+        "index": 1
+      }
+    }
+  ],
+  "sensor": {
+    "kind": "plane",
+    "id": "detector"
+  },
+  "analysis": {
+    "sampling": "equal_area",
+    "rings": 6,
+    "azimuths": 16
+  }
+}

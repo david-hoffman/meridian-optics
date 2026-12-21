@@ -1,0 +1,74 @@
+{
+  "schema": {
+    "major": 1,
+    "minor": 1
+  },
+  "name": "Grazing in the 30 degree field",
+  "source": "Meridian synthetic grazing fixture, see docs/batch.md",
+  "coordinates": "right_handed_positive_z",
+  "units": {
+    "length": "mm",
+    "wavelength": "nm"
+  },
+  "object": {
+    "kind": "infinite_fields",
+    "beam_diameter": 10,
+    "launch_z": -1
+  },
+  "wavelengths": [
+    {
+      "value": 587.5618,
+      "weight": 1
+    }
+  ],
+  "stop": "front",
+  "surfaces": [
+    {
+      "id": "front",
+      "shape": {
+        "kind": "plane"
+      },
+      "semi_diameter": 5,
+      "gap": 5.669872981077807,
+      "medium": {
+        "kind": "constant",
+        "index": 1
+      }
+    },
+    {
+      "id": "rear",
+      "shape": {
+        "kind": "sphere",
+        "radius": 10
+      },
+      "semi_diameter": 10,
+      "gap": 15,
+      "medium": {
+        "kind": "constant",
+        "index": 1.5
+      }
+    }
+  ],
+  "sensor": {
+    "kind": "plane",
+    "id": "detector"
+  },
+  "analysis": {
+    "sampling": "equal_area",
+    "rings": 6,
+    "azimuths": 4
+  },
+  "imaging": {
+    "reference_line": 0,
+    "fields": [
+      {
+        "angle_deg": 0,
+        "weight": 1
+      },
+      {
+        "angle_deg": 30,
+        "weight": 1
+      }
+    ]
+  }
+}

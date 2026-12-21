@@ -2740,6 +2740,57 @@ def lens_study_session(w):
     print('Verified lens study export, reopen, history and stop rejection', flush=True)
 
 
+def grazing_session(w):
+    """Do not move the detector using just the survivors of an uncertain trace."""
+    lens = Path.cwd() / 'Grazing.json'
+    saved = (HERE.parents[1] / 'data/validation/grazing-lens.json').read_bytes()
+    lens.write_bytes(saved)
+    w.path('ctrl+alt+o', lens)
+    error = 'Trace unresolved at rear (grazing). Check geometry and sampling.'
+    await_label(error)
+    verify_labels('Failed  ·  no plots', 'No result available', 'Retry')
+    w.key('ctrl+shift+f', 'ctrl+shift+p', 'ctrl+shift+t')
+    w.gap('15')
+    w.click(*RADIUS_CELL)
+    w.key('Right')
+    w.expect('24.15625251722813')
+    w.paste('24.156')
+    w.key('Return')
+    await_label('RMS 2035.208 µm')
+    verify_labels('Revision 2', '8 / 24 rays', absent=(error, 'Retry'))
+    w.key('ctrl+z')
+    await_label(error)
+    previous = ('Failed  ·  previous plots', 'Lens revision 3  ·  Plot revision 2',
+                'Previous RMS · plot 2', 'Retry', 'Saved')
+    verify_labels(*previous)
+    w.capture('grazing-undo')
+    w.key('ctrl+shift+f', 'ctrl+shift+p', 'ctrl+shift+t')
+    w.click(*BEST_BUTTON)
+    w.gap('15')
+    verify_labels(*previous, absent=('Detector sweep', 'Unsaved'))
+    w.key('ctrl+shift+z')
+    await_label('Revision 4')
+    verify_labels('RMS 2035.208 µm', absent=(error, 'Retry'))
+    w.key('ctrl+shift+f')
+    await_label('RMS 988.434 µm')
+    w.gap(11.625001922)
+    verify_labels('Revision 5', '8 / 24 rays', absent=('Previous RMS · plot 2',))
+    w.capture('grazing-resolved')
+    copy = Path.cwd() / 'Revised.json'
+    w.path('ctrl+alt+s', copy)
+    wait_for(copy.is_file, 'Could not save the revised lens')
+    expected = json.loads(saved)
+    expected['surfaces'][0]['gap'] = 24.156
+    actual = json.loads(copy.read_bytes())
+    gap = actual['surfaces'][1]['gap']
+    check(isclose(gap, 11.625001922, abs_tol=1e-9, rel_tol=0), 'Wrong saved focus')
+    expected['surfaces'][1]['gap'] = gap
+    check(actual == expected and lens.read_bytes() == saved, 'Unexpected change to a lens')
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')),
+             'Save after grazing did not clear its checkpoint')
+
+
 def sweep_session(w):
     """Inspect both sides of focus without submitting the detector."""
     lens = Path.cwd() / 'Before sweep.json'
@@ -3115,6 +3166,8 @@ def exercise(binary, shots, mode, ime, peer=''):
     if mode in ('all', 'sweep'):
         with session(binary, shots) as window:
             sweep_session(window)
+        with session(binary, shots) as window:
+            grazing_session(window)
     if mode in ('all', 'wheel'):
         with session(binary, shots) as window:
             wheel_session(window)

@@ -174,6 +174,7 @@ fn compute(request: &Request, cache: &mut Option<Cache>) -> Result<Arc<Frame>, J
                 results,
                 report,
             } = design.analyze(&ticket.layout_ids, &request.cancel)?;
+            report.require_resolved()?;
             (report, Arc::new(Exits { pupil, results }), false)
         }
     };
@@ -575,6 +576,37 @@ mod tests {
         assert!(!worker.is_busy());
         assert!(worker.poll().is_none());
         done
+    }
+
+    #[test]
+    fn unresolved_rays_never_enter_the_refocus_cache() {
+        let (mut w, ready) = worker();
+        let uncertain = Design::load(
+            include_str!("../../../data/validation/grazing-lens.json"),
+            2,
+        )
+        .unwrap();
+        let mut p = uncertain.prescription().clone();
+        p.surfaces[0].gap += 1e-8;
+        let good = Design::compile(p.clone(), 1).unwrap();
+        let first = run(&mut w, &ready, &good, &[4]).result.unwrap();
+        assert!(first.report.spot.current.is_some());
+        for design in [&uncertain, &uncertain.trial_detector(0.016, 3).unwrap()] {
+            let err = run(&mut w, &ready, design, &[4])
+                .result
+                .err()
+                .expect("unresolved")
+                .to_string();
+            assert!(err.contains("grazing") && err.contains("rear"), "{err}");
+        }
+        let corrected = Design::compile(p, 4).unwrap();
+        let recovered = run(&mut w, &ready, &corrected, &[4]).result.unwrap();
+        assert!(!recovered.reprojected);
+        assert_eq!(recovered.report.spot, first.report.spot);
+        let moved = corrected.trial_detector(0.016, 5).unwrap();
+        let fresh = run(&mut w, &ready, &moved, &[4]).result.unwrap();
+        assert!(fresh.reprojected && Arc::ptr_eq(&fresh.exits, &recovered.exits));
+        assert_eq!(fresh.report.spot.current.unwrap().gap_m, moved.gap_m());
     }
 
     #[test]

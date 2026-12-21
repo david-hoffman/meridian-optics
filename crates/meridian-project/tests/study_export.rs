@@ -12,6 +12,8 @@ use std::{
 
 const CROWN: &str = include_str!("../../../examples/crown.json");
 const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
+const GRAZING_LENS: &str = include_str!("../../../data/validation/grazing-lens.json");
+const GRAZING_STUDY: &str = include_str!("../../../data/validation/grazing-study.json");
 static RUN: AtomicBool = AtomicBool::new(false);
 
 struct Scratch(PathBuf);
@@ -219,5 +221,187 @@ fn glass_trial_exports_and_reopens_as_a_reproducible_pair() {
         let report = design.compare(&RUN).unwrap();
         assert_eq!(report.rms_radius_m, expected.report().rms_radius_m);
         assert_eq!(report.axial_color_m, expected.report().axial_color_m);
+    }
+}
+
+#[test]
+fn grazing_lens_export_keeps_diagnostics_and_withholds_spot_metrics() {
+    let scratch = Scratch::new();
+    let destination = scratch.0.join("grazing-lens");
+    let design = Design::load(GRAZING_LENS, 1).unwrap();
+    let report = design.export(&destination, &RUN).unwrap();
+
+    assert_eq!(report.status_counts.get("grazing"), Some(&4));
+    assert_eq!(report.status_counts.get("transmitted"), Some(&4));
+    assert_eq!(report.status_counts.get("miss"), Some(&16));
+    let summary = read(&destination.join("summary.json"));
+    assert_eq!(summary["status_counts"]["grazing"], 4);
+    assert_eq!(summary["spot"]["unresolved_count"], 4);
+    assert_eq!(summary["spot"]["unresolved_flux"].as_f64(), Some(4. / 24.));
+    assert_eq!(summary["status_counts"]["transmitted"], 4);
+    assert_eq!(summary["status_counts"]["miss"], 16);
+    assert!(summary["spot"]["current"].is_null());
+    assert!(summary["spot"]["best"].is_null());
+    assert!(!destination.join("refocused.json").exists());
+
+    let rays = fs::read_to_string(destination.join("rays.csv")).unwrap();
+    assert!(
+        rays.lines()
+            .any(|row| row.split(',').nth(5) == Some("grazing"))
+    );
+}
+
+#[test]
+fn grazing_study_export_withholds_only_the_affected_field_and_counts_area_rays() {
+    let scratch = Scratch::new();
+    let destination = scratch.0.join("grazing-study");
+    let design = Arc::new(Design::load(GRAZING_STUDY, 1).unwrap());
+    let snapshot = ImagingSnapshot::compute(design, &RUN).unwrap();
+    let report = snapshot.report();
+    assert_eq!(report.fields.len(), 2);
+    assert_eq!(report.fields[0].unresolved_flux, 0.);
+    assert!(report.fields[0].combined.is_some());
+    assert!((report.fields[1].unresolved_flux - 1. / 24.).abs() < 1e-15);
+    assert!(report.fields[1].combined.is_none());
+    assert!((report.unresolved_flux - 1. / 48.).abs() < 1e-15);
+    let line = &report.fields[1].lines[0];
+    assert_eq!(line.status_counts.get("transmitted"), Some(&19));
+    assert_eq!(line.status_counts.get("grazing"), Some(&1));
+    assert_eq!(
+        line.samples
+            .iter()
+            .filter(|sample| sample.status() == "grazing")
+            .count(),
+        1
+    );
+    assert_eq!(
+        line.fan
+            .iter()
+            .filter(|sample| sample.status() == "grazing")
+            .count(),
+        1
+    );
+    assert_eq!(
+        line.fan
+            .iter()
+            .find(|sample| sample.status() == "grazing")
+            .unwrap()
+            .weight,
+        0.
+    );
+
+    snapshot
+        .design()
+        .export_comparison(&destination, &RUN)
+        .unwrap();
+    let summary = read(&destination.join("summary.json"));
+    assert!((summary["unresolved_flux"].as_f64().unwrap() - 1. / 48.).abs() < 1e-15);
+    assert!(summary["rms_radius_m"].is_null());
+    assert_eq!(summary["fields"][0]["unresolved_flux"], 0.);
+    assert!(summary["fields"][0]["combined"].is_object());
+    assert!(summary["fields"][1]["combined"].is_null());
+    assert_eq!(
+        summary["fields"][1]["lines"][0]["status_counts"]["grazing"],
+        1
+    );
+    assert!(summary["fields"][1]["lines"][0]["metrics"].is_null());
+    assert!(!destination.join("refocused.json").exists());
+
+    let rays = fs::read_to_string(destination.join("rays.csv")).unwrap();
+    let records = rays
+        .lines()
+        .skip(1)
+        .map(|row| row.split(',').collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        records
+            .iter()
+            .filter(|row| row[0] == "1" && row[1] == "0" && row[2] == "area" && row[7] == "grazing")
+            .count(),
+        1
+    );
+    assert_eq!(
+        records
+            .iter()
+            .filter(|row| row[0] == "1"
+                && row[1] == "0"
+                && row[2] == "fan"
+                && row[7] == "grazing"
+                && row[4] == "0")
+            .count(),
+        1
+    );
+
+    let frozen = scratch.0.join("frozen-study");
+    snapshot
+        .export_study(&frozen, None, 1, Some(0), &RUN)
+        .unwrap();
+    let table = fs::read_to_string(frozen.join("metrics.csv")).unwrap();
+    let rows = table
+        .lines()
+        .skip(1)
+        .map(|row| row.split(',').collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 4);
+    let detector = snapshot.design().rear_z_m() + snapshot.design().gap_m();
+    assert!(
+        rows.iter()
+            .all(|row| (row[8].parse::<f64>().unwrap() - detector).abs() < 1e-15)
+    );
+    assert_eq!(rows[0][1], "0");
+    assert_eq!(rows[0][9], "resolved");
+    assert!(!rows[0][15].is_empty());
+    assert!(!rows[1][15].is_empty());
+    assert_eq!(rows[2][1], "1");
+    assert_eq!(&rows[2][9..13], &["unresolved", "24", "19", "1"]);
+    assert!((rows[2][14].parse::<f64>().unwrap() - 1. / 24.).abs() < 1e-15);
+    assert!(rows[2][15..].iter().all(|value| value.is_empty()));
+    assert_eq!(&rows[3][9..13], &["unresolved", "24", "19", "1"]);
+    assert!((rows[3][14].parse::<f64>().unwrap() - 1. / 24.).abs() < 1e-15);
+    assert!(rows[3][15..].iter().all(|value| value.is_empty()));
+}
+
+#[test]
+fn changing_the_first_gap_resolves_both_sides_of_the_grazing_band() {
+    // A 10 pm adjustment changes the sign of the line-sphere
+    // discriminant at the second ring. See docs/batch.md.
+    for (delta, lens_hits, study_hits) in [(-1e-8, 8, 20), (1e-8, 4, 19)] {
+        let change = |source| {
+            let mut p = Design::load(source, 1).unwrap().prescription().clone();
+            p.surfaces[0].gap += delta;
+            Design::compile(p, 2).unwrap()
+        };
+        let lens = change(GRAZING_LENS).analyze(&[], &RUN).unwrap().report;
+        assert_eq!(lens.status_counts["transmitted"], lens_hits);
+        assert_eq!(lens.status_counts["miss"], 24 - lens_hits);
+        assert_eq!(lens.unresolved_count(), 0);
+        assert!(lens.spot.current.is_some() && lens.spot.best.is_some());
+        let report = change(GRAZING_STUDY).compare(&RUN).unwrap();
+        let counts = &report.fields[1].lines[0].status_counts;
+        assert_eq!(counts["transmitted"], study_hits);
+        assert_eq!(counts["miss"], 24 - study_hits);
+        assert_eq!(report.unresolved_flux, 0.);
+        assert!(report.rms_radius_m.is_some());
+    }
+}
+
+#[test]
+fn unresolved_diagnostics_bypass_the_unusable_survivor_variance() {
+    // At this gap the intercepts are finite, but their squared distances
+    // overflow. No spot can be reported regardless of that calculation.
+    let lens = Design::load(GRAZING_LENS, 1).unwrap();
+    let far = lens.trial_detector(1e197, 2).unwrap();
+    let scratch = Scratch::new();
+    let out = scratch.0.join("large-gap");
+    let report = far.export(&out, &RUN).unwrap();
+    assert_eq!(report.unresolved_count(), 4);
+    assert_eq!(report.spot.transmitted, 4);
+    assert!(report.spot.current.is_none() && report.spot.best.is_none());
+    let csv = fs::read_to_string(out.join("rays.csv")).unwrap();
+    assert_eq!(csv.lines().count(), 25);
+    for row in csv.lines().filter(|line| line.contains(",transmitted,")) {
+        for coordinate in row.split(',').skip(13) {
+            assert!(coordinate.parse::<f64>().unwrap().is_finite());
+        }
     }
 }

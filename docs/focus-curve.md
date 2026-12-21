@@ -8,6 +8,29 @@ Hover to read a value. Click inside the inline plot to propose a detector
 gap. The horizontal position determines the gap, regardless of the height
 of the pointer. The worker calculates the committed result on CPU.
 
+## I43 · Recover from an unresolved ray
+
+1. Open the [grazing example](../data/validation/grazing-lens.json).
+   The status names the rear surface. The gap to the detector stays
+   at 15 mm. Four rays may be grazing. The application withholds
+   the spot and the focus actions.
+2. In row 1 change **Gap** to **24.156 mm**. Press Enter.
+   Eight rays now transmit and the RMS radius reads 2035.208 µm.
+3. Undo. The last good plots remain visible. Check **Lens revision 3**
+   and **Plot revision 2**. The previous spot cannot drive Best RMS,
+   Paraxial focus or the sweep.
+4. Redo and choose **Best RMS**. Check 11.625002 mm and 988.434 µm.
+   Save a copy. The original lens retains the ambiguous spacing.
+
+| After Undo | After Redo and Best RMS |
+| --- | --- |
+| ![Previous spot and disabled focus actions](screenshots/grazing-undo.png) | ![Current focus at the corrected spacing](screenshots/grazing-resolved.png) |
+
+This [six-ring example](batch.md#i43--why-one-uncertain-ring-can-change-best-focus)
+demonstrates a change in ray status. Use finer sampling to study
+actual transmission. On Linux, `smoke-x11.py --sweep-only` also
+checks the keyboard commands, button and saved prescription.
+
 ## U144 · Explore a range without changing the lens
 
 Open the [singlet](../examples/singlet.json). In the Detector panel

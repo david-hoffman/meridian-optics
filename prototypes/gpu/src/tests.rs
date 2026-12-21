@@ -345,6 +345,15 @@ fn boundary_parity_retries_and_partial_chunks() {
     let rays = [sample(0.006), sample(0.01 / 1.5), sample(0.008)];
     let r = check(lens, &rays);
     assert_eq!(r.deferred[3], 1);
+    // Only the CPU can label the ambiguous critical angle. The
+    // shader must return a retry, never a provisional physical loss.
+    assert_eq!(
+        r.results[1].outcome,
+        Outcome::Failed {
+            surface: 1,
+            reason: Failure::CriticalAngle
+        }
+    );
     assert_eq!(
         r.results[2].outcome,
         Outcome::Failed {

@@ -1,0 +1,62 @@
+{
+  "schema": {
+    "major": 1,
+    "minor": 0
+  },
+  "name": "Grazing on the second face",
+  "source": "Meridian synthetic grazing fixture, see docs/batch.md",
+  "coordinates": "right_handed_positive_z",
+  "units": {
+    "length": "mm",
+    "wavelength": "nm"
+  },
+  "object": {
+    "kind": "collimated_on_axis",
+    "beam_diameter": 10,
+    "launch_z": -3
+  },
+  "wavelengths": [
+    {
+      "value": 587.5618,
+      "weight": 1
+    }
+  ],
+  "stop": "front",
+  "surfaces": [
+    {
+      "id": "front",
+      "shape": {
+        "kind": "sphere",
+        "radius": -10
+      },
+      "semi_diameter": 5,
+      "gap": 24.15625251722813,
+      "medium": {
+        "kind": "constant",
+        "index": 1.5
+      }
+    },
+    {
+      "id": "rear",
+      "shape": {
+        "kind": "sphere",
+        "radius": 5
+      },
+      "semi_diameter": 5,
+      "gap": 15,
+      "medium": {
+        "kind": "constant",
+        "index": 2
+      }
+    }
+  ],
+  "sensor": {
+    "kind": "plane",
+    "id": "detector"
+  },
+  "analysis": {
+    "sampling": "equal_area",
+    "rings": 6,
+    "azimuths": 4
+  }
+}
