@@ -596,6 +596,10 @@ Keep regular installed Mac bundle recovery open.
   Keep W02 and W03 open. Next compare a finite field against an
   independent flux calculation and test spectral refinement before
   showing results for the saved comparison lenses.
+  The [first Linux packaging check](https://github.com/david-hoffman/meridian-optics/actions/runs/50730132791/job/156541890914)
+  rejected two example test entries in the pinned core manifest.
+  Run both example suites explicitly in `make check` alongside the
+  benchmark. The manifest and packaging checks remain unchanged.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
