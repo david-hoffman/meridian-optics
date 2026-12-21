@@ -154,7 +154,9 @@ audio test completed all eight targets. Listening and VoiceOver remain
 open under U23.
 
 [U128](docs/path-entry.md#u128--return-to-an-unfinished-edit)
-on `development/open-draft-focus` returns keyboard focus to a live
+merged in [#303](https://github.com/david-hoffman/meridian-optics/pull/303)
+as `12ad6f8`, matching the reviewed `12d9d15` tree. All six checks
+passed. It returns keyboard focus to a live
 prescription draft when Open is cancelled or fails. The original
 Debian 13 X11 build lost focus on cancellation, a missing file and a
 version 1.1 study. The fixed build copied the exact rejected pair and
@@ -162,6 +164,17 @@ Escape returned to −50 mm at 1,280 × 820 and 510 × 570. The scripted
 sequence retained the same recovery bytes until successful Open.
 All 235 enabled workbench tests passed in debug and release. Two
 opt-in probes stayed excluded. Repeat native dialogs on real desktops.
+
+[U129](docs/recovery.md#u129--when-recovery-cleanup-fails-after-save)
+on `development/recovery-unlink` keeps a failed directory sync pending
+after removing a recovery checkpoint. The old Debian 13 X11 build
+cleared the warning at two seconds without a second call. With the fix
+two injected I/O errors left the warning visible until the next sync
+succeeded. The saved lens matched the journal model byte for byte.
+Exiting before backoff retried once. A second failure at exit was
+reported on standard error. A fresh edit replaced the removed journal
+and survived interruption. All 16 journal tests passed, including
+substituted names and directories. Device power loss remains untested.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.

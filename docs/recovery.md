@@ -273,6 +273,43 @@ directories, advisory locks and atomic same-directory operations. It
 cannot protect against hostile directory races or guarantee durability
 after physical power loss.
 
+## U129 · When recovery cleanup fails after Save
+
+You can see **Project saved** and a recovery warning together. The
+workbench has saved the named project, but it could not confirm removal
+of the old recovery copy. If you see that copy at the next launch,
+compare it with the saved project before discarding it.
+
+The journal distinguishes an empty session, a locked checkpoint and
+a removed checkpoint awaiting directory sync. After unlinking the
+file, a failed sync keeps the last state. The worker retries after
+2 seconds, then 4 seconds, doubling up to 30 seconds. It checks the
+identity and privacy of the directory and refuses a reused pathname,
+including a dangling symbolic link. It never repeats the unlink on
+that name. A new edit can publish a fresh checkpoint exclusively.
+An orderly exit tries pending cleanup once more and reports any error
+on standard error. Dropping the journal alone does no cleanup.
+
+From the repository root, run the portable journal tests. On Linux,
+add `strace` to the [X11 prerequisites](../prototypes/workbench/README.md)
+and use the separate fault test.
+
+```sh
+cargo test --locked --offline -p meridian-project --lib recovery::tests
+cd prototypes/workbench
+cargo build --locked --offline
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --recovery-sync-failure
+```
+
+The test traces only the disposable child's recovery directory. Expect
+a successful sync on publication, two injected I/O errors during
+cleanup and a successful retry. The warning must stay visible through
+both failures. The project must match the model in the checkpoint
+byte for byte, including the 48.62540776710226 mm detector gap. The
+pre-fix build cleared the warning after one error with no second call.
+The final successful system call cannot establish that a damaged device
+has persisted previously failed writes.
+
 ## Verification
 
 Run `cargo test --locked -p meridian-project recovery:: --lib`. The tests
