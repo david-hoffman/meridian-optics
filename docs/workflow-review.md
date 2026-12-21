@@ -108,6 +108,11 @@ the exported target. To compare with the normalized coordinate above,
 divide by half the beam diameter. The present study opens a checked
 copy and leaves the proposed editor layout open for review.
 
+The [File menu](imaging-study.md#u143--choose-a-lens-and-return-to-its-prescription)
+now distinguishes **Study this lens** from **Crown and achromat examples**.
+The example opens the crown alone so you can choose whether to pin it.
+**Back to editor** and Escape both restore the selected prescription cell.
+
 ## What to check with the designer
 
 Meridian's [file workflow](prescriptions.md) gives these results with

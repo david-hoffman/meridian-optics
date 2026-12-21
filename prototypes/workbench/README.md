@@ -18,7 +18,7 @@ The beam must fit a first-surface stop and have one wavelength.
 Run `python3 smoke-x11.py --lens-study-only` on Linux to check export,
 reopening, return to the editor and rejection of a rear stop.
 
-Choose **File → Imaging study** or press Command/Control + Shift + I.
+Choose **File → Crown and achromat examples** or press Command/Control + Shift + I.
 Choose **Glass…** (Command/Control + Shift + G) to [try a glass
 change](../../docs/imaging-study.md#try-another-glass) at one interface.
 **Pin & compare** keeps the original on the left after the trial succeeds.
@@ -33,7 +33,7 @@ study choose **Open** to inspect a version 1.1 project. **Export…**
 (Command/Control + Shift + E) writes the [full results](../../docs/study-export.md)
 for the displayed design or pair to a new folder. **Open…** inside
 the study accepts [study.json](../../docs/imaging-study.md#reopen-a-study)
-to retrace the designs at the saved field and wavelength. **Back to lens**
+to retrace the designs at the saved field and wavelength. **Back to editor**
 or Escape returns to your editable project, including unsaved changes.
 See the [walkthrough](../../docs/imaging-study.md) for the scale, units,
 sampling and interpretation of the two designs. On Linux,

@@ -40,7 +40,7 @@ files as private if the inputs are private.
 
 ## Restore the view
 
-Open [study.json within Imaging study](imaging-study.md#reopen-a-study).
+Use **File → Crown and achromat examples**, then [open study.json](imaging-study.md#reopen-a-study).
 The file is self-contained. The workbench reads one bounded regular
 file and checks its contents, regardless of its name. A final symlink
 or a named pipe is rejected. An ordinary project named study.json still

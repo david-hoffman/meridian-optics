@@ -1,9 +1,29 @@
 # Inspect color correction in the workbench
 
-Open **File → Imaging study** in the [native workbench](../prototypes/workbench/README.md)
-or press **Ctrl + Shift + I**. On macOS use Command in place of Ctrl and
-Option in place of Alt. Finish any active cell edit first. A committed but
-unsaved lens can stay open while you inspect another design.
+## U143 · Choose a lens and return to its prescription
+
+In the [native workbench](../prototypes/workbench/README.md), finish any
+cell edit before opening a study. Committed changes can stay unsaved.
+
+| To inspect | Choose from File | Shortcut |
+| --- | --- | --- |
+| The current lens at its present detector | **Study this lens** | Ctrl + Alt + I |
+| The built-in crown singlet | **Crown and achromat examples** | Ctrl + Shift + I |
+| A saved study or multi-field project | **Crown and achromat examples**, then **Open…** in the study | Ctrl + Shift + I, then **Open…** |
+
+Use Command for Ctrl and Option for Alt on macOS. To compare both
+examples, pin the crown before choosing **Achromat**. All three routes
+leave the editable lens in place. Some earlier screenshots below show
+the former **Back to lens** label.
+
+![The two File commands at the minimum window width](screenshots/study-menu-compact.png)
+
+Choose **Back to editor** or press **Escape** in the study. If a dialog
+is open, close it first. Even when you entered from the compact **Plots**
+tab, the prescription reappears with the selected cell ready for input.
+To check this, change the rear radius to **−51 mm**, press Enter, visit
+either study and return. Copy gives **−51** and Undo restores **−50 mm**
+in the example. The saved file stays unchanged.
 
 ## Study this lens
 
@@ -20,7 +40,7 @@ unsaved lens can stay open while you inspect another design.
    again from the same values.
 4. Choose **Export…** to keep the study in a fresh directory. The
    [portable record](study-export.md) includes the checked 1.1 copy.
-   Reopening it recomputes the results. Choose **Back to lens** to
+   Reopening it recomputes the results. Choose **Back to editor** to
    resume editing the 1.0 source. Undo returns the radius to 50 mm,
    and Redo restores 51.125 mm. Use Save in the editor to keep the edit.
 
@@ -31,7 +51,7 @@ must agree on the common area rays. This requires one wavelength and
 a beam that fits a stop at the first surface. With a later stop,
 refraction before the stop can change which rays enter the lens.
 The [message for a rear stop](screenshots/lens-study-stop.png) leaves
-the stop in place. Use **Back to lens** to inspect the original.
+the stop in place. Use **Back to editor** to inspect the original.
 
 ## I27 · Inspect the ray fan of an edited lens
 
@@ -108,7 +128,7 @@ to the editor and starting another study opens **Spot**.
    fields. Scroll for the remaining measurements in a short window.
 5. **Unpin** to inspect the achromat by itself. Press **Ctrl + Left**
    twice and select **All**. The isolated chart now uses ±3 µm.
-   **Escape** or **Back to lens** returns to the original project,
+   **Escape** or **Back to editor** returns to the original project,
    save destination and undo history.
 
 ![The doublet concentrates all three colors near the origin on the same scale as the crown](screenshots/study-pair-axis.png)
@@ -324,7 +344,7 @@ Spectral projects are read-only.
 1. After [exporting the pair](#export-a-comparison), choose **Unpin**
    and change the field or wavelength. You can also close the workbench
    and start another session.
-2. Within **File → Imaging study**, choose **Open…** or **By path…**
+2. Within **File → Crown and achromat examples**, choose **Open…** or **By path…**
    and select **study.json** in your export. Use the study's Open
    command, separate from the lens editor. Only this one file is needed.
    You can move it or give it a different name.

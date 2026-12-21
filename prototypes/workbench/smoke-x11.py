@@ -1749,7 +1749,7 @@ def study_session(w, *, sync_failure=None):
             return True
 
         wait_for(changed, f'Missing or unchanged geometric spot in {name}')
-        verify_labels('Read-only', 'Back to lens', 'Geometric spot', *expected, absent=absent)
+        verify_labels('Read-only', 'Back to editor', 'Geometric spot', *expected, absent=absent)
 
     w.key('ctrl+shift+i')
     study('study-crown', 'Crown singlet · 100 mm', '35.1026 µm', '20.856 µm')
@@ -1897,7 +1897,7 @@ def study_session(w, *, sync_failure=None):
     w.key('ctrl+alt+d')
     dark = w.capture('study-dark', (770, 600))
     check(light - dark > 0.1, 'Dark mode did not update the study')
-    verify_labels('Read-only', 'Back to lens', 'Light', 'Geometric spot')
+    verify_labels('Read-only', 'Back to editor', 'Light', 'Geometric spot')
     command('xdotool', 'mousemove', '--window', w.id, '360', '390')
     command('xdotool', 'click', '--repeat', '3', '--delay', '50', '5')
     w.park()
@@ -2261,6 +2261,45 @@ def lens_study_session(w):
     w.key('Escape')
     w.expect('51.125')
     verify_labels(lens.name, 'Saved')
+
+    # Enter from the narrow Plots tab with an unsaved rear-cell edit.
+    # Both routes should reveal that cell, even after widening the window.
+    saved = lens.read_bytes()
+    w.key('Down')
+    w.expect('-50')
+    w.key('Return')
+    w.paste('-51')
+    w.key('Return')
+    w.expect('-51')
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    time.sleep(0.5)
+    for example in (False, True):
+        w.click(355, 69)  # Plots
+        await_label('Optical layout')
+        if example:
+            w.click(36, 70)  # File
+            w.capture('study-menu-compact', (510, 570))
+            verify_labels('Crown and achromat examples Ctrl+Shift+I', 'Study this lens Ctrl+Alt+I')
+            w.click(83, 170)
+            await_label('Crown singlet · 100 mm')
+            command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+            time.sleep(0.5)
+            w.key('Escape')
+        else:
+            w.key('ctrl+alt+i')
+            await_label('Checked copy of the edited lens')
+            w.capture('study-editor-compact', (510, 570))
+            verify_labels('Back to editor', 'Focus a singlet')
+            w.click(444, 23)
+        verify_labels('Prescription', 'Unsaved',
+                      cell=('Surface 2 · rear · Radius mm', '-51. Press Enter to edit'))
+        w.expect('-51')
+        check(lens.read_bytes() == saved, 'Study return changed the saved lens')
+    w.key('ctrl+z')
+    w.expect('-50')
+    verify_labels(lens.name, 'Saved')
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')),
+             'Undo after study return left a recovery draft')
 
     # A rear stop would change the pupil. Retrying must not move it.
     rear = Path.cwd() / 'Rear stop.json'

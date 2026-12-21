@@ -321,7 +321,7 @@ bash smoke-orca.sh trial target/release/meridian-workbench
 env -u TZ python3 -B check-orca.py trial "$trial_dir"
 ```
 
-With **F** selected, press Tab for **Back to lens**, then Insert
+With **F** selected, press Tab for **Back to editor**, then Insert
 plus keypad 7 and five presses of keypad 9. The [paired route](#u94--hear-both-f-line-charts-with-orca)
 uses the same desktop keymap. In the original U94 recording, flat
 review started on the study title. With the persistent file status
@@ -363,7 +363,7 @@ argument to the Bash command.
 
 The trial opens the Crown study with Ctrl+Shift+I, opens **Glass**
 with Ctrl+Shift+G, confirms the comparison with Enter and selects F
-with Ctrl+Down. Tab focuses **Back to lens**. With Orca’s desktop
+with Ctrl+Down. Tab focuses **Back to editor**. With Orca’s desktop
 layout and Num Lock off, Insert plus keypad 7 moves flat review to
 the top. Keypad 9 advances a line. On the 1× test display, stops
 10 and 12 are the two images in the current build. The test allows

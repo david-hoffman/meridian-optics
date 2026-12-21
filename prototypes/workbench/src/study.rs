@@ -104,9 +104,12 @@ impl Bench {
         study.source = Source::Example(CROWN);
         study.reference = None;
         study.result = None;
-        if !self.show_plots {
-            self.table.return_to_lens();
+        // A compact Plots tab hides the table. A wider window may still
+        // remember that tab, even though it now shows both panes.
+        if Self::narrow(ctx) {
+            self.show_plots = false;
         }
+        self.table.return_to_lens();
         ctx.request_repaint();
     }
 
@@ -163,8 +166,8 @@ impl Bench {
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             back |= ui
-                                .button("Back to lens")
-                                .on_hover_text("Return to your editable project (Esc)")
+                                .button("Back to editor")
+                                .on_hover_text("Return to the selected prescription cell (Esc)")
                                 .clicked();
                             theme |= ui
                                 .button(if self.dark { "Light" } else { "Dark" })

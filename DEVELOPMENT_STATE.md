@@ -40,13 +40,12 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U143](https://github.com/david-hoffman/meridian-optics/issues/359)
-will distinguish the sample from the edited lens and return focus to the
-selected cell. An X11 probe entered from compact Plots with rear radius
-−51 mm. Neither the return button in compact mode nor Escape after widening
-restored cell focus. Copy left the clipboard sentinel unchanged in both.
-[I28](https://github.com/david-hoffman/meridian-optics/issues/361)
-will use existing rim probes to warn about the I25 sampling discrepancy.
+**Next actionable work.** [I28](https://github.com/david-hoffman/meridian-optics/issues/361)
+will surface the I25 sampling discrepancy. At 4.925 mm the axial
+analysis CLI printed 100.000% transmitted even with six rear clips in
+the fan CSV. The X11 spot also showed 100.00% with no probe warning.
+[U144](https://github.com/david-hoffman/meridian-optics/issues/362)
+will expose user limits for through focus, including in short windows.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -457,6 +456,29 @@ The [Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50
 in #354 still saw 32,286 header pixels and no GL error on read 9. U109
 remains open.
 
+[U143](docs/imaging-study.md#u143--choose-a-lens-and-return-to-its-prescription)
+on `development/study-return` addresses
+[#359](https://github.com/david-hoffman/meridian-optics/issues/359).
+An X11 probe entered from compact Plots with rear radius −51 mm.
+Neither the return button nor Escape after widening restored focus.
+Copy left the clipboard sentinel unchanged in both. The new egui
+test also failed at 510 px. Both exits now reveal the selected cell.
+The File menu identifies the examples and retains both shortcuts.
+The [compact menu](docs/screenshots/study-menu-compact.png) fits at
+510 × 570. The narrow title only shows the save status. The X11 test
+checks the file name after widening. Both return paths restored
+the unsaved radius, Copy and Undo, with identical saved bytes.
+The Mac probe now checks egui cell focus on all three study returns.
+It still needs separate native VoiceOver evaluation.
+On Debian 13 the targeted studies passed 44 captures and 56 AT-SPI
+checks. Clippy, 261 workbench tests (two opt-in probes excluded),
+Ruff, repository checks, six offline browser cases, release workspace
+tests, precommit and independent review passed. The full X11 run passed
+119 captures and 210 AT-SPI checks. After the last assertion the private
+display logged an XIO error at teardown. The driver exited successfully.
+The separate Linux control of the Mac harness passed all three focus
+checks, 12 rendered frames and five detector states.
+
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
 vendored dependency and 258 texts on Debian 13. Ordinary verification
@@ -756,7 +778,9 @@ Keep regular installed Mac bundle recovery open.
   the checked page byte-identical. Independent review found no blockers.
   No new native analysis layout or change to saved examples.
 * [I27](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens)
-  on `development/study-ray-fan` adds the signed meridional fan in
+  merged in [#363](https://github.com/david-hoffman/meridian-optics/pull/363)
+  as `7b0d7bc` with the reviewed `eb97acf` tree. All six final checks
+  passed for the signed meridional fan in
   [#356](https://github.com/david-hoffman/meridian-optics/issues/356).
   The study reads the 21 probes and chief per wavelength from its original
   CPU snapshot. No new rays, document changes or export fields. The range
@@ -775,6 +799,14 @@ Keep regular installed Mac bundle recovery open.
   repository checks, six offline browser cases, release workspace
   tests and independent review passed. [Mac read 9](https://github.com/david-hoffman/meridian-optics/actions/runs/50763391380/job/156648052681)
   from #360 still had 32,286 header pixels and no GL errors. Keep U109 open.
+  The [first Mac probe build](https://github.com/david-hoffman/meridian-optics/actions/runs/50766076184/job/156657004829)
+  failed before launching. The temporary crate linked only top-level
+  modules. On Linux the unchanged PR also failed with E0583 on
+  `spectral_plot/fan.rs`. Keeping nested Rust paths in the probe fixed
+  that build. The same Linux control passed all 12 frames. The new
+  [Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50766796145/job/156659406449)
+  passed all 12 frames in stock and private runs. Read 9 again counted
+  32,286 header pixels with no GL errors.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

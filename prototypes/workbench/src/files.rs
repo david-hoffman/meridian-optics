@@ -140,7 +140,7 @@ impl Files {
             let (file, design) = ProjectFile::open(path, 1)?;
             if design.imaging().is_some() {
                 return Err(io::Error::other(
-                    "Open multi-field projects with File → Imaging study → Open.",
+                    "Use File → Crown and achromat examples → Open for multi-field projects.",
                 ));
             }
             *active = Some(file);
