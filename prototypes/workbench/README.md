@@ -85,7 +85,10 @@ Add `--build-singlet` to [construct a lens in the installed
 app](../../docs/installed-singlet.md), pin its spot, refocus and reopen it.
 Use `--wayland-rollback` separately to [focus and reopen on native
 Wayland](../../docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
-with the installed launcher and no X server.
+with the installed launcher and no X server. The same trial checks the
+[row 200 clipboard and saved files](../../docs/debian-pilot.md#u147--reopen-the-200-row-project).
+Use `--blank-only` in the [X11 test](../../docs/long-prescription.md#u147--where-the-rows-start-and-stop)
+to check row selection and dropping on the heading.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
 tests a build without the unused KDE blur and server-decoration clients. The default

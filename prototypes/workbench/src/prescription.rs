@@ -1133,7 +1133,10 @@ impl Table {
         let width = ui.available_width() - if scrolling { 12. } else { 0. };
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.;
-            let (r, _) = ui.allocate_exact_size(vec2(width, 29.), Sense::hover());
+            // egui also sends nearby clicks to cells just inside the clip.
+            // Give the heading and the space below the rows their own direct
+            // hits, without adding focusable controls or capturing drags.
+            let (r, _) = ui.allocate_exact_size(vec2(width, 29.), Sense::CLICK);
             let p = ui.painter();
             p.rect_filled(r, 3., muted(ui).linear_multiply(0.11));
             for (i, label) in HEADINGS.iter().enumerate() {
@@ -1153,6 +1156,9 @@ impl Table {
                 ui.interact(cell, ui.id().with(("header", i)), Sense::hover())
                     .on_hover_text(HELP[i]);
             }
+            // The rows abut the column headings. Do not extend painting or
+            // drop targets into the headings and the cell readout below.
+            ui.visuals_mut().clip_rect_margin = 0.;
             let mut scroll = ScrollArea::vertical()
                 .id_salt("prescription-rows")
                 .max_height(height)
@@ -1217,6 +1223,11 @@ impl Table {
                 .state
                 .offset
                 .y;
+            ui.interact(
+                ui.available_rect_before_wrap(),
+                ui.id().with("below-rows"),
+                Sense::CLICK,
+            );
         });
         clicked
     }
@@ -1961,8 +1972,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn drag_number_scroll_cancels_and_the_grip_adds_no_tab_stop() {
+    fn long_lens() -> Probe {
         let mut p = movable_lens();
         let mut model = p.editor.design().prescription().clone();
         for i in 2..200 {
@@ -1973,6 +1983,111 @@ mod tests {
         }
         p.editor = Editor::new(Design::compile(model, 3).unwrap());
         p.frame(vec![]);
+        p
+    }
+
+    // Show part of s10 above the first full row and part of s15 below
+    // the last one. Measure the viewport independently of egui's clip.
+    fn partial_rows() -> (Probe, f32, f32) {
+        let mut p = long_lens();
+        p.table.select(12, 1);
+        p.table.offset = 10. * ROW + 17.;
+        p.table.viewport = Some((Id::NULL, -1.));
+        let out = p.frame(vec![]);
+        let top = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Rect(r) if r.rect.height() == 29. => Some(r.rect.bottom()),
+                _ => None,
+            })
+            .expect("column heading");
+        let bottom = top + p.table.viewport.unwrap().1;
+        for (row, edge) in [(10, top), (15, bottom)] {
+            let cell = p.ctx.read_response(cell_id(row, 1)).unwrap();
+            assert!(cell.rect.top() < edge && edge < cell.rect.bottom());
+        }
+        (p, top, bottom)
+    }
+
+    #[test]
+    fn partial_row_paint_and_hit_boxes_stop_at_both_edges() {
+        let (mut p, top, bottom) = partial_rows();
+        let out = p.frame(vec![]);
+        for row in [10, 15] {
+            let name = format!("s{row}");
+            let label = out
+                .shapes
+                .iter()
+                .find(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == name))
+                .unwrap();
+            let cell = p.ctx.read_response(cell_id(row, 1)).unwrap();
+            for r in [label.clip_rect, cell.interact_rect] {
+                assert!(
+                    r.top() >= top && r.bottom() <= bottom,
+                    "{name}: {r:?} vs {top}..{bottom}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn partial_row_clicks_distinguish_both_sides_of_the_edge() {
+        for (row, dy) in [(10, 1.), (15, -1.)] {
+            for strip in [false, true] {
+                let (mut p, top, bottom) = partial_rows();
+                let edge = if row == 10 { top } else { bottom };
+                let x = if strip {
+                    number(&p, row).x
+                } else {
+                    p.ctx
+                        .read_response(cell_id(row, 1))
+                        .unwrap()
+                        .rect
+                        .center()
+                        .x
+                };
+                p.click(pos2(x, edge - dy));
+                assert_eq!(
+                    p.table.selected_surface,
+                    Some(12),
+                    "outside row {row}, strip {strip}"
+                );
+                p.click(pos2(x, edge + dy));
+                assert_eq!(
+                    p.table.selected_surface,
+                    Some(row),
+                    "inside row {row}, strip {strip}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn partial_row_drops_respect_the_viewport() {
+        for (row, dy) in [(10, 1.), (15, -1.)] {
+            for inside in [false, true] {
+                let (mut p, top, bottom) = partial_rows();
+                let edge = if row == 10 { top } else { bottom };
+                let from = number(&p, 12);
+                let to = pos2(from.x, edge + if inside { dy } else { -dy });
+                p.frame(vec![Event::PointerMoved(from), primary(from, true)]);
+                p.frame(vec![Event::PointerMoved(to)]);
+                assert_eq!(
+                    p.table.reorder.as_ref().unwrap().target,
+                    inside.then_some(row)
+                );
+                p.frame(vec![primary(to, false)]);
+                assert_eq!(p.editor.can_undo(), inside);
+                let dest = if inside { row } else { 12 };
+                assert_eq!(p.editor.design().surface_id(dest), "s12");
+            }
+        }
+    }
+
+    #[test]
+    fn drag_number_scroll_cancels_and_the_grip_adds_no_tab_stop() {
+        let mut p = long_lens();
         let to = start_move(&mut p, 0);
         let handle = p.ctx.dragged_id().unwrap();
         assert!(!p.ctx.read_response(handle).unwrap().sense.is_focusable());

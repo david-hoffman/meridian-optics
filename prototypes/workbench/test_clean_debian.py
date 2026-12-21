@@ -50,6 +50,7 @@ class CleanDebian(unittest.TestCase):
                 pilot.options(builds + options)
         wayland = pilot.dockerfile('wayland')
         self.assertIn(pilot.WAYLAND.encode(), wayland)
+        self.assertIn(b'wl-clipboard', wayland)
         self.assertIn(pilot.ACCESSIBILITY.encode(), wayland)
         self.assertNotIn(b'xvfb', wayland)
         self.assertNotIn(b'sway', pilot.dockerfile('study'))
@@ -220,7 +221,8 @@ class CleanDebian(unittest.TestCase):
                                 'tools/pair_metrics.py', 'tools/achromat_reference.py',
                             ])
                         if mode == 'wayland':
-                            fixed.append('prototypes/workbench/installed_wayland.py')
+                            fixed.extend(['prototypes/workbench/installed_wayland.py',
+                                          'tools/long_prescription.py'])
                         if mode == 'recovery':
                             fixed.append('prototypes/workbench/installed_recovery.py')
                         self.assertCountEqual(stream.getnames(), members + fixed)
@@ -292,6 +294,28 @@ class WaylandDisplay(unittest.TestCase):
         for pixels in (synthetic(55, 79), synthetic(62, 84), synthetic(55, 84, 270)):
             with self.assertRaises(RuntimeError):
                 client.check_spot(pixels, focused=True)
+
+    def test_row_ink_cannot_enter_the_installed_column_heading(self):
+        import installed_wayland as client
+        pixels = bytearray([255]) * (3 * client.WIDTH * client.HEIGHT)
+
+        def stripe(y, red):
+            i = 3 * (client.WIDTH * y + 29)
+            pixels[i:i + 425 * 3:3] = bytes([red]) * 425
+
+        for y in (206, 207, 208):
+            stripe(y, 235)
+        for y in (195, 244):
+            with self.assertRaisesRegex(RuntimeError, 'Missing column'):
+                client.check_grid(pixels)
+            stripe(y, 65)
+        client.check_grid(pixels)
+        for y in (206, 207, 208):
+            for red in (35, 255):
+                pixels[3 * (client.WIDTH * y + 144)] = red
+                with self.assertRaisesRegex(RuntimeError, 'heading'):
+                    client.check_grid(pixels)
+            stripe(y, 235)
 
     def test_only_a_focused_native_window_at_the_expected_size_counts(self):
         import installed_wayland as client

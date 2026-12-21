@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="634" height="128" viewBox="0 0 634 128" role="img" aria-labelledby="title">
-<title id="title">Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 136 of 146 tasks done</title>
+<title id="title">Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 137 of 147 tasks done</title>
 <rect width="634" height="128" rx="12" fill="#102637"/>
 <g font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#f1f7fc">
   <text x="20" y="31">Meridian 1.0</text>
@@ -33,6 +33,6 @@
     <text x="39" y="23" text-anchor="middle" fill="#e8f1f9">M6</text>
     </g>
   <text x="20" y="111" fill="#9cdaff">M2 · Desktop alpha</text>
-  <text x="614" y="111" text-anchor="end" fill="#d2e4f3" font-weight="400">136 of 146 tasks done</text>
+  <text x="614" y="111" text-anchor="end" fill="#d2e4f3" font-weight="400">137 of 147 tasks done</text>
 </g>
 </svg>

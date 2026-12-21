@@ -1,4 +1,4 @@
-"""U146. Exercise the verified installed launcher inside the offline Debian pilot."""
+"""U146 and U147. Exercise the verified installed launcher inside the offline Debian pilot."""
 
 from contextlib import ExitStack
 import json
@@ -68,6 +68,91 @@ def check_spot(pixels, *, focused):
         raise RuntimeError(f'Missing or displaced {rms} µm RMS circle in the Wayland frame')
     print(f'U146 {rms} µm RMS, measured radius {median(sum(quadrants, [])):.3f} px, '
           f'{bar} µm bar spans {spans[0]} px', flush=True)
+
+
+def check_grid(pixels):
+    """At 1× the last three heading lines just above row 194 stay plain grey."""
+    def red(y):
+        return pixels[3 * (WIDTH * y + 29):3 * (WIDTH * y + 454):3]
+
+    if any(len(red(y)) != 425 or min(red(y)) < 220 or max(red(y)) > 245
+           for y in (206, 207, 208)):
+        raise RuntimeError('Missing or overpainted prescription heading')
+    # Require text on both sides of the tested strip. Blank frames, a
+    # shifted heading and entirely hidden rows are not positive controls.
+    for rows in (range(188, 202), range(236, 252)):
+        if sum(r < 180 for y in rows for r in red(y)) < 100:
+            raise RuntimeError('Missing column captions or visible surface values')
+
+
+def exercise_long(stage, bench, keys, path_dialog, capture):
+    """Repeat the public 200-row edit, then reopen each preceding copy."""
+    fixture = runpy.run_path(str(bench.HERE.parents[1] / 'tools/long_prescription.py'))
+    public = Path.cwd() / 'public long.json'
+    if stage == 'fresh':
+        with public.open('xb') as stream:
+            stream.write(fixture['fixture'](fixture['INITIAL']))
+        source = public
+    else:
+        source = Path.cwd() / ('fresh long.json' if stage == 'upgrade' else 'upgrade long.json')
+        fixture['verify_edited_bytes'](source.read_bytes())
+    before = source.read_bytes()
+    path_dialog('o', 'Open project', source)
+    initial, edited = str(fixture['INITIAL']), str(fixture['EDITED'])
+
+    def expect_gap(value):
+        rms = 'RMS 2.463 µm' if value == initial else 'RMS 3.769 µm'
+        bench.await_label(rms)
+        bench.verify_labels('128 / 128 rays', rms,
+                            cell=('Surface 200 · rear · Gap mm', f'{value}. Press Enter to edit'))
+
+    def clipboard_matches(value):
+        try:
+            return subprocess.check_output(['wl-paste', '-n'], timeout=3) == value.encode()
+        except subprocess.CalledProcessError:
+            return False  # no current offer during a change of ownership
+
+    def clipboard(value):
+        subprocess.run(['wl-copy'], input=value.encode(), check=True, timeout=4,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        bench.wait_for(lambda: clipboard_matches(value), 'Wayland clipboard offer failed')
+
+    bench.await_label('128 / 128 rays')
+    bench.focus_accessible('Surface 1 · air001 · Radius mm')
+    keys('-k', 'End', '-s', '120', '-k', 'Right')
+    expected = initial if stage == 'fresh' else edited
+    expect_gap(expected)
+    if stage == 'upgrade':  # the earlier build can predate the viewport fix
+        check_grid(capture())
+    clipboard('waiting for row 200 Copy')
+    keys('-M', 'ctrl', '-k', 'c', '-m', 'ctrl')
+    bench.wait_for(lambda: clipboard_matches(expected), 'Row 200 Copy lost precision')
+    if stage != 'rollback':
+        # On upgrade exercise the candidate's editor too. Temporarily
+        # paste the initial value and undo back to the imported model.
+        other = edited if stage == 'fresh' else initial
+        keys('-k', 'Return')
+        clipboard(other + ' mm')
+        keys('-M', 'ctrl', '-k', 'a', '-m', 'ctrl')
+        keys('-M', 'ctrl', '-k', 'v', '-m', 'ctrl')
+        keys('-k', 'Return')
+        expect_gap(other)
+        undo = ('-M', 'ctrl', '-k', 'z', '-m', 'ctrl')
+        keys(*undo)
+        expect_gap(expected)
+        keys('-M', 'ctrl', '-M', 'shift', '-k', 'z', '-m', 'shift', '-m', 'ctrl')
+        expect_gap(other)
+        if stage == 'upgrade':
+            keys(*undo)
+            expect_gap(edited)
+    saved = Path.cwd() / f'{stage} long.json'
+    path_dialog('s', 'Save project as', saved)
+    bench.await_label('Saved')
+    raw = saved.read_bytes()
+    fixture['verify_edited_bytes'](raw)
+    bench.check(source.read_bytes() == before and (stage == 'fresh' or raw == before),
+                'Row 200 Save As changed its source or lost precision')
+    print('U147', stage, 'saved', len(raw), 'bytes at', edited, 'mm', flush=True)
 
 
 def close_client(pid, window, run, wait):
@@ -177,6 +262,7 @@ def exercise(pilot, stage, name):
         if stage != 'fresh':
             check(saved.read_bytes() == prior.read_bytes(), 'Changed prescription after reopen')
 
+        exercise_long(stage, bench, keys, path_dialog, capture)
         check(surface(sway('get_tree'), pid) == window, 'Unexpected window before close')
         close_client(pid, window, run, wait)
         print('U146', stage, 'xdg_shell', changed, 'changed RGB channels, gap', gap, 'mm',

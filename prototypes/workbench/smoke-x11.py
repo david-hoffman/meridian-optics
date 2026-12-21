@@ -497,6 +497,8 @@ def build_singlet(w):
     verify_labels('128 / 128 rays', 'Surface 200 · rear · Gap mm',
                   cell=('Surface 200 · rear · Gap mm', f'{INITIAL}. Press Enter to edit'))
 
+    check_row_boundary(w)
+
     # Keep the last surface in view while the toolbar changes the palette.
     w.key('Left')
     for mode in ('light', 'dark', 'restored'):
@@ -515,6 +517,62 @@ def build_singlet(w):
         check_radius_ink(w, mode)
     w.key('Escape')
     w.expect('-50')
+    # Save last. The success notice resizes the grid and would
+    # move the radius out of the fixed contrast crop above.
+    trial = Path.cwd() / 'Header trial.json'
+    w.path('ctrl+alt+s', trial)
+    wait_for(trial.is_file, 'No copy after dropping on the heading')
+    check(json.loads(trial.read_bytes()) == json.loads(long_lens.read_bytes()),
+          'Releasing on the heading changed the prescription')
+
+
+def drag_number(w, source, targets, *, preview=False):
+    command('xdotool', 'mousemove', '--window', w.id, '42', str(source))
+    time.sleep(0.15)
+    command('xdotool', 'mousedown', '1')
+    try:
+        time.sleep(0.3)
+        for y, hint in targets:
+            command('xdotool', 'mousemove', '--window', w.id, '42', str(y))
+            if AT_SPI_PYTHON:
+                wait_for(lambda hint=hint: hint in accessibility_snapshot()[0],
+                         f'Unexpected drop target at y={y}. Expected {hint!r}')
+            else:
+                time.sleep(0.4)
+        if preview:
+            w.capture('reorder-preview')
+            verify_labels('Surface 1 · rear', 'Surface 2 · front · Stop', 'Saved')
+    finally:
+        command('xdotool', 'mouseup', '1')
+    time.sleep(0.25)
+    w.park()
+
+
+def check_row_boundary(w):
+    # U147. At 1280 × 820 the heading ends at y=208. Start with a
+    # positive drop target, then cross into the heading before release.
+    drag_number(w, 284, [(210, 'Move row 196 before row 194'),
+                         (208, 'Drag row 196 onto another row')])
+    verify_labels('Saved', 'Revision 1', 'Detector gap', f'{INITIAL} mm')
+    w.click(275, 205)
+    verify_labels('Detector gap', f'{INITIAL} mm')
+    w.click(275, 209)
+    w.expect('0.125')
+    verify_labels('Surface 194 · air194 · Gap mm',
+                  cell=('Surface 194 · air194 · Gap mm', '0.125. Press Enter to edit'))
+    # At Home, row 7 ends behind the readout. The lower edge of
+    # the viewport must reject drops while the partial row accepts them.
+    w.key('Home')
+    w.expect('0.125')
+    drag_number(w, 269, [(463, 'Move row 2 after row 7'),
+                         (465, 'Drag row 2 onto another row')])
+    w.click(180, 465)
+    verify_labels('Saved', 'Revision 1', '0.125 mm')
+    w.click(275, 463)
+    verify_labels('Surface 7 · air007 · Gap mm',
+                  cell=('Surface 7 · air007 · Gap mm', '0.125. Press Enter to edit'))
+    w.key('End')
+    w.expect(INITIAL)
 
 
 def check_radius_ink(w, mode):
@@ -683,28 +741,7 @@ def reorder_history(w):
     w.expect('-50')
 
     # U139. A drag must fail the same placement check as Move up.
-    def drag_number(source, target, preview=False):
-        command('xdotool', 'mousemove', '--window', w.id, '42', str(source))
-        time.sleep(0.15)
-        command('xdotool', 'mousedown', '1')
-        try:
-            time.sleep(0.3)
-            command('xdotool', 'mousemove', '--window', w.id, '42', str(target))
-            if AT_SPI_PYTHON:
-                hint = 'Move row 1 after row 2' if preview else 'Move row 2 before row 1'
-                wait_for(lambda: hint in accessibility_snapshot()[0],
-                         f'No drop target before release. Expected {hint!r}')
-            else:
-                time.sleep(0.4)
-            if preview:
-                w.capture('reorder-preview')
-                verify_labels('Surface 1 · rear', 'Surface 2 · front · Stop', 'Saved')
-        finally:
-            command('xdotool', 'mouseup', '1')
-        time.sleep(0.25)
-        w.park()
-
-    drag_number(269, 230)
+    drag_number(w, 269, [(230, 'Move row 2 before row 1')])
     w.expect('-50')
     verify_labels(diagnostic, 'Saved', 'Revision 1',
                   cell=('Surface 2 · rear · Radius mm', '-50. Press Enter to edit'))
@@ -765,7 +802,7 @@ def reorder_history(w):
     print('Move up, Undo, Redo and reopen preserved surface identity and the stop', flush=True)
 
     # The previously selected column is Gap. Move the first row back down.
-    drag_number(230, 269, preview=True)
+    drag_number(w, 230, [(269, 'Move row 1 after row 2')], preview=True)
     w.expect(INITIAL)
     verify_labels('Surface 1 · front · Stop', 'Surface 2 · rear', 'Unsaved',
                   cell=('Surface 2 · rear · Gap mm', f'{INITIAL}. Press Enter to edit'))
