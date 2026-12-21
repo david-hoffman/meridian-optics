@@ -234,14 +234,12 @@ impl Table {
             Command::Delete => (row.min(count.saturating_sub(2)), editor.delete(row)),
         };
         match result {
-            Ok(_) => {
-                self.select(next, self.col);
-                // Focus after the grid is drawn. Enter now edits the selected
-                // cell instead of activating the same toolbar button twice.
-                self.focus_restored = true;
-            }
+            Ok(_) => self.select(next, self.col),
             Err(e) => self.error = Some(e.to_string()),
         }
+        // Restore cell focus after drawing the grid on either outcome.
+        // On rejection keep the original selection and its diagnostic.
+        self.focus_restored = true;
     }
 
     fn start(&mut self, ctx: &Context, editor: &mut Editor, row: usize) {
@@ -1678,6 +1676,21 @@ mod tests {
             )
         }
 
+        fn activate_button(&mut self, label: &str, accessible: bool) -> egui::FullOutput {
+            let (target, position) = self.button(label);
+            if accessible {
+                self.frame(vec![Event::AccessKitActionRequest(
+                    accesskit::ActionRequest {
+                        action: accesskit::Action::Click,
+                        target,
+                        data: None,
+                    },
+                )])
+            } else {
+                self.click(position)
+            }
+        }
+
         fn click(&mut self, pos: Pos2) -> egui::FullOutput {
             self.frame(vec![Event::PointerMoved(pos), primary(pos, true)]);
             self.frame(vec![primary(pos, false)])
@@ -1804,18 +1817,7 @@ mod tests {
                 ("Delete", 1, "rear", "-50"),
                 ("Set stop", 1, "rear", "-50"),
             ] {
-                let (target, position) = p.button(label);
-                let result = if accessible {
-                    p.frame(vec![Event::AccessKitActionRequest(
-                        accesskit::ActionRequest {
-                            action: accesskit::Action::Click,
-                            target,
-                            data: None,
-                        },
-                    )])
-                } else {
-                    p.click(position)
-                };
+                let result = p.activate_button(label, accessible);
                 let tree = result.platform_output.accesskit_update.unwrap();
                 assert_eq!(p.editor.design().surface_id(row), name);
                 assert_eq!(p.table.selected_surface, Some(row));
@@ -1830,6 +1832,37 @@ mod tests {
             p.frame(vec![key(Key::Enter)]);
             let d = p.editor.draft().unwrap();
             assert_eq!((d.row, d.column), (1, Column::Radius));
+        }
+    }
+
+    #[test]
+    fn rejected_move_keeps_the_diagnostic_and_focus_for_correction() {
+        for accessible in [false, true] {
+            let mut p = Probe::new();
+            p.click_cell(1, 0);
+            let result = p.activate_button("Move up", accessible);
+            assert_eq!(p.editor.design().revision(), 1);
+            assert_eq!(p.editor.design().surface_id(1), "rear");
+            assert_eq!(p.editor.design().stop(), 0);
+            assert_eq!(p.table.selected_surface, Some(1));
+            assert_eq!(
+                p.table.error.as_deref(),
+                Some("object.launch_z: launch before the clear edge of row 1")
+            );
+            assert_eq!(
+                result.platform_output.accesskit_update.unwrap().focus,
+                accesskit::NodeId(cell_id(1, 0).value())
+            );
+            assert_eq!(copied(&p.frame(vec![Event::Copy])), ["-50"]);
+            // Correct the clear edge without clicking the row again.
+            p.frame(vec![Event::Paste("-51".into()), key(Key::Enter)]);
+            assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-51");
+            p.activate_button("Move up", accessible);
+            assert!(p.table.error.is_none());
+            assert_eq!(p.editor.design().revision(), 3);
+            assert_eq!(p.editor.design().surface_id(0), "rear");
+            assert_eq!(p.editor.design().stop(), 1);
+            assert_eq!(copied(&p.frame(vec![Event::Copy])), ["-51"]);
         }
     }
 

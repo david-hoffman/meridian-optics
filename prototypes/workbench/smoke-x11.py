@@ -611,6 +611,72 @@ def mixed_unit_paste(w):
     print('Mixed-unit paste, Undo and Redo preserved the complete saved files', flush=True)
 
 
+def reorder_history(w):
+    """U135. Move the rear row, including the air gap, past the glass and stop."""
+    destination = Path.cwd() / 'Reordered singlet.json'
+    w.path('ctrl+alt+s', destination)
+    wait_for(destination.is_file, 'Could not save before reordering')
+    original = destination.read_bytes()
+    expected = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    check(json.loads(original) == expected, 'Unexpected singlet before Move up')
+    # At -50 mm the clear edge would extend behind the launch plane.
+    diagnostic = 'object.launch_z: launch before the clear edge of row 1'
+    w.click(180, 269)  # Rear radius
+    w.expect('-50')
+    w.click(184, 161)  # Move up
+    w.expect('-50')
+    verify_labels(diagnostic, 'Saved', 'Revision 1', 'Surface 1 · front · Stop',
+                  cell=('Surface 2 · rear · Radius mm', '-50. Press Enter to edit'))
+    w.key('ctrl+s')
+    check(destination.read_bytes() == original, 'Rejected Move up changed the project')
+
+    # Correct the selected radius without returning to the cell by mouse.
+    # A slightly flatter surface clears the launch plane in both orders.
+    w.paste('-51')
+    w.key('Return')
+    w.expect('-51')
+    expected['surfaces'][1]['shape']['radius'] = -51
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(destination.read_bytes()) == expected,
+             'Could not save the corrected rear radius')
+    corrected = destination.read_bytes()
+    expected['surfaces'].reverse()
+
+    def check_order(moved):
+        w.click(*RADIUS_CELL)
+        w.expect('-51' if moved else '50')
+        w.key('Down')
+        w.expect('50' if moved else '-51')
+        w.key('Right')
+        w.expect('5' if moved else INITIAL)
+        if moved:
+            verify_labels('Surface 1 · rear', 'Surface 2 · front · Stop',
+                          '2048 / 2048 rays', 'RMS 3421.323 µm', absent=(diagnostic,))
+        else:
+            verify_labels('Surface 1 · front · Stop', 'Surface 2 · rear')
+
+    w.click(184, 161)
+    check_order(True)
+    w.key('ctrl+s')
+    wait_for(lambda: json.loads(destination.read_bytes()) == expected,
+             'Move up changed the stop, surface contents or another project field')
+    moved = destination.read_bytes()
+    for shortcut, saved in [('ctrl+z', corrected), ('ctrl+shift+z', moved)]:
+        w.key(shortcut)
+        check_order(shortcut == 'ctrl+shift+z')
+        w.key('ctrl+s')
+        wait_for(lambda: destination.read_bytes() == saved,
+                 f'{shortcut} did not restore the entire saved prescription after Move up')
+
+    w.key('ctrl+n')
+    w.click(*RADIUS_CELL)
+    w.expect('Plane')
+    w.path('ctrl+alt+o', destination)
+    check_order(True)
+    w.capture('reordered-singlet')
+    print('Move up, Undo, Redo and reopen preserved surface identity and the stop', flush=True)
+
+
 def rapid_entry(w):
     # Queue keys only for our disposable app, as if it were redrawing
     # slowly. Never signal a PID discovered through a window search.
@@ -2284,6 +2350,8 @@ def exercise(binary, shots, mode, ime, peer=''):
             rapid_entry(window)
         with session(binary, shots) as window:
             mixed_unit_paste(window)
+        with session(binary, shots) as window:
+            reorder_history(window)
         if AT_SPI_PYTHON:
             with session(binary, shots) as window:
                 accessible_entry(window)

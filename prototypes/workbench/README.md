@@ -229,10 +229,10 @@ uses `--gtk-portal-only` with AT-SPI and the Debian portal packages.
 With AT-SPI, `--recovery-only` repeats the interruption with
 [the unfinished edit behind Plots](../../docs/recovery.md#u90--inspect-plots-with-an-unfinished-edit)
 at 770 × 600. Add `--recovery-peer PATH` to [recover in another build](../../docs/recovery.md#u96--recover-in-another-linux-build)
-and repeat in reverse. The `--rapid-only` check also covers [paste after an accessible
-row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).
-See
-the [macOS frame harness](macos/README.md) for its separate procedure.
+and repeat in reverse. The `--rapid-only` check also covers
+[correction after a rejected row move](../../docs/editing.md#u135--correct-a-rejected-row-move)
+and [paste after an accessible row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).
+See the [macOS frame harness](macos/README.md) for its separate procedure.
 The [Wayland Pinyin check](../../docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
 exercises a radius draft, its recovery file, a real candidate popup,
 clipboard and saved project on a

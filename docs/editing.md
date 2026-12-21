@@ -87,3 +87,50 @@ after Undo and the edited file after Redo. Run
 building the workbench. The [native test instructions](../prototypes/workbench/README.md)
 list the Linux prerequisites. This test uses the built-in example and
 does not exercise a schema upgrade.
+
+## U135 · Correct a rejected row move
+
+Open the [singlet](../examples/singlet.json) and save a working copy.
+Select the rear radius and choose **Move up**. The workbench should
+explain that the launch plane must precede the clear edge of row 1.
+The order, stop and file stay unchanged. Copy should still give
+`-50` from the selected cell.
+
+The beam has a 5 mm radius, but validation checks the full 10 mm
+clear radius. If the rear surface becomes the first row, its vertex
+moves to z = 0. The edge of this negative-radius sphere is at
+z = √(R² − 10²) − |R| in millimetres. With R = −50 mm the edge
+reaches −1.010205 mm, ahead of the −1 mm launch plane. With
+R = −51 mm it reaches −0.990001 mm and the move is valid.
+
+1. Without clicking the grid again, paste `-51`, press Enter and Save.
+2. Choose **Move up** and Save. The first row should now be `rear`
+   followed by 49.152542372881356 mm of air. The second row should
+   be `front`, still the stop, followed by 5 mm at index 1.5.
+3. Undo and Save. Compare with the corrected file from step 1.
+   Redo and Save. Compare with step 2. Both should match byte for
+   byte. Start a blank project, then reopen the moved lens.
+
+![The reopened project shows rear first, front marked STOP second, a 5 mm detector gap and 3421.323 µm RMS.](screenshots/reordered-singlet.png)
+
+The former rear surface now has air on both sides. Only the second
+surface bends the rays. An independent check uses the 128 equal-area
+rings. For j = 0 through 127, in millimetres,
+
+```text
+r = 5 √((j + ½) / 128)
+s = 50 − √(50² − r²)
+h = r + (5 − s) tan(asin(r / 75) − asin(r / 50))
+```
+
+Each ring has 16 equally spaced azimuths. The centroid is on axis,
+all 2,048 rays pass, and √mean(h²) is 3,421.323328 µm. The CPU CLI
+gave the same result. The Debian 13 X11 workbench showed 3,421.323 µm
+after the move, Redo and reopen.
+
+Run `cargo test --locked rejected_move_keeps` and the
+[Linux workflow](../prototypes/workbench/README.md#reproduce-the-checks)
+with `python3 smoke-x11.py --rapid-only` from `prototypes/workbench`.
+The unit test exercises pointer and accessibility activation. Set
+`AT_SPI_PYTHON` as described there to check native focus, the error,
+row identities and RMS as well as the clipboard and saved bytes.
