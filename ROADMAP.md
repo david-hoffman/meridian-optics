@@ -10,7 +10,8 @@ and reopened a singlet. The [Mac trial](docs/macos-local-install.md)
 replaced and restored two same-version apps. Use the [offline 200-row
 check](Desktop-check.html) for the long prescription. Real desktop input,
 speech, affirmative Mac file choices, redistribution and clean installations
-are still open.
+are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
+awaits designer review.
 
 M3 has a [paired imaging study](docs/imaging-study.md) and
 [independent replay](docs/trace-evidence.md). M4 has [conic geometry](docs/conics.md),
