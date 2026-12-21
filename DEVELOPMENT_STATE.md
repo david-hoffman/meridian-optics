@@ -678,6 +678,15 @@ opt-in tests skipped. Formatting, Clippy, Ruff, the release X11 sweep,
 staged precommit, make check with 167 Python tests, six browser cases
 and the locked workspace release suite passed.
 
+The [Linux job on fe12f2d](https://github.com/david-hoffman/meridian-optics/actions/runs/50842847258/job/156919283458)
+missed Plots when opening a study at 510 × 570. The reduced padding
+moved the tab. The old 770 px click at x = 355 landed in empty space.
+The debug lens study and release dense pair both reproduced this on
+X11. With the narrow click at x = 301 both study routes returned to
+the unsaved −51 mm cell. The dense pair showed 1,022,234 current
+and 344,578 pinned hits outside the frame. The wider clicks and
+all original assertions remain in place.
+
 The [installed recovery pilot](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
 passed with this release binary and `5c986f0`. Offline Debian
 13 amd64 restored 48.93712567890123 mm on upgrade and
