@@ -103,6 +103,8 @@ jobs:
           capture=$(sed -n 's/^PNG evidence in //p' "$RUNNER_TEMP/x11.log")
           test -f "$capture/best-rms.png"
           test -f "$capture/rapid-pair.png"
+          test -f "$capture/reorder-preview.png"
+          test -f "$capture/drag-reopened.png"
           test -f "$capture/rapid-invalid.png"
           test -f "$capture/recovery-restored-draft.png"
           test -f "$capture/recovery-empty.png"

@@ -162,3 +162,38 @@ with `python3 smoke-x11.py --rapid-only` from `prototypes/workbench`.
 The unit test exercises pointer and accessibility activation. Set
 `AT_SPI_PYTHON` as described there to check native focus, the error,
 row identities and RMS as well as the clipboard and saved bytes.
+
+## U139 · Drag a surface by its row number
+
+Drag the dots or number at the left of a surface. The green line and
+the message below the grid show where it will land. Moving up inserts
+the surface **before** the target. Moving down inserts it **after**
+the target. The surface takes its medium and following gap with it.
+The stop stays with its surface ID.
+
+![The highlighted rear surface will move after the front stop. The saved lens and its optical result are still unchanged.](screenshots/reorder-preview.png)
+
+1. On the original singlet, drag row 2 onto row 1. Release. The rear
+   surface would extend behind the launch plane. The error should
+   leave the source row ready for correction. The file is unchanged.
+2. Make the [−51 mm correction](#u135--correct-a-rejected-row-move)
+   and use **Move up**. Save the reversed lens. Select its second
+   gap, then drag **1** down to **2**. The message reads **Move row 1
+   after row 2**. Until release the saved order and plots still apply.
+3. Release. The rear row moves to the bottom and the gap column keeps
+   focus. Save, Undo, save again, then Redo and save. The two orders
+   reproduce the corresponding files byte for byte. Reopen the final
+   copy and verify that the first surface is still the stop.
+
+Use **Move up** and **Move down** with the keyboard or assistive
+technology. A click on the number or name still selects the surface.
+Finish or cancel any draft before dragging. The drop must land on a
+visible row. Escape, scrolling, hiding the grid or leaving the window
+cancels a pending move. Scroll to the desired rows first.
+
+From `prototypes/workbench`, build the workbench and run
+`AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --reorder-only`
+with the [Linux dependencies](../prototypes/workbench/README.md#reproduce-the-checks).
+The check observes the pending target before releasing the button.
+The egui tests also deliver a release and another pointer move in one
+frame. Only the position at release determines the drop.

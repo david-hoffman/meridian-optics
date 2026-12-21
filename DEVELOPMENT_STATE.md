@@ -40,12 +40,11 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U139](https://github.com/david-hoffman/meridian-optics/issues/345)
-adds drag-to-reorder beside the U135 keyboard and pointer controls.
-Drag by row number, preserve the stop and following gap, and reject
-an invalid move without changing the design. Check interruption,
-focus, draft safety, Undo and the saved file. This can proceed
-independently of the proposed Analysis layout.
+**Next actionable work.** [U140](https://github.com/david-hoffman/meridian-optics/issues/347)
+adds wheel zoom on the optical layout and detector spot. Keep current
+and pinned spots on one physical scale. Check unchanged metrics,
+clipping, Fit, picking, detector gestures and the saved file. Keep
+the proposed Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
 
@@ -367,8 +366,9 @@ The known AT-SPI cache warning recurred. The [Linux job](https://github.com/davi
 also checked the native labels and saved files. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50733237585/job/156551732380)
 passed the focus regression in the test harness.
 
-[U138](docs/editing.md#u138--enter-a-plane-radius) on
-`development/plane-radius` accepts Inf, Infinity and ∞ in Radius.
+[U138](docs/editing.md#u138--enter-a-plane-radius) accepts Inf,
+Infinity and ∞ in Radius. [#346](https://github.com/david-hoffman/meridian-optics/pull/346)
+merged as `2d02ecf` with the reviewed `f63e0c1` tree. All six PR checks passed.
 All three become the standard plane shape. Before the change the
 editor rejected Inf and flagged a valid plane ahead of the actual
 bad gap in a pasted rectangle. Both regression cases now pass.
@@ -382,8 +382,31 @@ Both focal lengths read 100.000 mm and all 2,048 rays passed.
 See [#343](https://github.com/david-hoffman/meridian-optics/issues/343).
 Physical desktop input and screen reader listening remain open.
 
+The full U138 X11 walkthrough finished with 100 captures and 180 AT-SPI
+checks. The existing cache warning recurred. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7904816098).
+
+[U139](docs/editing.md#u139--drag-a-surface-by-its-row-number) on
+`development/drag-surfaces` adds a grip to visible surface numbers.
+It shares validation and history with Move up and Move down. The first
+implementation used the last pointer position in the frame. A release
+outside followed by motion over the second row reordered the lens.
+The corrected test covers both event orders and uses the actual release
+position. A draft, scrolling, hidden grid, focus loss or newer revision
+cancels the move. The grip adds no tab stop.
+
+On Debian 13 the workbench passed 249 tests with two probes excluded.
+The first X11 check saw no rejection message after a timed gesture.
+A diagnostic run reached the expected error. The test now observes the
+pending drop destination through AT-SPI before releasing the button.
+Both the invalid move and the corrected move passed with this check.
+Undo and Redo saves matched the two previous files byte for byte.
+Reopening preserved the stop. The 200-row blank-lens workflow,
+repository checks, six offline browser cases and release workspace
+tests passed. See [#345](https://github.com/david-hoffman/meridian-optics/issues/345).
+Keep physical Mac and Linux input checks open.
+
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
-on `development/plane-radius` verified 253 registry packages, one
+in #346 verified 253 registry packages, one
 vendored dependency and 258 texts on Debian 13. Ordinary verification
 returned zero. The release command returned one and printed all three
 pending items. Four workbench notice tests passed. Disabling the
