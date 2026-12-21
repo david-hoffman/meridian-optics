@@ -147,7 +147,14 @@ fn change(
 ) -> Result<(), &'static str> {
     let text = raw.trim();
     match col {
-        Column::Radius if text.eq_ignore_ascii_case("plane") => row.shape = Shape::Plane {},
+        // These are shape names. Never pass infinity to a numeric parser.
+        Column::Radius
+            if ["Plane", "Inf", "Infinity", "∞"]
+                .iter()
+                .any(|name| text.eq_ignore_ascii_case(name)) =>
+        {
+            row.shape = Shape::Plane {}
+        }
         Column::Radius => {
             let radius = length(text, unit)?;
             if radius == 0.0 {
@@ -627,6 +634,67 @@ mod tests {
         e.commit().unwrap();
         assert!(!e.can_redo());
         assert_eq!(e.design().revision(), 47);
+    }
+
+    #[test]
+    fn infinity_is_a_plane_alias_only_in_radius_cells() {
+        for alias in ["Inf", " iNfIniTy ", "∞", "Plane"] {
+            let mut e = editor();
+            let original = e.design().to_json().to_owned();
+            e.stage(0, Column::Radius, alias).unwrap();
+            assert!(e.commit().unwrap(), "{alias}");
+            assert_eq!(e.text(0, Column::Radius).unwrap(), "Plane");
+            let saved = e.design().to_json().to_owned();
+            let reopened = Editor::load(&saved, 1).unwrap();
+            assert!(matches!(
+                reopened.design().prescription().surfaces[0].shape,
+                Shape::Plane {}
+            ));
+            assert!(e.undo().unwrap());
+            assert_eq!(e.design().to_json(), original);
+            assert!(e.redo().unwrap());
+            assert_eq!(e.design().to_json(), saved);
+            e.stage(0, Column::Radius, "∞").unwrap();
+            assert!(!e.commit().unwrap());
+            assert!(e.undo().unwrap());
+            assert_eq!(e.design().to_json(), original);
+            for col in [Column::Gap, Column::Medium, Column::SemiDiameter] {
+                e.stage(0, col, alias).unwrap();
+                assert!(e.commit().is_err(), "{alias} in {col:?}");
+                assert_eq!(e.draft().unwrap().text, alias);
+                e.cancel();
+            }
+            assert_eq!(e.design().to_json(), original);
+            assert!(e.can_redo());
+        }
+    }
+
+    #[test]
+    fn a_plane_shorthand_cannot_partially_apply_a_paste() {
+        let mut e = editor();
+        let original = e.design().to_json().to_owned();
+        for invalid in ["Inf mm", "∞m", "Infinite", "infinity1", "NaN", "1e309", "0"] {
+            e.stage(0, Column::Radius, invalid).unwrap();
+            assert!(e.commit().is_err(), "{invalid}");
+            e.cancel();
+        }
+        let paste = "∞\t5.2\r\nInf\t1e";
+        e.stage(0, Column::Radius, paste).unwrap();
+        let error = e.commit().unwrap_err();
+        assert_eq!((error.row, error.column), (Some(1), Some(Column::Gap)));
+        assert_eq!(e.draft().unwrap().text, paste);
+        assert_eq!(e.design().to_json(), original);
+        assert!(!e.can_undo());
+        e.stage(0, Column::Radius, "∞\t5.2\r\nInf\t48").unwrap();
+        assert!(e.commit().unwrap());
+        for row in 0..2 {
+            assert_eq!(e.text(row, Column::Radius).unwrap(), "Plane");
+        }
+        assert_eq!(e.text(0, Column::Gap).unwrap(), "5.2");
+        assert_eq!(e.text(1, Column::Gap).unwrap(), "48");
+        assert!(e.undo().unwrap());
+        assert_eq!(e.design().to_json(), original);
+        assert!(!e.can_undo());
     }
 
     #[test]

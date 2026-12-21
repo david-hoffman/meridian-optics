@@ -440,6 +440,38 @@ def build_singlet(w):
     check(path.read_bytes() == original, 'Unexpected write after Save As')
     print('Built singlet from one plane, verified exact prescription, focus and reopen', flush=True)
 
+    # U138. Treat infinity as an editor token and store an ordinary plane.
+    w.click(*RADIUS_CELL)
+    w.expect('50')
+    w.key('Return', 'ctrl+a', 'i', 'n', 'f', 'Return')
+    w.expect('Plane')
+    w.key('ctrl+z')
+    w.expect('50')
+    w.key('ctrl+shift+z')
+    w.expect('Plane')
+    w.key('ctrl+z')
+    w.expect('50')
+    w.paste('∞')
+    w.key('Return')
+    w.expect('Plane')
+    flat = Path.cwd() / 'plane radius.json'
+    w.path('ctrl+alt+s', flat)
+    wait_for(flat.is_file, 'No saved plane radius')
+    expected['surfaces'][0]['shape'] = {'kind': 'plane'}
+    check(json.loads(flat.read_bytes()) == expected, 'Plane edit changed other fields')
+    w.path('ctrl+alt+o', path)
+    w.click(*RADIUS_CELL)
+    w.expect('50')
+    w.path('ctrl+alt+o', flat)
+    w.click(*RADIUS_CELL)
+    w.expect('Plane')
+    # With zero front power, (1 - 1.5) / (-50 mm) gives both 100 mm lengths.
+    verify_labels('EFL 100.000 mm    BFL 100.000 mm', '2048 / 2048 rays',
+                  cell=('Surface 1 · s1 · Stop · Radius mm', 'Plane. Press Enter to edit'))
+    w.capture('built-plane-reopened')
+    check(path.read_bytes() == original, 'Plane edit replaced the original singlet')
+    print('Plane shorthand, Undo, Redo, save and reopen passed', flush=True)
+
     # Select by name with an existing radius selection, then navigate
     # beyond the visible rows without another pointer event.
     long_lens = Path.cwd() / 'long prescription.json'

@@ -37,7 +37,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
 | U16 | M2 | Blocked | U11 | File dialogs | Linux dialogs and native Mac cancellation passed. AppKit approval requires a person. Use macos/smoke.py --manual-native on a Mac. #29. |
-| U17 | M2 | Active | U06 | Desktop notices | Inventory assets, target dependencies and copyright terms. Check the KDE blur bindings and Apple SDK-derived code before packaging. #33. |
+| U17 | M2 | Active | U06 | Desktop notices | Verified the pending-review release check. Review KDE blur, SDK-derived code and dispatch attribution for the final package. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
@@ -115,8 +115,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U90 | M2 | Done | U25,U67 | Compact draft recovery | Restored a rejected paste after interruption in Plots. Checked focus, diagnostic, repair and Undo. See docs/recovery.md. #197. |
 | U133 | M2 | Done | U09,U11,U14 | Mixed-unit rectangle | Verified all four cells in one revision. Native X11 Save after Undo and Redo reproduced both complete files byte for byte. See docs/editing.md. #317. |
 | U135 | M2 | Done | U116,U133 | Reorder and save | Rejected Move up kept keyboard focus. The corrected move preserved the stop, media and gaps through Undo, Redo and reopen. See docs/editing.md. #329. |
-| U138 | M2 | Open | U09 | Plane radius shorthand | Accept Inf, Infinity and ∞ in radius cells. Check paste, history, native save and reopen. Designer request in #254. #343. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U138 | M2 | Done | U09 | Plane radius shorthand | Inf, Infinity and ∞ become Plane in Radius. Verified paste, Undo, Redo and native X11 save and reopen with the stop intact. See docs/editing.md. #343. |
+| U139 | M2 | Open | U135 | Drag surfaces | Drag a row number to a visible destination. Test cancellation, rejection, focus, history and saved identity. Designer request in #254. #345. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |

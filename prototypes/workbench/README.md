@@ -110,6 +110,8 @@ to the built-in example. Save your work before discarding any edits.
    available for repair while the previous design remains visible. Escape
    discards it. Arrow keys navigate, Enter edits and Tab advances. You can
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
+   For a flat surface enter [`Inf`, `Infinity` or `∞`](../../docs/editing.md#u138--enter-a-plane-radius)
+   in Radius. The cell displays **Plane** after you press Enter.
    [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
    gives each committed value its own undo step. [Undo before saving](../../docs/long-prescription.md#u71-and-u73--undo-before-saving)
    checks both the clipboard and the saved lens. **Unsaved** also covers

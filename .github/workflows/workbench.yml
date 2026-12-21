@@ -116,6 +116,7 @@ jobs:
           test -f "$capture/built-singlet.png"
           test -f "$capture/built-paraxial.png"
           test -f "$capture/built-reopened.png"
+          test -f "$capture/built-plane-reopened.png"
           test -f "$capture/long-rear.png"
           for mode in light dark restored error-light error-dark; do
             test -f "$capture/long-radius-$mode.png"
