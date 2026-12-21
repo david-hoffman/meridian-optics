@@ -98,3 +98,64 @@ The model ignores Fresnel loss, vector polarization, additional
 obliquity factors and multiple paths. It assumes an upright, monotone
 radial map for this on-axis prescription. No off-axis, vignetted,
 finite-source or general project prediction follows from this example.
+
+## W26 · Can one wavelength predict the sign?
+
+At the same **48.75 mm** gap, the middle of the 500–730 nm band
+predicts reversed contrast. Integrating the whole band predicts a
+weak positive response. This example holds the glass index at 1.5
+to isolate the effects of phase and diffraction scale.
+
+```sh
+cargo run --release --locked -p meridian-core --example singlet_contrast -- --band
+python3 -B tools/test_singlet_contrast.py BroadBand -v
+```
+
+Use a synthetic detected energy density per nanometre proportional
+to 1 + 2t, where t = (λ in nm − 500) / 230. Its integral over t from
+zero to one is two. For N equal bins use t = (i + ½) / N, starting
+at i = 0. The weights for two bins are 3/8 at 557.5 nm and 5/8 at
+672.5 nm. For this nondispersive model the ray paths stay fixed.
+Divide the path difference by each wavelength to get waves, resample
+the pupil at d = λ F f / L and [combine intensities](sampled-diffraction.md#w24--contrast-from-two-colors)
+on the same grid. The image pitch stays at 1.25 µm. Even at 500 nm
+the half-width of the sampling square is 5.220 mm, beyond the
+5.170 mm illuminated rim.
+
+| Wavelength bins | Continuous pupil, center (µm⁻²) | Continuous pupil, signed OTF | Sampled OTF at L = 128 |
+| ---: | ---: | ---: | ---: |
+| 1 (615 nm) | 0.00882056 | −0.00385568 | −0.00392187 |
+| 2 | 0.00940636 | +0.00013906 | +0.00024854 |
+| 4 | 0.00953143 | +0.00127948 | +0.00131197 |
+| 8 | 0.00956060 | +0.00156194 | +0.00158267 |
+| 16 | 0.00956776 | +0.00163236 | +0.00163942 |
+| 32 | 0.00956954 | +0.00164995 | +0.00165632 |
+| Continuous band | 0.00957013 | +0.00165581 | — |
+
+All transfer values refer to 100 cycles/mm. These tiny modulations
+give a sensitive test of the sign. They do not establish usable
+contrast in a real detector.
+
+### Separate the two errors
+
+1. **Wavelength sampling.** For the band reference integrate the W25
+   continuous pupil predictions over t with normalized weight ½ + t.
+   Going from 12 spectral and 24 spatial Gauss points per dimension
+   to 16 and 32 changes both results by less than 10⁻¹⁰. From four
+   midpoint bins onward, doubling N roughly quarters both errors.
+2. **Pupil sampling.** Compare each FFT with the continuous pupil at
+   the same N. At N = 2 the sampled transfer is **−0.00016602** for
+   L = 64 and **+0.00010915** for L = 256. Neither warns of phase
+   aliasing. A direct sum over the L = 64 grid, using the independent
+   pupil inversion and finite correlation, agrees within 10⁻⁸ in
+   transfer and center density.
+3. **Combined result.** At N = 32 and L = 128, the spectral error
+   in transfer is −0.00000586 and the pupil error is +0.00000637.
+   Their sum is much smaller than either. Checking only that sum
+   would hide the cancellation.
+
+The release example peaked at about 165 MiB of resident memory in
+one Debian 13 run. The 32 pupils alone hold 128 MiB of samples.
+Dispersive glass needs new rays at each wavelength. A general imaging
+study also needs field-dependent illumination, vignetting and a
+specified source and detector response.
