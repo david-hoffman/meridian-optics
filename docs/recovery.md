@@ -127,6 +127,54 @@ files retained their contents, identity and modification time.
 These builds use the v1 journal and the 1.0 project schema.
 Another schema or a new installer needs its own migration check.
 
+## U125 · Recover after an installed upgrade or rollback
+
+A saved lens, a valid but unsaved detector change and a rejected paste
+are three different states. Check all three before discarding an
+interrupted session. In the recovery prompt choose **Open a copy**.
+The invalid text should retain keyboard focus on the rear radius. The
+message identifies the second pasted value as the bad gap. Escape
+should cancel the paste and reveal the valid change. Use **Save as**
+with a new name and compare that file with the original.
+
+The [private Debian trial](debian-pilot.md#u125--recover-an-interrupted-edit)
+uses a different edit for each direction. The writer starts from the
+saved best-focus singlet and commits the new gap in the grid. Starting
+on row two, paste `−8.125 mm`, a tab and `42.8e+ µm`, then press Enter.
+Neither value should commit. After the journal contains the exact paste,
+the test interrupts only the verified application child.
+
+| Writer → reader | Original gap (mm) | Recovered gap (mm) | Rear radius (mm) |
+| --- | ---: | ---: | ---: |
+| Previous → upgraded | 48.62540776710226 | 48.93712567890123 | −50 |
+| Upgraded → rolled back | 48.62540776710226 | 47.68712567890123 | −50 |
+
+The [installed recovery check](../prototypes/workbench/installed_recovery.py)
+compares the full saved model, original file identity and contents,
+source association, raw text, cell and private journal permissions.
+It checks the untitled copy has its own checkpoint before cancelling
+the invalid text. Saving retires only the new checkpoint. The original
+entry still has to match byte for byte.
+
+## U126 · Read a row 200 draft with the other Mac probe
+
+The [Mac pilot](../prototypes/workbench/macos/README.md#u126--read-a-checkpoint-from-the-other-build)
+pairs the standard test executable and the private Foundation variant.
+The first writes a valid 48.93712567890123 mm detector edit and a
+rejected 0 mm draft. Interrupt that process after publication. Start
+the other build in the same private home, restore the copy and cancel
+the invalid edit. Save and reopen the valid lens. Reverse the roles
+with a fresh source file and journal. The saved files must be identical
+to the [canonical row 200 copy](../tools/long_prescription.py). Check
+that neither executable changed and that each original checkpoint and
+source file survived.
+
+On Linux, two different native probes under Xvfb recovered the same
+copy in both directions. Its SHA-256 was
+`82d6ddc191971ee1a1d218543fae84af823c3543f23dc4321fa1f858942d3c08`.
+This control covers the process handoff. Verify the Mac jobs separately.
+The regular bundles have no test commands.
+
 ## Using the journal
 
 Run [journal operations](../crates/meridian-project/src/recovery.rs) on

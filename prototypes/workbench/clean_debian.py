@@ -3,6 +3,7 @@
 Add --build-singlet for the U99 installed editor trial on the upgraded build.
 Use --study-rollback for the same trial plus I19 study checks on both builds.
 Use --pair-rollback for I21 multi-field export and replay on both builds.
+Use --recovery-rollback for U125 installed recovery in both directions.
 """
 
 import argparse
@@ -68,7 +69,7 @@ done
 dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
 mode=${3:-focus}
 deadline=90
-if test "$mode" = study || test "$mode" = pair; then deadline=140; fi
+case "$mode" in study|pair|recovery) deadline=140 ;; esac
 if test "$mode" != focus; then
     offline install """ + HARNESS + ' ' + ACCESSIBILITY + r"""
 else
@@ -97,6 +98,18 @@ exercise() {
     sha256sum -c /pilot/saved
     if test "$1" != removed; then
         remember "$1 focus.json"
+    fi
+    if test "$mode" = recovery; then
+        case "$1" in
+            fresh|upgrade)
+                for draft in "$1 data"/meridian-optics/recovery-v1/meridian-*.draft; do
+                    remember "$draft"
+                done ;;
+        esac
+        case "$1" in
+            upgrade) remember 'fresh recovered.json' ;;
+            rollback) remember 'upgrade recovered.json' ;;
+        esac
     fi
     if test "$1" = upgrade; then
         if test "$mode" = singlet || test "$mode" = study; then
@@ -395,17 +408,27 @@ def checked_launcher(stage):
     return name
 
 
+def installed_recovery(stage, name):
+    harness = runpy.run_path(str(HERE / 'installed_recovery.py'))
+    harness['exercise'](PILOT, stage, name)
+
+
 def phase(stage, mode='focus'):
     name = checked_launcher(stage)
-    check(mode in ('focus', 'singlet', 'study', 'pair'), 'Unknown installed workflow')
+    check(mode in ('focus', 'singlet', 'study', 'pair', 'recovery'), 'Unknown installed workflow')
     build = stage == 'upgrade' and mode in ('singlet', 'study')
     study = mode == 'study' and stage in ('upgrade', 'rollback')
     pair = mode == 'pair' and stage in ('upgrade', 'rollback')
-    if build or study or pair:
+    recover = mode == 'recovery' and stage != 'removed'
+    if build or study or pair or recover:
         os.environ['AT_SPI_PYTHON'] = '/usr/bin/python3'
         run('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path',
             '/org/a11y/bus', '--method', 'org.freedesktop.DBus.Properties.Set',
             'org.a11y.Status', 'IsEnabled', '<true>')
+
+        if recover:
+            installed_recovery(stage, name)
+            return
 
         def after_save(window):
             if build:
@@ -448,6 +471,8 @@ def payload(tmp, sources, *, mode='focus'):
         if mode == 'study':
             add('prototypes/workbench/verify_installed_study.py',
                 (HERE / 'verify_installed_study.py').read_bytes())
+        if mode == 'recovery':
+            add('prototypes/workbench/installed_recovery.py', (HERE / 'installed_recovery.py').read_bytes())
         if mode == 'pair':
             for name in ('examples/crown.json', 'examples/achromat.json', 'data/glass/records.csv',
                          'data/validation/v1/manifest.json', 'data/validation/v1/reference.csv.gz',
@@ -487,6 +512,7 @@ def options(argv=None):
     modes.add_argument('--build-singlet', dest='mode', action='store_const', const='singlet')
     modes.add_argument('--study-rollback', dest='mode', action='store_const', const='study')
     modes.add_argument('--pair-rollback', dest='mode', action='store_const', const='pair')
+    modes.add_argument('--recovery-rollback', dest='mode', action='store_const', const='recovery')
     parser.set_defaults(mode='focus')
     trial_args, builds = parser.parse_known_args(argv)
     return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.mode

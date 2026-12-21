@@ -151,16 +151,107 @@ class SwitchTest(unittest.TestCase):
             self.assertTrue((folder.parent / 'Private').is_dir())
             calls.append('replacement')
 
+        def recover(folder, stock_probe, trial_probe):
+            self.assertEqual(folder.name, 'Recovery')
+            self.assertFalse(folder.exists())
+            self.assertEqual(stock_probe, self.base / 'target/debug/recovery-probe')
+            self.assertEqual(trial_probe, folder.parent / 'Private/frames/debug/recovery-probe')
+            self.assertTrue((folder.parent / 'Private').is_dir())
+            calls.append('recovery')
+
         with patch.object(switch.app, 'main', side_effect=standard), \
                 patch.object(switch.private_foundation, 'run', side_effect=private) as run, \
+                patch.object(switch.smoke, 'TARGET', self.base / 'target'), \
+                patch.object(switch.smoke, 'BINARY', 'recovery-probe'), \
+                patch.object(switch, 'cross_recovery', side_effect=recover) as recovery, \
                 patch.object(switch, 'rehearse', side_effect=replace), redirect_stdout(io.StringIO()):
             switch.main()
-            self.assertEqual(calls, ['standard', 'private', 'replacement'])
+            self.assertEqual(calls, ['standard', 'private', 'recovery', 'replacement'])
+            recovery.assert_called_once()
+            called_folder, called_stock, called_trial = recovery.call_args.args
+            self.assertEqual(called_folder.name, 'Recovery')
+            self.assertEqual(called_stock, self.base / 'target/debug/recovery-probe')
+            self.assertEqual(called_trial,
+                             called_folder.parent / 'Private/frames/debug/recovery-probe')
             self.assertFalse(run.call_args.args[0].parent.exists())
             run.side_effect = TimeoutError('private trial failed')
+            calls.clear()
+            recovery.reset_mock()
             with self.assertRaises(TimeoutError):
                 switch.main()
             self.assertEqual(calls[-1], 'standard')
+            recovery.assert_not_called()
+
+    def recovery_fixture(self):
+        stock = self.base / 'recovery-stock'
+        trial = self.base / 'recovery-trial'
+        stock.write_bytes(b'stock executable')
+        trial.write_bytes(b'trial executable')
+        stock.chmod(0o755)
+        trial.chmod(0o755)
+        return stock, trial
+
+    def test_cross_recovery_checks_both_orders_in_private_workdirs(self):
+        stock, trial = self.recovery_fixture()
+        before = stock.read_bytes(), trial.read_bytes()
+        calls = []
+
+        def check(binary, work, long, *, reader=None):
+            self.assertTrue(work.is_dir())
+            self.assertEqual(work.stat().st_mode & 0o077, 0)
+            source = work / 'Long singlet.json'
+            self.assertEqual(source.read_bytes(), long['fixture'](long['INITIAL']))
+            calls.append((binary, reader, work, long['fixture'](long['EDITED'])))
+            return calls[-1][-1]
+
+        with patch.object(switch.smoke, 'check_recovery', side_effect=check):
+            switch.cross_recovery(self.base / 'recovery', stock, trial)
+
+        self.assertEqual([(binary, reader) for binary, reader, _, _ in calls],
+                         [(stock, trial), (trial, stock)])
+        self.assertNotEqual(calls[0][2], calls[1][2])
+        self.assertEqual(calls[0][2].parent, self.base / 'recovery')
+        self.assertEqual(calls[1][2].parent, self.base / 'recovery')
+        self.assertEqual(calls[0][3], calls[1][3])
+        self.assertEqual((stock.read_bytes(), trial.read_bytes()), before)
+
+    def test_cross_recovery_rejects_non_executable_symlink_and_identical_inputs(self):
+        stock, trial = self.recovery_fixture()
+        destination = self.base / 'recovery'
+        with patch.object(switch.smoke, 'check_recovery') as check:
+            stock.chmod(0o644)
+            with self.assertRaises(ValueError):
+                switch.cross_recovery(destination, stock, trial)
+            stock.chmod(0o755)
+            link = self.base / 'linked executable'
+            link.symlink_to(trial)
+            with self.assertRaises(ValueError):
+                switch.cross_recovery(destination, stock, link)
+            trial.write_bytes(stock.read_bytes())
+            with self.assertRaises(ValueError):
+                switch.cross_recovery(destination, stock, trial)
+            check.assert_not_called()
+
+    def test_cross_recovery_rejects_mismatched_results_and_mutated_executables(self):
+        stock, trial = self.recovery_fixture()
+
+        def inconsistent(binary, work, long, *, reader=None):
+            self.assertEqual((work / 'Long singlet.json').read_bytes(),
+                             long['fixture'](long['INITIAL']))
+            return long['fixture'](long['EDITED']) + (b'' if binary == stock else b'changed')
+
+        with patch.object(switch.smoke, 'check_recovery', side_effect=inconsistent):
+            with self.assertRaises(ValueError):
+                switch.cross_recovery(self.base / 'inconsistent', stock, trial)
+
+        def mutating(binary, work, long, *, reader=None):
+            result = long['fixture'](long['EDITED'])
+            stock.write_bytes(b'mutated')
+            return result
+
+        with patch.object(switch.smoke, 'check_recovery', side_effect=mutating):
+            with self.assertRaises(ValueError):
+                switch.cross_recovery(self.base / 'mutated', stock, trial)
 
 
 if __name__ == '__main__':

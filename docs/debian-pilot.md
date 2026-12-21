@@ -166,6 +166,41 @@ use `--study-rollback` alone. Both add the public blank prescription
 and AT-SPI tools. The second also sends the independent Python
 reference and reads the study with both installed versions.
 
+### U125 · Recover an interrupted edit
+
+Run the [two-direction recovery check](recovery.md#u125--recover-after-an-installed-upgrade-or-rollback)
+from `prototypes/workbench` with the trusted builds and host
+prerequisites above. Use this option on its own.
+
+```sh
+python3 -B clean_debian.py --recovery-rollback \
+    --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
+```
+
+This option adds AT-SPI and the recovery harness to the clean pilot.
+Both desktop launchers start through GIO. The first process saves the
+refocused lens, changes a detector gap and rejects a two-cell paste.
+After the journal publishes the edit, the harness verifies the running
+executable and its parentage before sending SIGKILL to that child.
+The newly installed build restores a copy. In a separate profile,
+repeat with the newer writer and the previous reader after rollback.
+Check the saved files and both interrupted journals again after
+package removal. The profiles stay in the disposable container.
+
+On Debian 13 amd64, the private release builds for [U124](https://github.com/david-hoffman/meridian-optics/pull/281)
+and [I23](https://github.com/david-hoffman/meridian-optics/pull/290)
+retained the precise detector edits in both directions. The SHA-256
+of the earlier writer's recovered file was
+`45e8256fcf99f8f10c90e4ed9d629fc95db57e0afc78ccca4e67128457da23a7`.
+The later writer's recovered file had
+`26b5e542b211a53f06ce907628fd15df2dbfc41aed5115617a587fd49ec3d251`.
+A second pair, I23 and the [W18 build](https://github.com/david-hoffman/meridian-optics/pull/294),
+reproduced both saved files byte for byte.
+This exercises application interruption and subsequent package changes
+using journal v1 and lens schema 1.0 under Xvfb. Power loss, an interrupted
+installer, a schema change, macOS and physical desktop use are separate
+checks. The private pilots remain subject to the redistribution hold.
+
 ### I21 · Reopen a spectral pair after rollback
 
 Use two trusted builds that display the same glass examples and support

@@ -281,6 +281,24 @@ calculation. During rapid Insert, Undo, Redo and Undo, Linux X11 showed
 lens revisions 2 through 5 with plot revision 1. The final image
 matched a settled sequence byte for byte in three million-ray trials.
 
+[U125](docs/recovery.md#u125--recover-after-an-installed-upgrade-or-rollback)
+on `development/installed-recovery` ([#293](https://github.com/david-hoffman/meridian-optics/issues/293))
+exercised three private Debian 13 builds in two pairs. Both restored a rejected paste
+in an untitled copy and saved the committed detector gap exactly.
+Upgrade restored 48.93712567890123 mm and rollback 47.68712567890123 mm.
+The three original files, two journals, two recovered files and unrelated
+file survived removal. The detached spectral pair passed a second trial
+on the same launcher code. This interrupts the app in a software-rendered
+Linux container. Repeat on Mac and physical desktops. Verify installer
+interruption and schema migration separately before closing U03 or U05.
+
+[U126](docs/recovery.md#u126--read-a-row-200-draft-with-the-other-mac-probe)
+on the same branch ([#295](https://github.com/david-hoffman/meridian-optics/issues/295))
+exchanges the interrupted row 200 edit between the two Mac test builds.
+Two different Linux controls restored the canonical copy in both directions.
+Verify both Mac directions in CI alongside the two single-build U103 checks.
+This is separate from regular installed Mac bundle recovery.
+
 ## Independent development while hardware is unavailable
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
@@ -359,7 +377,8 @@ matched a settled sequence byte for byte in three million-ray trials.
   physical losses. The product uses planes and spheres.
 * [W17](docs/optics.md#w17--optical-length-to-the-detector)
   merged in [#292](https://github.com/david-hoffman/meridian-optics/pull/292)
-  as `2505b5b` with the reviewed `3c21ecd` tree. Eight checks passed.
+  as `2505b5b` with the reviewed `3c21ecd` tree. Eight PR checks
+  and six post-merge checks passed.
   Both platforms verified 12,878 optical paths and 128 missing arrivals.
   The maximum difference from v1 chords on both hosts was 1.527 × 10⁻¹⁶ m.
   Using the incident parameter fixed a 6.14 µm error for a nearly
@@ -367,13 +386,16 @@ matched a settled sequence byte for byte in three million-ray trials.
   retained exact output parity. The million-ray scalar singlet ran
   1.5–3.9% slower by median trace time. Recheck on dedicated hardware.
 * [W18](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane)
-  on `development/signed-plane-phase` ([#291](https://github.com/david-hoffman/meridian-optics/issues/291))
+  merged in [#294](https://github.com/david-hoffman/meridian-optics/pull/294)
+  as `6f38e00` with the reviewed `2082c59` tree. Eight checks passed. It
   reports signed phase for a plane wave at an explicit image-space
   plane. A 60-digit calculation checked 729 outputs to 5.671 × 10⁻¹²
-  waves on Linux. Translating the axial coordinates exposed a rounded
+  waves on Linux and Mac. Translating the axial coordinates exposed a rounded
   radius error. Using the relative gaps fixed it. Reject absolute paths
   spaced too coarsely to resolve 10⁻⁸ waves. Keep losses unphased.
-  Confirm both CI platforms. W02 still needs a traced pupil, weights
+  [W19](https://github.com/david-hoffman/meridian-optics/issues/296) should check
+  signed mode projections on a uniform launch disk. Keep these weights
+  distinct from exit pupil area. W02 still needs a traced pupil, weights
   and signed mode recovery. I05 and the physical desktop gate stay open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab

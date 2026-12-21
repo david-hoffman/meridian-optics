@@ -139,6 +139,21 @@ to open a copy, cancel the rejected draft, save and reopen the lens.
 Check for `U103 verified` in the command output. Only the original
 walkthrough writes the twelve archived frames.
 
+## U126 · Read a checkpoint from the other build
+
+Run `python3 -B macos/switch_app.py` from the workbench directory
+under the [local Mac pilot requirements](../../../docs/macos-local-install.md).
+The two U103 checks above still run independently. After both pilots,
+the existing debug probes exchange the row 200 journal in both directions.
+Each direction has its own home and source file. Compare the two
+`U126 recovery probe SHA-256` values. The executables must differ.
+The U126 copy digest must match the canonical row 200 edit, including
+the full detector gap, and both interrupted checkpoints must survive.
+
+This cross-check runs before the regular bundle replacement. Only
+the test executables support the interruption and restore commands.
+A release-bundle recovery trial with physical input is still needed.
+
 ## U112 · History while tracing
 
 The automatic walkthrough runs [a separate history process](../../../docs/foreground.md#u112--keep-the-previous-ray-during-history)
