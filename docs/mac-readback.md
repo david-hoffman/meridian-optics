@@ -1,0 +1,79 @@
+# U109 · A transparent image after a renderer callback
+
+The Mac window probe reopened a comparison of the crown singlet
+and cemented achromat at +6°. The F line still showed RMS radii of
+89.363 and 56.981 µm. The ninth screenshot, **paired-study**, was
+entirely transparent. The eight preceding captures passed.
+
+## The failing frame
+
+The [first failure log](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7903003099)
+comes from the [Mac job on eb4bfd0](https://github.com/david-hoffman/meridian-optics/actions/runs/50736337859/job/156561334280)
+on Darwin 26.7.3 arm64. The private Foundation debug probe stopped
+at the original header assertion. The stock probe had passed in
+the same job. Both used 1,024 × 642 physical pixels at 1×.
+
+| Step 100 | Request frame / pass | Callback | Response | Elapsed | Header pixels |
+| --- | --- | --- | --- | ---: | ---: |
+| Stock | 140 / 152 | 141 / 153 | 142 / 154 | 167.640 ms | 32,286 |
+| Private | 139 / 151 | 140 / 152 | 141 / 153 | 160.700 ms | 0 |
+
+The [intervening callback](../prototypes/workbench/macos/README.md#u109--which-paint-preceded-the-readback)
+ran at the expected size. The response token matched. The check
+requires more than 5,120 pixels of the header color among the first
+41,088. Every pixel in the failed image was RGBA (0, 0, 0, 0).
+The [next PR's Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50736475806/job/156561755403)
+passed both paired captures with unchanged Mac code. One followed
+the exact frame and pass numbers of the failure.
+The [repeat on eb4bfd0](https://github.com/david-hoffman/meridian-optics/actions/runs/50736337859/job/156566111457)
+passed all 29 captures. Both paired headers counted 32,286 pixels.
+
+The callback proves that the renderer reached that point in the frame.
+It cannot establish the framebuffer contents. In egui_glow 0.33.3,
+[`read_screen_rgba`](https://docs.rs/crate/egui_glow/0.33.3/source/src/painter.rs)
+starts with zeroed bytes. A read that leaves them unchanged and a read
+that writes transparent black produce the same image.
+
+## Distinguish those outcomes on Linux
+
+Use a disposable source copy and the [Linux control](../prototypes/workbench/macos/README.md#u109--which-paint-preceded-the-readback)
+at 1,024 × 642. Keep the original screenshot command, callback and
+assertions. On Debian 13 with Rust 1.90.0, Xvfb and software OpenGL,
+the stock control passed all 12 captures.
+
+1. In the disposable workbench manifest, add `egui_glow` to
+   `[patch.crates-io]` using an absolute path to a private copy of
+   the same 0.33.3 source. The smoke script copies the manifest into
+   another directory. Run `cargo update --offline -p egui_glow`
+   and check that only this package changes source. Leave the
+   registry cache and production lockfile alone.
+2. In `read_screen_rgba`, initialize the destination bytes to 0xA5.
+   Count reads from one. Immediately after the read and before
+   reversing the rows, check whether all bytes still equal 0xA5 or
+   all equal zero. Run the complete control.
+3. In separate processes, change only the ninth read. First skip
+   it. Then simulate a zero result by filling the destination with
+   zeros in place of the read. In both cases require the callback
+   and failure at the paired header check.
+
+| Ninth read | All 0xA5 | All zero | Header pixels | Result |
+| --- | --- | --- | ---: | --- |
+| Normal | No | No | 32,285 | Passed |
+| Skipped | Yes | No | 0 | Failed |
+| Simulated zero result | No | Yes | 0 | Failed |
+
+The normal run matched 11 of the 12 stock PNGs byte for byte,
+including the paired study. In the remaining **lens-study** image,
+1,042 pixels differed in columns 1,010 and 1,011 counting from zero.
+Both lens-study headers counted 31,016 pixels. Both injected faults
+stopped on the first bad image without a retry.
+
+## Next Mac check
+
+Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
+open. Repeat the nonzero initialization in a private Mac diagnostic
+build alongside the stock control. Record the first failed buffer
+classification, read target and OpenGL errors. An unchanged fill
+would suggest a read that wrote nothing. A zero result would still
+leave drawing, target selection and the read operation to distinguish.
+Neither Linux fault reproduces the cause on macOS.
