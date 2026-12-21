@@ -24,10 +24,19 @@ both main checks passed. It adds an optional
 Chromium 156 exercised the board, row 200 and lens comparison at
 1,366 and 390 px in about six seconds. Seven disposable faults failed
 as expected, including an incorrect slider step, an altered file
-passing comparison and a change in reported RMS during zoom. The
-runner loads generated HTML in memory. It does not cover launching
-a local file, native controls or physical display checks.
+passing comparison and a change in reported RMS during zoom. That
+version loaded generated HTML in memory.
 See [#319](https://github.com/david-hoffman/meridian-optics/issues/319).
+
+[F09](docs/development.md#offline-browser-checks) on
+`development/offline-local-files` gives each page a private browser
+context with only its HTML available. All six cases passed on Debian
+13 with Chromium 156. A missing sibling script and broken bookmark
+startup passed F08 and failed F09. An external image, a sibling frame
+and a wrong character encoding also failed. The browser blocked `file:`
+navigation, so the test intercepts a synthetic URL and uses actual
+temporary JSON files. Keep file-manager launch, native dialogs and
+physical displays open. See [#326](https://github.com/david-hoffman/meridian-optics/issues/326).
 
 [U134](docs/storage.md#u134--exit-just-after-replacing-the-project)
 on `development/save-interruption` tests the other side of the U104
@@ -370,7 +379,7 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat [U134](docs/storage.md#u134--exit-just-after-replacing-the-project) with installed applications. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 

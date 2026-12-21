@@ -12,6 +12,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F06 | M0 | Done | F01 | Developer checks | Six hook tests, Ruff linting, a test triage skill and a paired comparison of 234 tests. See docs/development.md. #251. |
 | F07 | M0 | Done | F06 | README progress | Six tests cover M0–M6 gates, tracker counts and alternative text. CI checks both outputs. #256. |
 | F08 | M0 | Done | F04,F07,U100 | Offline browser workflows | Playwright exercised three pages at two widths. Seven negative controls failed as expected. See docs/development.md. #319. |
+| F09 | M0 | Done | F08 | Standalone local files | The offline browser reloaded the focus bookmark, compared actual JSON files and caught five isolated faults. See docs/development.md. #326. |
 | D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
 | D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
 | D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |

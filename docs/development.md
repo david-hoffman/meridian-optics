@@ -95,14 +95,24 @@ make check-browser
 The [runner](../tools/check_browser.py) prefers `chromium` on PATH and
 otherwise uses Playwright’s local browser. The check itself downloads
 no tools and starts no server. Each page runs in a fresh offline context
-at 1,366 × 950 and 390 × 844. Playwright loads the generated HTML from
-memory. This exercises the page controls and the generated download.
-Opening a local file from a file manager and native desktop interaction
+at 1,366 × 950 and 390 × 844. For each page Playwright answers the
+main document request from the corresponding HTML file. The synthetic
+URL under `meridian.invalid` includes spaces, a number sign and a micro
+sign in the encoded path. This gives relative links a base address
+without exposing neighboring files. Requests for other resources
+fail the check. The runner checks the page’s own UTF-8 decoding,
+script errors and WebSocket connections.
+
+The board test reloads the bookmarked `#focus` section. The desktop
+check saves the downloaded JSON in a private temporary directory.
+It supplies this path and separate matching and altered files to the
+file inputs. The browser reads the files from disk. Opening HTML via
+`file:`, launching from a file manager and using a native file chooser
 remain separate checks.
 
 | Page | What the check exercises |
 | --- | --- |
-| [Board](../Meridian.html) | Tracker counts, Ready and Done filters, search, focus presets, 1 µm arrow steps and return navigation |
+| [Board](../Meridian.html) | Tracker counts, Ready and Done filters, search, focus presets, 1 µm arrow steps, return navigation and bookmarked startup |
 | [Desktop check](../Desktop-check.html) | Downloaded row 200 lens, reversed files, a one-digit error, both exact matches, keyboard reset and reselection |
 | [Comparison](../Comparison.html) | On-axis and +6° RMS, clipping without a change in statistics, F line, ray fan and sample paging |
 
@@ -111,3 +121,12 @@ size identify the case. Inspect the corresponding template under
 `tools/` and regenerate the output. A clean run checks the displayed
 values against existing [singlet](optics.md) and [achromat](achromat.md)
 references. It does not replace numerical or native workflow tests.
+
+To test the isolation check on a disposable copy, add
+`<script src="missing.js"></script>` to the generated board.
+Look for `Unexpected script request`. Separately, omit the initial
+`route();` call after `window.onhashchange=route;`. Clicking **Focus lab**
+still works, but reloading the bookmark must fail the visibility check.
+Both faults passed the earlier in-memory test on Debian 13. Chromium 156
+also detected an external image, an embedded sibling document and
+a Windows-1252 encoding declaration in separate controls. Regenerate the original files with `make preview`.
