@@ -11,7 +11,7 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["keyboard", "focus", "charts", "trial", "paste", "files", "location"])
+parser.add_argument("route", choices=["discard", "keyboard", "focus", "charts", "trial", "paste", "files", "location"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -27,6 +27,8 @@ rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells ch
 saved = "Project saved"
 opened = "Project opened"
 open_failed = "Open failed"
+new_warning = "Unsaved changes. Starting a new prescription will discard your edits."
+open_warning = "Unsaved changes. Opening another project will discard your edits."
 first = root.resolve() / "Alpha/Lens.json"
 second = root.resolve() / "Beta/Lens.json"
 
@@ -52,6 +54,12 @@ route = {
         ("Tab",), ("Right",), ("Right",), ("Right",),
         ("Return", entry), ("Escape",), ("Return", entry), ("Escape",),
         ("ctrl+shift+f", best), ("ctrl+z",), ("ctrl+shift+f", best),
+    ],
+    "discard": [
+        ("ctrl+shift+f", best), ("ctrl+n", new_warning),
+        ("Tab", "Discard and continue button.", new_warning),
+        ("shift+Tab", "Keep editing button.", new_warning), ("Escape",),
+        ("ctrl+alt+o", open_warning), ("Escape",), ("ctrl+n", new_warning), ("Escape",),
     ],
     "paste": [
         ("Tab",), ("Down", *rear), ("ctrl+v", pair),
@@ -93,7 +101,7 @@ route = {
     ],
 }[args.route]
 chart_route = args.route in ("charts", "trial")
-steps = route if chart_route else [("Tab",)] * 9 + route
+steps = route if chart_route or args.route == "discard" else [("Tab",)] * 9 + route
 
 with wave.open(str(root / "monitor.wav")) as recording:
     if recording.getparams()[:3] != (1, 2, 22050):
@@ -174,6 +182,8 @@ requests = re.findall(r"SPEECH DISPATCHER: Speaking '(<speak>.*?</speak>)'", orc
 spoken = [" ".join(re.sub("<[^>]+>", "", s).split()) for s in requests]
 if args.route == "trial" and any(s.startswith("Geometric spot.") and s not in messages for s in spoken):
     sys.exit("Unexpected single chart identity")
+if args.route == "discard" and any(s.startswith("Unsaved changes.") and s not in messages for s in spoken):
+    sys.exit("Unexpected action in discard warning")
 observed = [s for s in spoken if s in messages]
 matching = [variant for variant in target_variants
             if [text for _, text in variant] == observed]

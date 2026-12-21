@@ -8,6 +8,59 @@ See the [queued-writer investigation](accessibility-lock.md) for the
 reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
 occurred with and without the stall.
 
+## U127 · Hear which action could discard your edits
+
+With the singlet open, press **Ctrl+Shift+F** to move the detector to
+minimum RMS. Press **Ctrl+N**. The warning identifies the pending action
+and **Keep editing** has focus. Enter keeps the unsaved gap. To start a
+new prescription instead, Tab to **Discard and continue** and press
+Enter. Escape preserves your work even from the second button.
+
+Both buttons describe the consequence of New, Open, Reset, Restore or
+Quit. The description contains no file path, draft text or design name.
+Each opening gives the buttons fresh identities. A delayed accessibility
+click on an earlier prompt cannot select Discard on a later one.
+Focus moves to Keep editing once. Tab and Shift+Tab can then move freely.
+
+### Check focus and speech
+
+Use the [isolated Debian setup](#repeat-on-an-isolated-linux-machine).
+From `prototypes/workbench`, run the tests in sequence. Use the
+directory printed by the speech script for the last command.
+
+```bash
+cargo build --release --locked
+cargo test --release --locked discard_tests
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --rapid-only \
+    --binary target/release/meridian-workbench
+bash smoke-orca.sh discard target/release/meridian-workbench
+python3 -B check-orca.py discard "$evidence"
+```
+
+* The X11 check keeps an invalid front radius of 0 through Tab and
+  Escape, then through a second prompt and Enter. Cancelling the draft
+  returns 50 mm. Confirming Open but cancelling the path field retains
+  the unsaved detector gap of 48.62540776710226 mm. Confirming New
+  opens the blank plane with a 5 mm gap.
+* The original build left both buttons unfocused. Giving Keep editing
+  focus fixed navigation. When focus started on the window, Orca
+  silently adopted the button while handling the shortcut. A persistent
+  status node now announces the pending action in that case. With focus
+  already in a field, the button description supplies the warning.
+  Sending both announcements repeated the warning in the radius editor.
+* The speech check starts with window focus. It requests New, moves
+  between both buttons, cancels, requests Open and then requests New
+  again. Require the correct warning after each command and each button
+  change. The [checker](../prototypes/workbench/check-orca.py) pairs
+  Orca requests with dispatcher messages and completed playback before
+  the next keystroke. It rejects extra copies of the warning.
+
+On Debian 13 with software rendering, all eight playback targets ran
+to completion. The five warnings had 151–186 active 20 ms blocks each.
+The radius-entry trial also identified the invalid 0 and announced Keep
+editing with the New warning once. No physical audio device was used.
+Check intelligibility with a listener and repeat with VoiceOver.
+
 ## U118 · Hear whether the project was saved or opened
 
 After you correct a paste, use **Save as by path** (Ctrl+Alt+S). Type

@@ -1234,19 +1234,33 @@ impl Bench {
         let Some(action) = self.confirm else {
             return;
         };
-        let mut keep_editing = false;
+        let warning = action.discard_warning();
         let response = egui::Modal::new("discard".into()).show(ctx, |ui| {
             ui.set_width(365.);
             ui.heading("Unsaved changes");
             ui.label("Continuing will discard the current edits. Go back to save a copy first.");
-            ui.horizontal(|ui| {
-                keep_editing = ui.button("Keep editing").clicked();
-                if ui.button("Discard and continue").clicked() {
-                    self.execute(ctx, action);
-                }
-            });
+            // A reader can cache a dismissed button. Give each prompt fresh
+            // identities, but keep them stable during keyboard navigation.
+            ui.push_id(self.confirm_id, |ui| {
+                ui.horizontal(|ui| {
+                    let keep = ui.button("Keep editing");
+                    let discard = ui.button("Discard and continue");
+                    for button in [&keep, &discard] {
+                        ctx.accesskit_node_builder(button.id, |node| node.set_description(warning));
+                    }
+                    if std::mem::take(&mut self.focus_keep) {
+                        keep.request_focus();
+                    }
+                    (keep, discard)
+                })
+                .inner
+            })
+            .inner
         });
-        if self.confirm.is_some() && (keep_editing || response.should_close()) {
+        let (keep, discard) = &response.inner;
+        if discard.clicked() {
+            self.execute(ctx, action);
+        } else if keep.clicked() || response.should_close() {
             self.confirm = None;
             self.table.resume_edit();
             ctx.request_repaint();
