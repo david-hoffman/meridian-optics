@@ -17,7 +17,9 @@ or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-it
 keeps the two detector images at the same physical scale.
 
 M3 has a [paired imaging study](docs/imaging-study.md) and
-[independent replay](docs/trace-evidence.md). M4 has [conic geometry](docs/conics.md),
+[independent replay](docs/trace-evidence.md). The [common focus comparison](docs/common-focus.md)
+shows what the on-axis spot gives up when one flat detector serves all fields.
+M4 has [conic geometry](docs/conics.md),
 [pure conic intersections](docs/conics.md#w12--locate-a-pure-conic-contact-on-a-segment),
 [polynomial contacts](docs/conics.md#w13--find-the-first-contact-with-polynomial-sag),
 [aperture comparisons](docs/conics.md#w14--test-the-aperture-at-the-contact),

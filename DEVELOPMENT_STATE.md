@@ -40,12 +40,10 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [I24](https://github.com/david-hoffman/meridian-optics/issues/349)
-will compare one common detector gap with on-axis and paraxial focus in
-both saved imaging designs. Minimize the weighted mean square radius
-about each field's own polychromatic centroid. Verify with independent
-real-ray projections. Report the on-axis cost. The proposed Quick Focus
-and Analysis layout remains in designer review.
+**Next actionable work.** [I25](https://github.com/david-hoffman/meridian-optics/issues/351)
+checks the clipped crown from I24 against independent integration to the
+curved rear aperture boundary. Vary radial and azimuthal resolution separately.
+Keep the Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
 
@@ -408,8 +406,13 @@ repository checks, six offline browser cases and release workspace
 tests passed. See [#345](https://github.com/david-hoffman/meridian-optics/issues/345).
 Keep physical Mac and Linux input checks open.
 
-[U140](docs/linked-views.md#u140--zoom-a-locked-comparison) on
-`development/wheel-zoom` adds wheel zoom to the layout and spot.
+[U140](docs/linked-views.md#u140--zoom-a-locked-comparison) adds
+wheel zoom to the layout and spot. [#350](https://github.com/david-hoffman/meridian-optics/pull/350)
+merged as `0de4320` with the reviewed `cd4cc41` tree. All six PR checks
+passed. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7905245378).
+The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50753501910/job/156615591700)
+saw 32,286 masthead pixels and no GL errors on private read 9. U109
+remains open.
 Before the change the layout grip stayed put and the spot remained
 at ±80 µm after wheel events. The two regression tests now verify
 cursor anchoring, the shared projection, picking, focus and Fit.
@@ -671,6 +674,20 @@ Keep regular installed Mac bundle recovery open.
   full walkthroughs passed, as did Debian upgrade, rollback and
   removal. Keep the parent stable and check any leftover directory
   before retrying. Clean Mac installation and physical use remain open.
+* [I24](docs/common-focus.md) on `development/common-focus` adds the
+  opt-in CPU method `Design::compare_with_focus`. For the saved achromat,
+  moving from 95.390000 to 94.938860 mm lowers weighted RMS from 27.672
+  to 22.545 µm but raises axial RMS from 1.026 to 16.172 µm.
+  All 28 comparison rows matched the independent three-plane reference
+  within 5 × 10⁻¹³ mm and 2 × 10⁻¹² µm on Debian 13. An independent
+  reviewer found a field order that hid a 0.5 m minimum. The signed
+  expansion now preserves it in all six orders. Two reviewers approved
+  the additive API, preserving both existing report types. See
+  [#349](https://github.com/david-hoffman/meridian-optics/issues/349).
+  Repository checks, release workspace tests, six offline browser cases,
+  Clippy and 253 workbench tests passed. Two opt-in desktop probes were
+  excluded. No change to saved gaps, production sampling, GPU routing or
+  desktop layout.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

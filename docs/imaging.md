@@ -6,6 +6,10 @@ At 6° the [example achromat](achromat.md) needs a detector gap of about **93.35
 
 `meridian_core::imaging::analyze` accepts one field, one rear vertex and one detector gap in metres. Concatenate ray results across wavelengths and supply a matching weight for every outcome, including failures. Each launch weight is the product of the wavelength weight and the fractional pupil area represented by that ray. Keep the same incident normalization for each line. Renormalizing surviving rays separately by line would change the color balance after clipping. Field weights apply **after** evaluating the individual fields.
 
+[One detector for the whole image](common-focus.md) compares a shared
+best gap against the saved plane, paraxial d-line focus and on-axis
+RMS focus. The achromat shows why the choice of fields matters.
+
 [Spot analysis](spot.md) reports incident and transmitted weight, survivor count, common centroid, RMS radius and the shared best gap. The combined spot includes displacement between colors. Rays with zero weight have no influence on the moments or enclosed flux. A failed ray has no detector point. With no positive transmitted weight all image metrics are absent. An unresolved launch must be reported by the caller before invoking this calculation. The metric alone cannot distinguish an aiming error from an omitted sample.
 
 ## Matching two projects

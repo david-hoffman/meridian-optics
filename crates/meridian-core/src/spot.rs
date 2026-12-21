@@ -40,6 +40,18 @@ pub struct Analysis {
     pub best: Option<Spot>,
 }
 
+/// Centered moments of one resolved field for [common_gap_m]. The
+/// covariance pass scales samples by their maximum weight. Its denominator
+/// stays separate from the field's reported transmitted fraction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FocusFit {
+    pq: f64,
+    qq: f64,
+    flux: f64,
+    min_gap: f64,
+    rear_z_m: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpotError {
     InvalidPupil,
@@ -423,8 +435,19 @@ pub fn analyze_checked<E: From<SpotError>>(
     weights: &[f64],
     rear_z_m: f64,
     gap_m: f64,
-    mut check: impl FnMut() -> Result<(), E>,
+    check: impl FnMut() -> Result<(), E>,
 ) -> Result<Analysis, E> {
+    Ok(analyze_with_fit_checked(results, weights, rear_z_m, gap_m, check)?.0)
+}
+
+/// As [analyze_checked], also retaining the coefficients for [common_gap_m].
+pub fn analyze_with_fit_checked<E: From<SpotError>>(
+    results: &[RayResult],
+    weights: &[f64],
+    rear_z_m: f64,
+    gap_m: f64,
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<(Analysis, FocusFit), E> {
     if results.len() != weights.len() {
         return Err(SpotError::InvalidWeights.into());
     }
@@ -498,9 +521,16 @@ pub fn analyze_checked<E: From<SpotError>>(
         current: None,
         best: None,
     };
+    let fit = FocusFit {
+        pq: pq.value,
+        qq: qq.value,
+        flux: flux.value,
+        min_gap,
+        rear_z_m,
+    };
     if valid.value == 0.0 {
         check()?;
-        return Ok(analysis);
+        return Ok((analysis, fit));
     }
     // Project from the actual exits and evaluate centered residuals.
     // Subtracting raw second moments can destroy a nearly perfect focus.
@@ -547,7 +577,67 @@ pub fn analyze_checked<E: From<SpotError>>(
         }
     }
     check()?;
-    Ok(analysis)
+    Ok((analysis, fit))
+}
+
+/// Stationary point of the weighted sum of field variances, in metres
+/// from the common rear vertex. Each [FocusFit] must describe a resolved
+/// field, with all colors already combined. Supply nonnegative field
+/// weights **including** transmitted fraction. A dark field has weight 0.
+///
+/// Returns None for a flat objective or a minimum at or before a sampled
+/// exit. The caller must still check unsampled optical clearances. See
+/// docs/common-focus.md for the moving-centroid convention.
+pub fn common_gap_m(
+    fields: impl IntoIterator<Item = (FocusFit, f64)>,
+) -> Result<Option<f64>, SpotError> {
+    let (mut pq, mut qq) = (Expansion::default(), Sum::default());
+    let mut min_gap = 0.0_f64;
+    let mut rear = None;
+    for (fit, weight) in fields {
+        if !weight.is_finite() || weight < 0. {
+            return Err(SpotError::InvalidWeights);
+        }
+        if weight == 0. {
+            continue;
+        }
+        if fit.flux == 0. {
+            return Err(SpotError::InvalidWeights);
+        }
+        if *rear.get_or_insert(fit.rear_z_m) != fit.rear_z_m {
+            return Err(SpotError::InvalidDetector);
+        }
+        min_gap = min_gap.max(fit.min_gap);
+        // Use the centered products before the per-field minimum is
+        // filtered. Even a diverging bundle contributes to both sums.
+        let scale = weight / fit.flux;
+        if !scale.is_normal() {
+            return Err(SpotError::Numerical);
+        }
+        // Opposite covariances can leave a small, decisive signed term.
+        // Keep low parts of products and sums across all fields.
+        if fit.pq != 0. && !(scale * fit.pq).is_normal() {
+            return Err(SpotError::Numerical);
+        }
+        pq.add_product(scale, fit.pq);
+        qq.add_product(scale, fit.qq, 1.)?;
+    }
+    let pq = Sum {
+        value: pq.value(),
+        carry: 0.,
+    };
+    if !pq.value.is_finite() || !qq.value.is_finite() {
+        return Err(SpotError::Numerical);
+    }
+    if qq.value == 0. {
+        return Ok(None);
+    }
+    let gap = pq.stationary_gap(&qq)?;
+    if gap <= min_gap {
+        return Ok(None);
+    }
+    check_detector(rear.ok_or(SpotError::InvalidDetector)?, gap)?;
+    Ok(Some(gap))
 }
 
 #[cfg(test)]
@@ -937,6 +1027,151 @@ mod tests {
         let expected = x * 4095.0_f64.sqrt() / 4096.;
         assert!((a.current.unwrap().rms_radius_m / expected - 1.).abs() <= 2. * f64::EPSILON);
         assert_eq!(a.best, None);
+    }
+
+    fn fit(
+        rays: &[RayResult],
+        weights: &[f64],
+        rear: f64,
+        gap: f64,
+    ) -> Result<FocusFit, SpotError> {
+        Ok(analyze_with_fit_checked(rays, weights, rear, gap, || Ok::<_, SpotError>(()))?.1)
+    }
+
+    #[test]
+    fn common_plane_preserves_the_small_term_between_opposite_covariances() {
+        // For each pair x=±1 and dx/dz=kx, the variance is (1+kg)^2.
+        // With k=-q,-q²,+q the summed derivative vanishes at 1/(2+q²).
+        let bundle = |k| {
+            fit(
+                &[
+                    result(0, [1., 0., 0.], [k, 0., 1.]),
+                    result(1, [-1., 0., 0.], [-k, 0., 1.]),
+                ],
+                &[1., 1.],
+                0.,
+                4.,
+            )
+            .unwrap()
+        };
+        let q = 2f64.powi(-60);
+        let (a, b, c) = (bundle(-q), bundle(-q * q), bundle(q));
+        for order in [
+            [a, b, c],
+            [a, c, b],
+            [b, a, c],
+            [b, c, a],
+            [c, a, b],
+            [c, b, a],
+        ] {
+            assert_eq!(
+                common_gap_m(order.into_iter().map(|f| (f, 1.))).unwrap(),
+                Some(0.5)
+            );
+        }
+    }
+
+    #[test]
+    fn common_plane_rejects_incompatible_or_unrepresentable_inputs() {
+        let rays = [
+            result(0, [1., 0., 1.], [-1., 0., 1.]),
+            result(1, [-1., 0., 1.], [1., 0., 1.]),
+        ];
+        let a = fit(&rays, &[1., 1.], 0., 4.).unwrap();
+        let b = fit(&rays, &[1., 1.], 1., 4.).unwrap();
+        let dark = fit(&[clipped()], &[1.], 0., 4.).unwrap();
+        assert_eq!(
+            common_gap_m([(a, 0.5), (b, 0.5)]),
+            Err(SpotError::InvalidDetector)
+        );
+        assert_eq!(
+            common_gap_m([(a, f64::MIN_POSITIVE)]),
+            Err(SpotError::Numerical)
+        );
+        assert_eq!(
+            common_gap_m([(a, f64::NAN)]),
+            Err(SpotError::InvalidWeights)
+        );
+        assert_eq!(common_gap_m([(dark, 1.)]), Err(SpotError::InvalidWeights));
+        assert_eq!(common_gap_m([(dark, 0.)]).unwrap(), None);
+        assert_eq!(common_gap_m([(a, 1.), (dark, 0.)]).unwrap(), Some(2.));
+    }
+
+    #[test]
+    fn common_plane_centers_each_field_and_weights_its_curvature() {
+        // Field A has image center (0,0), slopes ±1 and best gap 2.
+        // Field B moves along y with slope 3, slopes ±2 about it, best gap 5.
+        // RMS² = [3(g-2)² + 4(g-5)²]/4. The minimum is 26/7, not
+        // the weighted mean 11/4. Translation and drift must cancel.
+        let a = fit(
+            &[
+                result(0, [2., 0., 0.], [-1., 0., 1.]),
+                result(1, [-2., 0., 0.], [1., 0., 1.]),
+            ],
+            &[1., 1.],
+            0.,
+            1.,
+        )
+        .unwrap();
+        let b = fit(
+            &[
+                result(2, [10., 100., 0.], [-2., 3., 1.]),
+                result(3, [-10., 100., 0.], [2., 3., 1.]),
+            ],
+            &[1e-120, 1e-120],
+            0.,
+            7.,
+        )
+        .unwrap();
+        near(
+            common_gap_m([(a, 0.75), (b, 0.25)]).unwrap().unwrap(),
+            26. / 7.,
+            1e-13,
+        );
+        assert_eq!(common_gap_m([(a, 1.)]).unwrap(), Some(2.));
+        assert!(matches!(
+            common_gap_m([(a, -1.)]),
+            Err(SpotError::InvalidWeights)
+        ));
+    }
+
+    #[test]
+    fn common_plane_retains_a_diverging_field_and_honors_the_last_exit() {
+        let converge = fit(
+            &[
+                result(0, [3., 0., 0.], [-1., 0., 1.]),
+                result(1, [-3., 0., 0.], [1., 0., 1.]),
+            ],
+            &[1., 1.],
+            0.,
+            4.,
+        )
+        .unwrap();
+        let diverge = fit(
+            &[
+                result(0, [1., 0., 0.], [1., 0., 1.]),
+                result(1, [-1., 0., 0.], [-1., 0., 1.]),
+            ],
+            &[1., 1.],
+            0.,
+            4.,
+        )
+        .unwrap();
+        assert_eq!(common_gap_m([(diverge, 1.)]).unwrap(), None);
+        assert_eq!(
+            common_gap_m([(converge, 0.5), (diverge, 0.5)]).unwrap(),
+            Some(1.)
+        );
+        assert_eq!(
+            common_gap_m([(converge, 0.25), (diverge, 0.75)]).unwrap(),
+            None
+        );
+        let flat = fit(&[result(0, [0., 0., 1.], [0., 0., 1.])], &[1.], 0., 4.).unwrap();
+        assert_eq!(common_gap_m([(flat, 1.)]).unwrap(), None);
+        assert_eq!(
+            common_gap_m([(converge, 0.25), (diverge, 0.25), (flat, 0.5)]).unwrap(),
+            None
+        );
     }
 
     #[test]

@@ -180,10 +180,10 @@ impl Job<'_> {
         rays: &[RayResult],
         weights: &[f64],
         ideal_y_m: Option<f64>,
-    ) -> Result<Analysis, JobError> {
+    ) -> Result<(Analysis, spot::FocusFit), JobError> {
         (self.check)()?;
         let d = self.design;
-        let mut m = imaging::analyze_checked(
+        let (mut m, fit) = imaging::analyze_with_fit_checked(
             rays,
             weights,
             d.rear_z_m(),
@@ -197,7 +197,7 @@ impl Job<'_> {
         m.tangential_gap_m = m.tangential_gap_m.filter(|&g| d.clears_optics(g));
         m.sagittal_gap_m = m.sagittal_gap_m.filter(|&g| d.clears_optics(g));
         (self.check)()?;
-        Ok(m)
+        Ok((m, fit))
     }
 
     fn line(
@@ -256,7 +256,10 @@ impl Job<'_> {
             samples.push(s);
         }
         let metrics = if unresolved == 0 {
-            Some(self.metrics(&rays[start..], &self.disk.weights, ideal_y_m)?)
+            Some(
+                self.metrics(&rays[start..], &self.disk.weights, ideal_y_m)?
+                    .0,
+            )
         } else {
             None
         };
@@ -289,7 +292,7 @@ impl Job<'_> {
         angle_deg: f64,
         reference: usize,
         power_per_m: Option<f64>,
-    ) -> Result<FieldReport, JobError> {
+    ) -> Result<(FieldReport, Option<spot::FocusFit>), JobError> {
         let angle = angle_deg.to_radians();
         let field = Field::Infinite {
             angles_rad: [0.0, angle],
@@ -309,14 +312,14 @@ impl Job<'_> {
         (self.check)()?;
         let valid_flux = weighted(|line| line.valid_flux);
         let unresolved_flux = weighted(|line| line.unresolved_flux);
-        let combined = if unresolved_flux == 0.0 {
-            let mut m = self.metrics(&rays, &self.spectral_samples, ideal_y_m)?;
+        let (combined, fit) = if unresolved_flux == 0.0 {
+            let (mut m, fit) = self.metrics(&rays, &self.spectral_samples, ideal_y_m)?;
             // Normalize only the reported fluxes, after selecting EE radii.
             m.spot.valid_flux /= m.spot.total_flux;
             m.spot.total_flux = 1.0;
-            Some(m)
+            (Some(m), Some(fit))
         } else {
-            None
+            (None, None)
         };
         let distortion_percent = match (ideal_y_m, lines[reference].chief.sensor_m) {
             (Some(ideal), Some([_, y])) if ideal != 0.0 => {
@@ -324,14 +327,17 @@ impl Job<'_> {
             }
             _ => None,
         };
-        Ok(FieldReport {
-            lines,
-            combined,
-            ideal_y_m,
-            distortion_percent,
-            valid_flux,
-            unresolved_flux,
-        })
+        Ok((
+            FieldReport {
+                lines,
+                combined,
+                ideal_y_m,
+                distortion_percent,
+                valid_flux,
+                unresolved_flux,
+            },
+            fit,
+        ))
     }
 }
 
@@ -339,12 +345,32 @@ impl Design {
     /// Compare all configured field angles and wavelengths at one physical
     /// detector. A cancelled request never publishes partial results.
     pub fn compare(&self, cancel: &AtomicBool) -> Result<Comparison, JobError> {
-        self.compare_checked(&|| check(cancel))
+        self.compare_checked(&|| check(cancel), |_, _| {})
+    }
+
+    /// Compare at the saved gap and independently solve one rear gap in
+    /// metres minimizing the field-weighted RMS. The report still describes
+    /// the original plane. The candidate is absent for unresolved, dark
+    /// or flat objectives and minima that fail full optical clearance.
+    pub fn compare_with_focus(
+        &self,
+        cancel: &AtomicBool,
+    ) -> Result<(Comparison, Option<f64>), JobError> {
+        let mut fits = Vec::new();
+        let report = self.compare_checked(&|| check(cancel), |fit, w| fits.push((fit, w)))?;
+        let gap = if report.rms_radius_m.is_some() {
+            spot::common_gap_m(fits)?.filter(|&g| self.clears_optics(g))
+        } else {
+            None
+        };
+        check(cancel)?;
+        Ok((report, gap))
     }
 
     fn compare_checked(
         &self,
         check: &dyn Fn() -> Result<(), JobError>,
+        mut collect: impl FnMut(spot::FocusFit, f64),
     ) -> Result<Comparison, JobError> {
         check()?;
         let config = self
@@ -439,9 +465,13 @@ impl Design {
             check,
         };
         let mut fields = Vec::with_capacity(config.fields.len());
-        for f in &config.fields {
+        for (f, w) in config.fields.iter().zip(&weights) {
             check()?;
-            fields.push(job.field(f.angle_deg, reference, power_per_m)?);
+            let (field, fit) = job.field(f.angle_deg, reference, power_per_m)?;
+            if let Some(fit) = fit {
+                collect(fit, w * field.valid_flux);
+            }
+            fields.push(field);
         }
         check()?;
         let valid_flux = sum(fields.iter().zip(&weights).map(|(f, w)| f.valid_flux * w));
@@ -633,12 +663,70 @@ mod tests {
     }
 
     #[test]
+    fn common_plane_must_clear_the_unsampled_rear_cap() {
+        // The job's physical placement guard also applies to the aggregate.
+        // A 2 mm beam illuminates only the center of this hemisphere.
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.object.beam_diameter = 2.;
+        p.surfaces[0].semi_diameter = 1.;
+        p.surfaces[1].semi_diameter = 3.;
+        p.surfaces[1].shape = Shape::Sphere { radius: 20. };
+        p.surfaces[1].medium = Medium::Constant { index: 1.5 };
+        p.surfaces[1].gap = 59.;
+        p.surfaces[2].semi_diameter = 10.;
+        p.surfaces[2].shape = Shape::Sphere { radius: 10. };
+        p.surfaces[2].gap = 20.;
+        p.imaging
+            .as_mut()
+            .unwrap()
+            .fields
+            .retain(|f| f.angle_deg == 0.);
+        let design = Design::compile(p, 2).unwrap();
+        let (report, common) = design.compare_with_focus(&AtomicBool::new(false)).unwrap();
+        near(report.valid_flux, 1.);
+        let mut small = design.prescription().clone();
+        small.surfaces[2].semi_diameter = 1.;
+        let narrow = Design::compile(small, 3).unwrap();
+        let (same, sampled) = narrow.compare_with_focus(&AtomicBool::new(false)).unwrap();
+        assert_eq!(same.rms_radius_m, report.rms_radius_m);
+        let sampled = sampled.unwrap();
+        assert!((0.0..0.010).contains(&sampled));
+        assert!(!design.clears_optics(sampled));
+        assert_eq!(common, None);
+        assert!(report.rms_radius_m.is_some());
+    }
+
+    #[test]
+    fn common_plane_tracks_unequal_color_losses_and_field_weights() {
+        let mut p = Design::load(CROWN, 1).unwrap().prescription().clone();
+        p.surfaces[2].semi_diameter = 4.925;
+        let (report, common) = Design::compile(p, 2)
+            .unwrap()
+            .compare_with_focus(&AtomicBool::new(false))
+            .unwrap();
+        // Independent signed-angle trace in tools/common_focus_reference.py.
+        let counts = [[499; 3], [512; 3], [499; 3], [487, 485, 485]];
+        assert_eq!(report.fields.len(), counts.len());
+        for (field, expected) in report.fields.iter().zip(counts) {
+            let actual: Vec<_> = field
+                .lines
+                .iter()
+                .map(|l| l.status_counts["transmitted"])
+                .collect();
+            assert_eq!(actual, expected);
+        }
+        near(report.valid_flux, 0.9794921875);
+        near(common.unwrap(), 97.85650421768526e-3);
+    }
+
+    #[test]
     fn transmission_weights_fields_and_keeps_a_dark_field() {
         // First aperture passes 1/4 of the on-axis disk and none of the
         // tilted disk (10 sqrt(3) mm lateral shift, radii 4 and 8 mm).
         let d = aperture_test(false);
-        let report = d.compare(&AtomicBool::new(false)).unwrap();
+        let (report, common) = d.compare_with_focus(&AtomicBool::new(false)).unwrap();
         near(report.valid_flux, 1.0 / 16.0);
+        assert_eq!(common, None);
         near(report.rms_radius_m.unwrap(), 0.004 / 2.0_f64.sqrt());
         let dark = &report.fields[1];
         assert_eq!(dark.valid_flux, 0.0);
@@ -653,10 +741,11 @@ mod tests {
         // transmit. From 16 to 25 the intended launch clips. Beyond 25
         // the first cap is missed even with its clear aperture extended.
         let design = aperture_test(true);
-        let report = design.compare(&AtomicBool::new(false)).unwrap();
+        let (report, common) = design.compare_with_focus(&AtomicBool::new(false)).unwrap();
         near(report.valid_flux, 16.0 / 64.0);
         near(report.unresolved_flux, 39.0 / 64.0);
         assert_eq!(report.rms_radius_m, None);
+        assert_eq!(common, None);
         let field = &report.fields[0];
         assert!(field.combined.is_none());
         let line = &field.lines[0];
@@ -678,8 +767,9 @@ mod tests {
         p.surfaces[0].medium = Medium::Constant { index: 1.5 };
         p.surfaces[0].gap = 150.0;
         let d = Design::compile(p, 3).unwrap();
-        let report = d.compare(&AtomicBool::new(false)).unwrap();
+        let (report, common) = d.compare_with_focus(&AtomicBool::new(false)).unwrap();
         assert_eq!(report.rms_radius_m, None);
+        assert_eq!(common, None);
         near(report.unresolved_flux, 1.0);
         for line in &report.fields[0].lines {
             assert_eq!(line.status_counts["aim_singular"], 64 * 8);
@@ -700,12 +790,13 @@ mod tests {
         for field in &mut p.imaging.as_mut().unwrap().fields {
             field.weight *= 1e200;
         }
-        let report = Design::compile(p, 2)
+        let (report, common) = Design::compile(p, 2)
             .unwrap()
-            .compare(&AtomicBool::new(false))
+            .compare_with_focus(&AtomicBool::new(false))
             .unwrap();
         near(report.axial_color_m.unwrap(), -1.535463337766629e-3);
         near(report.rms_radius_m.unwrap(), 35.1025530551294e-6);
+        near(common.unwrap(), 97.844008861947e-3);
         assert!(
             report.first_order[0].focal.unwrap().bfl_m > report.first_order[2].focal.unwrap().bfl_m
         );
@@ -719,14 +810,17 @@ mod tests {
         p.analysis.rings = 1;
         let run = |d: &Design, stop| {
             let polls = Cell::new(0);
-            let report = d.compare_checked(&|| {
-                polls.set(polls.get() + 1);
-                if polls.get() == stop {
-                    Err(Cancelled.into())
-                } else {
-                    Ok(())
-                }
-            });
+            let report = d.compare_checked(
+                &|| {
+                    polls.set(polls.get() + 1);
+                    if polls.get() == stop {
+                        Err(Cancelled.into())
+                    } else {
+                        Ok(())
+                    }
+                },
+                |_, _| {},
+            );
             (report, polls.get())
         };
         p.analysis.azimuths = 8205;
@@ -761,6 +855,8 @@ mod tests {
     #[test]
     fn cancellation_publishes_no_partial_comparison() {
         let d = Design::load(CROWN, 1).unwrap();
+        let err = d.compare_with_focus(&AtomicBool::new(true)).unwrap_err();
+        assert!(err.is::<meridian_core::Cancelled>());
         let err = d.compare(&AtomicBool::new(true)).unwrap_err();
         assert!(err.is::<meridian_core::Cancelled>());
     }

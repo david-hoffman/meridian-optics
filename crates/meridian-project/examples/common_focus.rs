@@ -1,0 +1,72 @@
+//! I24. Place one flat detector for all four fields of each I03 design.
+//! Recompile and trace at every reported gap. All source lengths are mm.
+use meridian_project::Design;
+use std::{error::Error, sync::atomic::AtomicBool};
+
+type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+
+const CROWN: &str = include_str!("../../../examples/crown.json");
+const ACHROMAT: &str = include_str!("../../../examples/achromat.json");
+
+fn compare(name: &str, json: &str, rings: usize, clipped: bool) -> Result<()> {
+    let mut p = Design::load(json, 1)?.prescription().clone();
+    p.analysis.rings = rings;
+    p.analysis.azimuths = rings / 2;
+    if clipped {
+        p.surfaces.last_mut().unwrap().semi_diameter = 4.925;
+    }
+    let d = Design::compile(p.clone(), 2)?;
+    let imaging = d.imaging().ok_or("Expected imaging settings")?;
+    let axis = imaging
+        .fields
+        .iter()
+        .position(|f| f.angle_deg == 0.)
+        .ok_or("Missing on-axis field")?;
+    let cancel = AtomicBool::new(false);
+    let (initial, gap) = d.compare_with_focus(&cancel)?;
+    let paraxial = initial.first_order[imaging.reference_line]
+        .focal
+        .ok_or("Afocal reference")?
+        .bfl_m;
+    let axial = initial.fields[axis]
+        .combined
+        .and_then(|m| m.spot.best)
+        .ok_or("Missing axial focus")?
+        .gap_m;
+    let common = gap.ok_or("Missing common focus")?;
+    for (name_of_plane, gap) in [
+        ("saved", d.gap_m()),
+        ("paraxial_d", paraxial),
+        ("on_axis", axial),
+        ("weighted", common),
+    ] {
+        p.surfaces.last_mut().unwrap().gap = gap * 1e3;
+        let (report, solved) = Design::compile(p.clone(), 3)?.compare_with_focus(&cancel)?;
+        if solved != Some(common) {
+            return Err(format!("{name}: solved gap changed with starting plane").into());
+        }
+        let rms = report.rms_radius_m.ok_or("Missing field RMS")?;
+        let on_axis = report.fields[axis]
+            .combined
+            .and_then(|m| m.spot.current)
+            .ok_or("Missing axial spot")?;
+        println!(
+            "{name},{rings},{name_of_plane},{:.12},{:.12},{:.12},{:.15}",
+            gap * 1e3,
+            on_axis.rms_radius_m * 1e6,
+            rms * 1e6,
+            report.valid_flux
+        );
+    }
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    println!("design,rings,plane,gap_mm,axis_rms_um,weighted_rms_um,valid_flux");
+    for (name, lens) in [("crown", CROWN), ("achromat", ACHROMAT)] {
+        for rings in [16, 32, 64] {
+            compare(name, lens, rings, false)?;
+        }
+    }
+    compare("clipped", CROWN, 32, true)
+}
