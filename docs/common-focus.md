@@ -17,6 +17,9 @@ substantially worse. Its RMS radius goes from 1.026 to 16.172 µm.
 | Crown | On-axis RMS | 98.255954 | 20.306 | 32.696 |
 | Crown | All-field RMS | 97.844009 | 25.022 | 29.214 |
 
+Try the four settings in the [offline comparison](../Comparison.html).
+The [walkthrough](comparison.md) shows how to hold the spot scale fixed.
+
 The two designs use the [same stop, fields and spectrum](achromat.md).
 Each column reports a **radius about the centroid**. The d line
 provides the paraxial gap only. All RMS values include the F, d and C

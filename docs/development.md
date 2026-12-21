@@ -114,7 +114,7 @@ remain separate checks.
 | --- | --- |
 | [Board](../Meridian.html) | Tracker counts, Ready and Done filters, search, focus presets, 1 µm arrow steps, return navigation and bookmarked startup |
 | [Desktop check](../Desktop-check.html) | Downloaded row 200 lens, reversed files, a one-digit error, both exact matches, keyboard reset and reselection |
-| [Comparison](../Comparison.html) | On-axis and +6° RMS, clipping without a change in statistics, F line, ray fan and sample paging |
+| [Comparison](../Comparison.html) | Four detector criteria, on-axis and +6° RMS, fixed-scale clipping, keyboard changes, chart names, F-line fan and sample paging |
 
 The first failed expectation stops the run. The last printed page and
 size identify the case. Inspect the corresponding template under

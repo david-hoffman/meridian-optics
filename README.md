@@ -56,7 +56,7 @@ writes a new file after comparing both CPU traces at the original detector.
 
 ## Compare color correction across the field
 
-Open the [interactive study](Comparison.html) and [follow the guide](docs/comparison.md) to inspect spot diagrams and ray fans on a shared scale.
+Open the [interactive study](Comparison.html) and [follow the guide](docs/comparison.md) to inspect spot diagrams and ray fans at four detector positions on a shared scale.
 
 The [100 mm comparison](docs/achromat.md) uses three wavelengths and four
 fields. At the same detector plane, adding a flint element reduces on-axis

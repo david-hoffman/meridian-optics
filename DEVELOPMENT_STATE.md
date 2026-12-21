@@ -40,10 +40,9 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [I26](https://github.com/david-hoffman/meridian-optics/issues/353)
-will let a reader inspect the I24 detector choices in the offline
-comparison. Use complete CPU traces for each plane, keep the saved
-examples as the default and preserve the shared scale across views.
+**Next actionable work.** [U141](https://github.com/david-hoffman/meridian-optics/issues/355)
+will make the detector spot zoom accessible by keyboard and expose its
+physical scale over AT-SPI. Compare the locked pair with U140.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -693,7 +692,9 @@ Keep regular installed Mac bundle recovery open.
   excluded. No change to saved gaps, production sampling, GPU routing or
   desktop layout.
 * [I25](docs/common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)
-  on `development/vignetted-focus` checks the 4.925 mm rear aperture.
+  merged in [#354](https://github.com/david-hoffman/meridian-optics/pull/354)
+  as `a9e20d8` with the reviewed `cd5aa5a` tree. All six PR checks passed.
+  The crown test uses a 4.925 mm rear semi-diameter.
   The 32- and 64-ring grids both missed an axial loss of 0.505077%.
   Polar sectors and horizontal chords agreed on 97.714203% weighted
   transmission and a 97.855004 mm optimum. A separate vector trace
@@ -706,6 +707,21 @@ Keep regular installed Mac bundle recovery open.
   staged checks, Ruff, repository verification, six offline browser cases
   and release workspace tests passed.
   See [#351](https://github.com/david-hoffman/meridian-optics/issues/351).
+* [I26](docs/comparison.md) on `development/focus-comparison` adds four
+  detector choices to the offline study. [Saved and alternative CPU
+  bundles](https://github.com/david-hoffman/meridian-optics/issues/353)
+  supplied 49,152 area hits and 2,016 fan departures. Each matched the
+  independent signed-angle calculation to 0.00000101 µm. Fault tests
+  reject wrong gaps, mixed reports, wrong combined RMS and stale chief
+  coordinates. The all-field setting improves the +6° achromat radius
+  from 58.09 to 43.55 µm at the cost of axial sharpness. The selection
+  keeps manual plot ranges fixed. Chromium 156 on Debian 13 passed the
+  six offline cases at 1,366 and 390 px. Reviewed the [desktop
+  image](docs/screenshots/comparison-focus.png) and phone layout down
+  to 320 px. Precommit, Ruff, repository checks with 145 Python tests
+  and release workspace tests passed. Both forms of bundle reuse left
+  the checked page byte-identical. Independent review found no blockers.
+  No new native analysis layout or change to saved examples.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

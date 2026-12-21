@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<!-- Generated from tools/comparison.html and the two CPU export bundles by tools/comparison.py. -->
+<!-- Generated from tools/comparison.html and the four pairs of CPU export bundles by tools/comparison.py. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Singlet vs. achromat · Meridian Optics</title>
@@ -25,6 +25,7 @@ h1{font-size:clamp(28px,3vw,36px);font-weight:620;line-height:1.2;letter-spacing
 #verdict{border-left:3px solid #27856d;padding:3px 0 3px 17px;color:var(--sea);font-weight:600}
 #verdict small{display:block;font-weight:450;color:var(--muted);margin-bottom:2px}
 .note,.count{font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button,select,summary,.options label{font:inherit;cursor:pointer}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 legend,.label{font-size:11px;text-transform:uppercase;letter-spacing:1.1px;color:var(--muted);font-weight:600;margin-bottom:6px;padding:0}
@@ -40,6 +41,14 @@ input[type=radio]{position:absolute;opacity:0;inset:0;width:100%;height:100%;mar
 input:focus-visible+span,:focus-visible{outline:3px solid #e48132;outline-offset:3px}
 select,button{background:white;border:1px solid #cdd9d9;border-radius:8px;padding:9px}
 select{height:41px;width:132px}
+#detector{width:157px}
+.placement{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;
+  font-size:13px;color:#bdced6;border-bottom:1px solid #2c4551;margin:6px 0 10px;padding-bottom:10px}
+.placement b{font-weight:550;color:#e1f1f5}
+#criterion{color:var(--sea)}
+#criterion::before{content:" · ";margin-inline:3px}
+@media(max-width:895px){#criterion{display:block}#criterion::before{content:none}}
+@media(max-width:1230px){.options span{padding-inline:10px}}
 button:disabled{opacity:.5;cursor:default}
 .charts{align-items:stretch;gap:16px}
 article{flex:1;min-width:0;background:var(--navy);color:white;border-radius:14px;padding:19px 22px 14px}
@@ -78,7 +87,9 @@ summary{font-weight:600}
 .scroller table{white-space:nowrap;min-width:550px}
 .scroller th,.scroller td{padding-block:5px}
 footer{font-size:13px;color:var(--muted);margin-top:16px}
-@media(max-width:1080px){
+@media(max-width:1150px){
+  .detector{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+  .detector .label{margin:0}
   .toolbar{display:grid;grid-template-columns:1fr 1.3fr;gap:13px 24px}
   .scale{display:flex;align-items:center;justify-content:space-between}.scale .label{margin:0}
   .stats{flex-basis:130px}
@@ -107,6 +118,8 @@ footer{font-size:13px;color:var(--muted);margin-top:16px}
   .intro p{font-size:14px}
   .charts,.toolbar{display:grid;grid-template-columns:1fr}
   .toolbar{padding:13px;margin:14px 0}
+  .detector{justify-content:space-between}
+  .placement{font-size:12px}
   .options span{font-size:13px;padding:6px 5px}
   .stats{grid-template-columns:1.3fr 1fr 1fr}
   article h2{font-size:18px}
@@ -120,10 +133,17 @@ footer{font-size:13px;color:var(--muted);margin-top:16px}
 <span class="mono">Offline study · CPU f64</span>
 </div></header>
 <main>
-<noscript>Enable JavaScript to load the two saved ray bundles. See docs/achromat.md for the numerical tables.</noscript>
+<noscript>Enable JavaScript to load the saved ray bundles. See docs/achromat.md for the numerical tables.</noscript>
 <div class="intro row"><div><h1>Singlet vs. achromat</h1>
-<p>10 mm stop &nbsp;·&nbsp; 100 mm focal length at the d line &nbsp;·&nbsp; Fixed detector at z = 103.39 mm</p></div><div id="verdict" role="status" aria-atomic="true"></div></div>
+<p>10 mm stop &nbsp;·&nbsp; 100 mm focal length at the d line <span id="criterion"></span></p></div><div id="verdict"></div></div>
 <form class="toolbar" aria-label="Display settings">
+<div class="detector"><label class="label" for="detector">Detector position</label>
+<select id="detector" aria-describedby="criterion">
+<option value="saved">Saved gap</option>
+<option value="paraxial_d">Paraxial d line</option>
+<option value="on_axis">On-axis RMS</option>
+<option value="weighted">All-field RMS</option>
+</select></div>
 <fieldset><legend>Field angle</legend><div class="options">
 <label><input type="radio" name="field" value="0"><span>−3°</span></label>
 <label><input type="radio" name="field" value="1" checked><span>0°</span></label>
@@ -131,7 +151,7 @@ footer{font-size:13px;color:var(--muted);margin-top:16px}
 <label><input type="radio" name="field" value="3"><span>+6°</span></label>
 </div></fieldset>
 <fieldset><legend>Wavelength</legend><div class="options">
-<label><input type="radio" name="line" value="-1" checked><span>All</span></label>
+<label><input type="radio" name="line" value="-1" checked><span>All lines</span></label>
 <label><input type="radio" name="line" value="0"><span>F · 486 nm</span></label>
 <label><input type="radio" name="line" value="1"><span>d · 588 nm</span></label>
 <label><input type="radio" name="line" value="2"><span>C · 656 nm</span></label>
@@ -143,15 +163,16 @@ footer{font-size:13px;color:var(--muted);margin-top:16px}
 <div class="scale"><label class="label" for="scale">Shared scale</label>
 <select id="scale"><option value="0">Fit both</option></select></div>
 </form>
+<p id="selection" class="sr-only" role="status" aria-atomic="true"></p>
 <div class="charts" id="charts"></div>
 <p class="note" id="description"></p>
 <div class="report">
 <section class="paper"><h3>At this field and wavelength</h3>
-<table><thead><tr><th>Image diagnostics</th><th>Singlet</th><th>Achromat</th></tr></thead>
+<table><thead><tr><th scope="col">Image diagnostics</th><th scope="col">Singlet</th><th scope="col">Achromat</th></tr></thead>
 <tbody id="diagnostics"></tbody></table>
-<p>Best gaps are diagnostic positions measured from each rear vertex. The detector stays fixed in every view.</p></section>
+<p>Positive angles point toward +y. Tangential and sagittal gaps start at the rear vertex. Field and wavelength choices leave the detector in place.</p></section>
 <section class="paper"><h3>Across the full spectrum</h3>
-<table><thead><tr><th>Design metrics</th><th>Singlet</th><th>Achromat</th></tr></thead>
+<table><thead><tr><th scope="col">Design metrics</th><th scope="col">Singlet</th><th scope="col">Achromat</th></tr></thead>
 <tbody id="overall"></tbody></table>
 <p>The axial color is the signed difference in paraxial back focal length between the F and C lines. Matching those lines still leaves residual color at d.</p>
 <p class="info">Geometric spots exclude diffraction, absorption and reflection losses. They cannot establish image resolution.</p></section>
@@ -162,16 +183,24 @@ footer{font-size:13px;color:var(--muted);margin-top:16px}
 <div class="scroller" tabindex="0" role="region" aria-label="Ray coordinates"><table id="values"></table></div>
 </details>
 <details class="paper"><summary>Sampling and conventions</summary>
+<p>Saved gap uses the original prescriptions. Paraxial d line uses first-order back focal length. On-axis RMS minimizes three-color spread at 0°. All-field RMS uses all four field angles and three colors. Each design uses one flat detector for all fields. The weighted RMS always describes all fields and colors, even when you display one line.</p>
 <p>Both designs use a 10 mm entrance stop and a collimated beam at an angle in the y meridian. Positive angles point toward +y. The doublet adds a negative N-F2 element to counter the dispersion of N-BK7. Glass indices are relative to air of index 1 at 293 K.</p>
 <p>Each field and line uses 32 equal-area rings and 16 azimuths. All 512 area rays per line reach the detector. The 21 fan rays and a separate chief ray carry no weight. Each visible mark represents one sample, so density alone does not encode its weight.</p>
 <p>The F, d and C lines are 486.1327, 587.5618 and 656.2725 nm with weights 1, 2 and 1. The RMS radius and encircled-energy radii use the selected spectrum’s centroid. EE50 and EE80 give the smallest radii enclosing 50% and 80% of its geometric flux.</p>
 <p>Centroid distortion compares the measured image height with the d-line focal length times the tangent of the field angle. It is undefined on axis. Tangential and sagittal gaps separately minimize the y and x spreads. The field RMS combines squared three-line RMS radii with weights 1, 2, 1 and 1 in field order, then takes the square root.</p>
 </details>
-<footer>Meridian Optics · Original synthetic designs · 12,288 weighted area rays · See docs/achromat.md for prescriptions and independent calculations.</footer>
+<footer>Meridian Optics · Original synthetic designs · 12,288 weighted area rays per detector choice · See docs/achromat.md for prescriptions and independent calculations.</footer>
 </main>
 <script>
 "use strict";
-const models = /*DATA*/;
+const planes = /*DATA*/;
+const criteria = {
+  saved:"Saved detector at z = 103.39 mm",
+  paraxial_d:"Paraxial focus at 0° · d line only",
+  on_axis:"Minimum RMS at 0° · all three colors",
+  weighted:"Minimum RMS across all four fields · all three colors"
+};
+let models;
 const $ = id => document.getElementById(id);
 const controls = document.querySelector("form");
 const names = ["Crown singlet","Cemented achromat"];
@@ -186,7 +215,7 @@ let datasets, selected, fan, page;
 const decimal = (v,d=2)=>v===null?"Undefined":(Math.abs(v)<0.5*10**(-d)?0:v).toFixed(d).replace("-","−");
 const metric = field=>selected.length===3?field.combined:field.lines[selected[0]];
 const caption = (x,y,value,anchor="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+value+'</text>';
-function chart(index,limit){
+function chart(index,limit,angle,spectrum){
   const field=datasets[index], m=metric(field), clip="clip"+index;
   const left=42,top=16,side=256,mid=left+side/2;
   const X = value=>mid+side/2*value/(fan?5:limit);
@@ -225,13 +254,17 @@ function chart(index,limit){
     const [cx,cy]=m.center.map((v,i)=>v-field.combined.center[i]);
     body+='<circle cx="'+X(cx)+'" cy="'+Y(cy)+'" r="'+(128*m.rms/limit)+'" fill="none" stroke="#f5fff8" stroke-width="1.25" stroke-dasharray="4 3"/>';
   }
-  const label=names[index]+(fan?" signed tangential fan":" spot diagram")+", range plus or minus "+limit+" micrometres. See plotted samples below.";
+  const axes=fan?"Signed tangential fan. Stop y from −5 to +5 mm. Detector departure":"Spot diagram. Detector x and y";
+  const label=names[index]+", "+criteria[$("detector").value]+", "+angle+", "+spectrum+". "+axes+
+    " plus or minus "+limit+" micrometres. See plotted samples below.";
   const svg='<svg role="img" aria-label="'+label+'" viewBox="0 0 318 312">'+body+'</g></svg>';
   const key=selected.map(k=>'<span><span class="symbol" style="color:'+colors[k]+'">'+symbols[k]+'</span>'+lines[k]+'</span>').join("");
   const count=(fan?21:512)*selected.length;
   const status=outside?outside+" outside view":count.toLocaleString("en-US")+" rays";
   return '<article><div class="row"><h2>'+names[index]+'</h2><span class="mono">'+materials[index]+'</span></div>'+
-    '<div class="column"><div class="stats"><div>RMS radius</div><strong class="rms">'+decimal(m.rms)+' <small>µm</small></strong>'+
+    '<div class="placement"><span>Rear gap <b class="gap">'+decimal(models[index].gap/1000,6)+' mm</b></span>'+
+    '<span>Weighted RMS <b>'+decimal(models[index].score,3)+' µm</b></span></div>'+
+    '<div class="column"><div class="stats"><div>'+angle+' RMS radius</div><strong class="rms">'+decimal(m.rms)+' <small>µm</small></strong>'+
     '<div>EE50 radius</div><strong>'+decimal(m.ee50)+' µm</strong><div>EE80 radius</div><strong>'+decimal(m.ee80)+' µm</strong></div>'+
     '<div class="chart">'+svg+'</div></div><div class="key">'+key+
     (fan?"":'<span><span class="dash"></span>RMS radius</span>')+
@@ -248,9 +281,9 @@ function measurements(){
     row("Tangential best gap (mm)",metrics.map(m=>decimal(m.tangential/1000,4)))+
     row("Sagittal best gap (mm)",metrics.map(m=>decimal(m.sagittal/1000,4)));
   $("overall").innerHTML=
-    row("Detector gap (mm)",models.map(l=>decimal(l.gap/1000)))+
+    row("Detector gap (mm)",models.map(l=>decimal(l.gap/1000,6)))+
     row("F − C axial color (µm)",models.map(l=>Math.abs(l.color)<.001?l.color.toExponential(2).replaceAll("-","−"):decimal(l.color,3)))+
-    row("Field RMS radius (µm)",models.map(l=>decimal(l.score,3)));
+    row("Weighted RMS (µm)",models.map(l=>decimal(l.score,3)));
 }
 function samples(){
   if(!$("samples").open) return;
@@ -261,7 +294,7 @@ function samples(){
   $("range").textContent=(start+1)+"–"+(start+size)+" of "+total;
   $("sample-note").textContent=fan?"Signed detector y departures from each line’s chief ray in µm.":"Detector offsets in µm from the combined centroid of each design. Ray IDs start at zero for each line.";
   const headings=fan?["Line","Stop y (mm)","Singlet Δy","Achromat Δy"]:["Line","Ray ID","Singlet Δx","Singlet Δy","Achromat Δx","Achromat Δy"];
-  let html="<thead><tr>"+headings.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>";
+  let html="<thead><tr>"+headings.map(h=>'<th scope="col">'+h+'</th>' ).join("")+"</tr></thead><tbody>";
   for(let i=start;i<start+size;i++){
     const k=selected[Math.floor(i/perLine)], id=i%perLine;
     const values=datasets.flatMap(f=>fan?[f.lines[k].fan[id]]:f.lines[k].points[id]);
@@ -270,6 +303,9 @@ function samples(){
   $("values").innerHTML=html+"</tbody>";
 }
 function update(){
+  const detector=$("detector").value;
+  models=planes[detector];
+  $("criterion").textContent=criteria[detector];
   const i=Number(controls.elements.field.value), k=Number(controls.elements.line.value);
   selected=k<0?[0,1,2]:[k];
   datasets=models.map(model=>model.fields[i]);
@@ -282,11 +318,16 @@ function update(){
   const spectrum=k<0?"All lines":lines[k]+" line";
   $("verdict").innerHTML="<small>"+angles[i]+" · "+spectrum+" · Geometric RMS radius</small>"+
     "Achromat RMS is "+decimal(Math.abs(difference),1)+"% "+(difference<0?"lower":"higher");
-  $("charts").innerHTML=datasets.map((_,j)=>chart(j,limit)).join("");
+  $("charts").innerHTML=datasets.map((_,j)=>chart(j,limit,angles[i],spectrum)).join("");
+  const counts=$("charts").querySelectorAll(".count");
+  const summary=datasets.map((field,j)=>names[j]+", rear gap "+decimal(models[j].gap/1000,6)+
+    " mm, RMS radius "+decimal(metric(field).rms)+" µm, "+counts[j].textContent);
+  $("selection").textContent=criteria[detector]+". "+angles[i]+", "+spectrum+
+    (fan?", ray fan. ":", spot. ")+summary.join(". ")+". Shared range ±"+limit+" µm.";
   $("description").textContent=(fan?
     "Each fan shows detector y relative to its own chief ray. Spot metrics use area rays only.":
     "Offsets use each lens’s three-line centroid. The dashed circle follows the selected spectrum’s RMS radius.")+
-    " Both plots share ±"+limit+" µm. Zooming preserves the full statistics.";
+    " Both plots share ±"+limit+" µm. Weighted RMS includes all four fields and all three lines.";
   measurements();
   page=0;
   samples();
