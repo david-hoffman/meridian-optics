@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `f343b6c` (#383). The
+**Integration order.** Latest main checked here is `b46cb9d` (#384). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -96,18 +96,22 @@ designer feedback before changing the workflow. Main native run
 matched the same readback, including 12 frames per build.
 
 [PR #384](https://github.com/david-hoffman/meridian-optics/pull/384)
-on `development/installed-wayland` carries U146 (#382) on `9bb1cf0`.
-Its tree matches `420f43a`. The [Mac native job](https://github.com/david-hoffman/meridian-optics/actions/runs/50793707429/job/156750089720)
+merged U146 as `b46cb9d`. All six checks passed. #382 closed.
+Its tree matches `420f43a` and `9bb1cf0`. The [Mac native job](https://github.com/david-hoffman/meridian-optics/actions/runs/50793707429/job/156750089720)
 passed with the same results. Main check 50793590738 and PR check
 50793662553 each ran zero steps on Mac due to hosted arm64 capacity.
-Check the failed-job retries before integrating. Keep all six checks.
+The failed jobs passed on retry. [U01](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7911677354)
+has the results and the new finding. Check main runs 50798440115
+and 50798440131. The first passed.
 
-After U146, integrate the matching main tree on
-`development/axial-contrast` (W33, `f95c52f`, #381), then on
-`development/chief-angle` (I37, #385). Look up PRs by head. Verify
+[PR #388](https://github.com/david-hoffman/meridian-optics/pull/388)
+on `development/axial-contrast` (W33, #381) has the same tree at
+`6bd101f` as at `f95c52f`. After all six checks and merge, integrate
+on `development/chief-angle` (I37, #385), then on
+`development/row-viewport` (U147, #386). Look up PRs by head. Verify
 each reviewed tree against main after the squash. Preserve history.
 
-This checkpoint has 136 of 147 M2 rows, 35 of 37 M3 rows and 30 of
+This checkpoint has 137 of 147 M2 rows, 35 of 37 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -125,15 +129,16 @@ rollback, but the upper row leaked three pixels into the static column
 heading. Native X11 reproduced a [saved reordering from a drop on the
 heading](https://github.com/david-hoffman/meridian-optics/issues/386#issuecomment-7911508260).
 U147 (#386) on `development/row-viewport` follows `1523d90` (I37).
-The first three regression cases failed on both painting and input.
+The three regression cases reproduced the painting and input defects.
 Removing egui’s extra clip margin stopped the overlap and the drop
 but still allowed the nearest cell to take the click. A direct hit
 on the heading or readout now keeps the pointer off the row. All
-288 enabled debug workbench tests passed. In a native X11 repeat
+288 enabled debug and release workbench tests passed. In a native X11 repeat
 y = 205…208 no longer selected the hidden gap, y = 209…211 still
 selected row 194, and the formerly destructive drop preserved the
-saved model. Next check native release, installed upgrade and rollback,
-then review and integrate. Keep physical checks open. Follow with I38
+saved model. The release test at the lower edge also distinguished
+y = 463 from y = 465. See [the native reproduction](docs/long-prescription.md#u147--where-the-rows-start-and-stop)
+and [Wayland trial](docs/debian-pilot.md#u147--reopen-the-200-row-project). Keep physical checks open. Follow with I38
 [#387](https://github.com/david-hoffman/meridian-optics/issues/387)
 to compare the full two-field native export against the independent
 tracer before and after reopen.
@@ -203,8 +208,30 @@ and release, the Linux control for the Mac pilot, the reopened study,
 lens study and two-plane export passed. The X11 pilot found all six
 signed angles from independent pairs of detector intercepts.
 Precommit, Ruff, make check with 152 Python cases, all six offline
-browser checks and locked release tests passed. Check the full native
-run and hosted Mac separately. See [#385](https://github.com/david-hoffman/meridian-optics/issues/385).
+browser checks and locked release tests passed. The full X11
+run passed with 144 captures and 254 AT-SPI checks. Check hosted
+Mac separately. See [#385](https://github.com/david-hoffman/meridian-optics/issues/385).
+
+### U147 · Prescription boundaries
+
+The added X11 check failed on the earlier release at y = 208.
+The first test layout saved too early. A success notice moved the
+grid up 34 px and the existing radius contrast check missed its
+target. Save after measuring all five states to keep the original
+crop and contrast criteria. The native order check covers all 200
+rows. Tests include the partial rows on both sides of the viewport.
+
+The Debian 13 Sway pilot upgraded from `5c986f0` to the U147 release
+build at `7987e4d`, then restored the earlier version. The upgraded
+heading passed the pixel test that rejected the original capture.
+Row 200 Paste, Undo and Redo switched between 2.463 and 3.769 µm
+with 128 rays. Three canonical 42,266-byte files, the public project,
+three focused singlets and the unrelated file survived purge. The
+capture repeat also exercised Paste, Undo and Redo in the candidate.
+All 22 portable Debian controls passed. Independent review, the release
+X11 blank and reorder runs, precommit, Ruff, make check with 152 Python
+cases, six offline browser checks and locked workspace release tests
+passed. The AT-SPI cache warning persists. No product dependencies or project formats changed.
 
 ### Designer review
 

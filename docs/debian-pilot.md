@@ -193,7 +193,7 @@ python3 -B clean_debian.py --wayland-rollback \
 
 The [driver](../prototypes/workbench/installed_wayland.py) uses a
 separate non-root session inside the offline container at each stage.
-After checking the installed libraries, the pilot adds Sway, wtype, grim,
+After checking the installed libraries, the pilot adds Sway, wtype, grim, wl-clipboard,
 D-Bus and accessibility tools from the local cache. It rejects Xvfb,
 Xorg and XWayland. Sway uses a headless Pixman output at 1280 × 820
 with XWayland disabled. The app receives no X display.
@@ -207,9 +207,10 @@ with XWayland disabled. The app receives no X display.
    new name. Verify the entire prescription against the public singlet
    with only the detector gap changed, to 10⁻⁹ mm. Require identical
    bytes after reopening.
-3. Request closure through Sway on that window. Require a normal
+3. [Check row 200](#u147--reopen-the-200-row-project) in the same window.
+4. Request closure through Sway on that window. Require a normal
    zero exit before cleanup. After purge, verify the package and
-   launcher are gone and the three projects and unrelated file survive.
+   launcher are gone and all projects and the unrelated file survive.
 
 For each full RGB frame, the plot spans 126.5 px from the centroid to
 either vertical limit. Check the measured bar length to one pixel.
@@ -229,6 +230,38 @@ SHA-256 `3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c`.
 The linked frames come from a separate replay with PNG capture enabled
 for this public example. The standard check keeps pixels in memory.
 Physical display, portal approvals, listening and U17 review remain open.
+
+### U147 · Reopen the 200-row project
+
+Use the [same command](#u146--focus-and-reopen-on-native-wayland)
+with a candidate that includes U147. The earlier build may predate
+the viewport fix. The payload adds the public [fixture generator](../tools/long_prescription.py).
+The test uses wl-clipboard only inside the disposable Wayland session.
+
+After the singlet check, open the original 200-row project on the
+first install and the preceding stage’s saved copy on each subsequent
+install. Focus the first radius through AT-SPI. Press **End** and
+**Right**. Require the focused row, the complete gap, 128 detector hits
+and the [independent RMS](long-prescription.md#reproduce-the-optical-check).
+Put a sentinel on the clipboard before **Ctrl + C**. Compare all bytes
+of the resulting number.
+
+On the first install paste **48.93712567890123 mm**, then Undo and
+Redo. On upgrade paste the original **49.152542372881356 mm** and
+repeat the history check. Undo once more to restore the imported
+value. Check the displayed RMS after each change, 2.463 µm at the
+original gap and 3.769 µm at the edited gap. Save under a new name
+at each stage. Require the same [42,266 canonical bytes](long-prescription.md#u100--check-a-saved-copy-without-a-toolchain)
+and preserve the original, all six saves and the unrelated file through purge.
+
+On the upgraded build, inspect the [scrolled grid](screenshots/wayland-long-upgrade.png).
+At this scale the last three lines of the heading are y = 206…208.
+Require the red channel to stay in 220…245 across x = 29…453, away
+from the rounded corners. Require at least 100 dark pixels (red below
+180) in each of the caption and first complete row bands. In the
+original failing frame, 50, 60 and 73 dark pixels from row 194
+entered those last three lines. The [X11 test](long-prescription.md#u147--where-the-rows-start-and-stop)
+also checks the corresponding drop and saved order.
 
 ### U125 · Recover an interrupted edit
 

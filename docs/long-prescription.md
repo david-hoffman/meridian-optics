@@ -100,6 +100,54 @@ an intentional scroll away from the selected row when a footer appears
 or the pane changes. A partially visible row at the edge of a scroll area
 can show a fragment of its label.
 
+## U147 · Where the rows start and stop
+
+Open the [public 200-row file](#u100--check-a-saved-copy-without-a-toolchain)
+at 1280 × 820 and 1× in the light theme. Select the first radius.
+Press **End** and **Right**. Row 200 shows the last gap. The visible
+strip above row 195 belongs to row 194. Scroll up to see its full name.
+
+1. Start dragging the number **196**. Move to the visible strip
+   just below **Surface**. The preview should say **Move row 196
+   before row 194**. Keep the button down.
+2. Move two pixels up into the column heading. The preview should
+   change to **Drag row 196 onto another row**. Release. Check
+   **Revision 1**, **Saved** and the original detector gap.
+3. Click the **Gap** heading near its lower edge. The readout should
+   still show the detector gap. Click just inside the partial row
+   instead. Copy the value and check **0.125**. Press **End** and
+   copy again to read **49.152542372881356**.
+4. Save a copy by path. Compare the complete model with the original,
+   including the order of air193 through air197. Formatting can change
+   when saving the generated file for the first time.
+
+[Dropping on the heading before the fix](screenshots/row-header-before.png)
+offered a move and wrote air196 ahead of air194. [After the fix](screenshots/row-header-after.png)
+the same drop leaves the order intact. The X11 pilot repeats the test
+with a real release at y = 208 after the preview at y = 210.
+Press **Home** to test the lower edge. Drag row 2 over the visible
+part of row 7 at y = 463, then release at y = 465. The preview
+should clear and row 2 should stay in place. A click just inside
+the grid still selects row 7.
+
+The grid clips each row to the viewport for drawing, cell bounds
+and the release position. Tight clipping alone allowed a click on
+the heading to reach the nearest visible cell. The heading and the
+space below the rows now take direct pointer hits without adding Tab
+stops. In-process tests cover both edges, including valid clicks and
+drops one point inside. This rule is local to the prescription.
+
+```sh
+cd prototypes/workbench
+cargo test --locked partial_row
+cargo build --release --locked
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --blank-only --binary target/release/meridian-workbench
+```
+
+See the [installed Wayland check](debian-pilot.md#u147--reopen-the-200-row-project)
+for a separate test of the painted heading, full-precision clipboard
+and project history.
+
 ## Compact windows
 
 At 770 × 600, both singlet rows now fit with the detector controls in

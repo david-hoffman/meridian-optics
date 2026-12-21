@@ -4,7 +4,7 @@ Add --build-singlet for the U99 installed editor trial on the upgraded build.
 Use --study-rollback for the same trial plus I19 study checks on both builds.
 Use --pair-rollback for I21 multi-field export and replay on both builds.
 Use --recovery-rollback for U125 installed recovery in both directions.
-Use --wayland-rollback for U146 on Sway without XWayland.
+Use --wayland-rollback for U146 and U147 on Sway without XWayland.
 """
 
 import argparse
@@ -26,7 +26,7 @@ check, run = PILOT['check'], PILOT['run']
 BASE = 'debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0'
 HARNESS = 'xvfb xauth dbus-daemon xdotool xclip python3-gi'
 ACCESSIBILITY = 'at-spi2-core gir1.2-atspi-2.0 libglib2.0-bin'
-WAYLAND = 'dbus-daemon python3-gi sway wtype grim'
+WAYLAND = 'dbus-daemon python3-gi sway wtype grim wl-clipboard'
 CACHE = '-o Dir::Cache::archives=/var/cache/meridian --no-install-recommends'
 
 
@@ -114,6 +114,10 @@ exercise() {
     sha256sum -c /pilot/saved
     if test "$stage" != removed; then
         remember "$stage focus.json"
+        if test "$mode" = wayland; then
+            remember "$stage long.json"
+            if test "$stage" = fresh; then remember 'public long.json'; fi
+        fi
     fi
     if test "$mode" = recovery; then
         case "$stage" in
@@ -495,6 +499,7 @@ def payload(tmp, sources, *, mode='focus'):
             add('prototypes/workbench/verify_installed_study.py',
                 (HERE / 'verify_installed_study.py').read_bytes())
         if mode == 'wayland':
+            add('tools/long_prescription.py', (HERE.parents[1] / 'tools/long_prescription.py').read_bytes())
             add('prototypes/workbench/installed_wayland.py', (HERE / 'installed_wayland.py').read_bytes())
         if mode == 'recovery':
             add('prototypes/workbench/installed_recovery.py', (HERE / 'installed_recovery.py').read_bytes())

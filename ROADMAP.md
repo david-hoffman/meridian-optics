@@ -10,6 +10,8 @@ and reopened a singlet. The [nested KWin comparison](docs/kde-blur.md#u145--comp
 checked both Wayland clients through maximize, restore and reopen.
 The [installed Wayland trial](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
 checks the rendered RMS circles and saved lens across upgrade and rollback.
+[Check the prescription edges](docs/long-prescription.md#u147--where-the-rows-start-and-stop)
+when part of a row is visible under a column heading.
 The [Mac trial](docs/macos-local-install.md)
 replaced and restored two same-version apps. Use the [offline 200-row
 check](Desktop-check.html) for the long prescription. Real desktop input,
