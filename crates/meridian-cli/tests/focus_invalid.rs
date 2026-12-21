@@ -228,3 +228,23 @@ fn focus_rejects_unsupported_or_unsafe_requests_without_writing() {
         assert!(!output.exists(), "failed focus created {output:?}");
     }
 }
+
+#[test]
+fn study_choices_and_file_focus_share_the_same_limits() {
+    use meridian_project::{
+        focus::FocusCriterion::{Paraxial, Rms},
+        worker::ImagingSnapshot,
+    };
+    for (design, rms, paraxial) in [
+        (dark_v11(), "No transmitted", "No transmitted"),
+        (unresolved_v11(), "Unresolved", "Unresolved"),
+        (afocal_v11(), "No unique", "afocal"),
+        (inaccessible(), "No unique", "clear"),
+    ] {
+        let snapshot = ImagingSnapshot::compute(design.into(), &AtomicBool::new(false)).unwrap();
+        for (criterion, message) in [(Rms, rms), (Paraxial, paraxial)] {
+            let err = snapshot.focus_gap_m(criterion).unwrap_err();
+            assert!(err.to_string().contains(message), "{err}");
+        }
+    }
+}

@@ -79,6 +79,13 @@ fn distinct_transmitted_colors_can_focus_without_powered_surfaces() {
         near(report.rms_radius_m.unwrap(), 3522.248967100797e-6);
         let best = best.unwrap();
         assert!((best * 1e3 - 365.622988687953).abs() < 1e-7);
+        // A missing reference-line BFL must not disable a real common
+        // minimum. Check both choices on a single verified result.
+        use crate::{focus::FocusCriterion, worker::ImagingSnapshot};
+        let design = Design::compile(p.clone(), 1).unwrap();
+        let snapshot = ImagingSnapshot::compute(design.into(), &AtomicBool::new(false)).unwrap();
+        assert_eq!(snapshot.focus_gap_m(FocusCriterion::Rms).unwrap(), best);
+        assert!(snapshot.focus_gap_m(FocusCriterion::Paraxial).is_err());
         near(
             report.fields[0].combined.unwrap().spot.best.unwrap().gap_m,
             best,

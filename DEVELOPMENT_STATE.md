@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `465fc36` (#372). The
+**Integration order.** Latest main checked here is `2241c1a` (#377). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -54,7 +54,7 @@ matches the independently reviewed `42bed16` and #365 closed.
 Both main workflows passed.
 
 [#372](https://github.com/david-hoffman/meridian-optics/pull/372)
-merged after all six checks passed on `50e365b`. Its main tree matches
+merged as `465fc36` after all six checks passed on `50e365b`. Its main tree matches
 the independently reviewed `6d3d113`. I30 (#368), I29 (#367) and I31
 (#370) closed. The [arm64 native run](https://github.com/david-hoffman/meridian-optics/actions/runs/50781675129/job/156709350522)
 verified 12 frames in each build. Both measured mastheads had 31,908
@@ -63,19 +63,24 @@ errors and returned other pixels. Both main checks passed, including
 the [Mac repeat](https://github.com/david-hoffman/meridian-optics/actions/runs/50783915602/job/156717025911)
 with the same readback classification. Keep U109 open.
 
-1. [#377](https://github.com/david-hoffman/meridian-optics/pull/377)
-   targets main from `development/field-trial`. The tree at `5c986f0`
-   matches `731c0af` after integrating #372. I32 (#373) is at
-   `d8045d8`, I33 (#374) at `37a3b75` and I34 (#375) at `731c0af`.
-   Verify the six checks, merge and confirm the three issues closed.
-2. `development/kwin-wayland` starts from `5c986f0` and covers
-   [U145](https://github.com/david-hoffman/meridian-optics/issues/376).
-   Find the PR by head. After the preceding squash, check that the
-   new main tree equals `5c986f0` before integrating it without
-   rewriting history. Verify the resulting tree, review any differences
-   and require successful CI on the actual merge head.
+[#377](https://github.com/david-hoffman/meridian-optics/pull/377)
+merged as `2241c1a`. The main tree matches `5c986f0` and `731c0af`.
+All six checks passed. I32 (#373), I33 (#374) and I34 (#375) closed.
+The [Mac pilot](https://github.com/david-hoffman/meridian-optics/actions/runs/50784523181/job/156719108839)
+passed all three runs with 12 frames each. Both header measurements
+were 31,908 of 41,088. Read 9 on the private probe reported other
+pixels in GL_BACK on framebuffer 0 with no GL errors. Check main
+runs 50786938802 and 50786938781.
 
-This checkpoint has 135 of 145 M2 rows, 32 of 34 M3 rows and 29 of
+1. `development/kwin-wayland` covers U145 (#376) at `271680c`.
+   Check the PR by head and the integration with `2241c1a`.
+2. `development/study-focus` starts from `271680c`. I35 (#378)
+   prepares the native focus choices for I36 (#379). After the U145
+   squash, verify the new main tree against the reviewed U145 tree
+   before integrating without rewriting history. Check the actual
+   result and require successful CI on the merge head.
+
+This checkpoint has 135 of 145 M2 rows, 33 of 36 M3 rows and 29 of
 32 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -87,12 +92,12 @@ Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
 **Next actionable work.** Verify integration above and check #254.
-[I35](https://github.com/david-hoffman/meridian-optics/issues/378)
-should share the two common focus choices with a checked study
-snapshot. Preserve valid plots if the common minimum alone is
-numerically unresolved. Do not repeat the starting trace on a UI
-thread. Then [I36](https://github.com/david-hoffman/meridian-optics/issues/379)
-can compare the focused copy and the starting plane within a study.
+[I36](https://github.com/david-hoffman/meridian-optics/issues/379)
+can now compare the focused copy and the starting plane within a
+study. Use the immutable snapshot to read both choices, a cancellable
+worker to recompile and trace the new gap, and the existing trial
+controls to keep the previous result until success. Verify the pin,
+field, line, fan, modal keyboard controls and export/reopen.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -1020,6 +1025,20 @@ Keep regular installed Mac bundle recovery open.
   tests, Clippy, pinned Ruff, make check with 149 Python tests and
   six offline Chromium cases passed. Locked release workspace tests
   passed, including all five I34 cases.
+* [I35](docs/common-focus.md#i35--read-both-focus-choices-from-the-same-trace)
+  covers [#378](https://github.com/david-hoffman/meridian-optics/issues/378).
+  A single comparison retains its scalar common fit or failure.
+  A failed fit still permits the original spot and a valid paraxial
+  choice. The CLI and native snapshot share the two choices and
+  unit-preserving detector copy. A separate 56-digit skew trace at
+  three planes and the independent binary64 projections agreed to
+  1.5 × 10⁻¹⁴ mm on gap and 10⁻¹² µm on RMS. At the mixed minimum
+  94.189363124 mm, total RMS fell to 26.144685219 µm while the
+  −3° radius more than doubled. The F paraxial gap was 95.418575539 mm.
+  The afocal clipped-color stack retained its real RMS minimum.
+  On Debian 13, 38 focused release cases, workspace Clippy and two
+  independent reviews passed. Check the combined repository suite
+  and native workflows again for I36.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

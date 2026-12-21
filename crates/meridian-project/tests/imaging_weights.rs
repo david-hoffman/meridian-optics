@@ -157,3 +157,23 @@ fn weight_validation_keeps_the_version_1_0_sum_rule() {
     let err = Design::compile(p, 2).unwrap_err();
     assert!(err.to_string().contains("finite sum"), "{err}");
 }
+
+#[test]
+fn a_failed_common_fit_does_not_hide_the_spot_or_paraxial_result() {
+    use meridian_core::spot::SpotError;
+    use meridian_project::{focus::FocusCriterion, worker::ImagingSnapshot};
+
+    // The weakest field has normal ray weights but multiplying its
+    // normalized weight by the covariance coefficient underflows.
+    let p = weighted_axis(&[1., 512. * f64::MIN_POSITIVE], false);
+    let d = Design::compile(p, 1).unwrap();
+    let cancel = AtomicBool::new(false);
+    let err = d.compare_with_focus(&cancel).unwrap_err();
+    assert_eq!(err.downcast_ref::<SpotError>(), Some(&SpotError::Numerical));
+    let snapshot = ImagingSnapshot::compute(d.into(), &cancel).unwrap();
+    check_rms(snapshot.report().rms_radius_m.unwrap());
+    let err = snapshot.focus_gap_m(FocusCriterion::Rms).unwrap_err();
+    assert_eq!(err.downcast_ref::<SpotError>(), Some(&SpotError::Numerical));
+    let gap = snapshot.focus_gap_m(FocusCriterion::Paraxial).unwrap();
+    assert!((gap * 1e3 - 95.418575539434).abs() < 1e-9);
+}

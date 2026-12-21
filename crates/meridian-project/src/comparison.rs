@@ -44,6 +44,8 @@ pub struct Comparison {
     pub unresolved_flux: f64,
     /// Shortest wavelength BFL minus longest wavelength BFL.
     pub axial_color_m: Option<f64>,
+    // Failure of the cross-field fit does not invalidate the actual plane.
+    pub(crate) common_gap_m: Result<Option<f64>, spot::SpotError>,
 }
 
 #[derive(Debug)]
@@ -480,7 +482,7 @@ impl Design {
     /// Compare all configured field angles and wavelengths at one physical
     /// detector. A cancelled request never publishes partial results.
     pub fn compare(&self, cancel: &AtomicBool) -> Result<Comparison, JobError> {
-        self.compare_checked(&|| check(cancel), |_, _| {})
+        self.compare_checked(&|| check(cancel))
     }
 
     /// Compare at the saved gap and independently solve one rear gap in
@@ -491,21 +493,14 @@ impl Design {
         &self,
         cancel: &AtomicBool,
     ) -> Result<(Comparison, Option<f64>), JobError> {
-        let mut fits = Vec::new();
-        let report = self.compare_checked(&|| check(cancel), |fit, w| fits.push((fit, w)))?;
-        let gap = if report.rms_radius_m.is_some() {
-            spot::common_gap_m(fits)?.filter(|&g| self.clears_optics(g))
-        } else {
-            None
-        };
-        check(cancel)?;
-        Ok((report, gap))
+        let report = self.compare(cancel)?;
+        let gap_m = report.common_gap_m?;
+        Ok((report, gap_m))
     }
 
     fn compare_checked(
         &self,
         check: &dyn Fn() -> Result<(), JobError>,
-        mut collect: impl FnMut(spot::FocusFit, f64),
     ) -> Result<Comparison, JobError> {
         check()?;
         let config = self
@@ -596,11 +591,12 @@ impl Design {
             check,
         };
         let mut fields = Vec::with_capacity(config.fields.len());
+        let mut fits = Vec::with_capacity(config.fields.len());
         for (f, w) in config.fields.iter().zip(&weights) {
             check()?;
             let (field, fit) = job.field(f.angle_deg, reference, power_per_m)?;
             if let Some(fit) = fit {
-                collect(fit, w * field.valid_flux);
+                fits.push((fit, w * field.valid_flux));
             }
             fields.push(field);
         }
@@ -624,8 +620,16 @@ impl Design {
         } else {
             None
         };
+        // One coefficient pair per resolved, nonparallel field (at most
+        // MAX_COMBINATIONS). Keep only the scalar result, never another ray set.
+        let common_gap_m = if rms_radius_m.is_some() {
+            spot::common_gap_m(fits).map(|gap| gap.filter(|&g| self.clears_optics(g)))
+        } else {
+            Ok(None)
+        };
         check()?;
         Ok(Comparison {
+            common_gap_m,
             revision: self.revision(),
             first_order,
             fields,
@@ -944,17 +948,14 @@ mod tests {
         p.analysis.rings = 1;
         let run = |d: &Design, stop| {
             let polls = Cell::new(0);
-            let report = d.compare_checked(
-                &|| {
-                    polls.set(polls.get() + 1);
-                    if polls.get() == stop {
-                        Err(Cancelled.into())
-                    } else {
-                        Ok(())
-                    }
-                },
-                |_, _| {},
-            );
+            let report = d.compare_checked(&|| {
+                polls.set(polls.get() + 1);
+                if polls.get() == stop {
+                    Err(Cancelled.into())
+                } else {
+                    Ok(())
+                }
+            });
             (report, polls.get())
         };
         p.analysis.azimuths = 8205;

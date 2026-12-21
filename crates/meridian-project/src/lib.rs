@@ -2,6 +2,7 @@
 pub mod comparison;
 pub mod editor;
 mod export;
+pub mod focus;
 mod imaging_export;
 pub mod job;
 #[cfg(unix)]
