@@ -126,8 +126,9 @@ completion marker, look in the Mac workflow artifact for a directory
 ending in `-failed-smoke`. Its prefix identifies
 the build (`macos-stock`, `macos-readback`, `macos-bundle` or
 `private-foundation`). Use the job log for the assertion and compare
-`readback.txt` with the preceding PNGs. Only the instrumented build
-reports GL targets, errors and byte classifications.
+`readback.txt` with the preceding PNGs. The `macos-readback` and
+`private-foundation` debug probes report GL targets, errors and byte
+classifications. The stock and bundled controls use the original reader.
 
 The collector runs after the child exits. It selects readback
 diagnostics by format and checks the known frame names in order.
@@ -159,6 +160,34 @@ seven images matched exactly. The eighth, **lens-study**, differed at
 48,457. Earlier 1,024-wide captures also differed in two columns
 near the right edge. These injected faults test evidence retention.
 The Mac failure still needs its own diagnosis.
+
+## Inspect the private Foundation build
+
+The transparent ninth image came from the private Foundation probe.
+Running the instrumented reader on the stock dependency graph alone
+could leave that failure unclassified. The existing Foundation debug
+run now uses `--readback inspect` too. The temporary reader applies
+only to the debug copy. The release, release notices and verified
+Foundation inputs stay unchanged. Look in the final Mac switch step
+for the second series of twelve GL reads.
+
+Run `python3 -B macos/private_foundation.py --linux-control` from
+`prototypes/workbench` on an isolated Linux display to check the
+driver and its disposable manifest. This does not run Apple code.
+On Debian 13 at 1,024 × 768 the earlier driver passed twelve images
+without printing a GL classification. The revised driver passed all
+twelve. The paired study matched byte for byte with 37,923 of 49,152
+header pixels. Read nine used framebuffer 0 and GL_BACK with both
+error flags clear and result `other`. Only **lens-study** differed,
+at 1,310 pixels in columns 1,010 and 1,011.
+
+In two disposable Linux controls, replace `inspect` in the debug
+invocation with `skip-ninth` or `zero-ninth`, each with a fresh
+`--failure-output` directory. Both stopped at zero header pixels
+on the ninth capture. The skipped read retained the fill. The zero
+read returned transparent black. Each saved eight earlier images.
+Only **lens-study** differed from the normal instrumented run, in
+the same two columns.
 
 ## Next Mac check
 

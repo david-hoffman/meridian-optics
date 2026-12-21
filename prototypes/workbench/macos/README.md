@@ -387,7 +387,9 @@ builds and preserve the first failure log if it recurs.
 After the stock run, use `python3 macos/smoke.py --readback inspect`
 to record the GL target, errors and byte classification for all 12
 captures. The [private diagnostic and controls](../../../docs/mac-readback.md#reproduce-the-private-readback)
-use a temporary reader and write to a separate directory. Keep
+use a temporary reader and write to a separate directory. The
+[Foundation debug probe](../../../docs/mac-readback.md#inspect-the-private-foundation-build)
+uses the same diagnostic in its own temporary project. Keep
 [the issue](https://github.com/david-hoffman/meridian-optics/issues/250)
 open until the Mac failure is explained.
 

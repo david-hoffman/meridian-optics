@@ -22,7 +22,9 @@ and see how the last digits change the transmitted ray count.
 even if the sampled transmission looks right. Use [2× rings](docs/spot.md#u151--check-a-fixed-detector-in-the-editor)
 to see how the answer changes at a fixed detector.
 The [Mac trial](docs/macos-local-install.md)
-replaced and restored two same-version apps. The [offline desktop
+replaced and restored two same-version apps. If a capture fails,
+[inspect the previous images and graphics log](docs/mac-readback.md#keep-the-first-failure)
+before repeating the trial. The [offline desktop
 walkthrough](Desktop-check.html#visit) includes a keyboard singlet,
 recovery, screen-reader checks and a downloadable million-ray lens.
 Real desktop input, speech, affirmative Mac file choices, redistribution
