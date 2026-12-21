@@ -186,6 +186,33 @@ def integrate_band(rule, order):
     return density, transfer
 
 
+def sampled_pupil(rim, distance, wavelength, lag, sample):
+    """100 cycles/mm, in air. Return sampled power in mm², density in µm⁻² and OTF."""
+    if type(lag) is not int or lag <= 0:
+        raise ValueError("Expected a positive integer lag")
+    pitch = wavelength * distance * 100 / lag
+    if 2 * lag * pitch < rim:
+        raise ValueError("Pupil does not fit on the sampled grid")
+    power = 0.0
+    axis = 0j
+    overlap = 0j
+    # Sample a quadrant and reflect about x=0. The other half in y
+    # contributes the same power and correlation, and doubles the field.
+    for j in range(2 * lag):
+        half = []
+        for i in range(2 * lag):
+            rho = math.hypot(i + 0.5, j + 0.5) * pitch
+            half.append(sample(rho) if rho <= rim else 0j)
+        row = half[::-1] + half
+        axis += sum(row)
+        power += sum(abs(z) ** 2 for z in row)
+        overlap += sum(a * b.conjugate() for a, b in zip(row, row[lag:]))
+    if not power > 0:
+        raise ValueError("Unresolved sampled pupil")
+    density = 2 * abs(axis * pitch / (wavelength * distance)) ** 2 / power * 1e-6
+    return 2 * power * pitch**2, density, overlap.real / power
+
+
 def sampled_pair():
     """Two midpoint bins at L=64. Direct finite sums without an FFT or radial table."""
     lag = 64
@@ -193,25 +220,15 @@ def sampled_pair():
     rim = trace(5)[0]
     density = transfer = 0.0
     for wavelength, energy in [(0.0005575, 3 / 8), (0.0006725, 5 / 8)]:
-        pitch = wavelength * distance * 100 / lag
-        power = 0.0
-        axis = 0j
-        overlap = 0j
-        # Sample a quadrant and reflect about x=0. The other half in y
-        # contributes the same power and correlation, and doubles the field.
-        for j in range(2 * lag):
-            half = []
-            for i in range(2 * lag):
-                rho = math.hypot(i + 0.5, j + 0.5) * pitch
-                half.append(field(rho, distance, wavelength) if rho <= rim else 0j)
-            row = half[::-1] + half
-            axis += sum(row)
-            power += sum(abs(z) ** 2 for z in row)
-            overlap += sum(a * b.conjugate() for a, b in zip(row, row[lag:]))
-        density += (
-            energy * 2 * abs(axis * pitch / (wavelength * distance)) ** 2 / power * 1e-6
+        _, center, signed = sampled_pupil(
+            rim,
+            distance,
+            wavelength,
+            lag,
+            lambda rho, w=wavelength: field(rho, distance, w),
         )
-        transfer += energy * overlap.real / power
+        density += energy * center
+        transfer += energy * signed
     return density, transfer
 
 

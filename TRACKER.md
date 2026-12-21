@@ -238,7 +238,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W25 | M4 | Done | W20,W23 | Singlet pupil flux | Three traced singlet gaps agreed with radial and overlap integrals within 0.0001 in signed transfer. See docs/singlet-contrast.md. #324. |
 | W26 | M4 | Done | W24,W25 | Broadband singlet contrast | At 100 cycles/mm the midpoint reversed contrast and the full band preserved its sign. Separate quadratures checked both errors. See docs/singlet-contrast.md. #327. |
 | W32 | M4 | Done | W31 | Spectral cutoffs | Measured all six limits. Only F contributes at 187.5 cycles/mm. Coarse sampling reversed both high-frequency crown F signs. See docs/dispersive-pupil.md. #365. |
-| W33 | M4 | Open | I35,W31,W32 | Contrast after geometric focus | Retrace the axial pupil at the whole-field minimum. Check signed contrast and density against independent integrals. #381. |
+| W33 | M4 | Active | I35,W31,W32 | Contrast after geometric focus | Retrace the axial pupil at the whole-field minimum. Check signed contrast and density against independent integrals. #381. |
 | W03 | M4 | Open | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32,W33 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |

@@ -1,4 +1,4 @@
-"""W31–W32. Compare two saved lenses with continuous diffraction integrals."""
+"""W31–W33. Compare two saved lenses with continuous diffraction integrals."""
 
 import csv
 from io import StringIO
@@ -6,7 +6,8 @@ import math
 import subprocess
 import unittest
 
-from dispersive_contrast_reference import coarse_power, continuous, cutoffs
+from common_focus_reference import reference as geometric_reference
+from dispersive_contrast_reference import continuous, cutoffs, sampled
 from test_wavefront_plane import ROOT
 
 HEADER = (
@@ -45,10 +46,10 @@ class DispersiveContrast(unittest.TestCase):
                 self.assertGreater(inside[i][1], 3e-5)
                 self.assertEqual(outside[i][1], 0.0)
 
-    def reference(self, design, frequency):
-        fine = continuous(design, 12, 32, frequency=frequency)
+    def reference(self, design, frequency, **options):
+        fine = continuous(design, 12, 32, frequency=frequency, **options)
         for degree, order in ((8, 32), (12, 24)):
-            other = continuous(design, degree, order, frequency=frequency)
+            other = continuous(design, degree, order, frequency=frequency, **options)
             for a, b in zip(fine, other, strict=True):
                 self.assertLess(math.dist(a, b), 1e-10)
         return fine
@@ -86,14 +87,22 @@ class DispersiveContrast(unittest.TestCase):
                 self.assertGreater(re, 0, row)
         return power, center, transfer
 
-    def test_saved_detector(self):
+    def rows(self, option, prefix=""):
         command = (
             "cargo run -q --release --offline --locked -p meridian-project "
-            "--example dispersive_pupil -- --cutoffs"
+            f"--example dispersive_pupil -- {option}"
         )
         output = subprocess.check_output(command.split(), cwd=ROOT, text=True)
         rows = csv.reader(StringIO(output), strict=True)
-        self.assertEqual(next(rows), HEADER.split(","))
+        self.assertEqual(next(rows), (prefix + HEADER).split(","))
+        return rows
+
+    def check_mixture(self, data):
+        for f, d, c, mix in zip(*data, strict=True):
+            self.assertLess(abs(mix - (f + 2 * d + c) / 4), 2e-12)
+
+    def test_saved_detector(self):
+        rows = self.rows("--cutoffs")
         for design in CUTOFFS:
             targets = {f: self.reference(design, f) for f in FREQUENCIES}
             fine = targets[100.0]
@@ -113,16 +122,77 @@ class DispersiveContrast(unittest.TestCase):
                         )
                         values[freq].append(entry)
                 if lag == 8:
-                    for entry, ratio in zip(
-                        values[100.0][:3], coarse_power(design), strict=True
+                    for entry, (ratio, _, _) in zip(
+                        values[100.0][:3], sampled(design, lag), strict=True
                     ):
                         self.assertAlmostEqual(entry[0], ratio, delta=1e-6)
                 for data in values.values():
-                    for f, d, c, mix in zip(*data, strict=True):
-                        self.assertLess(abs(mix - (f + 2 * d + c) / 4), 2e-12)
+                    self.check_mixture(data)
                 blue, _, _, mix = values[187.5]
                 self.assertLess(abs(mix[2] - blue[2] / 4), 2e-12)
         self.assertIsNone(next(rows, None))
+
+    def test_common_focus(self):
+        name = "achromat"
+        geometry = geometric_reference(name)
+        keys = ("gap_mm", "axis_rms_um", "weighted_rms_um")
+        rows = self.rows("--focus", "plane," + ",".join(keys) + ",")
+        for plane in ("saved", "weighted"):
+            gap = geometry[plane]["gap_mm"]
+            targets = self.reference(name, 100.0, gap_mm=gap)
+            for _, dc in continuous(name, 12, 32, frequency=0, gap_mm=gap):
+                self.assertAlmostEqual(dc, 1, delta=2e-12)
+            for lag in (8, *LIMITS):
+                data = []
+                for label, target in zip(LABELS, targets, strict=True):
+                    row = next(rows)
+                    self.assertEqual(row[0], plane)
+                    for key, value, tol in zip(
+                        keys, row[1:4], (1e-7, 1e-5, 1e-5), strict=True
+                    ):
+                        self.assertAlmostEqual(
+                            float(value), geometry[plane][key], delta=tol
+                        )
+                    data.append(
+                        self.check_row(row[4:], name, lag, label, 100.0, target)
+                    )
+                self.check_mixture(data)
+                # Same half-cell sampling, with independent irradiance, phase
+                # and direct correlation. Separate this from rim discretization.
+                direct = sampled(name, lag, gap_mm=gap)
+                for actual, expected in zip(data[:3], direct, strict=True):
+                    for a, b, tol in zip(
+                        actual, expected, (1e-6, 1e-8, 1e-7), strict=True
+                    ):
+                        self.assertLess(abs(a - b), tol, (plane, lag, actual, expected))
+        self.assertIsNone(next(rows, None))
+
+    def test_phase_and_field_sampling_controls(self):
+        name = "achromat"
+        gaps = [
+            geometric_reference(name, n, n // 2)["weighted"]["gap_mm"] for n in (32, 64)
+        ]
+        self.assertLess(abs(gaps[1] - gaps[0]), 1e-6)
+        moved = self.reference(name, 100.0, gap_mm=gaps[0])
+        fine = self.reference(name, 100.0, gap_mm=gaps[1])
+        fixed = self.reference(name, 100.0, gap_mm=gaps[0], retain_saved_phase=True)
+        self.assertLess(math.dist(fine[-1], moved[-1]), 2e-7)
+        self.assertAlmostEqual(moved[-1][0], 0.000430409300, delta=1e-10)
+        self.assertAlmostEqual(moved[-1][1], -0.013148089010, delta=1e-10)
+        self.assertAlmostEqual(fixed[-1][1], 0.305055690327, delta=1e-10)
+        f, d, c = (abs(t) for _, t in moved[:3])
+        self.assertGreater((f + 2 * d + c) / 4, 0.024)
+        self.assertGreater(self.reference(name, 125.0, gap_mm=gaps[0])[-1][1], 0.002)
+
+    def test_invalid_focus_controls(self):
+        for gap in (0, -1, math.nan, math.inf, "invalid"):
+            with self.assertRaises(ValueError):
+                continuous("achromat", 12, 32, gap_mm=gap)
+        for args in ({}, {"gap_mm": 95.39}, {"gap_mm": 94, "frozen": True}):
+            with self.assertRaises(ValueError):
+                continuous("achromat", 12, 32, retain_saved_phase=True, **args)
+        with self.assertRaises(ValueError):
+            sampled("achromat", 8, gap_mm=1)
 
 
 if __name__ == "__main__":
