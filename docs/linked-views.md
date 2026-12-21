@@ -394,3 +394,36 @@ A physical pointing device and display timing still need desktop tests.
 For the complementary [million-ray history test](foreground.md#u107--undo-and-redo-during-tracing)
 compare the visible revision pair, grid and final frame during
 Insert, Undo, Redo and a final Undo.
+
+## U132 · Compare spots during a focus sweep
+
+Open the singlet, choose **Pin baseline** and leave **Lock scale** off.
+Hold the detector slider and move it to the right. Pause long enough to
+see **Preview**, then move again without releasing. Repeat with the
+detector handle. Watch the gold circle in both cases. It represents
+the original 39.263 µm RMS radius and should keep the same size.
+
+While the worker is catching up, **Previous RMS** names the displayed
+plot and **Preview · tracing** replaces the difference from the pin.
+Once the new result arrives, the difference returns. If the first
+trace is still running when you start a drag, the first completed
+preview establishes the scale.
+
+| Same lens and gap at 50.599725 mm | What to look for |
+| --- | --- |
+| [Earlier slider](screenshots/sweep-rescaled.png) | The vertical range grew from ±80 to ±250 µm. The gold circle shrank even though the pinned result was unchanged. |
+| [Fixed slider](screenshots/sweep-fixed.png) | The range stays at ±80 µm. The chart reports 1,108 hits outside the view. All 2,048 rays still reach the detector. |
+
+Release to fit the committed result automatically. Choose **Lock scale**
+before the drag to keep the same range after release. Escape cancels
+the drag. One Undo after a committed move restores the original lens.
+
+The Debian 13 X11 test used a 1,280 × 820 window at 1×. Starting at
+(243, 480), it held the slider at x = 289 and 335. The two settled
+RMS radii were 88.812 and 139.235 µm. Undo restored the original
+49.152542372881356 mm gap. Dragging the layout handle from (1124, 166)
+by 10 and 20 pixels gave 117.527 and 197.015 µm. Escape returned to
+39.263 µm. The screenshots show settled frames. To check the first
+frame after moving again, run `cargo test --locked sweep_` in
+`prototypes/workbench`. Both controls failed the previous-result
+label check before the fix. Physical input timing remains open.

@@ -58,3 +58,32 @@ Staging new text at the same anchor revises the pending transaction. Changing th
 - `design()` always exposes the last committed state. Check `has_draft()` before saving or exporting. The client must resolve a pending edit before presenting exported results as current. File dialogs, atomic storage and recovery are separate work.
 
 Run `cargo test --locked -p meridian-project editor::` from the repository root. Tests exercise mixed units, optical results, structural identity, failed transactions, catalog provenance, stale preview revisions and history behavior.
+
+## U133 · Paste a two-row prescription
+
+Save the [example singlet](../examples/singlet.json) under a fresh
+name in the [workbench](../prototypes/workbench/README.md). Select
+the front radius. Paste these two rows with a tab between each
+radius and gap.
+
+```text
+0.052 m	6250 µm
+−51 mm	0.048125 m
+```
+
+Before Enter the four values are a draft. Press Enter once. The front
+radius and gap should read 52 and 6.25 mm. The rear values should read
+−51 and 48.125 mm. Save. One Undo restores both original rows, including
+the full detector gap of 49.152542372881356 mm. Redo restores all four
+edited cells.
+
+The [workbench test](../prototypes/workbench/src/prescription.rs)
+uses a Windows line break, a typographic minus and a micro sign.
+It checks that the draft leaves the original JSON untouched and that
+Enter creates one revision. On Debian 13, the X11 clipboard,
+keyboard and Save workflow reproduced the original file byte for byte
+after Undo and the edited file after Redo. Run
+`python3 smoke-x11.py --rapid-only` in `prototypes/workbench` after
+building the workbench. The [native test instructions](../prototypes/workbench/README.md)
+list the Linux prerequisites. This test uses the built-in example and
+does not exercise a schema upgrade.

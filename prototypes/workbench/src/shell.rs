@@ -1171,6 +1171,13 @@ impl Bench {
                     detector = Some(self.left(ui));
                 });
         }
+        // Process the moving control first. A held slider can invalidate
+        // a settled preview in this same pass. A held layout handle must
+        // instead update the target before the slider thumb is painted.
+        let layout_drag = self.plots.dragging_detector();
+        if !layout_drag && let Some(rows) = &mut detector {
+            self.gap_controls(&mut rows.controls);
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin {
                 left: if narrow { 12 } else { 6 },
@@ -1192,9 +1199,9 @@ impl Bench {
                 }
             });
         if let Some(mut rows) = detector {
-            // Layout drags update the target in right(). Paint the slider
-            // afterwards so its handle moves with the numeric readout.
-            self.gap_controls(&mut rows.controls);
+            if layout_drag || narrow {
+                self.gap_controls(&mut rows.controls);
+            }
             self.gap_labels(&mut rows.readout);
         }
         self.status(&mut status, narrow);

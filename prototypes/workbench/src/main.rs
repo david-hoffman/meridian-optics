@@ -270,6 +270,10 @@ impl Bench {
             if matches!(action, FocusEdit::Preview(_)) {
                 let design = self.editor.preview()?;
                 self.requested = self.worker.submit(&design, &layout_ids(&design)).revision;
+                if self.preview.is_none() {
+                    self.plots
+                        .set_sweep_range(self.display.as_ref().map(|d| &d.views));
+                }
                 self.preview = Some(mm);
                 self.failed = None;
                 self.cancelled = false;
@@ -284,6 +288,7 @@ impl Bench {
         if result.is_err() || !matches!(action, FocusEdit::Preview(_)) {
             self.editor.cancel();
             self.preview = None;
+            self.plots.set_sweep_range(None);
             self.submit();
         }
     }
@@ -432,7 +437,13 @@ impl Bench {
                 return;
             }
             match job.result {
-                Ok(d) => self.display = Some(d),
+                Ok(d) => {
+                    // The slider is usable before the first trace arrives.
+                    if self.preview.is_some() && self.display.is_none() {
+                        self.plots.set_sweep_range(Some(&d.views));
+                    }
+                    self.display = Some(d);
+                }
                 Err(e) => self.failed = Some(e.to_string()),
             }
         }

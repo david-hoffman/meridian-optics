@@ -190,14 +190,34 @@ enabled workbench tests passed. Repeat with a listener and VoiceOver.
 
 [U131](docs/recovery.md#u131--return-to-an-unfinished-edit)
 merged in [#313](https://github.com/david-hoffman/meridian-optics/pull/313)
-as `8c9d9f6` with the reviewed `b5e65b0` tree. All eight PR checks
-passed. It restores keyboard focus when
+as `8c9d9f6` with the reviewed `b5e65b0` tree. All eight PR checks and
+six checks on main passed. It restores keyboard focus when
 a user leaves the recovery picker. Escape at 1,280 × 820 and Close at
 510 × 570 both returned the exact rejected paste in the Debian 13 X11
 workbench. The old build left no entry focused. A separate interruption
 test kept the draft after cancelling replacement and restored a
 51.125 mm radius after confirming. The original checkpoint stayed
 unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
+
+[U132](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep)
+on `development/focus-and-unit-paste` fixes a stale comparison when a
+designer pauses during a drag, then moves again. Both controls failed
+the first-frame test before the fix. They now show the previous plot
+number and hide the difference from the pin until the new result is
+ready. On Debian 13 X11 the chart held ±80 µm at a 50.599725 mm gap.
+It counted 1,108 hits outside the view, with all 2,048 still reaching
+the detector. Automatic fitting returned on release. Undo and Escape
+both restored the full original detector gap in separate tests.
+See [#316](https://github.com/david-hoffman/meridian-optics/issues/316).
+
+[U133](docs/editing.md#u133--paste-a-two-row-prescription)
+uses one paste to replace both radii and both gaps. On Debian 13 the
+X11 clipboard preserved the mixed units and typographic minus. After
+Enter the saved lens had radii 52 and −51 mm and gaps 6.25 and
+48.125 mm. Saving after Undo and Redo reproduced each complete file
+byte for byte. The [test](https://github.com/david-hoffman/meridian-optics/issues/317)
+covers one revision and no mutation before Enter. The combined
+workbench suite passed 241 tests with two opt-in probes excluded.
 
 Next, use the [offline walkthrough](Desktop-check.html) to collect
 physical desktop evidence together. Continue W02 pupil weighting and
@@ -325,8 +345,8 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, mixed-unit paste, invalid draft correction and Undo. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The native probe checks the previous plot during four edits. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
+| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the
@@ -512,15 +532,17 @@ Keep regular installed Mac bundle recovery open.
   See [#309](https://github.com/david-hoffman/meridian-optics/issues/309).
   Ordering alone cannot bound the phase error near collimation.
 * [W22](docs/wavefront-reference.md#w22--one-finite-object-point)
-  on `development/finite-source-and-diffraction` traces from a common
-  object point with changing direction. [#312](https://github.com/david-hoffman/meridian-optics/issues/312)
+  and W23 merged in [#315](https://github.com/david-hoffman/meridian-optics/pull/315)
+  as `1aacf0f` with the reviewed `d172653` tree. Eight checks passed.
+  W22 traces from a common object point with changing direction. [#312](https://github.com/david-hoffman/meridian-optics/issues/312)
   compares 1,012 plane and pupil samples against a 70-digit calculation.
-  The largest Linux discrepancy was 3.261 × 10⁻¹¹ waves. Debug and
+  The maximum discrepancy was 3.261 × 10⁻¹¹ waves on Debian and
+  2.961 × 10⁻¹¹ waves on both hosted systems. Debug and
   release CSVs matched exactly. Correcting an omitted 3 mm stop offset
   in the independent skew construction gave +4,443.59579 waves at the
   virtual pupil. A curved stop test checks both signs. The W20 CSV
   stayed byte-identical.
-* [W23](docs/sampled-diffraction.md) on the same branch computes a
+* [W23](docs/sampled-diffraction.md) computes a
   monochromatic point spread and complex transfer from a supplied
   pupil. On Linux the W07 tilt moved the peak by (+1, −0.5) µm.
   Reversal conjugated the transfer at 250 cycles/mm. A separate

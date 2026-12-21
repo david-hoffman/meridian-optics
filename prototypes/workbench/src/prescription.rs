@@ -2098,6 +2098,31 @@ mod tests {
     }
 
     #[test]
+    fn rectangular_paste_converts_mixed_units_and_commits_as_one_undo_step() {
+        let mut p = Probe::new();
+        let original = p.editor.design().to_json().to_owned();
+        let pasted = "0.052 m\t6250 µm\r\n−51 mm\t0.048125 m";
+
+        p.frame(vec![Event::Paste(pasted.into())]);
+        assert_eq!(p.editor.design().to_json(), original);
+        assert_eq!(p.editor.design().revision(), 1);
+        assert!(!p.editor.can_undo());
+
+        p.frame(vec![key(Key::Enter)]);
+        assert_eq!(p.editor.text(0, Column::Radius).unwrap(), "52");
+        assert_eq!(p.editor.text(0, Column::Gap).unwrap(), "6.25");
+        assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "-51");
+        assert_eq!(p.editor.text(1, Column::Gap).unwrap(), "48.125");
+        let committed = p.editor.design().to_json().to_owned();
+        assert_eq!(p.editor.design().revision(), 2);
+        assert!(p.editor.undo().unwrap());
+        assert_eq!(p.editor.design().to_json(), original);
+        assert!(!p.editor.can_undo());
+        assert!(p.editor.redo().unwrap());
+        assert_eq!(p.editor.design().to_json(), committed);
+    }
+
+    #[test]
     fn inserting_moving_and_deleting_respects_the_stop_and_selected_id() {
         let mut p = Probe::new();
         p.table.structure(&mut p.editor, 0, Command::Insert);
