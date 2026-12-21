@@ -70,6 +70,9 @@ pub enum Failure {
     /// Exact axial contact or an unresolved oblique discriminant.
     /// An oblique endpoint is diagnostic only, even outside the aperture.
     Grazing,
+    /// Snell's transmitted normal component is unresolved near the
+    /// transition to total internal reflection. The hit itself is known.
+    CriticalAngle,
     TotalInternalReflection,
     /// This kernel only follows forward-going transmitted rays.
     NonForward,
@@ -397,6 +400,9 @@ fn intersect_segment(
 }
 
 fn refract(d: Vector, normal: Vector, ratio: f64) -> Result<Vector, Failure> {
+    if !ratio.is_finite() || ratio <= 0.0 {
+        return Err(Failure::Numerical);
+    }
     if ratio == 1.0 {
         return Ok(d);
     }
@@ -404,8 +410,27 @@ fn refract(d: Vector, normal: Vector, ratio: f64) -> Result<Vector, Failure> {
     // reconstruct the component normal to it on the transmitted side.
     let tangent = advance(d, normal, -dot(d, normal)).map(|x| x * ratio);
     let cos_sq = 1.0 - dot(tangent, tangent);
-    if !cos_sq.is_finite() || ratio == 0.0 {
+    if !cos_sq.is_finite() {
         return Err(Failure::Numerical);
+    }
+    // A local O(eps) error in the projected unit direction is
+    // amplified by the index ratio. Compare |T| with 1 ± delta
+    // using its squared norm. Even identical rounded directions
+    // can conceal an oblique contact at extreme index contrast.
+    let delta = 16.0 * f64::EPSILON * ratio.max(1.0);
+    let uncertain = if cos_sq < 0. {
+        -cos_sq <= delta * (2.0 + delta)
+    } else {
+        delta >= 1.0 || cos_sq <= delta * (2.0 - delta)
+    };
+    if uncertain {
+        // Extreme magnification of the input uncertainty can obscure
+        // even a small angle. A lower-to-higher index has no TIR.
+        return Err(if ratio < 1.0 || delta >= 1.0 {
+            Failure::Numerical
+        } else {
+            Failure::CriticalAngle
+        });
     }
     if cos_sq < 0.0 {
         return Err(Failure::TotalInternalReflection);

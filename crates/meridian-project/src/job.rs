@@ -33,6 +33,7 @@ pub fn status(outcome: Outcome) -> &'static str {
             Failure::Miss => "miss",
             Failure::Clipped => "clipped",
             Failure::Grazing => "grazing",
+            Failure::CriticalAngle => "critical_angle",
             Failure::TotalInternalReflection => "total_internal_reflection",
             Failure::NonForward => "non_forward",
             Failure::Numerical => "numerical",
@@ -44,7 +45,10 @@ pub fn status(outcome: Outcome) -> &'static str {
 // and exported counts. A failed aim has no known launch. D07 grazing
 // includes unresolved shallow hits, even if an endpoint is available.
 pub(crate) fn unresolved_status(s: &str) -> bool {
-    matches!(s, "invalid_input" | "numerical" | "grazing") || s.starts_with("aim_")
+    matches!(
+        s,
+        "invalid_input" | "numerical" | "grazing" | "critical_angle"
+    ) || s.starts_with("aim_")
 }
 
 impl Report {
@@ -63,6 +67,7 @@ impl Report {
         if self.unresolved_count() > 0 {
             for (surface, counts) in &self.failures {
                 if let Some(reason) = counts.keys().find(|s| unresolved_status(s)) {
+                    let reason = reason.replace('_', " ");
                     return Err(format!(
                         "Trace unresolved at {surface} ({reason}). Check geometry and sampling."
                     )

@@ -60,6 +60,8 @@ stops the preview before it reports transmitted power.
 [Inspect unresolved samples](docs/prescriptions.md#diagnose-an-unresolved-ray)
 and [recover a valid trace](docs/focus-curve.md#i43--recover-from-an-unresolved-ray)
 without applying focus from a previous revision.
+[Trace a ring at the critical angle](docs/batch.md#i44--a-ring-at-the-critical-angle)
+and check the signed detector limits on either curvature.
 [Replay every ray after refocusing](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
 to check the unselected colors and the field whose spot grows.
 [Compare the saved and focused

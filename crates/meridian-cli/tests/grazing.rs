@@ -1,4 +1,4 @@
-//! I43. Diagnostic exports remain available when the focus is uncertain.
+//! I43 and I44. Diagnostic exports remain available when the focus is uncertain.
 mod support;
 use std::{
     fs,
@@ -7,6 +7,8 @@ use std::{
 use support::Scratch;
 
 const LENS: &str = include_str!("../../../data/validation/grazing-lens.json");
+const CRITICAL: &str = include_str!("../../../data/validation/critical-angle.json");
+const CRITICAL_STUDY: &str = include_str!("../../../data/validation/critical-study.json");
 const STUDY: &str = include_str!("../../../data/validation/grazing-study.json");
 
 fn run(dir: &Scratch, args: &[&str]) -> Output {
@@ -65,12 +67,59 @@ fn analyze_retains_grazing_diagnostics_but_withholds_affected_metrics() {
 }
 
 #[test]
+fn critical_ring_has_no_exit_or_focus_in_either_export() {
+    let dir = Scratch::new();
+    for (input, source, out) in [
+        ("lens.json", CRITICAL, "lens"),
+        ("study.json", CRITICAL_STUDY, "study"),
+    ] {
+        dir.input(input, source);
+        let result = run(&dir, &["analyze", input, "--out", out]);
+        assert!(result.status.success(), "{result:?}");
+        let stdout = String::from_utf8(result.stdout).unwrap();
+        assert!(stdout.contains("unresolved") && !stdout.contains("Minimum RMS"));
+        let root = dir.0.join(out);
+        let summary = fs::read_to_string(root.join("summary.json")).unwrap();
+        assert!(summary.contains("\"critical_angle\": 16"));
+        let rays = fs::read_to_string(root.join("rays.csv")).unwrap();
+        let (area, probes): (Vec<_>, Vec<_>) = rays
+            .lines()
+            .filter(|s| s.contains(",critical_angle,rear,"))
+            .partition(|s| !s.contains(",fan,"));
+        assert_eq!(area.len(), 16);
+        assert!(area.iter().all(|s| s.ends_with(",,,")));
+        if out == "lens" {
+            assert!(stdout.contains("rear · critical_angle 16"));
+            let paths = fs::read_to_string(root.join("paths.csv")).unwrap();
+            let hit = paths.lines().find(|s| s.starts_with("16,rear,")).unwrap();
+            assert!(hit.ends_with(",,,"));
+            assert!(summary.contains("\"current\": null") && summary.contains("\"best\": null"));
+        } else {
+            assert!(
+                summary.contains("\"combined\": null") && summary.contains("\"metrics\": null")
+            );
+            // Both fan probes at ±4 mm are unresolved but carry zero weight.
+            assert_eq!(probes.len(), 2);
+            assert!(stdout.contains("16.667% unresolved"));
+        }
+        assert!(!root.join("refocused.json").exists());
+    }
+}
+
+#[test]
 #[cfg(unix)]
-fn focus_and_study_copy_refuse_unresolved_grazing_without_creating_outputs() {
+fn focus_and_study_copy_refuse_unresolved_rays_without_creating_outputs() {
     let dir = Scratch::new();
     dir.input("v10.json", LENS);
     dir.input("v11.json", STUDY);
-    for input in ["v10.json", "v11.json"] {
+    dir.input("critical.json", CRITICAL);
+    dir.input("critical-study.json", CRITICAL_STUDY);
+    for input in [
+        "v10.json",
+        "v11.json",
+        "critical.json",
+        "critical-study.json",
+    ] {
         for criterion in ["rms", "paraxial"] {
             let name = format!("{input}-{criterion}.json");
             let out = dir.0.join(&name);

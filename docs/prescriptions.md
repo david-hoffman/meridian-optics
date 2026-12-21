@@ -56,7 +56,7 @@ clear aperture. All later apertures still act on the rays.
 
 Check the [sampling error and power calculation](point-source.md#i41--check-the-saved-detector)
 before interpreting the last digits. No transmitted samples means no
-measured spot or best focus. A numerical failure or grazing ray stops
+measured spot or best focus. A numerical failure, grazing ray or unresolved critical angle stops
 the preview and prints a diagnostic to standard error.
 
 ## Preview a detector change
@@ -205,10 +205,20 @@ cargo run --locked -- analyze data/validation/grazing-study.json --out study-dia
   an edit can restore a valid result. Compare nearby spacings and
   refine the sampling before interpreting the power.
 
+At the [critical angle](batch.md#i44--a-ring-at-the-critical-angle)
+the hit is known but the exit direction is uncertain. In the
+[critical lens](../data/validation/critical-angle.json), inspect IDs
+16–31 for `critical_angle` at `rear`. The matching
+[study](../data/validation/critical-study.json) also reports two
+zero-weight fan probes at ±4 mm. Confirmed transmission and
+unresolved power each account for 16 of 96 equal weights. In the
+editor, change the front index to 1.49999999 to see 32 rays
+transmitted. Undo restores the warning.
+
 The project conservatively treats all `grazing` statuses as
 unresolved when computing image metrics, including an axial
 contact. The status alone cannot distinguish an exact tangent
-from an uncertain hit. The same rule covers `numerical`,
+from an uncertain hit. The same rule covers `critical_angle`, `numerical`,
 `invalid_input` and failed aiming. A resolved clip, miss or total
 internal reflection still contributes zero transmitted power.
 A fully resolved dark sample set has zero unresolved flux.
@@ -254,7 +264,7 @@ only into a newly created directory. Keep the original project for editing.
   ray retains its ID, weight, launch, reason and first failing surface ID.
   Its missing exit and detector coordinates are empty.
 * `paths.csv` gives the [ordered interface hits](batch.md) for each ray.
-  z is absolute from the first vertex. A clip, grazing hit or total internal
+  z is absolute from the first vertex. A clip, grazing hit, critical angle or total internal
   reflection has a terminal point without outgoing direction. A miss has no
   hit. A large bundle can occupy significant disk space, proportional to
   launches times surfaces. Reduce sampling for initial diagnostics.

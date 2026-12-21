@@ -8,7 +8,7 @@ Run `cargo test --locked -p meridian-core` for the [entry-point example](../crat
 - `System::trace` returns terminal results on CPU. Use `Cpu.trace_batch` through the `Backend` trait for cancellation or path selection. Pass a fresh `AtomicBool` initialized to false. Setting it to true requests cancellation. The CPU polls before starting and after each ray. A cancelled batch returns only `Err(Cancelled)`. Each ray visits at most one hit per interface.
 - Launch positions are arbitrary finite points in incident air (index 1). Finite directions with positive z are scaled by their largest absolute component before normalization. A zero, backwards, nonfinite or unrepresentable forward direction fails with `InvalidInput` at index 0. A forward ray with no forward intersection fails with `Miss`. The legacy `trace` convenience function fixes z at −1 mm, assumes direction +z and additionally requires the whole prescription to follow that launch plane.
 - Every input keeps its slot and caller-provided ID, even after failure. Use unique IDs to select individual rays. Repeated IDs select every match. Pass `Paths::None` for terminal states alone, `Paths::Selected` for a few IDs or `Paths::All` for a full diagnostic export. Path storage grows with the total number of recorded hits. For large exports, chunk the inputs.
-- An interaction records the zero-based interface index, hit position and optional outgoing unit vector. A missed surface adds no point. A clip records where the ray would hit the extended cap or plane outside the clear radius. Clips, grazing hits, total internal reflection (TIR) and non-forward refraction end the path with no outgoing direction. If the hit itself cannot be computed, there is no coordinate to record. The first failure determines the outcome. The launch and detector remain separate from the interaction list.
+- An interaction records the zero-based interface index, hit position and optional outgoing unit vector. A missed surface adds no point. A clip records where the ray would hit the extended cap or plane outside the clear radius. Clips, grazing hits, unresolved critical angles, total internal reflection (TIR) and non-forward refraction end the path with no outgoing direction. If the hit itself cannot be computed, there is no coordinate to record. The first failure determines the outcome. The launch and detector remain separate from the interaction list.
 
 ## Intersections and D07 tangency checks
 
@@ -48,7 +48,7 @@ Near tangency, the sign of D may change under rounding. Treat the following unre
 
 This relative guard allows rounding in the shifts and products and still resolves small discriminants for nearly flat caps. It is an engineering tolerance. Within that band a true near miss or shallow intersection can also be labelled grazing. Extreme coordinate scales, long extrapolations and incidence very near the critical angle require additional precision studies. Outside the band negative D means a miss.
 
-For an incident unit vector `d` and incident-side unit normal `N`, Snell's law gives the outgoing tangent `T = (n_in/n_out) [d − (d·N)N]`. If `T·T > 1`, transmission fails with TIR. Otherwise normalize `T − N √(1 − T·T)` and require positive z. Reflected paths, Fresnel loss and polarization are outside this model.
+For an incident unit vector `d` and incident-side unit normal `N`, Snell's law gives the outgoing tangent `T = (n_in/n_out) [d − (d·N)N]`. When `T·T` is [indistinguishable from one](#i44--a-ring-at-the-critical-angle), keep the hit and withhold the exit. Above that band transmission fails with TIR. Below it normalize `T − N √(1 − T·T)` and require positive z. Reflected paths, Fresnel loss and polarization are outside this model.
 
 ## I42 · Can the aperture settle a grazing hit?
 
@@ -150,6 +150,91 @@ For the probe-only control, use g = 10 − 5√3 mm in the study.
 Only the positive fan rim at h = 5 mm is tangent. All area nodes
 transmit, focus remains available and the CLI warns about the
 unresolved fan probe. See [the diagnostic exports](prescriptions.md#diagnose-an-unresolved-ray).
+
+## I44 · A ring at the critical angle
+
+The [steep lens](validation.md) has a plane front face in air and
+a spherical exit. Trace the [wider beam](../data/validation/critical-angle.json)
+in mm. At heights h = 8√((j + ½)/6) for j from 0 to 5 the front clear
+radius 4.6 clips the outer four rings. The first ring passes. All
+16 positions on the second ring at h = 4 share one incidence angle.
+At glass index 1.5 the transmitted sine is exactly 1. A strict
+binary64 sign test once transmitted eight and reflected eight,
+giving an apparent RMS radius of 6.434862 mm on Linux.
+
+### Independent meridional check
+
+Measure outward from the axis in the incident ray's meridian. Let
+s = sign(R), |R| = 6. In the [study](../data/validation/critical-study.json)
+a clear plane in air shifts all vertices and the detector by 0.5 mm.
+Use the glass front vertex as the origin in both files. From Snell's
+law and the sag of the circle,
+
+```text
+α = asin(h / 6)                     incident angle to the normal
+β = asin(n h / 6)                   transmitted angle when n h ≤ 6
+θ = s (β − α)                       signed deflection from +z
+z = 4 + s (6 − √(36 − h²))          rear hit
+r = h + (16 − z) tan θ              signed detector coordinate
+```
+
+For n h > 6 the ring reflects internally. Equal-area rings have
+equal weights. Symmetry puts the centroid at zero, so the RMS is
+√mean(r²) over passing rings. The table gives the **outermost
+passing** ring and the RMS of all passing rays.
+
+| R (mm) | n | Rays through | r (mm) | RMS (mm) |
+| ---: | ---: | ---: | ---: | ---: |
+| −6 | 1.49999999 | 32 | −11.121097609 | 7.871197378 |
+| +6 | 1.49999999 | 32 | +15.705483543 | 11.632156668 |
+| −6 | 1.50000001 | 16 | −0.482373719 | 0.482373719 |
+| +6 | 1.50000001 | 16 | +4.894070425 | 4.894070425 |
+
+Approach 1.5 from below at h = 4. The limiting direction (radial, z)
+is (s√20/6, 2/3). The intercept approaches −11.124611797498 or
++15.708203932499 mm. The varying cosine of β scales as √(1.5 − n).
+For index offsets 10⁻⁴, 10⁻⁶, 10⁻⁸ and 10⁻¹⁰, require successive
+absolute errors in the ratio 0.099 to 0.103 and a final error below
+0.0004 mm. The table controls allow 1e−8 mm in either file. Direct
+inclined and untilted tests rotate through 64 meridians at θᵢ =
+asin(2/3) ± 1e−8 rad with 1e−10 tolerance on each transmitted
+component. Counts and rejected ray IDs must match exactly.
+
+### When the direction is unresolved
+
+Let η = n_in/n_out and q = T·T. Budget δ = 16 × 2⁻⁵² max(1, η) in
+the transmitted sine. The factor 16 allows several units of rounding
+in normalization, projection, scaling and the norm. The index ratio
+amplifies errors in the projected direction. This is a local engineering
+guard. Ill-conditioned intersections or errors accumulated earlier can
+exceed it. For δ < 1, compare |√q − 1| ≤ δ without taking a square root.
+
+* For q ≤ 1 test 1 − q ≤ δ(2 − δ).
+* For q > 1 test q − 1 ≤ δ(2 + δ).
+
+For η > 1 the band produces `critical_angle`. The incident contact
+is known. The ray ends there with no exit or detector coordinate.
+Neither the analytic tangent limit nor the surviving inner ring
+supplies an image metric. The result is identical one binary64
+step either side of 1.5. Refining the pupil changes which nodes
+sample this boundary. The uncertain weight is a property of this grid.
+
+Equal indices pass the direction unchanged. At η < 1 total reflection
+is impossible, so unresolved values return `numerical`. When δ ≥ 1
+the lower side is wholly uncertain, and ambiguity on either side also
+returns `numerical`. Invalid ratios or nonfinite q fail numerically.
+In a centered system a launch on the axis along +z stays normal by
+symmetry. Only the original position and direction justify this
+shortcut. For example, a sphere can round a transverse exit near
+2.43 × 10⁻¹⁷ to zero before a plane multiplies it by 1.5 × 10²⁰.
+
+```sh
+cargo test --release --locked -p meridian-core --lib critical
+cargo test --release --locked -p meridian-project --test critical
+cargo test --release --locked -p meridian-cli --test grazing
+cargo run --release --locked -- analyze data/validation/critical-angle.json --out critical-lens
+cargo run --release --locked -- analyze data/validation/critical-study.json --out critical-study
+```
 
 ## Reproducible checks
 

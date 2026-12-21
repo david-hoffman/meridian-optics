@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `ff5d15a` (#392). The
+**Integration order.** Latest main checked here is `2f627b8` (#399). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -140,22 +140,31 @@ for both headers. Private read 9 gave other pixels on GL_BACK,
 framebuffer 0 with no errors.
 
 [PR #395](https://github.com/david-hoffman/meridian-optics/pull/395)
-on `development/replay-weighted` (I38, #387) has the same tree at
-`206f797` as at `390883a`. Both push and PR checks passed. Native
-50809442806 passed on Linux. The Mac job had zero steps due to
-capacity. Inspect [attempt 2](https://github.com/david-hoffman/meridian-optics/actions/runs/50809442806/job/156812986792). Then integrate
-`development/scaled-edit` (U148, `1053c1a`, #390),
-`development/finite-conjugate` (I39, `9edda16`, #391),
-`development/point-source` (I40, `445692c`, #393) and
-`development/point-preview` (I41 and I42, `bf89a97`, #394 and #396),
-then `development/unresolved-area` (I43, #397).
-I39 and I40 are adjacent parts of one finite-object calculation.
-Look up PRs by head. Require independent review and all checks.
-Expect six results on U148 and I43, eight with core changes including
-the two GPU jobs.
-Compare reviewed trees against each squash and preserve history.
+merged the I38 replay as `d616906`. It matches the reviewed `390883a`
+and `206f797` trees. Six checks passed and #387 closed. After an
+arm64 capacity failure the [native Mac retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50809442806/job/156812986792)
+passed. Both main workflows 50816628881 and 50816628860 passed.
+The [Mac main run](https://github.com/david-hoffman/meridian-optics/actions/runs/50816628860/job/156828217708)
+and [U148 PR run](https://github.com/david-hoffman/meridian-optics/actions/runs/50816784916/job/156828767226)
+each produced 12 frames per build and 31,908 of 41,088 pixels on
+both header checks. Private read 9 on GL_BACK used framebuffer 0,
+reported other pixels and had no GL error. Keep U109 open.
 
-This checkpoint has 138 of 148 M2 rows, 41 of 43 M3 rows and 30 of
+[PR #399](https://github.com/david-hoffman/meridian-optics/pull/399)
+merged U148 as `2f627b8`, matching the reviewed `1053c1a` and
+`e3593b8` trees. All six checks passed and #390 closed. Watch main
+50819581655 and 50819581529. Integrate
+`development/finite-conjugate` (I39, `9edda16`, #391) together
+with `development/point-source` (I40, `445692c`, #393) using the
+latter head. Next are `development/point-preview` (I41 and I42,
+`bf89a97`, #394 and #396), `development/unresolved-area` (I43,
+`3d55cc5`, #397) and `development/critical-angle` (I44, #398).
+Each branch includes its predecessors. Look up PRs by head. Require
+independent review and all checks. Expect six results on I43 and
+eight with core changes including the GPU jobs. Compare reviewed
+trees against each squash and preserve history.
+
+This checkpoint has 138 of 149 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -195,15 +204,13 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-Next, check refraction at the [critical angle](https://github.com/david-hoffman/meridian-optics/issues/398)
-(I44). In the steep rear lens in docs/validation.md change the beam
-diameter to 16 mm and sampling to six rings × 16 angles. The second
-ring is 4 mm high in glass at n = 1.5, exactly the critical height.
-On Linux the CPU transmitted eight of its azimuths and returned TIR
-on the other eight. The nearly symmetric case needs a numerical
-diagnostic, independently derived controls to both sides, and a
-check that the experimental GPU's existing retry reaches that same
-CPU decision. Keep all production routing off.
+**Next for the editor.** [U149](https://github.com/david-hoffman/meridian-optics/issues/400)
+reproduced two different indices displayed as `1.500000` in the
+Medium cell at 1280 × 820. The selected readout and saved numbers
+were exact. Check the shortened text on each side of 1.5 at both
+widths. Require visible omissions, preserved signs and exponents,
+full-precision accessible values and unchanged files through Undo,
+Redo, Save As and reopen. Use the I44 example below.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -417,6 +424,47 @@ the grazing inputs. Ruff, staged precommit, make check with 166
 Python tests, six browser cases, locked workspace release tests and
 288 enabled Linux workbench release tests passed. The release
 sweep and grazing scenario passed again after the overflow fix.
+
+### I44 · Uncertain transmission at a known contact
+
+The [six-ring lens](docs/batch.md#i44--a-ring-at-the-critical-angle)
+put 16 rays at the critical angle. On Linux eight transmitted and
+eight reported TIR. The earlier 6.434862 mm RMS has no physical
+justification. The corrected file exports 16 confirmed transmissions,
+16 critical angles and 64 front clips. Both formats withhold the
+affected spot and focus. The 1.1 export also keeps the zero-weight
+fan pair. An independent 60-digit calculation checked both signed
+limits and the square-root approach to each. Review caught two
+false transmissions at extreme index contrast. A rounded oblique
+normal and a rounded axial intermediate exit both hid a small tilt.
+Reproduced both before restricting the shortcut to a ray launched
+along the symmetry axis. This retains the axial OPL stress test.
+The local guard cannot certify upstream rounding. Review passed.
+
+Two X11 release sessions on Linux changed the front index to
+1.49999999 and 1.50000001. At a 12 mm gap the results were 32/96
+and 16/96, with 7871.197 and 482.374 µm RMS. Undo reported a
+critical angle at the rear. Revision 2 remained visible as previous
+plots while revision 3 refused the detector shortcuts and Best RMS
+button. Redo and Save As preserved both full models and the original
+bytes. The separate sweep and grazing run passed. AT-SPI cache
+warnings persist. All 288 enabled workbench release tests passed.
+
+Ruff, staged precommit, make check (166 Python tests), six browser
+cases and locked release tests passed. G01 verified exact parity
+across four CPU variants. A timing check on this shared Linux Xeon
+8573C used a single logical CPU and 65,536 rays through the singlet
+with no paths. Alternate `3d55cc5` and I44 in 24 pairs of release
+processes. Discard two warmups and time five System::trace calls
+each. Medians were 26.845 and 26.789 ms, p95 49.828 and 50.043 ms.
+The spread precludes a speed claim.
+
+The GPU prototype
+passed 10 release tests on each software Vulkan driver including
+the near-critical CPU retry. Mesa and SwiftShader each completed
+2,236,928 rays with 12 retries and no status mismatches. The
+independent retry check found a maximum coordinate difference of
+3.1551 × 10⁻¹⁸ m. Physical evidence is still missing. Routing stays off.
 
 ### Designer review
 

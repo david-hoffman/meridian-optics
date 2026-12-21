@@ -155,6 +155,10 @@ pub(super) fn trace_segments(
             reason: Failure::InvalidInput,
         };
     };
+    // Every supported surface is centred. An entire ray launched on
+    // the axis stays on it even at extreme index contrast. A rounded
+    // intermediate direction alone cannot prove normal incidence.
+    let on_axis = ray.position[..2] == [0., 0.] && ray.direction[..2] == [0., 0.];
     let mut position = ray.position;
     let mut index = 1.0;
     for (surface, &s) in surfaces.iter().enumerate() {
@@ -172,7 +176,12 @@ pub(super) fn trace_segments(
         } else if outside {
             Err(Failure::Clipped)
         } else {
-            refract(direction, hit.normal, index / s.n_after)
+            let ratio = index / s.n_after;
+            if on_axis && ratio.is_finite() && ratio > 0. {
+                Ok(direction)
+            } else {
+                refract(direction, hit.normal, ratio)
+            }
         };
         if let Some(ref mut points) = path {
             points.push(Interaction {

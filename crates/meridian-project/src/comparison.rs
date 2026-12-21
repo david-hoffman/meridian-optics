@@ -173,6 +173,7 @@ impl Sample {
                 Failure::Miss => "aim_trace_miss",
                 Failure::Clipped => "aim_trace_clipped",
                 Failure::Grazing => "aim_trace_grazing",
+                Failure::CriticalAngle => "aim_trace_critical_angle",
                 Failure::TotalInternalReflection => "aim_trace_total_internal_reflection",
                 Failure::NonForward => "aim_trace_non_forward",
                 Failure::Numerical => "aim_trace_numerical",
