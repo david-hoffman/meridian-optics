@@ -1,11 +1,15 @@
 """U95. Launch both local Apple pilots and rehearse a reversible replacement."""
 
+from hashlib import sha256
+import os
 from pathlib import Path
+import runpy
 import tempfile
 
 import apple_notices as notices
 import local_app as app
 import private_foundation
+import smoke
 
 
 NOTICE = 'THIRD-PARTY-NOTICES.txt'
@@ -83,6 +87,36 @@ def rehearse(directory, stock, trial):
             replace(live, backup, pending)
 
 
+def cross_recovery(directory, stock, trial):
+    """U126. Use two test executables. Never inject probe code into a release."""
+    def digests():
+        result = []
+        for path in (stock, trial):
+            if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
+                raise ValueError('Expected an executable probe file')
+            result.append(sha256(path.read_bytes()).hexdigest())
+        if result[0] == result[1]:
+            raise ValueError('Expected two different recovery probes')
+        return result
+
+    before = digests()
+    directory.mkdir(mode=0o700)
+    long = runpy.run_path(str(app.ROOT.parents[1] / 'tools/long_prescription.py'))
+    copies = []
+    for label, writer, reader in [('Stock', stock, trial), ('Private', trial, stock)]:
+        work = directory / label
+        work.mkdir(mode=0o700)
+        (work / 'Long singlet.json').write_bytes(long['fixture'](long['INITIAL']))
+        copies.append(smoke.check_recovery(writer, work, long, reader=reader))
+        if digests() != before:
+            raise ValueError('Recovery probe executable changed')
+    if copies[0] != copies[1]:
+        raise ValueError('Recovered copies disagree between builds')
+    print('U126 recovery probe SHA-256', *before)
+    print('U126 both directions preserved the rejected row 200 gap, source and journal',
+          'copy SHA-256', sha256(copies[0]).hexdigest(), flush=True)
+
+
 def main():
     # The stock pilot enforces the native host and graphical toolchain
     # requirements. Both pilots still perform their full standalone runs.
@@ -92,6 +126,8 @@ def main():
         build = work / 'Private'
         build.mkdir(mode=0o700)
         trial = private_foundation.run(build, False)
+        cross_recovery(work / 'Recovery', smoke.TARGET / 'debug' / smoke.BINARY,
+                       build / 'frames/debug' / smoke.BINARY)
         rehearse(work / 'Local session', stock, trial)
     print('U95 local bundles removed. Redistribution review pending.')
 

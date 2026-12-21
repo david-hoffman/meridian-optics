@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import clean_debian as pilot
+import installed_recovery as recovery
 
 
 class CleanDebian(unittest.TestCase):
@@ -36,9 +37,12 @@ class CleanDebian(unittest.TestCase):
         self.assertEqual(pilot.options(builds + ['--build-singlet']), (paths, 'singlet'))
         self.assertEqual(pilot.options(builds + ['--study-rollback']), (paths, 'study'))
         self.assertEqual(pilot.options(builds + ['--pair-rollback']), (paths, 'pair'))
+        self.assertEqual(pilot.options(builds + ['--recovery-rollback']), (paths, 'recovery'))
         for options in (['--study-rollback', '--build-singlet'],
                         ['--pair-rollback', '--build-singlet'],
-                        ['--pair-rollback', '--study-rollback']):
+                        ['--pair-rollback', '--study-rollback'],
+                        ['--recovery-rollback', '--study-rollback'],
+                        ['--recovery-rollback', '--pair-rollback']):
             with self.subTest(options=options), patch('sys.stderr', io.StringIO()), \
                     self.assertRaises(SystemExit):
                 pilot.options(builds + options)
@@ -79,12 +83,19 @@ class CleanDebian(unittest.TestCase):
                            lambda window, *, rollback: actions.append('rollback' if rollback else 'export')),
               patch.object(pilot, 'installed_pair',
                            lambda window, *, rollback: actions.append(
-                               'pair-rollback' if rollback else 'pair-upgrade'))):
+                               'pair-rollback' if rollback else 'pair-upgrade')),
+              patch.object(pilot, 'installed_recovery',
+                           lambda stage, name: actions.append(('recovery', stage, name)))):
             cases = [
                 ('focus', {}),
                 ('singlet', {'upgrade': ['build']}),
                 ('study', {'upgrade': ['build', 'export'], 'rollback': ['rollback']}),
                 ('pair', {'upgrade': ['pair-upgrade'], 'rollback': ['pair-rollback']}),
+                ('recovery', {
+                    'fresh': [('recovery', 'fresh', 'checked launcher')],
+                    'upgrade': [('recovery', 'upgrade', 'checked launcher')],
+                    'rollback': [('recovery', 'rollback', 'checked launcher')],
+                }),
             ]
             for mode, expected in cases:
                 for step in ('fresh', 'upgrade', 'rollback', 'removed'):
@@ -94,7 +105,14 @@ class CleanDebian(unittest.TestCase):
                         pilot.phase(step, mode)
                         checked.assert_called_with(step)
                         self.assertEqual(actions, expected.get(step, []))
-                        self.assertEqual(run.called, bool(actions))
+                        if mode == 'recovery' and step != 'removed':
+                            run.assert_called_once_with(
+                                'gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
+                                '--object-path', '/org/a11y/bus', '--method',
+                                'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status',
+                                'IsEnabled', '<true>')
+                        else:
+                            self.assertEqual(run.called, bool(actions))
 
     def test_invalid_image_cannot_start(self):
         with tempfile.TemporaryDirectory() as root:
@@ -107,7 +125,7 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
-        for mode in ('focus', 'singlet', 'study', 'pair'):
+        for mode in ('focus', 'singlet', 'study', 'pair', 'recovery'):
             with self.subTest(mode=mode):
                 self._transport(mode)
 
@@ -194,6 +212,8 @@ class CleanDebian(unittest.TestCase):
                                 'tools/desktop_pair.py', 'tools/trace_differences.py',
                                 'tools/pair_metrics.py', 'tools/achromat_reference.py',
                             ])
+                        if mode == 'recovery':
+                            fixed.append('prototypes/workbench/installed_recovery.py')
                         self.assertCountEqual(stream.getnames(), members + fixed)
                         for member in stream.getmembers():
                             self.assertTrue(member.isfile())
@@ -203,6 +223,43 @@ class CleanDebian(unittest.TestCase):
                             if member.name in fixed:
                                 expected = pilot.HERE.parents[1] / member.name
                                 self.assertEqual(data, expected.read_bytes())
+
+
+class InstalledRecovery(unittest.TestCase):
+    def test_host_cannot_start_a_recovery_session(self):
+        with self.assertRaisesRegex(RuntimeError, 'clean pilot'):
+            recovery.exercise({}, 'upgrade', 'unverified')
+
+    def test_wrong_profile_or_model_cannot_verify_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'interrupted.draft'
+            source = Path(tmp) / 'original.json'
+            model = {'gap': 48.93712567890123}
+            body = json.dumps(model).encode()
+            raw = recovery.RAW.encode()
+            header = {'model_len': len(body), 'source': list(os.fsencode(source)),
+                      'draft': [1, 0, len(raw)]}
+
+            def write(**overrides):
+                meta = json.dumps(header | overrides).encode()
+                # This harness checks the payload. The actual reader checks the trailer.
+                path.write_bytes(b'MERIDIAN-RECOVERY-1\n' + meta + b'\n' + body + raw + bytes(8))
+                path.chmod(0o600)
+
+            write()
+            self.assertEqual(recovery.checkpoint(path, source, model), path.read_bytes())
+            for chosen, expected in [(None, model), (source, {'gap': 48.937126})]:
+                with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                    recovery.checkpoint(path, chosen, expected)
+            for draft in ([0, 0, len(raw)], [1, 1, len(raw)], [1, 0, len(raw) - 1]):
+                write(draft=draft)
+                with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                    recovery.checkpoint(path, source, model)
+            write(source=None)
+            recovery.checkpoint(path, None, model)
+            path.chmod(0o644)
+            with self.assertRaisesRegex(RuntimeError, 'private'):
+                recovery.checkpoint(path, None, model)
 
 
 class PreparedLinux(unittest.TestCase):

@@ -2,7 +2,7 @@
 """U32. Exercise an existing Linux build in a private dpkg root. Local use only."""
 
 import argparse
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from hashlib import sha256
 from importlib.util import find_spec
 import io
@@ -280,11 +280,13 @@ def registration(root, phase, name):
     return app
 
 
-def desktop(root, phase, name, *, after_save=None):
+@contextmanager
+def registered_child(root, phase, name):
     from gi.repository import GLib
 
     app = registration(root, phase, name)
     if app is None:
+        yield None
         return
     flags = GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD
     children = []
@@ -292,22 +294,33 @@ def desktop(root, phase, name, *, after_save=None):
                                lambda _, pid, data: children.append(pid), None)
     pid, = children
     try:
-        window = keyboard_trial(root, phase, pid, 'GIO')
-        if after_save is not None:
-            after_save(window)
+        yield pid
     finally:
-        # Only reap the disposable GIO child, after its document was checked.
         stop_application(pid)
 
 
-def keyboard_trial(root, phase, pid, launcher):
+def desktop(root, phase, name, *, after_save=None):
+    with registered_child(root, phase, name) as pid:
+        if pid is None:
+            return
+        window = keyboard_trial(root, phase, pid, 'GIO')
+        if after_save is not None:
+            after_save(window)
+
+
+def verified_window(root, pid, launcher, smoke):
     # GIO may initially return a launcher which execs the desktop program.
     # Wait for this child's own window before checking the process image.
-    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
     window = smoke['Window'](SimpleNamespace(pid=pid), None)
     proc = Path('/proc') / str(pid)
     check((proc / 'exe').samefile(Path(root) / EXE) and proc.stat().st_uid == os.getuid() != 0,
           f'{launcher} launched a different executable or user')
+    return window
+
+
+def keyboard_trial(root, phase, pid, launcher):
+    smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
+    window = verified_window(root, pid, launcher, smoke)
     if phase == 'fresh':
         window.key('ctrl+shift+f')
     else:

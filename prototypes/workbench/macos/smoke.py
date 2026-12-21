@@ -257,7 +257,7 @@ def check_history_report(report, backend):
         raise RuntimeError('Incomplete or out-of-order history during tracing')
 
 
-def check_recovery(binary, work, long):
+def check_recovery(binary, work, long, *, reader=None):
     # Both native processes use the same disposable profile. The application
     # selects its ordinary OS-specific store and checks the journal checksum.
     source = work / 'Long singlet.json'
@@ -314,7 +314,7 @@ def check_recovery(binary, work, long):
     if journal.read_bytes() != saved or source.read_bytes() != original:
         raise RuntimeError('Journal or original changed during interruption')
 
-    result = subprocess.run([binary, '--restore-checkpoint'], cwd=work, env=env,
+    result = subprocess.run([reader or binary, '--restore-checkpoint'], cwd=work, env=env,
                             stdout=subprocess.PIPE, text=True, timeout=45, check=True)
     if not {'U103 draft recovered', 'Workbench probe complete'}.issubset(result.stdout.splitlines()):
         raise RuntimeError('Probe did not restore, save and reopen the copy')
@@ -322,7 +322,9 @@ def check_recovery(binary, work, long):
         raise RuntimeError('Unexpected recovered copy or changed source')
     if list(store.glob('meridian-*.draft')) != [journal] or journal.read_bytes() != saved:
         raise RuntimeError('Recovery changed the interrupted journal or left a second record')
-    print('U103 verified the rejected row 200 draft, recovered copy and original files')
+    if reader is None:
+        print('U103 verified the rejected row 200 draft, recovered copy and original files')
+    return model
 
 
 def main():
