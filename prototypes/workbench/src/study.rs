@@ -35,6 +35,7 @@ pub(super) struct Workspace {
     reset_scroll: [bool; 2],
     start_on_axis: bool,
     restored: bool,
+    ray_fan: bool,
     line: Option<usize>,
 }
 
@@ -80,6 +81,7 @@ impl Bench {
                 reset_scroll: [true; 2],
                 start_on_axis: true,
                 restored: false,
+                ray_fan: false,
                 line: None,
             });
         }
@@ -87,6 +89,7 @@ impl Bench {
         let study = self.study.as_mut().unwrap();
         study.open = true;
         study.start_on_axis = true;
+        study.ray_fan = false;
         study.line = None;
 
         study.load(source);
@@ -127,6 +130,8 @@ impl Bench {
                 glass = study.result.is_some();
             } else if pressed(ctx, Key::R, command | Modifiers::SHIFT) {
                 study.toggle_reference();
+            } else if pressed(ctx, Key::D, command | Modifiers::SHIFT) && study.result.is_some() {
+                study.ray_fan = !study.ray_fan;
             } else if pressed(ctx, Key::D, command | Modifiers::ALT) {
                 theme = true;
             } else if pressed(ctx, Key::Escape, Modifiers::NONE) && !egui::Popup::is_any_open(ctx) {
@@ -204,6 +209,11 @@ impl Bench {
             .show(ctx, |ui| {
                 ui.add_enabled_ui(enabled, |ui| {
                     ui.horizontal(|ui| {
+                        if ui.available_width() < 620. {
+                            // Keep the field and line visible while a chart scrolls.
+                            ui.spacing_mut().item_spacing.x = 4.;
+                            ui.spacing_mut().button_padding.x = 5.;
+                        }
                         if ui
                             .button("Open…")
                             .on_hover_text("Inspect a version 1.1 project or reopen an exported study")
@@ -233,6 +243,15 @@ impl Bench {
                             .on_hover_text(format!("Try a different glass in a copy ({modifier} + Shift + G)"))
                             .clicked();
                         if let Some(result) = &study.result {
+                            ui.separator();
+                            let shortcut = format!("Switch between geometric spot and ray fan ({modifier} + Shift + D)");
+                            if ui.available_width() > 245. {
+                                ui.selectable_value(&mut study.ray_fan, false, "Spot").on_hover_text(&shortcut);
+                                ui.selectable_value(&mut study.ray_fan, true, "Ray fan").on_hover_text(&shortcut);
+                            } else if ui.button(if study.ray_fan { "Spot" } else { "Ray fan" })
+                                .on_hover_text(shortcut).clicked() {
+                                study.ray_fan = !study.ray_fan;
+                            }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let detail = selection(ui, result, study.field, study.line);
                                 let angle = result.design().imaging().unwrap().fields[study.field].angle_deg;
@@ -276,7 +295,7 @@ impl Bench {
                                 if let Some(reference) = &study.reference {
                                     match comparison {
                                         Some(Ok(())) => {
-                                            paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height);
+                                            paired(ui, &reference.snapshot, result, &mut study.field, &mut study.line, height, study.ray_fan);
                                             return;
                                         }
                                         Some(Err(reason)) => {
@@ -296,6 +315,7 @@ impl Bench {
                                     &mut study.line,
                                     &study.source,
                                     height,
+                                    study.ray_fan,
                                 );
                             });
                         if previous != (study.field, study.line) {
@@ -571,6 +591,7 @@ fn render(
     line: &mut Option<usize>,
     source: &Source,
     height: f32,
+    ray_fan: bool,
 ) {
     let width = ui.available_width();
     ui.set_min_width(width);
@@ -581,6 +602,13 @@ fn render(
             format!("Trial · S{} {}", surface + 1, glass.name)
         }
         _ => glass_summary(design),
+    };
+    let diagram = |ui: &mut Ui, field, line| {
+        if ray_fan {
+            spectral_plot::fan::show(ui, s, None, field, line, &materials);
+        } else {
+            spectral_plot::show(ui, design, &s.spots, field, line, &materials);
+        }
     };
     ui.horizontal(|ui| {
         if !materials.is_empty() {
@@ -634,7 +662,7 @@ fn render(
                 |ui| {
                     card(ui).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
-                        spectral_plot::show(ui, design, &s.spots, *field, *line, &materials);
+                        diagram(ui, *field, *line);
                     });
                 },
             );
@@ -647,7 +675,7 @@ fn render(
         card(ui).show(ui, |ui| {
             ui.allocate_ui(vec2(ui.available_width(), 420.), |ui| {
                 ui.set_min_size(ui.available_size());
-                spectral_plot::show(ui, design, &s.spots, *field, *line, &materials);
+                diagram(ui, *field, *line);
             });
         });
         card(ui).show(ui, |ui| {
@@ -700,6 +728,7 @@ fn paired(
     field: &mut usize,
     line: &mut Option<usize>,
     height: f32,
+    ray_fan: bool,
 ) {
     let header = card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
@@ -723,7 +752,11 @@ fn paired(
             Layout::top_down(Align::Min),
             |ui| {
                 ui.set_min_size(ui.available_size());
-                spectral_plot::pair(ui, reference, current, *field, *line);
+                if ray_fan {
+                    spectral_plot::fan::show(ui, current, Some(reference), *field, *line, "");
+                } else {
+                    spectral_plot::pair(ui, reference, current, *field, *line);
+                }
             },
         );
     });

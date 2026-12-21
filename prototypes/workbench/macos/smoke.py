@@ -36,9 +36,16 @@ def build(tmp, readback=None):
     (project.parent / 'shared').symlink_to(ROOT.parent / 'shared', target_is_directory=True)
     for file in ('Cargo.toml', 'Cargo.lock'):
         shutil.copyfile(ROOT / file, project / file)
-    for module in (ROOT / 'src').glob('*.rs'):
-        if module.name != 'main.rs':
-            (src / module.name).symlink_to(module)
+    source = ROOT / 'src'
+    for module in source.rglob('*.rs'):
+        relative = module.relative_to(source)
+        # Only the probe supplies the crate root and its binary. Keep
+        # nested modules such as spectral_plot/fan.rs at their Rust paths.
+        if relative.parts[0] == 'bin' or relative.as_posix() in ('main.rs', 'lib.rs', 'probe.rs'):
+            continue
+        link = src / relative
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(module)
     # Insert one test-only check before a returned choice can reach Files.
     # A fast native response could arrive inside the very first update.
     original = (ROOT / 'src/main.rs').read_text(encoding='utf-8')
