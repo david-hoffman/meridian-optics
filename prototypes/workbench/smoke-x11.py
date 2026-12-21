@@ -229,7 +229,8 @@ class Window:
 
 def walkthrough(w):
     light = w.capture('initial')
-    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1')
+    verify_labels('2048 / 2048 rays', 'RMS 39.263 µm', 'Revision 1',
+                  absent=('Recover a session', 'After wheel.json'))
     # Selecting the name should focus the first value. Merely displaying
     # the detector slider must preserve every bit of the stored gap.
     w.click(81, 229)  # front
@@ -570,14 +571,10 @@ def chart_label(role, name, field, line, rms, scale, hits):
             f'{hits} marks from {hits} detector hits.')
 
 
-def activate_and_paste(action):
-    # The service and X11 can deliver these commands on separate frames.
-    # The Rust tests also deliver Focus, Paste and Enter in the same frame.
+def focus_accessible(name, *, activate=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
-
-    name = 'Surface 2 · rear' if action == 'name' else 'Surface 2 · rear · Radius mm'
 
     def find(node):
         if node is None:
@@ -592,11 +589,19 @@ def activate_and_paste(action):
 
     Atspi.init()
     node = wait_for(lambda: find(Atspi.get_desktop(0)), f'No accessible {name}')
-    if action == 'name':
+    if activate:
         check(Atspi.Action.get_action_name(node, 0) == 'click', 'Expected a surface button')
         check(Atspi.Action.do_action(node, 0), 'Could not activate the rear name')
     else:
-        check(Atspi.Component.grab_focus(node), 'Could not focus the rear radius')
+        check(Atspi.Component.grab_focus(node), f'Could not focus {name}')
+
+
+def activate_and_paste(action):
+    # The service and X11 can deliver these commands on separate frames.
+    # The Rust tests also deliver Focus, Paste and Enter in the same frame.
+    name = 'Surface 2 · rear' if action == 'name' else 'Surface 2 · rear · Radius mm'
+
+    focus_accessible(name, activate=action == 'name')
     command('xdotool', 'key', '--delay', '0', 'ctrl+v', 'Return')
 
 
@@ -2232,10 +2237,17 @@ def wheel_session(w):
         time.sleep(0.2)
         w.park()
 
-    def capture(name):
+    whole = ('Detector spot. Plot revision 2. Locked y ±80.0 µm. '
+             'Shown 2048 hits, 0 outside. Pinned revision 1, 2048 hits, 0 outside.')
+    cropped = ('Detector spot. Plot revision 2. Locked y ±20.0 µm. '
+               'Shown 2048 hits, 46 outside. Pinned revision 1, 2048 hits, 944 outside.')
+
+    def capture(name, *, magnified=False, button=None):
         w.capture(name)
         verify_labels('Locked', 'Unpin', '2048 / 2048 rays', 'RMS 13.108 µm',
-                      'Pinned 1 · 39.263 µm', 'Revision 2')
+                      'Pinned 1 · 39.263 µm', 'Revision 2',
+                      cropped if magnified else whole, button=button,
+                      absent=(whole if magnified else cropped,))
         return crop(name, '720x210+520+155'), crop(name, '500x290+512+471')
 
     w.click(1152, 446)
@@ -2256,7 +2268,7 @@ def wheel_session(w):
     check(changed(enlarged, layout) and other == spot, 'Wheel must zoom only the layout')
     w.click(1240, 126)
     roll(765, 616, 4)
-    fitted, close = capture('wheel-spot')
+    fitted, close = capture('wheel-spot', magnified=True)
     check(fitted == layout and changed(close, spot), 'Layout Fit or spot zoom failed')
     if AT_SPI_PYTHON:
         labels, _ = accessibility_snapshot()
@@ -2267,11 +2279,40 @@ def wheel_session(w):
     roll(765, 616, 4)
     w.click(1107, 431)
     check(capture('wheel-fit') == (layout, spot), 'Fit both did not restore the locked scale')
+    if AT_SPI_PYTHON:
+        command(AT_SPI_PYTHON, '-c', WORKER, SCRIPT, 'focus_accessible', 'Zoom in on spot',
+                timeout=15)
+        verify_labels(button=('Zoom in on spot', 'Locked y ±80.0 µm'))
+        for _ in range(4):
+            w.key('Return')
+        keyboard_in = capture('wheel-keyboard-in', magnified=True,
+                              button=('Zoom in on spot', 'Locked y ±20.0 µm'))
+        check(keyboard_in == (layout, close),
+              'Four keyboard zoom-ins differ from wheel zoom at ±20.0 µm')
+        w.key('Tab')
+        verify_labels(button=('Zoom out of spot', 'Locked y ±20.0 µm'))
+        for _ in range(4):
+            w.key('space')
+        keyboard_back = capture('wheel-keyboard-back',
+                                button=('Zoom out of spot', 'Locked y ±80.0 µm'))
+        check(keyboard_back == (layout, spot),
+              'Four keyboard zoom-outs did not restore the fitted locked scale')
+        print('Verified keyboard zoom, scale descriptions and matching crops', flush=True)
     after = Path.cwd() / 'After wheel.json'
     w.path('ctrl+alt+s', after)
     check(original.read_bytes() == after.read_bytes() == before, 'Wheel changed the prescription')
     w.key('ctrl+z')
     await_label('RMS 39.263 µm')
+    # The next window shares this isolated profile. An interrupted, dirty
+    # Undo can open recovery there and consume its first prescription click.
+    journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
+    wait_for(lambda: any(journal.glob('meridian-*.draft')), 'Undo did not checkpoint')
+    w.key('ctrl+shift+z')
+    await_label('RMS 13.108 µm')
+    verify_labels('Saved', after.name, absent=('Unsaved',))
+    wait_for(lambda: not any(journal.glob('meridian-*.draft')),
+             'Wheel Redo did not clear its checkpoint')
+    check(original.read_bytes() == after.read_bytes() == before, 'History changed a saved lens')
     print('Verified wheel zoom, locked comparison, Fit, saved bytes and focus history', flush=True)
 
 

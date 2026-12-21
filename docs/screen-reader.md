@@ -8,6 +8,33 @@ See the [queued-writer investigation](accessibility-lock.md) for the
 reproduced deadlock, fix and repeat tests. The AT-SPI cache warning
 occurred with and without the stall.
 
+## U141 · Read the spot scale while zooming
+
+1. In the native singlet, pin the current trace and lock the scale.
+   Press **Ctrl+Shift+F** to focus. Use Command on Mac.
+2. Tab to **Zoom in on spot**. The accessible description gives the
+   mode, the limiting axis and its half-range. In the 1,280 × 820
+   walkthrough the button starts at “Locked y ±80.0 µm”.
+3. Press **Enter** four times. Inspect the detector spot image using
+   the accessibility tree. The range is now “Locked y ±20.0 µm”.
+   The image name includes the plot revision, hit count and count
+   outside the window for each layer. Here the current plot shows
+   46 outside and the pin shows 944. The sensor received 2,048 rays
+   in each case. Resizing can change which axis limits the view and
+   how many points are outside it.
+4. Tab to **Zoom out of spot**. Press **Space** four times to restore
+   both views. **Fit both** also resets zoom and preserves the lock.
+
+[Keyboard focus on the + button](screenshots/keyboard-spot.png)
+
+The X11 test moves to the first button with AT-SPI, then uses real X11
+keyboard events. It checks focused names and descriptions, the image
+name, absence of the old scale, and the two chart crops against wheel
+and Fit. A previous plot retains its own revision and a no-hit layer
+reports zero. Dense plots describe sampling separately from counts.
+These are accessibility tree observations. Listening with Orca and
+VoiceOver remains open.
+
 ## U127 · Hear which action could discard your edits
 
 With the singlet open, press **Ctrl+Shift+F** to move the detector to
