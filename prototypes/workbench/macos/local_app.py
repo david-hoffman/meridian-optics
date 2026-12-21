@@ -172,14 +172,9 @@ def exercise(directory, version, files):
     probe, _ = bundle_at(directory, binary, version, files, probe=True)
     work = directory / 'Project Files'
     work.mkdir(mode=0o700)
-    result = subprocess.run([probe / 'Contents/MacOS' / binary.name], cwd=work,
-                            env={'HOME': str(work), 'TMPDIR': str(work), 'PATH': '/usr/bin:/bin'},
-                            timeout=45,
-                            stdout=subprocess.PIPE, text=True)
-    print(result.stdout, end='')
-    result.check_returncode()
-    if 'Workbench probe complete' not in result.stdout:
-        raise ValueError('The bundled probe exited early')
+    smoke['run_window']([probe / 'Contents/MacOS' / binary.name], work, directory / 'probe.txt',
+                        env={'HOME': str(work), 'TMPDIR': str(work), 'PATH': '/usr/bin:/bin'},
+                        failure=smoke['TARGET'] / 'macos-bundle-failed-smoke', frames=smoke['FRAMES'])
     capture = runpy.run_path(str(ROOT.parent / 'grid/macos/smoke.py'))['capture']
     frames = {name: capture(work, name) for name in smoke['FRAMES']}
     if frames['initial'] == frames['best-rms']:

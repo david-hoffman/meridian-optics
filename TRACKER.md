@@ -157,7 +157,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | A private probe distinguishes skipped and zero reads on Linux. Check the first Mac failure against the read target and GL errors in docs/mac-readback.md. #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | Linux fault injections retained eight verified frames. Inspect the first failed Mac read, target and GL errors in docs/mac-readback.md. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Active | U25,U41 | Designer feedback | Original Mac review complete in #254. Review U137 and the revised focus, plot status and recovery screens with the designer before closing. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |

@@ -167,7 +167,8 @@ class PrivateFoundation(unittest.TestCase):
                     notice.write_bytes(b'changed')
             self.assertEqual(cwd, project)
             expected = [sys.executable, '-B', root / pilot.MAC / 'smoke.py']
-            self.assertEqual(args, expected + (['--linux-control'] if control else []))
+            failure = self.evidence.with_name('private-foundation-failed-smoke')
+            self.assertEqual(args, expected + (['--linux-control'] if control else ['--failure-output', failure]))
             env = kwargs['env']
             target = Path(env['CARGO_TARGET_DIR'])
             self.assertEqual(target, external if control else work / 'frames')

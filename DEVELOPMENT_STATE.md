@@ -41,7 +41,7 @@ the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
 at default CPU affinity. Keep physical presentation latency open.
 
 **Next for M2.** Inspect [U109](docs/mac-readback.md) on Mac. For
-the first failing capture preserve the stock or private build, frame,
+the first failing capture record the build identity, frame,
 read target, GL error flags and byte classification where available.
 Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
 Continue active U01 with the offline
@@ -189,7 +189,9 @@ the Mac capacity retry in 50825400933. #394 and #396 closed.
 Main runs 50830695687 and 50830695833 passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830695833/job/156876830076)
 confirmed twelve frames in each build, 31,908 of 41,088 header
 pixels on both paired checks and private read 9 on framebuffer 0,
-GL_BACK, other bytes and no GL errors. The Mac GPU job was queued.
+GL_BACK, other bytes and no GL errors. The Mac GPU job in 50830695617
+ran zero steps due to arm64 capacity. The [retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50830695617/job/156888336114)
+passed. All three main workflows passed.
 
 **Open integrations in order.** Look up PRs by head. Each branch
 includes the preceding reviewed tree. Compare each squash against
@@ -202,7 +204,16 @@ changes also trigger the GPU jobs.
 * `development/single-ring` (U150, `0ffd21d`, #402).
 * `development/refine-pupil` (U151, `f50f6a5`, #403).
 * `development/installed-versions` (U03 and U05, `279453a`, #405).
-* `development/desktop-walkthrough` (U01, U03 and U05, #5).
+* `development/desktop-walkthrough` (U01, U03 and U05, `453fd73`, [#5](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7917190930)).
+* `development/readback-evidence` (U109, #250).
+
+Six of eight #406 checks passed. The two other jobs, Mac GPU
+156877233672 and Mac native 156877233708, ran zero steps due to the
+hosted arm64 shortage. Both were retried once. Check 50830810780
+and 50830810762 before acting. The push checks on `279453a` and
+`453fd73` passed. Integrate U149–U151 together after #406. Follow
+with the installed tests, offline walkthrough and probe diagnostics.
+Verify the merged tree against each reviewed tip before continuing.
 
 This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
@@ -278,6 +289,29 @@ response separately. Browser tests at 390 and 1,366 px verified the
 two downloads, full lens model, clipboard text and expanded steps.
 Independent review, pinned Ruff, make check (167 Python tests), all
 six browser runs and locked release tests passed.
+
+**U109 · #250.** The old Mac probe deleted all eight completed
+images after an injected error on the ninth read in a Linux control.
+The [failure collector](docs/mac-readback.md#keep-the-first-failure)
+now retains only validated earlier PNGs and selected U109 lines.
+Skipped-read and zero-result controls each failed at the ninth
+header. The eight images each matched the normal instrumented run
+byte for byte in the first comparison. In a repeat, seven matched
+and the eighth differed in two columns near the right edge, with
+identical header counts. The Linux stock and instrumented runs
+passed twelve frames at 1,280 × 820. Each paired header contained 49,699 of 65,600
+pixels. Read 9 used framebuffer 0, GL_BACK and reported no GL errors.
+
+A regression with a stray RGB file next to a failed header initially
+retained that file. The collector now requires a matching successful
+header count. Check capture order against Rust and the request log.
+Python decodes PNGs in a different sequence on success. The first eight
+images include **lens-study** and end at **study**. The bundled and
+standalone probes share failure handling. Timeouts, nonzero exit,
+early closure and manual exclusion are covered. Independent review,
+50 portable Mac tests, pinned Ruff, make check (167 Python tests),
+six browser runs and locked release tests passed. Check the change
+on Mac CI. U109 still needs a genuine failed read.
 
 **Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
 on the physical desktops. Inspect the first failed Mac capture in

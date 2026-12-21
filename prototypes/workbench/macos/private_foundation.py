@@ -95,6 +95,9 @@ def render(root, target, control):
     command = [sys.executable, '-B', root / MAC / 'smoke.py']
     if control:
         command.append('--linux-control')
+    else:
+        # The prepared project and its target directory are temporary.
+        command.extend(['--failure-output', prep.ROOT / prep.APP / 'target/private-foundation-failed-smoke'])
     subprocess.run(command, cwd=root / prep.APP, check=True,
                    env=dict(os.environ, CARGO_HOME=str(prep.cargo_home()), RUSTUP_TOOLCHAIN='1.90.0',
                             CARGO_TARGET_DIR=str(target), CARGO_NET_OFFLINE='true'))
