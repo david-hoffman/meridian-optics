@@ -22,10 +22,11 @@ and see how the last digits change the transmitted ray count.
 even if the sampled transmission looks right. Use [2× rings](docs/spot.md#u151--check-a-fixed-detector-in-the-editor)
 to see how the answer changes at a fixed detector.
 The [Mac trial](docs/macos-local-install.md)
-replaced and restored two same-version apps. Use the [offline 200-row
-check](Desktop-check.html) for the long prescription. Real desktop input,
-speech, affirmative Mac file choices, redistribution and clean installations
-are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
+replaced and restored two same-version apps. The [offline desktop
+walkthrough](Desktop-check.html#visit) includes a keyboard singlet,
+recovery, screen-reader checks and a downloadable million-ray lens.
+Real desktop input, speech, affirmative Mac file choices, redistribution
+and clean installations are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
 awaits designer review. In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
 [Wheel zoom](docs/linked-views.md#u140--zoom-a-locked-comparison)

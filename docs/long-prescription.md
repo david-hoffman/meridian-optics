@@ -31,6 +31,36 @@ Record the OS, build, display scales, input device and any focus or
 speech issues separately. These files cannot establish keyboard access,
 screen reader behavior or installation on a clean desktop.
 
+## U01 · Test the installed workbench on each desktop
+
+The [second part of the offline page](../Desktop-check.html#visit)
+includes the [keyboard singlet](installed-singlet.md#build-it-with-the-keyboard)
+as two rows you can copy with their tabs. A new prescription uses
+2,048 rays. Its two focus checks are **39.263 and 13.108 µm**. The
+128-ray reference at the top of the page uses a different beam.
+
+Use a private test profile, disposable files and an approved local
+installation. Record the OS, build, installation method and first
+unexpected result. Keep development tools off the test desktop.
+The page also supplies the [million-ray input](foreground.md) and
+a report outline. Leave anything you could not observe untested.
+
+* Report installation, keyboard, clipboard, composition at different
+  scales, themes, dense trace response and focus in [#5](https://github.com/david-hoffman/meridian-optics/issues/5).
+* Record actual dialog choices in [#29](https://github.com/david-hoffman/meridian-optics/issues/29).
+  The [Mac manual probe](../prototypes/workbench/macos/README.md#optional-manual-acceptance)
+  runs separately on a development Mac. Typed paths and automated
+  cancellations do not exercise an affirmative choice in a native sheet.
+* Report what a listener could follow with Orca or VoiceOver in
+  [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
+  Use [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
+  for designer feedback on focus, previous plots and recovery.
+
+A [named recovery file](storage.md#saving-a-design) contains the valid
+lens only. The [interrupted session](recovery.md) is a separate check
+that can recover a rejected draft. Keep all real project names, paths,
+files and journals out of public reports.
+
 ## Reproduce the optical check
 
 Run from the checkout root with Python 3 and a built CLI. Omitting `--cli`

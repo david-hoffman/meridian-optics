@@ -50,7 +50,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `d4dc57a` (#401). The
+**Integration order.** Latest main checked here is `20cf52c` (#404). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -178,8 +178,18 @@ found 31,908 of 41,088 pixels. Read 9 used framebuffer 0 and GL_BACK,
 returned other pixels and reported no GL errors. Main runs
 50824285936 and 50824286075 passed. The [native Mac result](https://github.com/david-hoffman/meridian-optics/actions/runs/50824285936/job/156854611215)
 matched all frame counts, pixel counts and GL diagnostics above.
-Main GPU job 156854613042 never acquired an arm64 runner. Check
-the capacity retry of 50824286172. Keep GPU routing disabled.
+Main GPU jobs 156854613042 and 156865397040 in 50824286172 never
+acquired an arm64 runner. Both ran zero steps. Inspect the newer
+main run 50830695617. Keep GPU routing disabled.
+
+[PR #404](https://github.com/david-hoffman/meridian-optics/pull/404)
+merged I41 and I42 as `20cf52c`. Its tree matches the reviewed
+`bf89a97` and integrated `932d657`. All eight checks passed, including
+the Mac capacity retry in 50825400933. #394 and #396 closed.
+Main runs 50830695687 and 50830695833 passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830695833/job/156876830076)
+confirmed twelve frames in each build, 31,908 of 41,088 header
+pixels on both paired checks and private read 9 on framebuffer 0,
+GL_BACK, other bytes and no GL errors. The Mac GPU job was queued.
 
 **Open integrations in order.** Look up PRs by head. Each branch
 includes the preceding reviewed tree. Compare each squash against
@@ -187,13 +197,12 @@ that tree before integrating the next branch. Preserve history.
 Require independent review and all six checks, eight when core
 changes also trigger the GPU jobs.
 
-* [#404](https://github.com/david-hoffman/meridian-optics/pull/404) on `development/point-preview` (I41 and I42, `bf89a97` and identical `932d657`, #394 and #396).
-* `development/unresolved-area` (I43, `3d55cc5`, #397).
-* `development/critical-angle` (I44, `e5fe3f2`, #398).
+* [#406](https://github.com/david-hoffman/meridian-optics/pull/406) on `development/critical-angle` combines I43 (`3d55cc5`, #397) and I44 (`e5fe3f2`, #398). The integrated tree `d7bbad1` matches `e5fe3f2`. Wait for all eight checks.
 * `development/visible-precision` (U149, `707efde`, #400).
 * `development/single-ring` (U150, `0ffd21d`, #402).
 * `development/refine-pupil` (U151, `f50f6a5`, #403).
-* `development/installed-versions` (U03 and U05, #405).
+* `development/installed-versions` (U03 and U05, `279453a`, #405).
+* `development/desktop-walkthrough` (U01, U03 and U05, #5).
 
 This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
@@ -247,14 +256,37 @@ rollback. Checksums matched after purge. This exercises the
 Independent review, 30 targeted tests, pinned Ruff, make check
 (167 Python tests), browser checks and locked release tests passed.
 
+**U01, U03 and U05 · #5.** The [offline walkthrough](Desktop-check.html#visit)
+now includes physical desktop steps, a keyboard singlet, a dense
+lens, named recovery, interrupted sessions, native file choices,
+listening and an outline for recording observations separately.
+On Debian 13 the text from the browser exactly reproduced the two
+tab-separated rows in the installed singlet test. A supplemental
+private run on `f50f6a5` used File → Save recovery copy at Best RMS.
+Undo restored the saved state. The named recovery file reopened at
+13.108 µm and the original at 39.263 µm, each with 2,048 hits. Both
+survived rollback and purge. The recovery file had SHA-256
+`3cb1815bbeb7ebd974f4b70b3945af352c58da4eab2f6bc0231045de5c714ac5`.
+This is separate from the interrupted-session trial.
+
+Two X11 runs of the release opened the downloaded million-ray sample.
+The first showed cancellation after 109 ms and completed Retry in
+1.70 s. In three additional inserts, six theme changes appeared with
+the previous result during tracing in 121–291 ms. These include
+polling and software rendering on a shared host. Inspect physical
+response separately. Browser tests at 390 and 1,366 px verified the
+two downloads, full lens model, clipboard text and expanded steps.
+Independent review, pinned Ruff, make check (167 Python tests), all
+six browser runs and locked release tests passed.
+
 **Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
 on the physical desktops. Inspect the first failed Mac capture in
 #250. Obtain the remaining attended checks and channel review.
 Keep the owner pause after M2 in force on every branch.
 
-Keep the Quick Focus and Analysis layout in designer review.
-I05 follows I04, W02 follows I05 and W03 follows W02.
-Standalone references do not pass those gates.
+The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346)
+collects the three open questions in one place. Check replies first.
+Keep I05, W02 and W03 in dependency order for a future restart.
 
 ### U145 · Nested KWin
 
@@ -1268,6 +1300,9 @@ Keep regular installed Mac bundle recovery open.
 
 ## Independent development while hardware is unavailable
 
+The following research is background for a future restart. Follow the
+owner instruction at the top and stay on the M2 acceptance workflow.
+
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
   exports and [independent replay](docs/trace-evidence.md) of 13,006
   records with 45,062 surface hits. A [repeat private Debian installation](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7893083113)
@@ -1792,7 +1827,9 @@ an incomplete directory after interruption.
 
 ## Resume from a fresh checkout
 
-1. Read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
+1. Check the owner instruction at the top. If M2 has passed, leave
+   autonomous development paused until the owner explicitly resumes.
+   Read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
    Inspect `git status -sb`, `git branch -avv`, remote PRs, issues and
    current CI runs. Preserve any in-flight edits and use the latest verified
    branch. Never overwrite remote work or assume an earlier run covered a new commit.
