@@ -65,7 +65,9 @@ geometric energy actually increases. Inspect both blur and contrast before
 drawing conclusions about resolution. A separate [two-color diffraction
 example](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
 shows how opposite shifts can cancel contrast. It uses idealized pupils.
-Diffraction from these two saved lenses remains open.
+[Trace phase at all three colors](docs/dispersive-pupil.md) in both saved
+lenses. Reusing d-line ray paths for blue light reverses the sign of
+the rim phase in each lens. Their diffraction comparison remains open.
 
 ```sh
 cargo run --locked -- analyze examples/crown.json --out crown-run

@@ -40,9 +40,10 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next independent reference.** [W30](https://github.com/david-hoffman/meridian-optics/issues/340)
-checks the on-axis exit pupil and signed phase at each wavelength for
-the saved crown and achromat. W02 depends on I05 and W03 on W02.
+**Next independent reference.** [W31](https://github.com/david-hoffman/meridian-optics/issues/342)
+compares on-axis PSF density and signed transfer for both saved lenses.
+Use [W30](docs/dispersive-pupil.md) to retrace every color at the
+saved detector. W02 depends on I05 and W03 on W02.
 Standalone references do not pass either gate.
 
 ### Designer review
@@ -747,6 +748,15 @@ Keep regular installed Mac bundle recovery open.
   and rejects the folded disk before image normalization. See
   [#338](https://github.com/david-hoffman/meridian-optics/issues/338).
   The one-fold proof applies only to the example prescription.
+* [W30](docs/dispersive-pupil.md) on `development/dispersive-pupil`
+  checks pupil geometry, signed OPD, phase and launch power for the
+  six on-axis cases. The release tests and the 60-digit Python
+  comparison passed on Debian 13. The largest mean error at 64 rings
+  was 1.053 × 10⁻⁵ waves. An independent angle trace confirmed the
+  rim results. Reusing the d-line ray paths reversed the F phase
+  sign for both lenses. See [#340](https://github.com/david-hoffman/meridian-optics/issues/340).
+  This reference carries 25π µW in launch annuli for each line.
+  Exit-grid power and polychromatic diffraction remain open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
