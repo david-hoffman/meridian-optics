@@ -40,11 +40,12 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U140](https://github.com/david-hoffman/meridian-optics/issues/347)
-adds wheel zoom on the optical layout and detector spot. Keep current
-and pinned spots on one physical scale. Check unchanged metrics,
-clipping, Fit, picking, detector gestures and the saved file. Keep
-the proposed Quick Focus and Analysis layout in designer review.
+**Next actionable work.** [I24](https://github.com/david-hoffman/meridian-optics/issues/349)
+will compare one common detector gap with on-axis and paraxial focus in
+both saved imaging designs. Minimize the weighted mean square radius
+about each field's own polychromatic centroid. Verify with independent
+real-ray projections. Report the on-axis cost. The proposed Quick Focus
+and Analysis layout remains in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
 
@@ -385,8 +386,10 @@ Physical desktop input and screen reader listening remain open.
 The full U138 X11 walkthrough finished with 100 captures and 180 AT-SPI
 checks. The existing cache warning recurred. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7904816098).
 
-[U139](docs/editing.md#u139--drag-a-surface-by-its-row-number) on
-`development/drag-surfaces` adds a grip to visible surface numbers.
+[U139](docs/editing.md#u139--drag-a-surface-by-its-row-number) adds a
+grip to visible surface numbers. [#348](https://github.com/david-hoffman/meridian-optics/pull/348)
+merged as `b71c44f` with the reviewed `0fee638` tree. All six PR checks
+passed. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7904998078).
 It shares validation and history with Move up and Move down. The first
 implementation used the last pointer position in the frame. A release
 outside followed by motion over the second row reordered the lens.
@@ -404,6 +407,22 @@ Reopening preserved the stop. The 200-row blank-lens workflow,
 repository checks, six offline browser cases and release workspace
 tests passed. See [#345](https://github.com/david-hoffman/meridian-optics/issues/345).
 Keep physical Mac and Linux input checks open.
+
+[U140](docs/linked-views.md#u140--zoom-a-locked-comparison) on
+`development/wheel-zoom` adds wheel zoom to the layout and spot.
+Before the change the layout grip stayed put and the spot remained
+at ±80 µm after wheel events. The two regression tests now verify
+cursor anchoring, the shared projection, picking, focus and Fit.
+Two further cases cover short panels, modifiers, high resolution
+scrolling and detector drags. The Debian 13 workbench passed 253
+tests with two opt-in probes excluded. The X11 test matched the
+two original plot crops after Fit and the two saved JSON files byte
+for byte. AT-SPI confirmed revision 2 and 13.108 µm against 39.263 µm
+with all 2,048 rays. The known cache warning recurred. See
+[#347](https://github.com/david-hoffman/meridian-optics/issues/347).
+Repository checks, six offline browser cases, release workspace tests
+and the independent review passed. Physical mouse and trackpad
+evaluation remains open.
 
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one

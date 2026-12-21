@@ -117,7 +117,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U135 | M2 | Done | U116,U133 | Reorder and save | Rejected Move up kept keyboard focus. The corrected move preserved the stop, media and gaps through Undo, Redo and reopen. See docs/editing.md. #329. |
 | U138 | M2 | Done | U09 | Plane radius shorthand | Inf, Infinity and ∞ become Plane in Radius. Verified paste, Undo, Redo and native X11 save and reopen with the stop intact. See docs/editing.md. #343. |
 | U139 | M2 | Done | U135 | Drag surfaces | Drag by row number. Verified the release location, interrupted gestures, rejection, focus, history and saved stop in docs/editing.md. #345. |
-| U140 | M2 | Open | U132 | Zoom both plots | Zoom the layout and spot by wheel. Check locked comparison scale, clipping, Fit, unchanged metrics and saved design. Designer request in #254. #347. |
+| U140 | M2 | Done | U132 | Zoom both plots | Verified wheel zoom at the pointer and a locked spot comparison, clipping, Fit and unchanged saved bytes. See docs/linked-views.md. #347. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
@@ -185,7 +185,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I21 | M3 | Done | I19,I20 | Installed comparison rollback | Two installed Debian builds restored +6° F from a standalone record. All eight study files survived removal. See docs/debian-pilot.md. #284. |
 | I22 | M3 | Done | I20 | Projected focus and distortion | Recomputed directional and radial focus and distinguished chief from centroid distortion. See docs/trace-evidence.md. #285. |
 | I23 | M3 | Done | I13,I14 | Confirm the exported folder | Detected directory writeback errors before reporting success. Retried in place on X11. See docs/study-export.md. #287. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I24 | M3 | Open | I03,I22 | One detector for all fields | Validate the common gap against independent projections. Check field and color weights, vignetting, axial cost and inaccessible planes. #349. |
+| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
