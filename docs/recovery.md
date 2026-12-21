@@ -172,8 +172,10 @@ source file survived.
 On Linux, two different native probes under Xvfb recovered the same
 copy in both directions. Its SHA-256 was
 `82d6ddc191971ee1a1d218543fae84af823c3543f23dc4321fa1f858942d3c08`.
-This control covers the process handoff. Verify the Mac jobs separately.
-The regular bundles have no test commands.
+Both [Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/50699803019/job/156445802156)
+produced that same copy in both directions on `a0e1f47`. Their executable
+hashes differed. The regular bundles have no test commands and need
+separate installation and recovery checks.
 
 ## Using the journal
 

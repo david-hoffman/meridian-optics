@@ -11,6 +11,9 @@ use crate::{
 };
 use std::{f64::consts::TAU, fmt};
 
+mod disk;
+pub use disk::{DiskModes, ProjectionError};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidWavelength,
