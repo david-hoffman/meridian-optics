@@ -59,16 +59,24 @@ the independently reviewed `6d3d113`. I30 (#368), I29 (#367) and I31
 (#370) closed. The [arm64 native run](https://github.com/david-hoffman/meridian-optics/actions/runs/50781675129/job/156709350522)
 verified 12 frames in each build. Both measured mastheads had 31,908
 of 41,088 pixels. Private read 9 used framebuffer 0, GL_BACK, no GL
-errors and returned other pixels. Check main runs 50783915688 and
-50783915602. Keep U109 open.
+errors and returned other pixels. Both main checks passed, including
+the [Mac repeat](https://github.com/david-hoffman/meridian-optics/actions/runs/50783915602/job/156717025911)
+with the same readback classification. Keep U109 open.
 
-`development/field-trial` covers I32 (#373) at `d8045d8`, I33 (#374)
-at `37a3b75` and I34 (#375) below. Find the PR by head. Integrate
-`465fc36` without rewriting history. Check that the result matches
-the reviewed child tree, require successful CI on that head and check
-issue closure after squash. This checkpoint has 134 of 144 M2 rows,
-32 of 34 M3 rows and 29 of 32 M4 rows done. These counts do not
-pass the gates.
+1. [#377](https://github.com/david-hoffman/meridian-optics/pull/377)
+   targets main from `development/field-trial`. The tree at `5c986f0`
+   matches `731c0af` after integrating #372. I32 (#373) is at
+   `d8045d8`, I33 (#374) at `37a3b75` and I34 (#375) at `731c0af`.
+   Verify the six checks, merge and confirm the three issues closed.
+2. `development/kwin-wayland` starts from `5c986f0` and covers
+   [U145](https://github.com/david-hoffman/meridian-optics/issues/376).
+   Find the PR by head. After the preceding squash, check that the
+   new main tree equals `5c986f0` before integrating it without
+   rewriting history. Verify the resulting tree, review any differences
+   and require successful CI on the actual merge head.
+
+This checkpoint has 135 of 145 M2 rows, 32 of 34 M3 rows and 29 of
+32 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
 twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
@@ -79,14 +87,37 @@ Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
 **Next actionable work.** Verify integration above and check #254.
-[U145](https://github.com/david-hoffman/meridian-optics/issues/376)
-will compare the stock and U65 clients under KWin 6.3.6 nested in
-an isolated X server. Verify the prepared application against the
-exact I34 source, inventory and private binary. Check actual Wayland
-protocols, edit and save, then reopen. Keep the private changes local.
+[I35](https://github.com/david-hoffman/meridian-optics/issues/378)
+should share the two common focus choices with a checked study
+snapshot. Preserve valid plots if the common minimum alone is
+numerically unresolved. Do not repeat the starting trace on a UI
+thread. Then [I36](https://github.com/david-hoffman/meridian-optics/issues/379)
+can compare the focused copy and the starting plane within a study.
 Keep the Quick Focus and Analysis layout in designer review.
-I05 follows I04, W02 follows I05 and W03 follows
-W02. Standalone references do not pass those gates.
+I05 follows I04, W02 follows I05 and W03 follows W02.
+Standalone references do not pass those gates.
+
+### U145 · Nested KWin
+
+The [Debian 13 trial](docs/kde-blur.md#u145--compare-the-clients-under-kwin)
+verified all 77 application inputs against `5c986f0` and the private
+U65 graph, notices and executable. All 278 enabled release workbench
+tests passed with two opt-in probes excluded. In two comparisons
+with KWin 6.3.6, stock and U65 matched all five pairs of images and
+saved the same 48.62540776710226 mm detector. The client negotiated
+standard server decorations on Wayland. Neither client bound the
+offered legacy KDE interface. QPainter did not advertise blur.
+The local pilot uses a disposable bus and nested display. It cannot
+qualify a physical KWin session. Keep the diagnostic builds private.
+
+The first driver queried KWin before it owned its bus name. Wait for
+that name, independently of the socket and nested window. A negative
+control also exposed that matching the interface alone could accept
+a binding on the wrong registry. Verify the global ID, registry and
+decoration object. The Linux workflow now checks the protocol fixtures.
+Both reviewers found no blocker. Precommit, pinned Ruff, make check
+with 149 Python cases, all six offline browser checks and the locked
+release workspace suite passed. The KWin driver is local only.
 
 ### Designer review
 

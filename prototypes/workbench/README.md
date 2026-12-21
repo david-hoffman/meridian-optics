@@ -81,7 +81,9 @@ workbench uses the original winit. Both Debian pilots can also check
 [prepared builds and their own notices](../../docs/debian-pilot.md#u69--install-the-private-linux-builds-with-matching-notices).
 The [Xfce keyboard trial](../../docs/debian-pilot.md#u91--launch-from-the-xfce-applications-menu)
 checks which version appears in Science after each package change.
-Keep the diagnostic source and binaries local.
+The [KWin comparison](../../docs/kde-blur.md#u145--compare-the-clients-under-kwin)
+runs both clients on Wayland and compares the focused detector pixels
+and saved files. Keep the diagnostic source and binaries local.
 
 ## Start a new project
 

@@ -6,7 +6,9 @@
 [offline focus lab](Meridian.html#focus) or run the [file workflow](docs/prescriptions.md).
 M2 is qualifying the [native workbench](prototypes/workbench/README.md).
 The [installed Debian trial](docs/installed-singlet.md) built, focused
-and reopened a singlet. The [Mac trial](docs/macos-local-install.md)
+and reopened a singlet. The [nested KWin comparison](docs/kde-blur.md#u145--compare-the-clients-under-kwin)
+checked both Wayland clients through maximize, restore and reopen.
+The [Mac trial](docs/macos-local-install.md)
 replaced and restored two same-version apps. Use the [offline 200-row
 check](Desktop-check.html) for the long prescription. Real desktop input,
 speech, affirmative Mac file choices, redistribution and clean installations
