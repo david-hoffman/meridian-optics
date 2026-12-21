@@ -2035,6 +2035,24 @@ mod tests {
     }
 
     #[test]
+    fn plane_aliases_copy_as_plane_and_keep_the_radius_focused() {
+        for event in [Event::Text("Infinity".into()), Event::Paste("∞".into())] {
+            let mut p = Probe::new();
+            p.frame(vec![event]);
+            let output = p.frame(vec![key(Key::Enter)]);
+            assert!(!p.editor.has_draft());
+            assert_eq!(
+                output.platform_output.accesskit_update.unwrap().focus,
+                accesskit::NodeId(cell_id(0, 0).value())
+            );
+            assert_eq!(copied(&p.frame(vec![Event::Copy])), ["Plane"]);
+            assert_eq!(p.editor.design().stop(), 0);
+            assert!(p.editor.undo().unwrap());
+            assert_eq!(copied(&p.frame(vec![Event::Copy])), ["50"]);
+        }
+    }
+
+    #[test]
     fn plane_repair_and_document_replacement_do_not_leak_drafts() {
         let mut p = Probe::new();
         p.frame(vec![key(Key::F2)]);

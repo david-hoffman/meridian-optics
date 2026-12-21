@@ -40,12 +40,12 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U138](https://github.com/david-hoffman/meridian-optics/issues/343)
-implements the designer’s request for infinity as a plane radius.
-Test individual edits and rectangular pastes, including an invalid
-neighbor. Verify Undo, Redo, Save and reopen in the native editor.
-This can proceed independently of the Analysis layout. Exercise the
-stricter U17 notice check alongside ordinary development checks.
+**Next actionable work.** [U139](https://github.com/david-hoffman/meridian-optics/issues/345)
+adds drag-to-reorder beside the U135 keyboard and pointer controls.
+Drag by row number, preserve the stop and following gap, and reject
+an invalid move without changing the design. Check interruption,
+focus, draft safety, Undo and the saved file. This can proceed
+independently of the proposed Analysis layout.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
 
@@ -367,12 +367,35 @@ The known AT-SPI cache warning recurred. The [Linux job](https://github.com/davi
 also checked the native labels and saved files. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50733237585/job/156551732380)
 passed the focus regression in the test harness.
 
+[U138](docs/editing.md#u138--enter-a-plane-radius) on
+`development/plane-radius` accepts Inf, Infinity and ∞ in Radius.
+All three become the standard plane shape. Before the change the
+editor rejected Inf and flagged a valid plane ahead of the actual
+bad gap in a pasted rectangle. Both regression cases now pass.
+On Debian 13 the workbench passed 243 tests with two opt-in probes
+excluded. The native X11 check typed inf, undid and redid it,
+pasted ∞ and reopened a new copy. AT-SPI confirmed the first
+surface was still the stop. The first test expectation omitted
+the stop label. The corrected check validated the full name and
+the same [rendered frame](docs/screenshots/plane-radius.png).
+Both focal lengths read 100.000 mm and all 2,048 rays passed.
+See [#343](https://github.com/david-hoffman/meridian-optics/issues/343).
+Physical desktop input and screen reader listening remain open.
+
+The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
+on `development/plane-radius` verified 253 registry packages, one
+vendored dependency and 258 texts on Debian 13. Ordinary verification
+returned zero. The release command returned one and printed all three
+pending items. Four workbench notice tests passed. Disabling the
+release rejection in a disposable copy failed the new check. The
+changed digest test preserved the prior notice file. Keep the release
+review open in [#33](https://github.com/david-hoffman/meridian-optics/issues/33).
+
 Next for U01 and U02, use the [offline walkthrough](Desktop-check.html)
 on clean installed Linux and Mac desktops and repeat the U135 move
 with physical input. Keep the toolkit decision, desktop redistribution,
-native Mac approval and U23 listening open. While awaiting those
-results, check the edge of a vignetted beam under W02 and retrace
-dispersive glass by wavelength under W03.
+native Mac approval and U23 listening open. W28 and W30–W31 cover
+the clipped boundary and dispersive reference cases separately.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -740,7 +763,7 @@ Keep regular installed Mac bundle recovery open.
 * [W28](docs/field-illumination.md#w28--a-thin-crescent-reverses-the-power-centroid)
   merged in [#339](https://github.com/david-hoffman/meridian-optics/pull/339)
   as `2ac6309` with the reviewed `f690c65` tree. All eight PR checks
-  passed. It checks flux before normalization.
+  and the three main workflows passed. It checks flux before normalization.
   At +0.05 both naive 64-ring grids gave the wrong sign. Resolving
   the rim gave 78.414502103 µW and −3.927234 µm at 64 rings. The
   independent overlap and chord calculation gave 78.414502300 µW
@@ -757,8 +780,10 @@ Keep regular installed Mac bundle recovery open.
   and rejects the folded disk before image normalization. See
   [#338](https://github.com/david-hoffman/meridian-optics/issues/338).
   The one-fold proof applies only to the example prescription.
-* [W30](docs/dispersive-pupil.md) on `development/dispersive-pupil`
-  checks pupil geometry, signed OPD, phase and launch power for the
+* [W30](docs/dispersive-pupil.md) and W31 merged in
+  [#344](https://github.com/david-hoffman/meridian-optics/pull/344)
+  as `9196321` with the reviewed `7fcbce4` tree. All eight PR checks
+  passed. W30 checks pupil geometry, signed OPD, phase and launch power for the
   six on-axis cases. The release tests and the 60-digit Python
   comparison passed on Debian 13. The largest mean error at 64 rings
   was 1.053 × 10⁻⁵ waves. An independent angle trace confirmed the
@@ -767,7 +792,7 @@ Keep regular installed Mac bundle recovery open.
   This reference carries 25π µW in launch annuli for each line.
   W31 separately checks sampled exit power and image normalization.
 * [W31](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector)
-  on the same branch predicts signed contrast of +0.126268 for the
+  predicts signed contrast of +0.126268 for the
   crown and +0.302439 for the achromat at 100 cycles/mm on axis.
   Freezing the glass at the d line gives the wrong sign for crown C.
   Two independent integrals agreed to 12 decimal places. The Debian

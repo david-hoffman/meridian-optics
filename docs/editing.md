@@ -38,16 +38,44 @@ fn main() -> Result<(), meridian_project::job::JobError> {
 
 | Column | Accepted input |
 | --- | --- |
-| Radius | Signed nonzero length or `Plane` |
+| Radius | Signed nonzero length, `Plane`, `Inf`, `Infinity` or `∞` |
 | Gap | Positive axial distance to the next vertex or detector |
 | Medium | Positive constant index, `Air` for index 1 or an exact glass name from the [pinned catalog](glass.md) in a v1.1 imaging design |
 | Clear semi-diameter | Positive aperture radius |
 
-Lengths accept `m`, `mm`, `um`, `µm` or `μm`. Bare lengths use the file's length unit. Unit conversion adjusts the decimal exponent before rounding once to binary64. Entering `0.0051 m` in place of `5.1 mm` keeps the same value and redo history. The parser accepts a decimal point, scientific notation and either a keyboard minus sign or the typographic minus sign. It rejects non-finite numbers. For a flat interface type `Plane` or select the equivalent command in the client. A zero radius is invalid. The file keeps its original units. Use `text` for exact editing and round only separate display labels.
+Lengths accept `m`, `mm`, `um`, `µm` or `μm`. Bare lengths use the file's length unit. Unit conversion adjusts the decimal exponent before rounding once to binary64. Entering `0.0051 m` in place of `5.1 mm` keeps the same value and redo history. The parser accepts a decimal point, scientific notation and either a keyboard minus sign or the typographic minus sign. It rejects non-finite numbers. Only a Radius cell accepts the plane names above. They are case insensitive and take no unit. You can also use the **Plane** button. A zero radius is invalid. The file keeps its original units. Use `text` for exact editing and round only separate display labels.
 
 Each preview or commit applies the draft to a private prescription copy. Parsing collects errors on individual cells. The complete candidate must then pass [project validation](prescriptions.md), including geometry, stop, glass and sensor checks. This allows simultaneous corrections to related parameters. No part of a failed paste enters the committed model. The first error is returned to the caller and `draft().unwrap().diagnostics` retains the list. File validation reports the first model error. Errors outside the editable columns retain their full description.
 
 Staging new text at the same anchor revises the pending transaction. Changing the anchor, modifying row structure or using document history requires commit or cancel first. Route undo in a text field to its own editing buffer. A malformed rectangle, blank cell, unsupported unit or paste beyond existing rows cannot extend or partially update the model. An invalid anchor or input larger than 8 MiB is rejected before replacing any pending draft.
+
+## U138 · Enter a plane radius
+
+Open the singlet and type `Inf` in the first Radius cell. After Enter
+the cell and its copied text both read **Plane**. Undo brings back
+50 mm. Redo restores the plane. You can also paste `∞` or type
+`Infinity`. Save As keeps the original intact. The new file stores
+the ordinary plane shape. The stop stays on the first surface.
+
+This change removes the power of the first interface. For index
+1.5 followed by air and rear radius −50 mm, the remaining power is
+(1 − 1.5)/(−50 mm) = 0.01 mm⁻¹. Both effective and back focal
+lengths should read 100.000 mm. The detector stays at its old gap.
+
+![The reopened lens shows Plane on surface s1, the stop, with focal lengths of 100 mm and 2,048 transmitted rays.](screenshots/plane-radius.png)
+
+For a paste check, enter the following two rows starting at the
+first Radius cell. Separate the values with a tab.
+
+```text
+∞	5.2
+Inf	1e
+```
+
+The second gap is incomplete. Neither plane takes effect. Completing
+the second gap with `48` lets you commit all four values together.
+Undo restores the entire prescription. A unit such as `Inf mm`,
+`NaN`, a numeric overflow or a zero radius remains invalid.
 
 ## Identity and history
 

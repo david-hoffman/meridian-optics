@@ -131,6 +131,13 @@ A future bundle needs the project [LICENSE](../LICENSE) and its verified
 notices, plus a separate review of any added runtime libraries, platform
 components, installer assets and toolchain artifacts.
 
+Run `python3 -B prototypes/workbench/test_notices.py -v` to check
+the command behavior offline. With pending items in the fixture,
+both check modes identify each outstanding question and write no file.
+Only the release check returns failure. A changed digest must leave
+any previous notice file intact. These tests do not resolve the
+redistribution questions.
+
 The [collector](../prototypes/workbench/notices.py) uses offline Cargo metadata
 for source identity and `cargo tree --edges normal,build` for active packages.
 The current eframe configuration uses Glow. Optional wgpu packages can

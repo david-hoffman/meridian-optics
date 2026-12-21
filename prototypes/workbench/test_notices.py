@@ -1,7 +1,12 @@
-"""Check the U42 Wayland notices offline after fetching both Cargo targets."""
+"""Check the U17 notice commands and U42 Wayland inputs offline."""
 
+from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +21,40 @@ REQUIRED = {
     notices.MISC: [MISC_XML],
     notices.PLASMA: [PLASMA_XML, BLUR_XML, notices.LGPL],
 }
+
+
+class NoticeCommands(unittest.TestCase):
+    def test_review_holds_release_only(self):
+        body = b"reviewed fixture\n"
+        review = ("Review Apple SDK terms.", "Confirm dispatch attribution.")
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "THIRD-PARTY-NOTICES.txt"
+            for flag, status in [("--check", 0), ("--release-check", 1)]:
+                with (self.subTest(flag=flag),
+                      patch.object(notices, "notices", return_value=(body, 2, 1)),
+                      patch.object(notices, "NOTICES_SHA256", sha256(body).hexdigest()),
+                      patch.object(notices, "REVIEW", review),
+                      patch.object(notices, "OUTPUT", output),
+                      patch.object(sys, "argv", ["notices.py", flag]),
+                      redirect_stdout(StringIO()),
+                      redirect_stderr(StringIO()) as errors):
+                    self.assertEqual(notices.main(), status)
+                    self.assertIn("Redistribution review pending", errors.getvalue())
+                    for item in review:
+                        self.assertIn(item, errors.getvalue())
+                    self.assertFalse(output.exists())
+
+    def test_unpinned_body_cannot_replace_prior_notices(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "THIRD-PARTY-NOTICES.txt"
+            output.write_bytes(b"prior notices")
+            with (patch.object(notices, "notices", return_value=(b"changed body", 2, 1)),
+                  patch.object(notices, "NOTICES_SHA256", "0" * 64),
+                  patch.object(notices, "OUTPUT", output),
+                  patch.object(sys, "argv", ["notices.py"]),
+                  self.assertRaisesRegex(ValueError, "Review changed workbench notices")):
+                notices.main()
+            self.assertEqual(output.read_bytes(), b"prior notices")
 
 
 class WaylandNotices(unittest.TestCase):
