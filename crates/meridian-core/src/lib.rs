@@ -8,6 +8,7 @@ pub mod first_order;
 pub mod glass;
 pub mod imaging;
 pub mod optical_path;
+mod span;
 pub mod spot;
 pub mod wavefront;
 pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};

@@ -363,3 +363,78 @@ phase correction. The immersed example crosses a focus. Its signed
 path checks the geometry only. Pupil distortion, flux, vignetting,
 finite objects and coherent combination of multiple branches require
 separate models before predicting diffraction.
+
+## W21 · Is the focus beyond the pupil?
+
+A rounded pupil coordinate can put the center of the reference sphere
+on the wrong side of the stop image. For a 13.671875 mm thick lens
+with a plane stop, index 1.5, rear radius −3.90625 mm and air behind
+it, the exact image gap is 54.6875 mm. The computed gap rounds three
+binary64 steps below the exact value. Comparing only the reported
+positions admitted a center exactly on the pupil and two upstream
+neighbors. The same error can be much larger near collimation.
+
+Use a unit reduced angle from the stop center. Start with B = 0 m
+and D = 1. For each subsequent surface propagate through thickness
+t in index n and apply power P = (n′ − n)/R, zero on a plane.
+
+```text
+B ← B + (t/n) D
+D ← D − P B
+```
+
+At the requested focus gap f the height times the final index is
+H = n′B + fD = D(f − gₑ). Require H and D to have the same strict sign.
+This checks ordering without dividing by D. The [interval arithmetic](../crates/meridian-core/src/span.rs)
+starts with the supplied binary64 inputs and expands each rounded
+endpoint outwards by one representable step. A sign interval touching
+zero cannot authorize a sample. Keep the existing comparisons on the
+returned gap and absolute coordinates too. A center just beyond the
+true pupil can return `InvalidFocus` if the separation is unresolved.
+
+Run `cargo test --locked -p meridian-core --test exit_pupil`.
+The [controls](../crates/meridian-core/tests/exit_pupil.rs) use exact
+binary fractions, an axial launch, a 1/1024 m observation gap and
+500 nm vacuum wavelength. All distances in this table are metres.
+
+| Stop and suffix | B | D | Final index | Exact gap |
+| --- | ---: | ---: | ---: | ---: |
+| Front plane, rear power 128/m at 7/512 | 7/768 | −1/6 | 1 | 7/128 |
+| Internal plane, powers 128/m at 19/512 and 33/512 | −1/32 | +1/4 | 5/4 | 5/32 |
+
+In the second case the first powered surface leaves a reduced angle
+of −15/4. Propagation by 7/384 m in reduced coordinates gives
+B = 19/512 − (15/4)(7/384) = −1/32 m. The old gap was 19 steps low.
+Both prescriptions reject coincidence and every intervening upstream
+neighbor. A center 1/1024 m beyond each pupil passes.
+
+For a separate cancellation check set u = 2⁻ᵏ and L = u/256 m for
+k = 0 through 44. Use the first lens with thickness (3 + u)L and
+rear radius −L. Then D = −u/3 and gₑ = (6 + 2u)/256 m exactly.
+All 45 cases reject equality and the immediately smaller gap, and
+accept twice the exact gap. These synthetic scales test arithmetic.
+The sign test certifies ordering only. In particular the reported
+paraxial gap can still lose precision when D is small. It does not
+supply an error bound on phase or change the reported pupil geometry.
+
+### Independent slope check
+
+Run `python3 -B tools/test_exit_pupil.py -v`. The
+[rational calculation](../tools/test_exit_pupil.py) propagates
+physical slopes rather than reduced angles. At height y the paraxial
+normal has slope a = −y/R. Refraction changes slope s to
+a + (n/n′)(s − a). The exact axis crossing is −y/s after the last
+refraction. Enumerate 1,714 three-surface systems with finite nonzero
+gaps of magnitude at most 2 m. Compare the [CPU probe](../crates/meridian-core/examples/pupil_order_probe.rs)
+to those crossings at 3,691 focus positions.
+
+| Position | Cases | Required outcome |
+| --- | ---: | --- |
+| At or upstream of the exact pupil | 1,036 | Reject every case |
+| Separated downstream control | 1,714 | Accept every case |
+| Downstream neighbor within rounding uncertainty | 941 | Allow conservative rejection |
+
+Before W21 the first group included 40 false acceptances on Linux.
+The corrected debug and release builds rejected all 1,036 and passed
+all 1,714 separated controls. They also rejected all 941 downstream
+neighbors. Use a resolvable separation for physical work.
