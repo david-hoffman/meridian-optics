@@ -8,6 +8,40 @@ defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT
 retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
+### Desktop checks and next work
+
+[U136](docs/path-entry.md#u136--an-object-disappears-during-a-redraw)
+on `development/atspi-disappearing-node` fixes an interrupted AT-SPI
+test read at Undo in the [dense X11 workflow](docs/dense-plots.md).
+A repeat passed before the fix. Closing a real path dialog during
+role lookup reproduced the interruption separately. The reader now
+discards partial focus and labels, then checks a complete new tree.
+The three-attempt limit and all label assertions remain. Two release
+runs passed with 1,048,576 rays in each spot layer. The unrelated
+AT-SPI cache warning still appears. See [#333](https://github.com/david-hoffman/meridian-optics/issues/333).
+
+On Debian 13, the [200-row X11 trial](docs/long-prescription.md)
+reached the rear gap with all 128 rays. The system font probe covered
+the Chinese input sample and preserved numeric metrics. In [twelve
+release processes](docs/dense-plots.md#u01--december-repeat-on-a-shared-linux-host),
+the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
+at default CPU affinity. Keep physical presentation latency open.
+
+**Next for M2.** Check [U111](https://github.com/david-hoffman/meridian-optics/issues/254)
+for new designer comments. Continue active U01 with the offline
+walkthrough on clean Linux and Mac desktops. U16 needs affirmative
+native Mac choices, U23 needs listeners, and U17 needs redistribution
+review for the selected channel. Keep G02 and GPU routing on hold
+until physical Vulkan and Metal measurements are available.
+
+**Next independent reference.** Take [W28](https://github.com/david-hoffman/meridian-optics/issues/334)
+from the tracker. Start with a known clipped area and compare the
+power before any diffraction normalization. W02 still depends on I05,
+and W03 depends on W02. A standalone reference does not pass either
+gate.
+
+### Integration evidence
+
 [F07](https://github.com/david-hoffman/meridian-optics/pull/257)
 merged as `a895c30` with the same tree as reviewed commit `0cc7163`.
 All four checks passed. [README progress](README.md) uses the accepted
@@ -267,8 +301,8 @@ workbench suite passed 241 tests with two opt-in probes excluded.
 [U135](docs/editing.md#u135--correct-a-rejected-row-move)
 and W26 merged in [#330](https://github.com/david-hoffman/meridian-optics/pull/330)
 as `b9fe0da` with the reviewed `6e8f4d2` tree. All eight PR checks
-passed. U135 fixes a lost keyboard target after a rejected row
-move. The original X11 workbench left the cell
+and all three main workflows passed. U135 fixes a lost keyboard target
+after a rejected row move. The original X11 workbench left the cell
 highlighted but Copy returned nothing. The regression failed before
 the fix. Pointer and AccessKit activation now return focus to the
 original cell and retain the error. On Debian 13 the corrected −51 mm
@@ -647,8 +681,10 @@ Keep regular installed Mac bundle recovery open.
   Two independent integrals agreed. At 32 bins the spectral and pupil
   errors nearly cancelled. Missing phase scaling, flat energy and a
   shifted bin center each failed the checks. See [#327](https://github.com/david-hoffman/meridian-optics/issues/327).
-* [W27](docs/field-illumination.md) on `development/field-illumination`
-  checks the area map of a tilted beam on the virtual exit plane.
+* [W27](docs/field-illumination.md) merged in
+  [#332](https://github.com/david-hoffman/meridian-optics/pull/332)
+  as `eb4bfd0` with the reviewed `5ca5459` tree. All eight PR checks
+  passed. It checks the area map of a tilted beam on the virtual exit plane.
   At slope +0.05 the chief crossed at −0.091 µm, the illuminated
   area center was +3.598 µm and the power center was +2.556 µm.
   Independent rim and launch-disk integrals and a complex-step

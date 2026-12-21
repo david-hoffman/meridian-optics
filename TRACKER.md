@@ -44,7 +44,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
 | U127 | M2 | Done | U117,U121 | Focus the safe choice | Keep editing preserved a live draft. Orca read each pending action and both choices. See docs/screen-reader.md. #299. |
-| U23 | M2 | Active | U06,U127 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
+| U136 | M2 | Done | U64,U86 | Removed accessibility nodes | Interrupted role lookup discarded partial labels and focus. Fresh X11 reads passed while other errors still failed. See docs/path-entry.md. #333. |
+| U23 | M2 | Active | U06,U127,U136 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -204,7 +205,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W21 | M4 | Done | W20 | Certify pupil ordering | Exact slopes checked 3,691 focus positions. All 1,036 on or upstream of the pupil failed safely. See docs/wavefront-reference.md. #309. |
 | W22 | M4 | Done | W18,W20,W21 | Finite source phase | A 70-digit calculation checked positions and signed phase from a common object at 1,012 samples. See docs/wavefront-reference.md. #312. |
 | W27 | M4 | Done | W20,W25 | Off-axis pupil illumination | Area and power centers differed by 1.042 µm at slope 0.05. Independent rim and disk integrals verified three fields. See docs/field-illumination.md. #331. |
-| W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21,W22,W25,W27 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
+| W28 | M4 | Open | W27 | Vignetted pupil power | Check a known clipped area, then compare tilted throughput and power center against an independent boundary calculation. #334. |
+| W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21,W22,W25,W27,W28 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W23 | M4 | Done | W06,W07 | Sampled diffraction | Checked a monochromatic PSF and complex OTF against direct sums, signed tilts, disk refinement and crop loss. See docs/sampled-diffraction.md. #314. |
 | W24 | M4 | Done | W23 | Incoherent spectral diffraction | Weighted PSF and complex OTF matched direct sums. Opposite shifts cancelled at 250 cycles/mm. See docs/sampled-diffraction.md. #322. |
 | W25 | M4 | Done | W20,W23 | Singlet pupil flux | Three traced singlet gaps agreed with radial and overlap integrals within 0.0001 in signed transfer. See docs/singlet-contrast.md. #324. |

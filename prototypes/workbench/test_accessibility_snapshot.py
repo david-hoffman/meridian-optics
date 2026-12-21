@@ -36,6 +36,59 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(stop.exception.code, os.EX_TEMPFAIL)
         publish.assert_not_called()
 
+    def read_removed_node(self, domain, code, message, node_path):
+        class ReaderError(Exception):
+            pass
+
+        error = ReaderError(message)
+        error.domain, error.code, error.message = domain, code, message
+        gi = Mock()
+        gi.repository.GLib.Error = ReaderError
+        atspi = gi.repository.Atspi
+        desktop = atspi.get_desktop.return_value
+        desktop.get_name.return_value = 'Saved'
+        desktop.get_child_count.return_value = 2
+        focused = Mock()
+        focused.get_name.return_value = 'Path'
+        focused.get_description.return_value = 'Lens'
+        focused.get_role.return_value = atspi.Role.ENTRY
+        focused.get_state_set.return_value.contains.return_value = True
+        focused.get_child_count.return_value = 0
+        removed = Mock(path=node_path)
+        removed.get_name.return_value = 'Open project'
+        removed.get_role.side_effect = error
+        desktop.get_child_at_index.side_effect = [focused, removed]
+        with patch.dict(sys.modules, {'gi': gi, 'gi.repository': gi.repository}), \
+                patch('builtins.print') as publish:
+            try:
+                self.verify.__globals__['read_labels']()
+            except (SystemExit, ReaderError) as result:
+                publish.assert_not_called()
+                return result
+        self.fail('An incomplete snapshot was published')
+
+    def test_unknown_role_object_discards_labels_and_focus(self):
+        path = '/org/a11y/atspi/accessible/0/8771963036106298870'
+        for message in (path, f"Unknown object '{path}'"):
+            with self.subTest(message=message):
+                result = self.read_removed_node('atspi_error', 1, message, path)
+                self.assertIsInstance(result, SystemExit)
+                self.assertEqual(result.code, os.EX_TEMPFAIL)
+
+    def test_other_bus_errors_are_not_retried(self):
+        path = '/org/a11y/atspi/accessible/0/42'
+        for domain, code, message, node in [
+                ('g-io-error-quark', 1, path, path),
+                ('atspi_error', 2, path, path),
+                ('atspi_error', 1, 'Timeout', path),
+                ('atspi_error', 1, path, path + '0'),
+                ('atspi_error', 1, f"Unknown object '{path}'", path + '0'),
+                ('atspi_error', 1, '/org/a11y/atspi/cache', '/org/a11y/atspi/cache')]:
+            with self.subTest(message=message, node=node):
+                result = self.read_removed_node(domain, code, message, node)
+                self.assertIsInstance(result, Exception)
+                self.assertEqual(str(result), message)
+
     def test_fresh_snapshot_after_two_interruptions(self):
         self.reader.side_effect = [interrupted(), interrupted(), self.complete]
         self.verify('Saved', entry=('Path', 'Lens'), absent=('Unsaved',))
