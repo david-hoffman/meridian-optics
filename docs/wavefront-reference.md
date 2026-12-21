@@ -93,7 +93,86 @@ waves. Check the signed rim values within 10⁻¹⁴ waves. Invalid focal
 geometry, nonpositive index or wavelength, out-of-disk radii, invalid panel
 counts and non-finite pupil samples must fail.
 
-These are prescribed phases on an unobscured disk. W02 still needs to trace
-actual optical paths, establish pupil and reference geometry for each field
-and handle loss and unresolved samples. W03 covers diffraction and image
-contrast. This reference gives no sampling guarantee for other phase maps.
+These prescribed phases on an unobscured disk give no sampling guarantee
+for other phase maps. W03 covers diffraction and image contrast.
+
+## W18 · Signed phase on a traced plane
+
+Use the [worked singlet](optics.md) with constant indices and a vacuum
+wavelength of 587.5618 nm. At 1 mm beyond the rear vertex the 5 mm
+on-axis marginal ray has **−3.22844952 waves** relative to the axial
+ray, with the sphere centered at paraxial focus. The absolute optical
+paths to the two distinct hits on the focal plane differ by **+5.88038 µm**.
+Those paths terminate at different points from the ones used here.
+
+The [CPU API](../crates/meridian-core/src/wavefront.rs) uses a common
+plane wave in air. Give it a system at the chosen wavelength, a reference
+launch, an observation gap, a focus gap and the vacuum wavelength, all
+in metres. Both gaps start at the rear vertex or, for an empty system,
+the launch plane. The reference sphere is centered at C, where the
+reference ray meets the downstream focus plane. The observation plane
+must be beyond each exit hit in the same homogeneous image medium.
+
+Call the two launch positions P and P₀. They share a z coordinate and
+an incident unit direction d. Let A and A₀ be the corresponding hits on
+the observation plane and L and L₀ the [optical lengths](optics.md#w17--optical-length-to-the-detector)
+to those hits. Subscript 0 denotes the reference ray. At image index n
+the signed phase in the W05 convention is
+
+```text
+OPD = d · (P − P₀) + (L − L₀) + n (|C − A| − |C − A₀|)
+W   = OPD / λ₀                φ = 2π W
+```
+
+The first term accounts for different launch phases on the same tilted
+plane wave. The plus sign in the last term subtracts the phase of the
+converging reference sphere. Keep the full signed result, including
+tilt and defocus. Evaluate the distance difference by dividing
+(A₀ − A) · [(C − A) + (C − A₀)] by the sum of the radii. Only the
+transverse terms enter the numerator. Use the difference of the specified
+gaps for axial separation to avoid rounding at a large absolute z.
+
+### Reproduce the signed samples
+
+```sh
+cargo run --offline --locked -q -p meridian-core --example wavefront
+python3 -B tools/test_wavefront_plane.py -v
+cargo test --offline --locked -p meridian-core --test wavefront
+```
+
+The [example](../crates/meridian-core/examples/wavefront.rs) prints CSV.
+Launch from z = −1 mm along (s, 0, 1) before normalization. The reference
+ray starts at (−s, 0) mm to pass through the front vertex. Add (u, v)
+in mm for a sample. Define the focus gap as 2900/59 mm plus the shift.
+
+| Slope s | Offset (u, v) in mm | Shift (mm) | Unwrapped waves |
+| ---: | ---: | ---: | ---: |
+| 0 | (5, 0) | −0.1 | −2.41303982 |
+| 0 | (5, 0) | 0 | −3.22844952 |
+| 0 | (5, 0) | +0.1 | −4.04050362 |
+| 0.05 | (5, 0) | 0 | −2.62087505 |
+| 0.05 | (−5, 0) | 0 | −7.10620227 |
+| 0.05 | (0, 5) | 0 | −4.01154922 |
+
+For the fourth row the launch, path and sphere terms are +249.688085,
+−255.047910 and +3.819899 µm. Omitting the launch term changes the
+answer by more than 400 waves. Another control uses a flat interface
+into n = 1.5 with equal optical paths. Sphere radii of 5 and 4 mm
+give +1.5 mm of OPD or +3,000 waves at 500 nm in vacuum.
+
+The [60-digit calculation](../tools/test_wavefront_plane.py) projects
+the sphere center onto each ray, finds the cap from the half chord
+and conserves tangential optical momentum. It checks the coordinates
+within 10⁻¹² m and all three phase outputs within the equivalent of
+10⁻⁸ waves across 729 combinations of slope, shift and offset. These
+tolerances apply to the fixtures. Report an unresolved path if a single
+floating-point step at either optical length exceeds 10⁻⁸ waves.
+Passing this check alone cannot bound accumulated tracing errors.
+Keep transverse coordinates close enough to the optical axis that the
+launch offsets and differences from the sphere center remain resolvable.
+
+A failed reference prevents evaluation. Each lost sample keeps its ray
+ID and first failure, with no phase. This calculation follows one ray
+branch. The caller chooses the reference and plane. The grid carries
+no area or flux weights. Exit pupil construction, finite object fields,
+vignetting, caustics and mode projection on traced pupils remain open.

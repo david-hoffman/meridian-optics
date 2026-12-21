@@ -1,4 +1,4 @@
-# Meridian development state · 20 December 2026
+# Meridian development state · 21 December 2026
 
 ## Current checkpoint
 
@@ -358,19 +358,23 @@ matched a settled sequence byte for byte in three million-ray trials.
   Keep critical-angle uncertainty and unresolved hits distinct from
   physical losses. The product uses planes and spheres.
 * [W17](docs/optics.md#w17--optical-length-to-the-detector)
-  on `development/cpu-optical-path` ([#289](https://github.com/david-hoffman/meridian-optics/issues/289))
-  measures optical length from the launch in air to the detector
-  in the final medium. Independent v1 chords verified 12,878 paths
-  to 1.527 × 10⁻¹⁶ m on Linux. The 74 failed rays and 54 unresolved
-  aims have no length. A near-transverse segment lost 6.14 µm when
-  inferred from rounded z coordinates. Using the intersection
-  parameter matched a 75-digit calculation. Verify both CI platforms.
-  [Paired G01 runs](docs/benchmarks.md#w17--ordinary-trace-cost)
+  merged in [#292](https://github.com/david-hoffman/meridian-optics/pull/292)
+  as `2505b5b` with the reviewed `3c21ecd` tree. Eight checks passed.
+  Both platforms verified 12,878 optical paths and 128 missing arrivals.
+  The maximum difference from v1 chords on both hosts was 1.527 × 10⁻¹⁶ m.
+  Using the incident parameter fixed a 6.14 µm error for a nearly
+  transverse ray. [Paired G01 runs](docs/benchmarks.md#w17--ordinary-trace-cost)
   retained exact output parity. The million-ray scalar singlet ran
   1.5–3.9% slower by median trace time. Recheck on dedicated hardware.
-  [W18](https://github.com/david-hoffman/meridian-optics/issues/291)
-  should verify signed phase for collimated light at an explicit plane,
-  including the tilted launch and image medium. Keep losses unphased.
+* [W18](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane)
+  on `development/signed-plane-phase` ([#291](https://github.com/david-hoffman/meridian-optics/issues/291))
+  reports signed phase for a plane wave at an explicit image-space
+  plane. A 60-digit calculation checked 729 outputs to 5.671 × 10⁻¹²
+  waves on Linux. Translating the axial coordinates exposed a rounded
+  radius error. Using the relative gaps fixed it. Reject absolute paths
+  spaced too coarsely to resolve 10⁻⁸ waves. Keep losses unphased.
+  Confirm both CI platforms. W02 still needs a traced pupil, weights
+  and signed mode recovery. I05 and the physical desktop gate stay open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

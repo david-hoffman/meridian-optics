@@ -83,6 +83,9 @@ The offline viewer projects rays precomputed by the Rust tracer. The prescriptio
 The CPU library can report a ray’s [optical path to the detector](docs/optics.md#w17--optical-length-to-the-detector).
 The 5 mm marginal ray travels an optical length of 57.658423 mm through
 the example singlet. This includes propagation before and after the glass.
+To compare [signed phase on a common plane](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane),
+run `cargo run --locked -q -p meridian-core --example wavefront`. The
+CSV shows how moving the reference focus changes phase across the beam.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 

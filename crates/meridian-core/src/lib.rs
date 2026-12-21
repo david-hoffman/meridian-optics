@@ -9,6 +9,7 @@ pub mod glass;
 pub mod imaging;
 pub mod optical_path;
 pub mod spot;
+pub mod wavefront;
 pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};
 
 /// Initial z for the collimated bundle in [`trace`].
