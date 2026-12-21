@@ -358,3 +358,72 @@ empty header and threshold controls still failed. With valid inputs,
 the 1,024 × 642 Linux image was byte-identical before and after the
 paint check, with 37,948 header pixels. Keep monitoring both Mac
 builds and preserve the first failure log if it recurs.
+
+### U109 · Which paint preceded the readback?
+
+The [post-merge job](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156449381780)
+at `28f05f7` failed at **study**, after the constructed lens and
+lens-study frames passed. The selected F line showed 512 of 512 hits
+and 56.981 µm. The step 68 request started on frame 97 and pass 109.
+It returned on frame 99 and pass 111 after 194.265 ms. At 1× the
+1,024 × 642 buffer was entirely transparent black. Neither resizing
+back to the wide layout nor the constructed view alone explains
+both failures. The [same commit on another run](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156453055542)
+passed all 29 requests. Each study header counted 31,017 pixels.
+
+For the locked [eframe 0.33.3 Glow backend](https://docs.rs/crate/eframe/0.33.3/source/src/native/glow_integration.rs),
+the integration handles viewport commands after swapping buffers.
+On the following frame it paints the primitives, processes the
+pending screenshot with `read_screen_rgba` and then swaps. It returns
+the image as a subsequent input event. Recheck that ordering before
+updating the backend. [egui_glow](https://docs.rs/crate/egui_glow/0.33.3/source/src/painter.rs)
+starts with a zero-filled byte vector and calls `read_pixels`. An
+all-zero result alone cannot establish why the data are missing.
+
+The [probe](probe.rs) now places a second kind of callback in the
+frame **after** each screenshot request. A discarded egui pass can
+be replaced before paint. The final callback records the size supplied
+by the renderer. For each `U109 readback` line require the following.
+
+* The callback ran once in a frame between the request and collection.
+  Its pass is newer than the request pass.
+* Its physical size matches the returned image exactly and agrees with
+  the logical viewport and scale to within two pixels.
+* The original request token, viewport and pixel checks still pass.
+  The callback never reads or paints pixels. There is one screenshot
+  per view, without retries.
+
+A missing callback points to the frame sequence or render submission.
+A completed callback followed by a transparent image narrows the search
+to drawing, the framebuffer or the read itself. A callback cannot
+certify GPU completion or visibility to a person.
+
+On Debian 13 under Xvfb, the sequence passed twice at 1,024 × 642
+and once at each of 1,280 × 820 and 2,560 × 1,640 physical pixels.
+For the compact desktop control, change the requested initial inner
+size in a temporary copy to `[1024., 642.]`. Run the Linux control
+above. Restore the original source for the two larger runs and set
+`WINIT_X11_SCALE_FACTOR=2` for the last one. Use a large enough
+virtual display for the full window.
+
+All 48 requests had an intervening paint with the expected size and
+a matching response token. At 1,024 × 642, the first study request
+went out on frame 102, painted on frame 103 and returned on frame 104.
+Its 31,016 header pixels matched the prior Linux build. In both runs
+11 of 12 PNGs matched that build byte for byte, including **study**.
+Only the two-pixel-wide scrollbar at x = 1010–1011 in **lens-study**
+differed, by at most three levels per channel.
+
+For separate fault trials, use the same temporary size and change only
+the study step. Each of these six controls stopped on the first request.
+
+1. Skip installing the pending paint observation.
+2. Disconnect its size record from the callback.
+3. Report the original request frame as the paint frame.
+4. Compare a 1,025-pixel paint width against the 1,024-pixel image.
+5. Clear every pixel in a copy of the response to transparent black.
+6. As above, then set exactly 5,120 pixels in the header to (20, 41, 63).
+
+The last two reached the original pixel check after a valid callback.
+Both failed. Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
+open and preserve the first failing log if this recurs on the Mac.
