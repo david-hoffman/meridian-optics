@@ -426,6 +426,8 @@ impl Bench {
             {
                 self.dialogs.location(ctx, self.files.path());
                 self.table.remember_save_cell(ctx, &self.editor);
+            } else if pressed(ctx, Key::T, shift) && !Self::queued_edit(ctx) {
+                self.begin_sweep(ctx);
             } else if hit(shift, Key::B) {
                 self.begin_beam(ctx);
             } else if pressed(ctx, Key::P, shift) && !Self::queued_edit(ctx) {
@@ -870,6 +872,19 @@ impl Bench {
         });
     }
 
+    fn begin_sweep(&mut self, ctx: &Context) {
+        if self.blocked() || self.preview.is_some() || !self.grid_traced() {
+            return;
+        }
+        match super::focus_curve::Sweep::new(ctx, self.display.as_ref().unwrap()) {
+            Ok(sweep) => {
+                self.sweep = Some(sweep);
+                ctx.request_repaint();
+            }
+            Err(message) => self.message(message, true),
+        }
+    }
+
     fn focus_panel(&mut self, ui: &mut Ui) -> DetectorRows {
         const GAP: &str = "Gap from the last surface vertex";
         // At short heights, put the legend beside the heading and skip
@@ -887,7 +902,8 @@ impl Bench {
         ui.horizontal(|ui| {
             ui.heading("Detector");
             if compact {
-                ui.label("Gap from last vertex").on_hover_text(GAP);
+                ui.label("Rear gap").on_hover_text(GAP);
+                ui.spacing_mut().button_padding.x = 6.;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let apply = Button::new(RichText::new("Best RMS").color(Color::WHITE)).fill(TEAL);
@@ -908,6 +924,13 @@ impl Bench {
                     .on_hover_text(&tooltip).on_disabled_hover_text(tooltip).clicked()
                 {
                     self.set_paraxial();
+                }
+                if ui.add_enabled(self.grid_traced() && self.preview.is_none(), Button::new("Sweep…"))
+                    .on_hover_text("Inspect through focus over your own range of gaps\nCommand/Control + Shift + T")
+                    .on_disabled_hover_text("Finish the edit and wait for a current result")
+                    .clicked()
+                {
+                    self.begin_sweep(ui.ctx());
                 }
             });
         });

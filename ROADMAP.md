@@ -19,6 +19,8 @@ keeps the two detector images at the same physical scale.
 also exposes the physical range and cropped counts to assistive technology.
 After a study, [return to the selected cell](docs/imaging-study.md#u143--choose-a-lens-and-return-to-its-prescription)
 even when you started on the compact Plots tab.
+[Inspect a range of detector gaps](docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens)
+while leaving the saved prescription and current detector in place.
 
 M3 has a [paired imaging study](docs/imaging-study.md),
 [signed ray fans for an edited lens](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens) and

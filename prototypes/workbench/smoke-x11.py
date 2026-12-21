@@ -16,6 +16,7 @@ Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ra
 Pass --rapid-only for queued edits, history and optional AT-SPI and discard checks.
 Pass --wheel-only for zoom, Fit and the locked before/after comparison.
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
+Pass --sweep-only to inspect through focus without moving the detector.
 Pass --study-only to inspect, export and reopen imaging studies.
 Use --study-sync-failure role or record for a one-shot storage fault and retry.
 Use --recovery-sync-failure with AT-SPI and strace to check recovery cleanup retries.
@@ -2360,6 +2361,69 @@ def lens_study_session(w):
     print('Verified lens study export, reopen, history and stop rejection', flush=True)
 
 
+def sweep_session(w):
+    """Inspect both sides of focus without submitting the detector."""
+    lens = Path.cwd() / 'Before sweep.json'
+    w.path('ctrl+alt+s', lens)
+    wait_for(lens.is_file, 'Could not save the sweep fixture')
+    saved = lens.read_bytes()
+    w.click(*RADIUS_CELL)
+    w.key('Down')
+    w.expect('-50')
+    w.click(264, 390)  # Sweep, next to Paraxial
+    await_label('Detector sweep')
+    current = 'Current   49.152542 mm   ·   39.263 µm'
+    best = 'Best   48.625408 mm   ·   13.108 µm'
+    above = current + '   ·   above range'
+    below = best + '   ·   below range'
+    verify_labels('On axis   ·   587.5618 nm   ·   2048 transmitted rays',
+                  'Near gap (mm)', 'Far gap (mm)', current, best, 'Done',
+                  'Automatic range', entry=('Near gap (mm)', ''))
+
+    def enter(near, far):
+        w.key('ctrl+a')
+        w.paste(near)
+        w.key('Tab')
+        w.key('ctrl+a')
+        w.paste(far)
+
+    enter('48.5', '48.8')
+    readings = ('RMS radius  15.791 µm', 'RMS radius  17.947 µm', above, best)
+    verify_labels(*readings, entry=('Far gap (mm)', ''))
+    w.click(638, 418)  # The sweep plot is read only.
+    w.key('ctrl+shift+f', 'ctrl+shift+p')
+    w.capture('sweep-wide')
+    verify_labels(*readings)
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('sweep-narrow', (510, 570))
+    verify_labels(*readings, 'Automatic range')
+    w.click(359, 171)
+    w.key('ctrl+a')
+    w.paste('47')
+    w.capture('sweep-invalid', (510, 570))
+    verify_labels('The far gap must exceed the near gap.', absent=readings)
+    w.click(91, 481)  # Automatic range
+    verify_labels(current, best, absent=(above, below))
+    w.key('Escape')
+    w.expect('-50')
+    verify_labels('Saved', 'RMS 39.263 µm', absent=('Detector sweep',))
+
+    w.key('ctrl+alt+d', 'ctrl+shift+t')
+    await_label('Detector sweep')
+    enter('49.1', '49.2')
+    w.capture('sweep-dark', (510, 570))
+    verify_labels('RMS radius  35.807 µm', 'RMS radius  42.418 µm', current, below,
+                  absent=(above, best))
+    w.click(453, 91)  # Done
+    w.expect('-50')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    await_label('Revision 1')
+    verify_labels('Revision 1', 'RMS 39.263 µm', lens.name, 'Saved',
+                  absent=('Detector sweep',))
+    check(lens.read_bytes() == saved, 'Exploring through focus changed the saved project')
+    print('Verified read-only detector sweep, invalid range, reset and both exits', flush=True)
+
+
 def wheel_session(w):
     """Zoom each plot over a fixed-scale before/after comparison."""
     def crop(name, region):
@@ -2669,6 +2733,9 @@ def exercise(binary, shots, mode, ime, peer=''):
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
     if mode == 'gtk-portal':
         gtk_session(binary, shots)
+    if mode in ('all', 'sweep'):
+        with session(binary, shots) as window:
+            sweep_session(window)
     if mode in ('all', 'wheel'):
         with session(binary, shots) as window:
             wheel_session(window)
@@ -2745,6 +2812,8 @@ def main():
                       help='Resize and pick a clipped million-ray pair in a release build')
     mode.add_argument('--wheel-only', dest='mode', action='store_const', const='wheel',
                       help='Zoom both plots and restore the locked comparison')
+    mode.add_argument('--sweep-only', dest='mode', action='store_const', const='sweep',
+                      help='Inspect a range of gaps without moving the detector')
     mode.add_argument('--reorder-only', dest='mode', action='store_const', const='reorder',
                       help='Move surfaces by button and drag, then undo, save and reopen')
     mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
@@ -2802,7 +2871,7 @@ def main():
     if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
         parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
     if args.ime:
-        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder', 'wheel'):
+        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder', 'wheel', 'sweep'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

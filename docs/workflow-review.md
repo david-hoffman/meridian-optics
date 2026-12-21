@@ -112,6 +112,9 @@ The [File menu](imaging-study.md#u143--choose-a-lens-and-return-to-its-prescript
 now distinguishes **Study this lens** from **Crown and achromat examples**.
 The example opens the crown alone so you can choose whether to pin it.
 **Back to editor** and Escape both restore the selected prescription cell.
+The [detector sweep](focus-curve.md#u144--explore-a-range-without-changing-the-lens)
+now supports editable near and far limits for a read-only inspection.
+The original inline curve still moves the detector on click.
 
 ## What to check with the designer
 

@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 133 of 143 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 134 of 144 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -17,7 +17,9 @@ and open it in a browser. It supplies a lens and compares the original and
 your saved copy locally. The editing steps require the workbench.
 
 Start with the example or [build the singlet from one plane](docs/build-singlet.md).
-Edit the prescription, pin the original spot and choose **Best RMS**. Save to a new JSON file and reopen it. Follow the
+Edit the prescription and pin the original spot. Use **Sweep…** to
+[inspect a range of detector gaps](docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens).
+Choose **Best RMS** to move the detector. Save to a new JSON file and reopen it. Follow the
 [desktop tutorial](prototypes/workbench/README.md) for controls and limitations.
 The workbench [checkpoints unsaved edits](docs/recovery.md), including
 pending cell and beam text, in a private local directory in plaintext.

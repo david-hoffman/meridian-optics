@@ -2690,12 +2690,17 @@ mod tests {
             };
             assert!(text("Set stop").right() + 8. < text("Edit").left());
             let paraxial = text("Paraxial");
+            let sweep = text("Sweep…");
+            assert!(sweep.right() + 8. < paraxial.left(), "{size} {sweep:?}");
             assert!(paraxial.right() < text("Best RMS").left());
             assert!(paraxial.bottom() < text("Transmission").top());
             let prediction = text("Min RMS 13.108 µm at 48.625408 mm");
             assert!(text("100.00%").right() < prediction.left());
             if size.y == 570. {
-                assert!(text("Gap from last vertex").right() + 11. < paraxial.left());
+                assert!(
+                    text("Rear gap").right() + 11. < sweep.left(),
+                    "{size} {sweep:?}"
+                );
             }
         }
         let show = |b: &mut crate::Bench, events| {

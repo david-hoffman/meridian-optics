@@ -81,6 +81,7 @@ struct Bench {
     editor: Editor,
     table: Table,
     beam: Option<beam::Beam>,
+    sweep: Option<focus_curve::Sweep>,
     plots: Plots,
     worker: SpotWorker<Display>,
     study: Option<study::Workspace>,
@@ -139,6 +140,7 @@ impl Bench {
             editor: Editor::new(design.clone()),
             table: Table::default(),
             beam: None,
+            sweep: None,
             plots: Plots::default(),
             worker,
             study: None,
@@ -220,6 +222,7 @@ impl Bench {
     fn blocked(&self) -> bool {
         self.study.as_ref().is_some_and(|s| s.open)
             || self.files.busy()
+            || self.sweep.is_some()
             || self.beam.is_some()
             || self.dialogs.pending()
             || self.confirm.is_some()
@@ -618,6 +621,7 @@ impl Bench {
                 self.confirm.is_none()
                     && !self.study.as_ref().is_some_and(|s| s.open)
                     && self.beam.is_none()
+                    && self.sweep.is_none()
                     && !self.files.busy()
                     && !self.dialogs.pending()
                     && self.preview.is_none(),
@@ -730,6 +734,16 @@ impl Bench {
             ctx.request_discard("Restore toolbar after delivering queued edits");
         }
         self.show_beam(ctx);
+        if let Some(sweep) = &mut self.sweep {
+            // No optical edits or worker submissions can cross this modal.
+            if self.display.as_ref().is_none_or(|d| sweep.show(ctx, d)) {
+                self.sweep = None;
+                if !Self::narrow(ctx) || !self.show_plots {
+                    self.table.return_to_lens();
+                }
+                ctx.request_repaint();
+            }
+        }
         if !held {
             // A resize or a modal can remove the active slider before egui
             // sends its release. Never leave a hidden draft blocking the editor.
@@ -3108,6 +3122,102 @@ mod tests {
                 modifiers,
             })
             .into()
+    }
+
+    #[test]
+    fn sweep_requires_a_current_committed_lens() {
+        let cmd = Modifiers::COMMAND | Modifiers::SHIFT;
+        let (mut b, ctx) = radius_draft("bad");
+        study_key(&mut b, &ctx, Key::T, cmd);
+        assert!(b.sweep.is_none() && b.table.editing());
+        let (mut b, ctx) = start();
+        await_display(&mut b);
+        b.focus(FocusEdit::Preview(48.625));
+        study_key(&mut b, &ctx, Key::T, cmd);
+        assert!(b.sweep.is_none());
+        b.focus(FocusEdit::Cancel);
+        b.focus(FocusEdit::Commit(48.75));
+        await_display(&mut b);
+        let before = b.editor.design().to_json().to_owned();
+        study_key(&mut b, &ctx, Key::T, cmd);
+        assert!(b.sweep.is_some() && b.dirty());
+        study_key(&mut b, &ctx, Key::Z, Modifiers::COMMAND);
+        study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+        assert!(b.sweep.is_none() && b.editor.can_undo());
+        assert_eq!(b.editor.design().to_json(), before);
+        study_key(&mut b, &ctx, Key::Z, Modifiers::COMMAND);
+        assert!(!b.dirty());
+    }
+
+    #[test]
+    fn sweep_recenters_on_the_first_narrow_frame_without_pointer_input() {
+        let (mut b, ctx) = start();
+        ctx.enable_accesskit();
+        await_display(&mut b);
+        study_key(&mut b, &ctx, Key::T, Modifiers::COMMAND | Modifiers::SHIFT);
+        let _ = paint(&mut b, &ctx, true, vec![]);
+        let _ = paint(&mut b, &ctx, true, vec![]);
+        for size in [vec2(510., 570.), vec2(1280., 820.)] {
+            let out = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                    ..Default::default()
+                },
+                |ctx| b.paint(ctx),
+            );
+            let ax = out.platform_output.accesskit_update.unwrap();
+            for name in ["Near gap (mm)", "Far gap (mm)", "Done", "Automatic range"] {
+                let node = ax
+                    .nodes
+                    .iter()
+                    .find(|(_, n)| n.label() == Some(name) || n.value() == Some(name))
+                    .unwrap();
+                let r = node.1.bounds().unwrap();
+                assert!(
+                    r.x0 > 0. && r.y0 > 0. && r.x1 < f64::from(size.x) && r.y1 < f64::from(size.y),
+                    "{size} {name} {r:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sweep_controls_keep_the_displayed_prescription_read_only() {
+        let (mut bench, ctx) = start();
+        ctx.enable_accesskit();
+        await_display(&mut bench);
+        let cmd = Modifiers::COMMAND | Modifiers::SHIFT;
+        let original = bench.editor.design().to_json().to_owned();
+        let revision = bench.requested;
+        let frame = Arc::clone(&bench.display.as_ref().unwrap().frame);
+        let sweep = |b: &mut Bench| {
+            study_key(b, &ctx, Key::T, cmd);
+            paint(b, &ctx, true, vec![]);
+            let out = paint(b, &ctx, true, vec![]);
+            let ax = out.platform_output.accesskit_update.unwrap();
+            ax.nodes.iter().any(|(_, n)| {
+                n.label() == Some("Near gap (mm)") || n.value() == Some("Near gap (mm)")
+            })
+        };
+        assert!(sweep(&mut bench));
+        assert!(bench.blocked() && !bench.dirty());
+        for key in [Key::F, Key::P, Key::I, Key::B, Key::T] {
+            study_key(&mut bench, &ctx, key, cmd);
+            assert!(bench.blocked());
+        }
+        study_key(&mut bench, &ctx, Key::Escape, Modifiers::NONE);
+        paint(&mut bench, &ctx, true, vec![]);
+        assert!(!bench.blocked() && !bench.dirty());
+        assert_eq!(bench.editor.design().to_json(), original);
+        assert_eq!(bench.requested, revision);
+        assert!(!bench.editor.can_undo());
+        assert!(Arc::ptr_eq(&frame, &bench.display.as_ref().unwrap().frame));
+        bench.cancelled = true;
+        assert!(!sweep(&mut bench));
+        bench.cancelled = false;
+        bench.begin_beam(&ctx);
+        assert!(!sweep(&mut bench));
+        assert!(bench.beam.is_some());
     }
 
     #[test]
