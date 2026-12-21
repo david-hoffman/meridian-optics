@@ -194,3 +194,32 @@ and check that the old report is gone. Linux X11 at 510 × 570 passed
 both copy routes for a missing file. The worker tests also cover a
 bad prescription, a write collision, permission failure, interruption,
 a stopped worker and a successful retry.
+
+## U134 · Exit just after replacing the project
+
+After a crash during Save, the selected project can be newer than
+the recovery copy. Open the project separately and compare the last
+gap. Save any recovered edits under a fresh name before discarding
+a checkpoint. Keep the backup if you want the exact original file.
+
+Run the before and after cases together from the repository root.
+
+```sh
+cargo test --offline --locked -p meridian-project --lib abrupt_
+```
+
+For each of the singlet and achromat, the new child records a checkpoint
+with an extra 0.125 mm at the detector. It then saves a 0.25 mm increase
+over the original and exits with code 74 just before the second folder
+sync. The backup has already synced and the rename has completed.
+
+On Debian 13 the project had the full 0.25 mm edit. The old handle could
+no longer save. Recovery reported a changed source and restored the
+0.125 mm edit separately. Save As refused to overwrite the project.
+Reopening and saving the identical lens made no additional backup.
+Adding another 0.5 mm created a backup of the 0.25 mm edit, leaving
+the CRLF original backup and earlier checkpoint intact.
+
+The operating system kept running. The new handle has no record of
+the interrupted folder sync. An unchanged save after reopening does
+not retry that sync or prove durability after power loss.

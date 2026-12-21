@@ -20,7 +20,7 @@ use std::{collections::HashSet, fmt};
 
 // U108. Spawning a child can briefly duplicate other tests' open file
 // descriptions and keep their advisory locks alive past the final local
-// close. Take exclusive access for the two process-exit tests. The other
+// close. Take exclusive access for process-exit tests. The other
 // storage and recovery tests can still run together and race their writers.
 #[cfg(all(test, unix))]
 static FILE_TESTS: std::sync::RwLock<()> = std::sync::RwLock::new(());
