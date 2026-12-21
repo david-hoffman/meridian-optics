@@ -40,10 +40,20 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [W32](https://github.com/david-hoffman/meridian-optics/issues/365)
-checks spectral cutoff against the mapped disks of the two saved designs.
-[I29](https://github.com/david-hoffman/meridian-optics/issues/367) will
-preview one common focus for a user prescription.
+**Integration order.** Check [#369](https://github.com/david-hoffman/meridian-optics/pull/369)
+first. W32 on `development/dispersive-cutoff` starts at its reviewed
+tree. After each squash, integrate the new main into the next
+development branch and verify the resulting tree and target. Require
+independent review and green CI against main before merging. The
+[Mac job after #364](https://github.com/david-hoffman/meridian-optics/actions/runs/50771264845/job/156674275334)
+ran zero steps. GitHub reported a hosted runner acquisition failure
+and macOS arm64 capacity limits. The newer #366 Mac job passed.
+Distinguish runner availability from the U109 image problem.
+
+**Next actionable work.** [I30](https://github.com/david-hoffman/meridian-optics/issues/368)
+must distinguish a rigid translation from a true weak-power focus
+before [I29](https://github.com/david-hoffman/meridian-optics/issues/367)
+offers a common detector for a user prescription.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -483,7 +493,8 @@ read 9 counted 31,908 of 41,088 header pixels after the label change.
 The GL error flags were clear. Keep U109 open for an actual failure.
 
 [U144](docs/focus-curve.md#u144--explore-a-range-without-changing-the-lens)
-on `development/detector-sweep` addresses
+in [#369](https://github.com/david-hoffman/meridian-optics/pull/369)
+at `66a9690` on `development/detector-sweep` addresses
 [#362](https://github.com/david-hoffman/meridian-optics/issues/362).
 The modal inspects two limits in mm using the committed exit bundle.
 Only the inline curve changes the detector on click. The initial X11
@@ -504,6 +515,7 @@ Debian 13 passed workbench Clippy, 267 tests (two opt-in probes excluded),
 125 full X11 captures and 224 AT-SPI assertions. The usual AT-SPI cache
 warning persisted. Ruff, repository checks, six browser cases, locked
 release tests, precommit and independent numerical and UI review passed.
+[Pair of sweep examples sent for review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7908134358).
 Keep U111, VoiceOver and physical keyboard checks open.
 
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
@@ -1027,6 +1039,21 @@ Keep regular installed Mac bundle recovery open.
   See [#342](https://github.com/david-hoffman/meridian-optics/issues/342).
   This model assumes lossless scalar diffraction at the saved detector.
   Keep general off-axis predictions and the product workflow open.
+* [W32](docs/dispersive-pupil.md#w32--which-colors-still-carry-contrast)
+  on `development/dispersive-cutoff` addresses
+  [#365](https://github.com/david-hoffman/meridian-optics/issues/365).
+  The new bins reuse each W31 transform. At 187.5 cycles/mm, only F
+  contributes to the 1:2:1 mix. Signed transfer is −0.000524470 for
+  the crown and +0.007973860 for the achromat. The coarsest crown
+  F grid gives the wrong sign here and at 162.5. All lines vanish
+  at 212.5. Independent disk and chord integrations agreed to 12
+  decimal places. A separate evaluation of the 160 sampled rows
+  found all 70 out-of-support magnitudes below 1.82 × 10⁻¹⁶. The
+  weighted mixture agreed within 1.12 × 10⁻¹⁶. The original 40-row
+  `--contrast` output matched byte for byte. On Debian 13 the four
+  release example tests, repository checks (147 Python tests), six
+  offline browser cases, locked release tests, precommit, Ruff and
+  independent review passed. These two cases leave W02 and W03 open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

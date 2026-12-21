@@ -47,8 +47,9 @@ and [wavelength-specific pupils](docs/dispersive-pupil.md)
 with [diffraction references](docs/diffraction-reference.md),
 [sampled PSF and OTF](docs/sampled-diffraction.md),
 [two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors),
-[traced singlet contrast](docs/singlet-contrast.md)
-and [contrast in the saved lenses](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector).
+[traced singlet contrast](docs/singlet-contrast.md),
+[contrast in the saved lenses](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector)
+and [the cutoff at each wavelength](docs/dispersive-pupil.md#w32--which-colors-still-carry-contrast).
 Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.

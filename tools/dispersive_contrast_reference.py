@@ -75,8 +75,21 @@ def coarse_power(design, lag=8):
             yield 4 * pitch**2 * power / (math.pi * float(radius) ** 2)
 
 
-def continuous(design, degree, order, *, frozen=False):
-    """Return (center per µm², signed OTF at 100/mm) for F, d, C and their mixture."""
+def cutoffs(design):
+    """Incoherent support in cycles/mm from the actual W30 marginal ray."""
+    lens, catalog = inputs(design)
+    result = []
+    with localcontext() as ctx:
+        ctx.prec = 60
+        for line in LINES:
+            _, _, distance, radius, trace = radial_map(lens, catalog, line)
+            rim, _ = trace(radius)
+            result.append(float(2 * rim / (line * D("1e-6") * distance)))
+    return tuple(result)
+
+
+def continuous(design, degree, order, *, frozen=False, frequency=100.0):
+    """Return (center per µm², signed OTF) for F, d, C and their mixture."""
     lens, catalog = inputs(design)
     weights = [float(w["weight"]) for w in lens["wavelengths"]]
     if weights != [1, 2, 1]:
@@ -94,7 +107,12 @@ def continuous(design, degree, order, *, frozen=False):
             rim, sample = interpolate(trace, radius, degree)
             nm = float(line)
             density, _, signed = integrate_pupil(
-                rim, float(distance), nm * 1e-6, order, lambda rho: sample(rho, nm)
+                rim,
+                float(distance),
+                nm * 1e-6,
+                order,
+                lambda rho: sample(rho, nm),
+                frequency=frequency,
             )
             results.append((density, signed))
     mixed = tuple(

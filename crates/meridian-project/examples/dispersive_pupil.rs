@@ -77,10 +77,10 @@ fn integrate(pupil: &ExitPupil<'_>, radius_m: f64, rings: usize) -> Result<(f64,
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     if let Some(arg) = args.next() {
-        if arg == "--contrast" && args.next().is_none() {
-            return contrast::run();
+        if (arg == "--contrast" || arg == "--cutoffs") && args.next().is_none() {
+            return contrast::run(arg == "--cutoffs");
         }
-        return Err("usage: dispersive_pupil [--contrast]".into());
+        return Err("usage: dispersive_pupil [--contrast | --cutoffs]".into());
     }
     println!(
         "design,line_nm,rings,z_mm,paraxial_radius_mm,rim_x_mm,rim_opd_nm,rim_waves,power_uw,mean_waves"
