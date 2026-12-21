@@ -16,8 +16,10 @@ milestone’s tracker rows. Run `make preview` when either changes.
 The seven gates advance on acceptance, independently of task counts.
 CI checks the SVG and its Markdown alternative text together.
 
-[F08](docs/development.md#offline-browser-checks)
-on `development/offline-browser-workflows` adds an optional
+[F08](docs/development.md#offline-browser-checks) merged in
+[#320](https://github.com/david-hoffman/meridian-optics/pull/320) as
+`ae4187e` with the reviewed `382a9b7` tree. All four PR checks and
+both main checks passed. It adds an optional
 `make check-browser`. In Debian 13, Python Playwright 1.62.0 and
 Chromium 156 exercised the board, row 200 and lens comparison at
 1,366 and 390 px in about six seconds. Seven disposable faults failed
@@ -26,6 +28,16 @@ passing comparison and a change in reported RMS during zoom. The
 runner loads generated HTML in memory. It does not cover launching
 a local file, native controls or physical display checks.
 See [#319](https://github.com/david-hoffman/meridian-optics/issues/319).
+
+[U134](docs/storage.md#u134--exit-just-after-replacing-the-project)
+on `development/save-interruption` tests the other side of the U104
+rename. For both schemas on Debian 13, exit before folder sync left
+the +0.25 mm edit visible and the +0.125 mm checkpoint separate.
+The stale handle failed and a fresh replacement kept both backups.
+Moving the exit to the earlier backup sync failed the new test.
+See [#321](https://github.com/david-hoffman/meridian-optics/issues/321).
+Repeat on installed desktops with a separate recovery profile.
+Power loss and cross-version migration remain outside this check.
 
 **Designer review** — Check [U111 · feedback on the workbench](https://github.com/david-hoffman/meridian-optics/issues/254)
 for comments before changing focus controls, plot revision labels or
@@ -358,7 +370,7 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat interruption near publication and verify the retry. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, reorder, [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat [U134](docs/storage.md#u134--exit-just-after-replacing-the-project) with installed applications. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
