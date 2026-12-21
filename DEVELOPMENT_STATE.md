@@ -77,16 +77,22 @@ merged U145 as `f732ab8`. The tree matches `271680c` and `d7f3525`.
 Six checks passed, #376 closed and [#33](https://github.com/david-hoffman/meridian-optics/issues/33#issuecomment-7910460917)
 records the KWin result and distribution limits. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50787266409/job/156728377958)
 reported 31,908 of 41,088 for both header counts, GL_BACK, no errors
-and other pixels at read 9. Main check 50789697170 passed. Check
-native run 50789697361, including the Mac queue.
+and other pixels at read 9. Main check 50789697170 passed.
+The first native Linux job passed. Main [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50789697361/job/156736532919)
+had no steps. GitHub reported hosted arm64 capacity. Only the failed
+job was retried. Check the new attempt of 50789697361.
 
-`development/study-focus` starts from `271680c` with I35 at `0f606ed`
-and I36 (#379). Check the open PR by branch, wait for successful
-Linux and Mac runs on the actual head and match the tree after squash.
-Check #254 before changing the designer workflow. No other writer
-or PR was active when #380 merged.
+[PR #383](https://github.com/david-hoffman/meridian-optics/pull/383)
+covers I35 and I36 on `development/study-focus`. Its `4a7f75e` tree
+matches `22cfa82`. Review both platform results in 50791361075
+and the four repository checks. [#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7910665688)
+has a walkthrough of the field, spectrum and focus trials. Check
+for designer feedback before changing the workflow.
+`development/installed-wayland` starts from `4a7f75e` and covers
+U146 (#382). Verify the #383 squash tree before integrating main
+and look up the U146 PR by head. Preserve history.
 
-This checkpoint has 135 of 146 M2 rows, 34 of 36 M3 rows and 29 of
+This checkpoint has 136 of 146 M2 rows, 34 of 36 M3 rows and 29 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -97,11 +103,8 @@ also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
-**Next actionable work.** U146 [#382](https://github.com/david-hoffman/meridian-optics/issues/382)
-combines the installed Debian lifecycle with a native Wayland client.
-Use the U60 isolated local pilot and trusted release binaries. Require
-an actual mapped surface without XWayland and reopen the saved file
-on upgrade and rollback. Keep U17 and physical desktop checks open.
+**Next actionable work.** Check the two integrations and the main
+Mac retry. U17 and physical desktop checks remain open.
 For W33 [#381](https://github.com/david-hoffman/meridian-optics/issues/381)
 compare W31 axial contrast at the saved and I35 common RMS gaps of
 the stock achromat. Recompute OPD and pitch. Hold phase fixed as a
@@ -131,6 +134,27 @@ decoration object. The Linux workflow now checks the protocol fixtures.
 Both reviewers found no blocker. Precommit, pinned Ruff, make check
 with 149 Python cases, all six offline browser checks and the locked
 release workspace suite passed. The KWin driver is local only.
+
+### U146 · Installed Wayland launch
+
+The [clean Debian 13 run](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
+used the trusted stock releases built at `5c986f0` and the I36 tree.
+Both share one dependency graph and notice inventory. No compiler,
+host mounts, network or X server was present during the native
+Wayland workflow. Sway 1.10.1 under Pixman ran a separate private
+session per stage. The registered launcher opened a verified installed
+executable as the test user. Each native window closed normally.
+
+The three stages saved the identical complete 48.62540776710226 mm
+singlet. Purge preserved all three files and the unrelated file.
+Inspecting frames showed the plot changing from ±80 to ±30 µm.
+The measured 62.050 and 55.274 px radii match the two physical
+radii only after applying their respective 50 and 20 µm bars.
+Controls catch exchanged frames, stale radii and an absent quadrant.
+A repeat of the X11 recovery trial through the shared shell path
+also passed in both directions. The AT-SPI cache warning persists.
+The full installation pilot is opt-in. CI runs portable controls.
+Keep U05 and U17 open for physical and distribution checks.
 
 ### Designer review
 

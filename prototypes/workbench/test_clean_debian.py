@@ -38,7 +38,9 @@ class CleanDebian(unittest.TestCase):
         self.assertEqual(pilot.options(builds + ['--study-rollback']), (paths, 'study'))
         self.assertEqual(pilot.options(builds + ['--pair-rollback']), (paths, 'pair'))
         self.assertEqual(pilot.options(builds + ['--recovery-rollback']), (paths, 'recovery'))
-        for options in (['--study-rollback', '--build-singlet'],
+        self.assertEqual(pilot.options(builds + ['--wayland-rollback']), (paths, 'wayland'))
+        for options in (['--wayland-rollback', '--pair-rollback'],
+                        ['--study-rollback', '--build-singlet'],
                         ['--pair-rollback', '--build-singlet'],
                         ['--pair-rollback', '--study-rollback'],
                         ['--recovery-rollback', '--study-rollback'],
@@ -46,8 +48,13 @@ class CleanDebian(unittest.TestCase):
             with self.subTest(options=options), patch('sys.stderr', io.StringIO()), \
                     self.assertRaises(SystemExit):
                 pilot.options(builds + options)
+        wayland = pilot.dockerfile('wayland')
+        self.assertIn(pilot.WAYLAND.encode(), wayland)
+        self.assertIn(pilot.ACCESSIBILITY.encode(), wayland)
+        self.assertNotIn(b'xvfb', wayland)
+        self.assertNotIn(b'sway', pilot.dockerfile('study'))
         self.assertNotIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile())
-        self.assertIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile(True))
+        self.assertIn(pilot.ACCESSIBILITY.encode(), pilot.dockerfile('study'))
         with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
             pilot.options(['--build-singlet', '--binary', 'current'])
 
@@ -125,7 +132,7 @@ class CleanDebian(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_private_transport(self):
-        for mode in ('focus', 'singlet', 'study', 'pair', 'recovery'):
+        for mode in ('focus', 'singlet', 'study', 'pair', 'recovery', 'wayland'):
             with self.subTest(mode=mode):
                 self._transport(mode)
 
@@ -151,7 +158,7 @@ class CleanDebian(unittest.TestCase):
                     self.assertNotIn(b'private-proxy', options['input'])
                     self.assertEqual(list(options['cwd'].iterdir()), [])
                     self.assertEqual(args[-1], '-')
-                    self.assertEqual(options['input'], pilot.dockerfile(mode != 'focus'))
+                    self.assertEqual(options['input'], pilot.dockerfile(mode))
                     self.assertNotIn(b'private package', options['input'])
                     self.assertNotIn('-t', args)
                     Path(args[args.index('--iidfile') + 1]).write_text('sha256:' + 'a' * 64)
@@ -194,7 +201,7 @@ class CleanDebian(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     pilot.payload(tmp, (stock, stock))
                 inputs = stock, stock._replace(binary=tmp / 'candidate')
-                for mode in ('focus', 'singlet', 'study', 'pair'):
+                for mode in ('focus', 'singlet', 'study', 'pair', 'recovery', 'wayland'):
                     archive, _ = pilot.payload(tmp, inputs, mode=mode)
                     with self.subTest(mode=mode), tarfile.open(archive) as stream:
                         members = ['previous.deb', 'candidate.deb', 'records.json']
@@ -212,6 +219,8 @@ class CleanDebian(unittest.TestCase):
                                 'tools/desktop_pair.py', 'tools/trace_differences.py',
                                 'tools/pair_metrics.py', 'tools/achromat_reference.py',
                             ])
+                        if mode == 'wayland':
+                            fixed.append('prototypes/workbench/installed_wayland.py')
                         if mode == 'recovery':
                             fixed.append('prototypes/workbench/installed_recovery.py')
                         self.assertCountEqual(stream.getnames(), members + fixed)
@@ -223,6 +232,88 @@ class CleanDebian(unittest.TestCase):
                             if member.name in fixed:
                                 expected = pilot.HERE.parents[1] / member.name
                                 self.assertEqual(data, expected.read_bytes())
+
+
+class WaylandDisplay(unittest.TestCase):
+    def test_only_the_verified_installed_stages_open_a_wayland_window(self):
+        calls = []
+
+        def launch(checked, stage, name):
+            self.assertIs(checked, pilot.PILOT)
+            calls.append((stage, name))
+
+        with (patch.object(pilot, 'checked_launcher', return_value='pilot') as checked,
+              patch.dict(pilot.PILOT, desktop=self.fail, registration=lambda *args: calls.append(args)),
+              patch.object(pilot.runpy, 'run_path', return_value={'exercise': launch})):
+            for stage in ('fresh', 'upgrade', 'rollback', 'removed'):
+                pilot.phase(stage, 'wayland')
+                checked.assert_called_with(stage)
+        self.assertEqual(calls, [('fresh', 'pilot'), ('upgrade', 'pilot'), ('rollback', 'pilot'),
+                                 ('/', 'removed', 'pilot')])
+
+    def test_closing_only_the_requested_surface_requires_normal_exit(self):
+        import installed_wayland as client
+
+        def run(*args):
+            self.assertEqual(args, ('swaymsg', '[con_id=17]', 'kill'))
+
+        for code, status in ((os.CLD_EXITED, 0), (os.CLD_EXITED, 1), (os.CLD_KILLED, 9)):
+            result = SimpleNamespace(si_code=code, si_status=status)
+            with patch.object(os, 'waitid', return_value=result) as observed:
+                def close():
+                    client.close_client(56, 17, run, lambda poll, _: poll())
+                if status:
+                    with self.assertRaisesRegex(RuntimeError, 'Abnormal'):
+                        close()
+                else:
+                    close()
+                observed.assert_called_once_with(os.P_PID, 56, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+
+    def test_the_ring_must_follow_the_scale_bar_in_every_quadrant(self):
+        from math import cos, sin, tau
+        import installed_wayland as client
+
+        def synthetic(radius, bar, stop=360):
+            pixels = bytearray(3 * client.WIDTH * client.HEIGHT)
+
+            def point(x, y):
+                i = 3 * (client.WIDTH * y + x)
+                pixels[i:i + 3] = bytes((225, 225, 225))
+
+            for x in range(519, 520 + bar):
+                point(x, 756)
+            for i in range(stop):
+                point(round(762.5 + radius * cos(i * tau / 360)),
+                      round(617 + radius * sin(i * tau / 360)))
+            return pixels
+
+        client.check_spot(synthetic(62, 79), focused=False)
+        client.check_spot(synthetic(55, 84), focused=True)
+        for pixels in (synthetic(55, 79), synthetic(62, 84), synthetic(55, 84, 270)):
+            with self.assertRaises(RuntimeError):
+                client.check_spot(pixels, focused=True)
+
+    def test_only_a_focused_native_window_at_the_expected_size_counts(self):
+        import installed_wayland as client
+        node = {'pid': 12, 'focused': True, 'id': 7, 'shell': 'xdg_shell',
+                'rect': {'width': client.WIDTH, 'height': client.HEIGHT}}
+        for key in ('nodes', 'floating_nodes'):
+            self.assertEqual(client.surface({key: [node]}, 12), 7)
+        for change in ({'pid': 15}, {'shell': 'xwayland'}, {'focused': False},
+                       {'rect': {'width': client.WIDTH, 'height': client.HEIGHT - 1}}):
+            self.assertIsNone(client.surface({'nodes': [node | change]}, 12))
+
+    def test_empty_or_unpainted_frame_cannot_pass(self):
+        import installed_wayland as client
+        with patch.object(client, 'WIDTH', 12), patch.object(client, 'HEIGHT', 160):
+            header = b'P6\n12 160\n255\n'
+            navy = bytes((15, 32, 54))
+            pattern = navy * (12 * 40) + b'\xff' * (12 * 120 * 3)
+            self.assertEqual(client.rendered(header + pattern), pattern)
+            for pixels in (b'', bytes(len(pattern)), pattern[:-1], navy * (12 * 160),
+                           b'\xff' * len(pattern)):
+                with self.assertRaises(RuntimeError):
+                    client.rendered(header + pixels)
 
 
 class InstalledRecovery(unittest.TestCase):

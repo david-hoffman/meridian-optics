@@ -4,6 +4,7 @@ Add --build-singlet for the U99 installed editor trial on the upgraded build.
 Use --study-rollback for the same trial plus I19 study checks on both builds.
 Use --pair-rollback for I21 multi-field export and replay on both builds.
 Use --recovery-rollback for U125 installed recovery in both directions.
+Use --wayland-rollback for U146 on Sway without XWayland.
 """
 
 import argparse
@@ -25,12 +26,15 @@ check, run = PILOT['check'], PILOT['run']
 BASE = 'debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0'
 HARNESS = 'xvfb xauth dbus-daemon xdotool xclip python3-gi'
 ACCESSIBILITY = 'at-spi2-core gir1.2-atspi-2.0 libglib2.0-bin'
+WAYLAND = 'dbus-daemon python3-gi sway wtype grim'
 CACHE = '-o Dir::Cache::archives=/var/cache/meridian --no-install-recommends'
 
 
-def dockerfile(singlet=False):
+def dockerfile(mode='focus'):
     # Empty build context. The connected stage sees only public prerequisites.
-    tools = HARNESS + (' ' + ACCESSIBILITY if singlet else '')
+    tools = WAYLAND if mode == 'wayland' else HARNESS
+    if mode != 'focus':
+        tools += ' ' + ACCESSIBILITY
     return f"""FROM {BASE}
 RUN mkdir -p /var/cache/meridian/partial && \\
     apt-get -o Acquire::Retries=1 -o APT::Update::Error-Mode=any update && \\
@@ -70,7 +74,12 @@ dpkg-query -W libgl1-mesa-dri libegl1 libgl1 meridian-workbench-pilot
 mode=${3:-focus}
 deadline=90
 case "$mode" in study|pair|recovery) deadline=140 ;; esac
-if test "$mode" != focus; then
+if test "$mode" = wayland; then
+    offline install """ + WAYLAND + ' ' + ACCESSIBILITY + r"""
+    for X in Xvfb Xwayland Xorg; do
+        if command -v "$X"; then exit 1; fi
+    done
+elif test "$mode" != focus; then
     offline install """ + HARNESS + ' ' + ACCESSIBILITY + r"""
 else
     offline install """ + HARNESS + r"""
@@ -89,29 +98,36 @@ remember() {
     sha256sum "$1" >> /pilot/saved
 }
 exercise() {
+    stage=$1
+    if test "$mode" = wayland; then
+        session=wayland
+        set --
+    else
+        session=x11
+        set -- xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r'
+    fi
     runuser -u tester -- env -i HOME=/home/tester PATH=/usr/bin:/bin LANG=C.UTF-8 \
-        GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+        GSETTINGS_BACKEND=memory XDG_SESSION_TYPE="$session" LIBGL_ALWAYS_SOFTWARE=1 \
         WINIT_X11_SCALE_FACTOR=1 LP_NUM_THREADS=2 XDG_RUNTIME_DIR=/home/tester/runtime \
-        timeout "$deadline" xvfb-run -a -s '-screen 0 1560x980x24 -nolisten tcp -r' \
-        dbus-run-session -- python3 -I -B -c \
-        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](*sys.argv[1:])' "$1" "$mode"
+        timeout "$deadline" "$@" dbus-run-session -- python3 -I -B -c \
+        'import runpy,sys; runpy.run_path("/pilot/prototypes/workbench/clean_debian.py")["phase"](*sys.argv[1:])' "$stage" "$mode"
     sha256sum -c /pilot/saved
-    if test "$1" != removed; then
-        remember "$1 focus.json"
+    if test "$stage" != removed; then
+        remember "$stage focus.json"
     fi
     if test "$mode" = recovery; then
-        case "$1" in
+        case "$stage" in
             fresh|upgrade)
-                for draft in "$1 data"/meridian-optics/recovery-v1/meridian-*.draft; do
+                for draft in "$stage data"/meridian-optics/recovery-v1/meridian-*.draft; do
                     remember "$draft"
                 done ;;
         esac
-        case "$1" in
+        case "$stage" in
             upgrade) remember 'fresh recovered.json' ;;
             rollback) remember 'upgrade recovered.json' ;;
         esac
     fi
-    if test "$1" = upgrade; then
+    if test "$stage" = upgrade; then
         if test "$mode" = singlet || test "$mode" = study; then
             remember 'installed singlet.json'
         fi
@@ -415,6 +431,13 @@ def installed_recovery(stage, name):
 
 def phase(stage, mode='focus'):
     name = checked_launcher(stage)
+    if mode == 'wayland':
+        if stage == 'removed':
+            PILOT['registration']('/', stage, name)
+        else:
+            harness = runpy.run_path(str(HERE / 'installed_wayland.py'))
+            harness['exercise'](PILOT, stage, name)
+        return
     check(mode in ('focus', 'singlet', 'study', 'pair', 'recovery'), 'Unknown installed workflow')
     build = stage == 'upgrade' and mode in ('singlet', 'study')
     study = mode == 'study' and stage in ('upgrade', 'rollback')
@@ -471,6 +494,8 @@ def payload(tmp, sources, *, mode='focus'):
         if mode == 'study':
             add('prototypes/workbench/verify_installed_study.py',
                 (HERE / 'verify_installed_study.py').read_bytes())
+        if mode == 'wayland':
+            add('prototypes/workbench/installed_wayland.py', (HERE / 'installed_wayland.py').read_bytes())
         if mode == 'recovery':
             add('prototypes/workbench/installed_recovery.py', (HERE / 'installed_recovery.py').read_bytes())
         if mode == 'pair':
@@ -496,7 +521,7 @@ def trial(tmp, archive, checksums, *, mode='focus'):
     flags = [arg for key in proxies for arg in ('--build-arg', key)]
     iid = empty / 'image.id'
     subprocess.run([*docker, 'build', *flags, '--iidfile', iid, '-'],
-                   cwd=empty, env=build_env, input=dockerfile(mode != 'focus'), check=True)
+                   cwd=empty, env=build_env, input=dockerfile(mode), check=True)
     image = iid.read_text().strip()
     check(re.fullmatch(r'sha256:[0-9a-f]{64}', image), 'Invalid local image ID')
     with archive.open('rb') as stream:
@@ -513,6 +538,7 @@ def options(argv=None):
     modes.add_argument('--study-rollback', dest='mode', action='store_const', const='study')
     modes.add_argument('--pair-rollback', dest='mode', action='store_const', const='pair')
     modes.add_argument('--recovery-rollback', dest='mode', action='store_const', const='recovery')
+    modes.add_argument('--wayland-rollback', dest='mode', action='store_const', const='wayland')
     parser.set_defaults(mode='focus')
     trial_args, builds = parser.parse_known_args(argv)
     return PILOT['parse'](builds, clean=True, description=__doc__), trial_args.mode

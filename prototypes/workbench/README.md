@@ -79,6 +79,9 @@ installs two different private builds offline in a disposable container
 without a compiler. It requires local Docker access on the build host.
 Add `--build-singlet` to [construct a lens in the installed
 app](../../docs/installed-singlet.md), pin its spot, refocus and reopen it.
+Use `--wayland-rollback` separately to [focus and reopen on native
+Wayland](../../docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
+with the installed launcher and no X server.
 
 The [private Linux diagnostic](../../docs/kde-blur.md#u49--reproduce-the-private-linux-build)
 tests a build without the unused KDE blur and server-decoration clients. The default
