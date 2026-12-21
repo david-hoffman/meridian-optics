@@ -714,6 +714,17 @@ impl Bench {
                 if let Some(err) = self.recovery_warning() {
                     err.show(ui, warning);
                 }
+                // A new drag can start while the previous aperture's plot
+                // is still visible. Wait for the requested preview itself.
+                let preview_ready = self.preview.is_some() && self.current();
+                if (self.grid_traced() || preview_ready) && let Some(d) = &self.display {
+                    if let Some(message) = d.frame.report.sampling_warning() {
+                        ui.colored_label(warning, RichText::new(message).size(13.).strong());
+                    } else if let Some(revision) = self.plots.single_ring_pin() {
+                        let text = format!("Pinned revision {revision} uses only one sampled radius. Check focus with more rings.");
+                        ui.colored_label(warning, RichText::new(text).size(13.).strong());
+                    }
+                }
                 if !self.notice.is_empty() || self.failed.is_some() {
                     let message = match &self.failed {
                         Some(reason) if self.error && !self.notice.is_empty() => {
@@ -828,7 +839,10 @@ impl Bench {
                     // beside the revision pair. Never wrap or hide the pair.
                     if narrow {
                         if let Some(spot) = d.frame.report.spot.current {
-                            let text = format!("RMS {:.3} µm", spot.rms_radius_m * 1e6);
+                            let text = format!(
+                                "RMS {} µm",
+                                super::plots::concise(spot.rms_radius_m * 1e6, 3)
+                            );
                             let font = egui::TextStyle::Monospace.resolve(ui.style());
                             let width = ui
                                 .painter()
@@ -848,7 +862,10 @@ impl Bench {
                 let count = d.frame.exits.results.len();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(current) = s.current {
-                        ui.monospace(format!("RMS {:.3} µm", current.rms_radius_m * 1e6));
+                        ui.monospace(format!(
+                            "RMS {} µm",
+                            super::plots::concise(current.rms_radius_m * 1e6, 3)
+                        ));
                     } else {
                         ui.colored_label(warning, "No rays reached the detector");
                     }

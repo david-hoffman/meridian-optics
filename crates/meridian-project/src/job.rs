@@ -21,6 +21,8 @@ pub struct Report {
     /// The current and best spots are also absent on unresolved launches.
     /// Inspect [Report::unresolved_count] before interpreting an empty spot.
     pub spot: Analysis,
+    /// Distinct launch rings with at least one confirmed transmission.
+    pub transmitted_rings: usize,
     pub status_counts: BTreeMap<&'static str, usize>,
     pub failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
 }
@@ -59,6 +61,14 @@ impl Report {
             .filter(|(reason, _)| unresolved_status(reason))
             .map(|(_, count)| count)
             .sum()
+    }
+
+    /// A complete azimuth sweep at one radius can have zero sampled
+    /// blur even though the rest of the pupil focuses elsewhere.
+    pub fn sampling_warning(&self) -> Option<&'static str> {
+        (self.transmitted_rings == 1 && self.unresolved_count() == 0).then_some(
+            "Only one sampled radius contributes. Increase the ring count to check focus.",
+        )
     }
 
     /// Refuse a spot, detector change or cache entry built on an
@@ -110,6 +120,7 @@ pub struct PointPreview {
 }
 
 struct Traced {
+    transmitted_rings: usize,
     results: Vec<RayResult>,
     status_counts: BTreeMap<&'static str, usize>,
     failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
@@ -226,6 +237,7 @@ impl Design {
                 revision: self.revision(),
                 first_order,
                 spot,
+                transmitted_rings: traced.transmitted_rings,
                 status_counts: traced.status_counts,
                 failures: traced.failures,
             },
@@ -240,6 +252,11 @@ impl Design {
         mut consume: impl FnMut(&mut [RayResult]) -> Result<(), JobError>,
     ) -> Result<Traced, JobError> {
         let mut results = Vec::with_capacity(pupil.rays.len());
+        // The sampler assigns consecutive IDs in ring order. Keep
+        // the end of the last occupied ring across chunk boundaries.
+        let azimuths = self.prescription().analysis.azimuths as u64;
+        let mut next_ring = 0;
+        let mut transmitted_rings = 0;
         let mut status_counts = BTreeMap::new();
         let mut failures: BTreeMap<String, BTreeMap<_, _>> = BTreeMap::new();
         // At most 65,536 hits per chunk, even for the longest supported trains.
@@ -254,6 +271,9 @@ impl Design {
                         .entry(self.surface_id(surface).to_owned())
                         .or_default();
                     *counts.entry(reason).or_default() += 1;
+                } else if ray.id >= next_ring {
+                    transmitted_rings += 1;
+                    next_ring = (ray.id / azimuths + 1) * azimuths;
                 }
             }
             consume(&mut batch)?;
@@ -261,6 +281,7 @@ impl Design {
         }
         check(cancel)?;
         Ok(Traced {
+            transmitted_rings,
             results,
             status_counts,
             failures,

@@ -2803,6 +2803,8 @@ def precision_session(w):
     w.key('Right', 'Right')
     w.expect('1.5')
 
+    sampling = 'Only one sampled radius contributes. Increase the ring count to check focus.'
+
     def medium(index, rms, counts, name):
         await_label(rms)
         w.expect(index)
@@ -2814,17 +2816,24 @@ def precision_session(w):
     w.paste('1.49999999')
     w.key('Return')
     below = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-below')
+    verify_labels(absent=(sampling,))
     w.paste('1.50000001')
     w.key('Return')
     above = medium('1.50000001', 'RMS 482.374 µm', '16 / 96 rays', 'critical-above')
     check(above != below, 'The Medium cell looks identical across the critical angle')
+    verify_labels(sampling)
+    w.key('ctrl+shift+t')
+    await_label('Detector sweep')
+    verify_labels(sampling)
+    w.key('Escape')
     w.key('ctrl+z')
     restored = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-undo')
     check(restored == below, 'Undo did not restore the Medium cell')
+    verify_labels(absent=(sampling,))
     w.key('ctrl+z')
     await_label(error)
     w.expect('1.5')
-    verify_labels('Failed  ·  previous plots', 'Retry', 'Saved')
+    verify_labels('Failed  ·  previous plots', 'Retry', 'Saved', absent=(sampling,))
     check(lens.read_bytes() == saved, 'The critical lens changed on disk')
 
 

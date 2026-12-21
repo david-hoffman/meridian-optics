@@ -56,8 +56,9 @@ and window size.
 ![Medium reads 1.50000… with the full index below the grid and 16 transmitted rays](screenshots/critical-above.png)
 
 The [outer transmitting ring](batch.md#i44--a-ring-at-the-critical-angle)
-switches to total reflection. The second sample leaves just one ring,
-so its near-zero predicted minimum cannot establish full-pupil focus.
+switches to total reflection. The second sample leaves [just one
+ring](spot.md#u150--when-one-radius-predicts-zero-blur). The sampling
+warning explains why you should check focus at higher resolution.
 Undo once to restore the first index and its spot. Undo again to see
 the original warning. Redo both edits, save a copy and reopen it. Copy
 the selected Medium into a text field to verify all eight decimal places.

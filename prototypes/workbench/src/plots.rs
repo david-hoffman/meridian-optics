@@ -34,6 +34,7 @@ struct Outside {
 
 struct Reference {
     revision: u64,
+    single_ring: bool,
     gap_mm: f64,
     radius_um: Option<f64>,
     centroid_um: Option<[f64; 2]>,
@@ -355,6 +356,13 @@ impl Plots {
     #[cfg(test)]
     pub(super) fn lock_range_for_test(&mut self, limit: f64) {
         self.range_um = Some(limit);
+    }
+
+    pub(super) fn single_ring_pin(&self) -> Option<u64> {
+        self.reference
+            .as_ref()
+            .filter(|p| p.single_ring)
+            .map(|p| p.revision)
     }
 
     // The gesture owns the automatic scale until release or cancellation.
@@ -936,6 +944,7 @@ impl Plots {
                     } else {
                         Some(Reference {
                             revision: v.revision,
+                            single_ring: run.report.sampling_warning().is_some(),
                             gap_mm: d.gap_m() * 1000.,
                             radius_um: rms,
                             centroid_um: v.centroid_um,
@@ -1089,8 +1098,10 @@ impl Plots {
             data.label(RichText::new(action).size(12.).color(c.error));
         } else if let Some(b) = &self.reference {
             if let (Some(now), Some(before)) = (rms, b.radius_um) {
+                let delta = now - before;
+                let sign = if delta.is_sign_negative() { "" } else { "+" };
                 data.label(
-                    RichText::new(format!("Δ RMS  {:+.3} µm", now - before))
+                    RichText::new(format!("Δ RMS  {sign}{} µm", concise(delta, 3)))
                         .size(13.)
                         .color(c.muted),
                 )
@@ -1192,8 +1203,9 @@ impl Plots {
             } else {
                 let a = d.prescription().analysis;
                 data.label(RichText::new("Equal-area pupil").color(c.text).size(13.));
+                let rings = if a.rings == 1 { "ring" } else { "rings" };
                 data.label(
-                    RichText::new(format!("{} rings × {} azimuths", a.rings, a.azimuths))
+                    RichText::new(format!("{} {rings} × {} azimuths", a.rings, a.azimuths))
                         .color(c.muted)
                         .size(12.),
                 );
@@ -1416,8 +1428,8 @@ impl Plots {
                 }
                 ui.label("CPU f64   ·   On axis");
                 ui.label(format!(
-                    "Equal pupil area   ·   {} rings × {} azimuths",
-                    a.rings, a.azimuths
+                    "Equal pupil area   ·   {} {} × {} azimuths",
+                    a.rings, if a.rings == 1 { "ring" } else { "rings" }, a.azimuths
                 ));
                 ui.label(format!(
                     "{} layout paths   ·   {} transmitted of {}",
@@ -2462,6 +2474,7 @@ mod tests {
         let original = table(1);
         let mut pin = Reference {
             revision: 1,
+            single_ring: false,
             gap_mm: 49.,
             points: original.clone(),
             layer: Layer::default(),
@@ -2901,6 +2914,139 @@ mod tests {
     }
 
     #[test]
+    fn one_radius_warning_follows_the_live_trace_on_both_tabs() {
+        let (mut b, ctx) = navigation_bench(false);
+        let mut lens = b.editor.design().prescription().clone();
+        lens.analysis.rings = 4;
+        lens.surfaces[0].semi_diameter = 2.5;
+        b.load(Design::compile(lens.clone(), 2).unwrap());
+        ready(&mut b);
+        let warning = b
+            .display
+            .as_ref()
+            .unwrap()
+            .frame
+            .report
+            .sampling_warning()
+            .unwrap();
+        for (size, plots) in [
+            (vec2(1280., 820.), false),
+            (vec2(510., 570.), false),
+            (vec2(510., 570.), true),
+        ] {
+            b.show_plots = plots;
+            let paint = |b: &mut crate::Bench| {
+                ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        ..Default::default()
+                    },
+                    |ctx| b.panels(ctx, false),
+                )
+            };
+            let _ = paint(&mut b);
+            let frame = paint(&mut b);
+            let rect = visible_text(&frame, warning);
+            assert!(Rect::from_min_size(Pos2::ZERO, size).contains_rect(rect));
+            assert!(frame.platform_output.accesskit_update.unwrap().nodes.iter()
+                .any(|(_, node)| node.label() == Some(warning) || node.value() == Some(warning)));
+        }
+        b.focus(FocusEdit::Commit(49.));
+        // Keep the last plot during the job, without a current-grid warning.
+        let stale = panels(&mut b, &ctx, vec![]);
+        assert!(
+            !stale
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == warning))
+        );
+        ready(&mut b);
+        assert!(b.display.as_ref().unwrap().frame.reprojected);
+        visible_text(&panels(&mut b, &ctx, vec![]), warning);
+        b.focus(FocusEdit::Preview(48.9));
+        ready(&mut b);
+        visible_text(&panels(&mut b, &ctx, vec![]), warning);
+        b.focus(FocusEdit::Cancel);
+        ready(&mut b);
+
+        // Begin a detector drag before collecting a different aperture.
+        // The old plot still has one transmitting ring. The new one has four.
+        b.editor
+            .stage(0, meridian_project::editor::Column::SemiDiameter, "10")
+            .unwrap();
+        b.editor.commit().unwrap();
+        b.submit();
+        b.focus(FocusEdit::Preview(48.8));
+        assert!(b.preview.is_some());
+        let pending = panels(&mut b, &ctx, vec![]);
+        assert!(
+            !pending
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == warning))
+        );
+        ready(&mut b);
+        assert_eq!(
+            b.display.as_ref().unwrap().frame.report.transmitted_rings,
+            4
+        );
+        let fine = panels(&mut b, &ctx, vec![]);
+        assert!(
+            !fine
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == warning))
+        );
+    }
+
+    #[test]
+    fn a_refined_lens_keeps_the_sampling_caution_on_the_pin() {
+        let (mut b, ctx) = navigation_bench(false);
+        let mut lens = b.editor.design().prescription().clone();
+        lens.analysis.rings = 4;
+        lens.surfaces[0].semi_diameter = 2.5;
+        b.load(Design::compile(lens, 5).unwrap());
+        ready(&mut b);
+        let pin = visible_text(&panels(&mut b, &ctx, vec![]), "Pin baseline").center();
+        let _ = panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(pin), primary(pin, true)],
+        );
+        let _ = panels(&mut b, &ctx, vec![primary(pin, false)]);
+        assert_eq!(b.plots.single_ring_pin(), Some(5));
+        let gap = b.editor.design().gap_m() * 1000.;
+        for step in [-1e-6, 1e-6] {
+            b.focus(FocusEdit::Preview(gap + step));
+            ready(&mut b);
+            let frame = panels(&mut b, &ctx, vec![]);
+            let label = if step > 0. {
+                "Δ RMS  +0.000035 µm"
+            } else {
+                "Δ RMS  -0.000035 µm"
+            };
+            visible_text(&frame, label);
+        }
+        b.focus(FocusEdit::Cancel);
+        ready(&mut b);
+        b.editor
+            .stage(0, meridian_project::editor::Column::SemiDiameter, "10")
+            .unwrap();
+        b.editor.commit().unwrap();
+        b.submit();
+        ready(&mut b);
+        let frame = panels(&mut b, &ctx, vec![]);
+        visible_text(
+            &frame,
+            "Pinned revision 5 uses only one sampled radius. Check focus with more rings.",
+        );
+        assert_eq!(
+            b.display.as_ref().unwrap().frame.report.transmitted_rings,
+            4
+        );
+    }
+
+    #[test]
     fn one_pupil_ring_keeps_the_live_hits_visible_on_both_rms_outlines() {
         let (mut b, ctx) = navigation_bench(false);
         let mut lens = b.editor.design().prescription().clone();
@@ -2952,6 +3098,7 @@ mod tests {
             v.centroid_um = Some(center);
             b.plots.reference = pin.then(|| Reference {
                 revision: 1,
+                single_ring: false,
                 gap_mm: 49.,
                 points: v.spots.clone(),
                 layer: Layer::default(),
@@ -3008,6 +3155,7 @@ mod tests {
         });
         b.plots.reference = Some(Reference {
             revision: 1,
+            single_ring: false,
             gap_mm: 49.,
             points: Arc::new(optics::Spots::new(hits.to_vec(), 1000., &|| Ok(())).unwrap()),
             layer: Layer::default(),
@@ -3048,6 +3196,7 @@ mod tests {
         let points = b.display.as_ref().unwrap().views.spots.clone();
         b.plots.reference = Some(Reference {
             revision: 1,
+            single_ring: false,
             gap_mm: 49.,
             points,
             layer: Layer::default(),

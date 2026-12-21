@@ -141,6 +141,7 @@ impl Cache {
             revision: design.revision(),
             first_order: old.first_order,
             spot,
+            transmitted_rings: old.transmitted_rings,
             status_counts: old.status_counts.clone(),
             failures: old.failures.clone(),
         })
@@ -607,6 +608,41 @@ mod tests {
         let fresh = run(&mut w, &ready, &moved, &[4]).result.unwrap();
         assert!(fresh.reprojected && Arc::ptr_eq(&fresh.exits, &recovered.exits));
         assert_eq!(fresh.report.spot.current.unwrap().gap_m, moved.gap_m());
+    }
+
+    #[test]
+    fn transmitting_rings_survive_reprojection_and_change_with_the_pupil() {
+        let (mut w, ready) = worker();
+        let mut p = singlet().prescription().clone();
+        // One transmitted ring spans more than two worker chunks.
+        p.analysis.rings = 4;
+        p.analysis.azimuths = 8205;
+        p.surfaces[0].semi_diameter = 2.5;
+        let lens = Design::compile(p.clone(), 1).unwrap();
+        let a = run(&mut w, &ready, &lens, &[]).result.unwrap();
+        assert_eq!(a.report.spot.transmitted, 8205);
+        assert_eq!(a.report.transmitted_rings, 1);
+        assert!(a.report.sampling_warning().is_some());
+        let gap = a.report.spot.best.unwrap().gap_m;
+        assert!((gap * 1e3 - 49.05478076353024).abs() < 1e-10);
+        let moved = lens.trial_detector(gap, 2).unwrap();
+        let b = run(&mut w, &ready, &moved, &[]).result.unwrap();
+        assert!(b.reprojected && Arc::ptr_eq(&a.exits, &b.exits));
+        assert_eq!(b.report.transmitted_rings, 1);
+        assert_eq!(b.report.sampling_warning(), a.report.sampling_warning());
+        assert!(b.report.spot.current.unwrap().rms_radius_m < 1e-14);
+
+        p.analysis.rings = 8;
+        let finer = Design::compile(p.clone(), 3).unwrap();
+        let c = run(&mut w, &ready, &finer, &[]).result.unwrap();
+        assert!(!c.reprojected);
+        assert_eq!(c.report.transmitted_rings, 2);
+        assert_eq!(c.report.sampling_warning(), None);
+        p.surfaces[0].semi_diameter = 0.1;
+        let dark = Design::compile(p, 4).unwrap();
+        let d = run(&mut w, &ready, &dark, &[]).result.unwrap();
+        assert_eq!(d.report.transmitted_rings, 0);
+        assert_eq!(d.report.sampling_warning(), None);
     }
 
     #[test]

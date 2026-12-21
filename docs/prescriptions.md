@@ -259,6 +259,11 @@ only into a newly created directory. Keep the original project for editing.
   and first failures by surface. The CLI starts a fresh document at revision 1.
   Use the included prescription to identify the design. Afocal focal data,
   undefined spots and unavailable optima are JSON null.
+* `spot.transmitted_rings` counts the distinct launch radii of confirmed
+  transmitted rays. `spot.sampling_warning` is text when a resolved trace
+  has [only one such radius](spot.md#u150--when-one-radius-predicts-zero-blur).
+  Otherwise it is null. Check unresolved rays separately. A null warning
+  provides no estimate of sampling error.
 * `rays.csv` has one row per launch, ordered by zero-based ring then azimuth.
   Units are metres and unit direction cosines. Launch direction is +z. A failed
   ray retains its ID, weight, launch, reason and first failing surface ID.

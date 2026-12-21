@@ -18,6 +18,7 @@ struct Field {
 }
 
 struct Plane {
+    sampling_warning: Option<&'static str>,
     radius_m: f64,
     fields: Vec<Field>,
     proposed_gap_m: Option<f64>,
@@ -48,6 +49,7 @@ fn trace(d: &Arc<Design>, solve: Option<Criterion>) -> Result<Plane, JobError> {
             })
             .collect();
         Ok(Plane {
+            sampling_warning: None,
             radius_m,
             fields,
             proposed_gap_m,
@@ -62,6 +64,7 @@ fn trace(d: &Arc<Design>, solve: Option<Criterion>) -> Result<Plane, JobError> {
             .rms_radius_m;
         let grid = d.prescription().analysis;
         Ok(Plane {
+            sampling_warning: report.sampling_warning(),
             radius_m,
             fields: vec![Field {
                 radius_m: Some(radius_m),
@@ -110,8 +113,14 @@ fn print_report(d: &Design, before: &Plane, trial: &Design, after: &Plane, crite
         ),
     }
     println!(
-        "CPU f64 · {} equal-area rings × {} azimuths",
-        p.analysis.rings, p.analysis.azimuths
+        "CPU f64 · {} equal-area {} × {} azimuths",
+        p.analysis.rings,
+        if p.analysis.rings == 1 {
+            "ring"
+        } else {
+            "rings"
+        },
+        p.analysis.azimuths
     );
     if d.imaging().is_some() {
         println!("RMS uses each field’s centroid, spectrum, field weight and sampled transmission");
@@ -123,6 +132,9 @@ fn print_report(d: &Design, before: &Plane, trial: &Design, after: &Plane, crite
             "On-axis launch · constant indices · identical geometry for all {} listed wavelengths",
             p.wavelengths.len()
         );
+    }
+    if let Some(warning) = before.sampling_warning {
+        println!("{warning}");
     }
     for (label, design, plane) in [("Saved", d, before), ("Proposed", trial, after)] {
         println!(
