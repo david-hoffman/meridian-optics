@@ -425,10 +425,16 @@ mod tests {
     // Count only directory syncs in this test thread. Data and names are
     // written by the real save path, including the backup and rename.
     thread_local! {
+        static EXIT_BEFORE_SYNC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         static FAIL_SYNC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
     pub(super) fn before_directory_sync() -> io::Result<()> {
+        let exit = EXIT_BEFORE_SYNC.get();
+        EXIT_BEFORE_SYNC.set(exit.saturating_sub(1));
+        if exit == 1 {
+            std::process::exit(74);
+        }
         let remaining = FAIL_SYNC.get();
         FAIL_SYNC.set(remaining.saturating_sub(1));
         if remaining == 1 {
@@ -668,24 +674,111 @@ mod tests {
         );
     }
 
+    fn interrupted_save_directory() -> PathBuf {
+        let here = std::env::current_dir().unwrap();
+        assert!(
+            here.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("meridian-storage-")
+        );
+        here
+    }
+
+    fn run_interrupted_save(dir: &Fixture, test: &str, marker: &str, code: i32) {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--exact")
+            .arg(format!("storage::tests::{test}"))
+            .arg("--nocapture")
+            .current_dir(&dir.0)
+            .env(marker, "1")
+            .output()
+            .unwrap();
+        assert_eq!(child.status.code(), Some(code), "{child:?}");
+    }
+
+    fn change_gap(lens: &Design, increment_mm: f64) -> Design {
+        let mut p = lens.prescription().clone();
+        p.surfaces.last_mut().unwrap().gap += increment_mm;
+        Design::compile(p, 2).unwrap()
+    }
+
+    #[test]
+    fn abrupt_exit_after_rename_preserves_the_project_and_older_journal() {
+        use crate::recovery::{SourceStatus, Store};
+
+        let _files = crate::FILE_TESTS.write().unwrap();
+        const CHILD: &str = "MERIDIAN_TEST_EXIT_AFTER_RENAME";
+        if std::env::var_os(CHILD).is_some() {
+            let here = interrupted_save_directory();
+            let (mut file, lens) = ProjectFile::open(here.join("étalon.json"), 1).unwrap();
+            let mut journal = Store::at(here.join("sessions")).unwrap().journal();
+            journal
+                .checkpoint(&change_gap(&lens, 0.125), Some(file.path()), None)
+                .unwrap();
+            EXIT_BEFORE_SYNC.set(2); // First sync the backup, then exit after the rename.
+            file.save(&change_gap(&lens, 0.25)).unwrap();
+            unreachable!("the replacement did not reach its folder sync");
+        }
+
+        for source in [ORIGINAL, IMAGING] {
+            let dir = Fixture::new();
+            let path = dir.file();
+            let raw = source.replace('\n', "\r\n");
+            fs::write(&path, &raw).unwrap();
+            let (mut stale, lens) = ProjectFile::open(&path, 1).unwrap();
+            run_interrupted_save(
+                &dir,
+                "abrupt_exit_after_rename_preserves_the_project_and_older_journal",
+                CHILD,
+                74,
+            );
+            let backup = dir.matching(".meridian-backup-");
+            let published = change_gap(&lens, 0.25);
+            assert_eq!(fs::read_to_string(&backup).unwrap(), raw);
+            assert_eq!(fs::read_to_string(&path).unwrap(), published.to_json());
+            assert!(!same_file(&stale.handle, &File::open(&path).unwrap()).unwrap());
+
+            let sessions = Store::at(dir.0.join("sessions")).unwrap();
+            let catalog = sessions.scan().unwrap();
+            assert_eq!(catalog.active, 0);
+            assert!(catalog.invalid.is_empty());
+            assert_eq!(catalog.entries.len(), 1);
+            let entry = &catalog.entries[0];
+            assert_eq!(entry.status, SourceStatus::Changed);
+            let older = entry.restore(3).unwrap().design;
+            assert_eq!(older.to_json(), change_gap(&lens, 0.125).to_json());
+            assert!(stale.save(&older).is_err());
+            assert_eq!(
+                ProjectFile::create(&path, &older).unwrap_err().kind(),
+                ErrorKind::AlreadyExists
+            );
+
+            let (mut fresh, current) = ProjectFile::open(&path, 4).unwrap();
+            assert_eq!(current.to_json(), published.to_json());
+            assert!(fresh.save(&current).unwrap().is_none());
+            assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3); // Project, backup, sessions.
+            let edited = change_gap(&current, 0.5);
+            let next_backup = fresh.save(&edited).unwrap().unwrap();
+            assert_eq!(
+                fs::read_to_string(next_backup).unwrap(),
+                published.to_json()
+            );
+            assert_eq!(fs::read_to_string(backup).unwrap(), raw);
+            assert_eq!(
+                ProjectFile::open(&path, 5).unwrap().1.to_json(),
+                edited.to_json()
+            );
+            assert_eq!(entry.restore(6).unwrap().design.to_json(), older.to_json());
+        }
+    }
+
     #[test]
     fn abrupt_replace_exit_keeps_both_schemas_and_allows_retry() {
         let _files = crate::FILE_TESTS.write().unwrap();
         const CHILD: &str = "MERIDIAN_TEST_INTERRUPT_REPLACE";
-        fn change_gap(lens: &Design, increment_mm: f64) -> Design {
-            let mut p = lens.prescription().clone();
-            p.surfaces.last_mut().unwrap().gap += increment_mm;
-            Design::compile(p, 2).unwrap()
-        }
-
         if std::env::var_os(CHILD).is_some() {
-            let here = std::env::current_dir().unwrap();
-            assert!(
-                here.file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .starts_with("meridian-storage-")
-            );
+            let here = interrupted_save_directory();
             let (mut file, lens) = ProjectFile::open(here.join("étalon.json"), 1).unwrap();
             file.replace(&change_gap(&lens, 0.25), || {
                 // The stage and backup are durable to the extent of the
@@ -703,17 +796,12 @@ mod tests {
             fs::write(&path, &raw).unwrap();
             let original = File::open(&path).unwrap();
             let lens = Design::load(&raw, 1).unwrap();
-            let child = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "storage::tests::abrupt_replace_exit_keeps_both_schemas_and_allows_retry",
-                    "--nocapture",
-                ])
-                .current_dir(&dir.0)
-                .env(CHILD, "1")
-                .output()
-                .unwrap();
-            assert_eq!(child.status.code(), Some(73), "{child:?}");
+            run_interrupted_save(
+                &dir,
+                "abrupt_replace_exit_keeps_both_schemas_and_allows_retry",
+                CHILD,
+                73,
+            );
             assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3);
             let backup = dir.matching(".meridian-backup-");
             let stage = dir.matching(".tmp");
