@@ -67,6 +67,8 @@ pub enum Failure {
     Miss,
     /// The intersection is outside the clear aperture.
     Clipped,
+    /// Exact axial contact or an unresolved oblique discriminant.
+    /// An oblique endpoint is diagnostic only, even outside the aperture.
     Grazing,
     TotalInternalReflection,
     /// This kernel only follows forward-going transmitted rays.
@@ -361,7 +363,13 @@ fn intersect_segment(
         };
         let [x, y, z] = advance(q, d, t);
         if shift + t <= 0.0 || z / r > 1.0 {
-            return Err(Failure::Miss);
+            // The approximate double root can cross the launch or
+            // the equator while the incident root is still valid.
+            return Err(if grazing {
+                Failure::Numerical
+            } else {
+                Failure::Miss
+            });
         }
         (
             [x, y, s.vertex_z + z],

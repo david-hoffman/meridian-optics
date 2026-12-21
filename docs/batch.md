@@ -50,6 +50,42 @@ This relative guard allows rounding in the shifts and products and still resolve
 
 For an incident unit vector `d` and incident-side unit normal `N`, Snell's law gives the outgoing tangent `T = (n_in/n_out) [d − (d·N)N]`. If `T·T > 1`, transmission fails with TIR. Otherwise normalize `T − N √(1 − T·T)` and require positive z. Reflected paths, Fresnel loss and polarization are outside this model.
 
+## I42 · Can the aperture settle a grazing hit?
+
+At a resolved contact, clipping still takes precedence over refraction.
+For an axial tangent, the radial position is known. An oblique hit
+in the D07 band has only an estimated position. Even a small change
+in D can shift the incident root by √D / |a|. Keep the grazing
+diagnostic when that estimated position falls outside the aperture.
+If the double root falls behind the launch or on the far hemisphere,
+report a numerical failure. No valid endpoint is established there.
+
+In mm, place a point 100 before a plane, a sphere of radius 200 at
+gap g = 46.410161513774 after the plane, and air everywhere. A disk
+of radius 100 sampled by one ring sends each ray through the plane at
+radius 100/√2. Thus sin θ = 1/√3. The sphere centre is q = 300 + g
+from the point. The perpendicular distance q/√3 is just less than
+200. The incident root in the meridional plane has radius
+
+```text
+ρ = (q√2 − √(120000 − q²)) / 3 = 163.299305589 mm.
+```
+
+At a clear radius of 163.299315 mm all four samples pass in exact
+arithmetic. The double root gives 163.299316186 mm, which previously
+made the [point preview](point-source.md) report four clips and
+zero transmitted power. The preview now names the unresolved rear
+ray. At g = 46.41016151377 it resolves four hits, and at
+g = 46.4101615138 it resolves four misses. These checks exercise the
+tolerance for this geometry. The band is an engineering guard.
+Independent exact conic contacts retain their own aperture tests.
+
+```sh
+cargo test --locked -p meridian-core --lib approximate_oblique_contacts
+cargo test --locked -p meridian-core --lib an_uncertain_double_root
+cargo test --locked -p meridian-project --test point_preview grazing
+```
+
 ## Reproducible checks
 
 Positions of well-conditioned fixtures must agree to 1e−12 m, directions to 1e−12 per component. IDs, statuses, failing surfaces and ordering must agree exactly.

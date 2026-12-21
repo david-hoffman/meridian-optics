@@ -40,7 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `01e215d` (#389). The
+**Integration order.** Latest main checked here is `ff5d15a` (#392). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -118,25 +118,37 @@ passed with the same 12 frames and header measurements.
 merged I37 as `01e215d`. Its tree matches `ada4241` and `1523d90`.
 All six checks passed. #385 closed. The [Mac pilot](https://github.com/david-hoffman/meridian-optics/actions/runs/50801265098/job/156775690027)
 matched the earlier readbacks. Main 50803879825 passed. Main 50803879913
-ran zero steps on Mac due to arm64 capacity. Check attempt 2.
+ran zero steps on Mac due to arm64 capacity. The [second Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50803879913/job/156793802153)
+passed all three sets of 12 frames. Both headers measured 31,908
+of 41,088. Read 9 gave other pixels on GL_BACK, framebuffer 0
+with no errors. U109 still needs an actual failing frame.
 The [designer thread](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7912468651)
 has the signed angles and a separate W33 comparison.
 
 [PR #392](https://github.com/david-hoffman/meridian-optics/pull/392)
-on `development/row-viewport` (U147, #386) has the same tree at
-`5dbb8ee` as at `ab776bc`. Both native jobs passed. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50804773115/job/156787611550)
+merged U147 as `ff5d15a`, matching the reviewed `ab776bc` and
+`5dbb8ee` trees. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50804773115/job/156787611550)
 confirmed all three sets of 12 frames, 31,908 of 41,088 header pixels
 and private read 9 on GL_BACK, framebuffer 0 with no errors. The
 Mac check in 50804773139 ran zero steps due to arm64 capacity.
-Check attempt 2 and all six results. Then integrate
-`development/replay-weighted` (I38, `390883a`, #387),
-`development/scaled-edit` (U148, `1053c1a`, #390),
-`development/finite-conjugate` (I39, `9edda16`, #391) and
-`development/point-source` (I40, #393). Look up PRs by head.
-Require all six green checks and review. Compare reviewed trees
-against each squash and preserve history.
+Attempt 2 passed. Six PR checks passed, #386 closed. On main
+50809303876 and 50809303842 passed on Linux. Both Mac jobs
+reported zero steps due to hosted arm64 capacity. Check attempt 2.
 
-This checkpoint has 138 of 148 M2 rows, 38 of 40 M3 rows and 30 of
+[PR #395](https://github.com/david-hoffman/meridian-optics/pull/395)
+on `development/replay-weighted` (I38, #387) has the same tree at
+`206f797` as at `390883a`. Both push and PR checks passed. Native
+50809442806 passed on Linux. The Mac job had zero steps due to
+capacity. Check attempt 2. Then integrate
+`development/scaled-edit` (U148, `1053c1a`, #390),
+`development/finite-conjugate` (I39, `9edda16`, #391),
+`development/point-source` (I40, `445692c`, #393) and
+`development/point-preview` (I41 and I42, #394 and #396).
+I39 and I40 are adjacent parts of one finite-object calculation.
+Look up PRs by head. Require all six green checks and review.
+Compare reviewed trees against each squash and preserve history.
+
+This checkpoint has 138 of 148 M2 rows, 40 of 43 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -176,9 +188,15 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-Next, make a [read-only finite point preview](https://github.com/david-hoffman/meridian-optics/issues/394)
-for a saved 1.0 lens. Share the cancellable job with the CLI. Keep
-paraxial and sampled results separate and preserve dark outcomes.
+Next, propagate the unresolved grazing status through ordinary
+[project and study results](https://github.com/david-hoffman/meridian-optics/issues/397)
+(I43). Preserve raw diagnostic exports. A collimated beam can
+reach the second face at an oblique tangent after refraction.
+On Linux the six-ring control actually moved the gap from 15 mm
+to 23.365110949 mm with Ctrl + Shift + F. Its spot read 1.25 × 10⁻¹³
+µm from four survivors despite four uncertain rays. A study
+with the same sampling proposed 23.452650 mm despite one grazing
+area ray at +30°. Verify both a failed revision and its recovery.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -333,6 +351,32 @@ project and study weights are unchanged. All 288 enabled Linux
 workbench tests passed with the new CPU API. Ruff, staged precommit,
 make check (166 Python tests), six browser cases and locked workspace
 release tests passed.
+
+### I41 and I42 · Preview a point in a saved lens
+
+The [CLI](docs/prescriptions.md#preview-a-finite-object) uses the
+same cancellable project job as a future graphical preview. It
+takes a single line in version 1.0. An independent reviewer
+reproduced the printed values from the 128 × 16 nodes. The
+[continuous check](docs/point-source.md#i41--check-the-saved-detector)
+at the saved detector gave 1,754.970457 µm RMS. Doubling both counts
+three times reduced the error from 0.000580 to 0.000010 µm or less.
+The release run on Linux kept a read-only Unicode file byte-identical.
+Original collimated focus output matched before and after. Reopening
+the export reproduced 13.108176 µm RMS.
+
+Review found a false loss on four oblique rays. The first fix
+rejected grazing outcomes. Reducing the aperture to 163.299315 mm
+revealed a second failure. The D07 double root labelled all four
+rays clipped when the true incident radius was 163.299305589 mm.
+[The batch fix](docs/batch.md#i42--can-the-aperture-settle-a-grazing-hit)
+keeps the uncertain oblique status. Exact axial clipping is unchanged.
+Two more tests found false misses at the launch and equator. Both
+now report an unresolved numerical result. Two independent numerical
+reviews passed. All 288 enabled native tests passed in debug and
+release on Linux. Ruff, precommit, make check with 166 Python tests,
+six browser cases and locked release tests passed. See #394 and
+#396. I43 tracks other consumers.
 
 ### Designer review
 

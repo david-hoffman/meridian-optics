@@ -164,10 +164,13 @@ pub(super) fn trace_segments(
                 Err(reason) => return Outcome::Failed { surface, reason },
             };
         position = hit.position;
-        let outgoing = if crate::radial_distance(position[0], position[1]) > s.semi_diameter {
-            Err(Failure::Clipped)
-        } else if hit.grazing {
+        let outside = crate::radial_distance(position[0], position[1]) > s.semi_diameter;
+        // An oblique grazing position is only a double-root estimate.
+        // Only the axial test determines an exact contact at the rim.
+        let outgoing = if hit.grazing && (!outside || direction[0] != 0. || direction[1] != 0.) {
             Err(Failure::Grazing)
+        } else if outside {
+            Err(Failure::Clipped)
         } else {
             refract(direction, hit.normal, index / s.n_after)
         };

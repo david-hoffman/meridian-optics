@@ -25,6 +25,40 @@ the front radius to 8 mm. Validation identifies `row 1, shape.radius`.
 A sphere of this radius cannot cover a 10 mm semi-diameter. Increase the
 radius or reduce the aperture. No analysis is exported on validation failure.
 
+## Preview a finite object
+
+Try a point **100 mm** before the [singlet](../examples/singlet.json)
+and **5 mm** above its axis. The saved detector is near the focus for
+collimated light. It is far too close for this object.
+
+```sh
+cargo run --release --locked -- point-source examples/singlet.json --distance-mm 100 --height-mm 5 --radius-mm 5
+```
+
+The preview prints to the terminal. It leaves the file, the editor and
+the usual `analyze` and `focus` commands on their saved illumination.
+Use a version 1.0 file with one wavelength. Supply all three lengths
+in **mm**, even for files in metres or micrometres. The height is
+signed y at x = 0. Distance and radius must be positive. Radius
+selects a disk projected onto the **first surface**, within its
+clear aperture. All later apertures still act on the rays.
+
+* At 1 W/sr, all 2,048 samples transmit about **7.771322 mW**.
+  The paraxial image is inverted at a rear gap of 100 mm.
+* The saved detector at 49.152542 mm sees a centroid at y = −2.532005 mm
+  and an RMS radius of 1,754.971 µm. Best RMS on this grid is **20.391 µm
+  at 97.899687 mm**. Each radius is measured about its own centroid.
+* Change height to −5 mm. The centroid changes sign. Change distance
+  to 25 mm and height to 0. The paraxial image is virtual at
+  −57.894737 mm. Only the physical detector has a measured spot.
+  At the front focal distance, 49.152542372881356 mm, the paraxial
+  gap is unresolved. The finite-aperture trace can still succeed.
+
+Check the [sampling error and power calculation](point-source.md#i41--check-the-saved-detector)
+before interpreting the last digits. No transmitted samples means no
+measured spot or best focus. A numerical failure or grazing ray stops
+the preview and prints a diagnostic to standard error.
+
 ## Preview a detector change
 
 Start with the [achromat](../examples/achromat.json). The first two

@@ -53,6 +53,10 @@ past the front focal plane in a CPU example. Check signed magnification
 against rays aimed at the actual spherical stop.
 [Illuminate the entrance from one point](docs/point-source.md)
 and compare power and best focus with an independent rim calculation.
+[Preview a point through a saved lens](docs/prescriptions.md#preview-a-finite-object)
+and check the detector against an independent integral. An
+[uncertain oblique contact](docs/batch.md#i42--can-the-aperture-settle-a-grazing-hit)
+stops the preview before it reports transmitted power.
 [Replay every ray after refocusing](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
 to check the unselected colors and the field whose spot grows.
 [Compare the saved and focused

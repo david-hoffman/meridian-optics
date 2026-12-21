@@ -682,3 +682,76 @@ fn midpoint_tail_distinguishes_equality_from_rounding_up() {
         assert_eq!(radial_distance(a, b).to_bits(), a.to_bits() + extra);
     }
 }
+
+#[test]
+fn approximate_oblique_contacts_cannot_decide_an_aperture_test() {
+    let s = 1. / 1024.;
+    for sign in [1., -1.] {
+        // Radius 5, tangent height 3 and incidence parallel to
+        // (±4, 0, 3). Move the ray a hair toward the axis. The
+        // radial coordinate of the incident root decreases for
+        // either sign, by order sqrt(delta) instead of delta.
+        let trace = |aperture: f64, delta: f64| {
+            let system = System::new(vec![Surface {
+                radius: Some(sign * 5. * s),
+                semi_diameter: aperture * s,
+                ..plane(0., 1.)
+            }])
+            .unwrap();
+            system.trace(&[Ray {
+                id: 0,
+                position: [(3. - sign * 4. - delta) * s, 0., (sign - 3.) * s],
+                direction: [sign * 4., 0., 3.],
+            }])[0]
+                .outcome
+        };
+        for aperture in [3. - 1e-9, 3. + 1e-9] {
+            assert_eq!(
+                trace(aperture, 1e-14),
+                Outcome::Failed {
+                    surface: 0,
+                    reason: Failure::Grazing
+                }
+            );
+            assert!(matches!(trace(aperture, 1e-8), Outcome::Transmitted { .. }));
+        }
+        assert_eq!(
+            trace(2., 1e-8),
+            Outcome::Failed {
+                surface: 0,
+                reason: Failure::Clipped
+            }
+        );
+    }
+}
+
+#[test]
+fn an_uncertain_double_root_outside_the_segment_is_not_a_proven_miss() {
+    // Both launches have a forward contact on the vertex cap. For R<0
+    // the origin is inside the sphere, but already past closest approach.
+    // For R>0 the ray crosses the equator inside the sphere, before
+    // reaching closest approach on the far sheet.
+    for (radius, position, direction) in [
+        (-5., [3. - 1e-14, 0., -1.], [-4., 0., 3.]),
+        (1., [1. + 1e-8 - 1e-15, 0., 0.], [-1e-8, 0., 1.]),
+    ] {
+        let system = System::new(vec![Surface {
+            radius: Some(radius),
+            semi_diameter: radius.abs(),
+            ..plane(0., 1.)
+        }])
+        .unwrap();
+        let ray = Ray {
+            id: 0,
+            position,
+            direction,
+        };
+        assert_eq!(
+            system.trace(&[ray])[0].outcome,
+            Outcome::Failed {
+                surface: 0,
+                reason: Failure::Numerical
+            }
+        );
+    }
+}

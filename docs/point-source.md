@@ -38,6 +38,45 @@ midpoint estimates from 8 × 8 to 256 × 256. The equal projected-area
 control uses the same rays and changes only their weights. That
 minimum approaches 98.502923 mm on axis and 97.897823 mm at ±5 mm.
 
+## I41 · Check the saved detector
+
+Run the [read-only preview](prescriptions.md#preview-a-finite-object)
+with h = +5 mm. The command keeps the detector gap from the file.
+The second radius in the table is evaluated at the predicted minimum.
+The job discards a candidate inside any clear cap, even if all sampled
+exits precede it. A paraxial image uses the [small-angle calculation](first-order.md#i39--where-does-a-finite-object-form-an-image)
+and does not guarantee clearance or transmission.
+
+| Rings × angles | Saved RMS (µm) | Best gap (mm) | Best RMS (µm) |
+| --- | ---: | ---: | ---: |
+| 128 × 16 as saved | 1754.971037 | 97.899687 | 20.390512 |
+| 256 × 32 | 1754.970602 | 97.899670 | 20.390712 |
+| 512 × 64 | 1754.970494 | 97.899666 | 20.390762 |
+| 1024 × 128 | 1754.970466 | 97.899665 | 20.390775 |
+| Independent rim integral | 1754.970457 | 97.899664 | 20.390779 |
+
+Double `analysis.rings` and `analysis.azimuths` in a separate copy
+to reproduce the refinement. In the independent integral below, also
+project the rays to z = 5 + 49.152542372881356 mm. The centroid is
+−2.532004877941 mm. At each doubling the error in the saved RMS
+drops by about four. The last grid differs by 0.000010 µm or less
+in RMS and 0.0000004 mm or less in best gap. Clipping can destroy
+this convergence pattern. A dark sample set can miss a small opening.
+
+```sh
+cargo test --release --locked -p meridian-project --test point_preview
+cargo test --release --locked -p meridian-cli --test point_cli
+```
+
+The project tests also place the detector at 100 mm for comparison
+with the first table. They trace both signs in all three file units
+and repeat the original collimated analysis afterwards. The
+[entrance sampler](../crates/meridian-core/src/spot/point.rs) and
+[project job](../crates/meridian-project/src/job.rs) both poll for
+cancellation. An [uncertain oblique hit](batch.md#i42--can-the-aperture-settle-a-grazing-hit)
+has no reliable transmission classification. The preview stops before
+printing either a power or a focus.
+
 ## Incident power
 
 Call [`spot::point_source`](../crates/meridian-core/src/spot/point.rs)
