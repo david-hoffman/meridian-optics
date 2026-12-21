@@ -186,7 +186,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I22 | M3 | Done | I20 | Projected focus and distortion | Recomputed directional and radial focus and distinguished chief from centroid distortion. See docs/trace-evidence.md. #285. |
 | I23 | M3 | Done | I13,I14 | Confirm the exported folder | Detected directory writeback errors before reporting success. Retried in place on X11. See docs/study-export.md. #287. |
 | I24 | M3 | Done | I03,I22 | One detector for all fields | Matched independent projections at 28 settings, including a clipped pupil. See docs/common-focus.md for the on-axis cost. #349. |
-| I25 | M3 | Open | I24 | Vignetted focus refinement | Integrate to the rear-cap boundary. Compare the sampled throughput and detector minimum with independent quadrature. #351. |
+| I25 | M3 | Done | I24 | Vignetted focus refinement | Both 32 and 64 rings missed the axial loss. Two boundary integrals matched and nine CPU grids measured the bias. See docs/common-focus.md. #351. |
+| I26 | M3 | Open | I24 | Four detector choices | Compare spots and fans at the saved, paraxial, on-axis and all-field planes. Check data integrity, scale and offline browser use. #353. |
 | I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I05 | M3 | Open | I04,I16,I20,I22 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |

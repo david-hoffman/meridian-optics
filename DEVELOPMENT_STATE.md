@@ -40,10 +40,11 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [I25](https://github.com/david-hoffman/meridian-optics/issues/351)
-checks the clipped crown from I24 against independent integration to the
-curved rear aperture boundary. Vary radial and azimuthal resolution separately.
-Keep the Quick Focus and Analysis layout in designer review.
+**Next actionable work.** [I26](https://github.com/david-hoffman/meridian-optics/issues/353)
+will let a reader inspect the I24 detector choices in the offline
+comparison. Use complete CPU traces for each plane, keep the saved
+examples as the default and preserve the shared scale across views.
+Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
 
@@ -674,8 +675,11 @@ Keep regular installed Mac bundle recovery open.
   full walkthroughs passed, as did Debian upgrade, rollback and
   removal. Keep the parent stable and check any leftover directory
   before retrying. Clean Mac installation and physical use remain open.
-* [I24](docs/common-focus.md) on `development/common-focus` adds the
-  opt-in CPU method `Design::compare_with_focus`. For the saved achromat,
+* [I24](docs/common-focus.md) merged in
+  [#352](https://github.com/david-hoffman/meridian-optics/pull/352)
+  as `5542893` with the reviewed `d0caa9c` tree. All eight PR checks
+  passed. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7905492562).
+  I24 adds the opt-in CPU method `Design::compare_with_focus`. For the saved achromat,
   moving from 95.390000 to 94.938860 mm lowers weighted RMS from 27.672
   to 22.545 µm but raises axial RMS from 1.026 to 16.172 µm.
   All 28 comparison rows matched the independent three-plane reference
@@ -688,6 +692,20 @@ Keep regular installed Mac bundle recovery open.
   Clippy and 253 workbench tests passed. Two opt-in desktop probes were
   excluded. No change to saved gaps, production sampling, GPU routing or
   desktop layout.
+* [I25](docs/common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)
+  on `development/vignetted-focus` checks the 4.925 mm rear aperture.
+  The 32- and 64-ring grids both missed an axial loss of 0.505077%.
+  Polar sectors and horizontal chords agreed on 97.714203% weighted
+  transmission and a 97.855004 mm optimum. A separate vector trace
+  confirmed the nine CPU grids within 4.7 × 10⁻¹³ mm in gap and
+  3.6 × 10⁻¹² µm in RMS. The I24 output remained byte-identical.
+  Tests cover the clear limit, mirrored fields, 1,782 edge probes and
+  residual angular error with radial refinement. Two independent reviews
+  passed. Keep the production sampler unchanged. The two references
+  assume connected sections for this specific lens. On Debian 13 the
+  staged checks, Ruff, repository verification, six offline browser cases
+  and release workspace tests passed.
+  See [#351](https://github.com/david-hoffman/meridian-optics/issues/351).
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.
