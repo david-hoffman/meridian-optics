@@ -1,6 +1,9 @@
 //! Centered paraxial transfer in reduced coordinates (height, n × angle).
 //! See docs/first-order.md for the signed distances and independent fixtures.
 
+mod finite;
+pub use finite::{Conjugate, ConjugateError, conjugate};
+
 use crate::System;
 use std::fmt;
 

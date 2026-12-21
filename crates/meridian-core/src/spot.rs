@@ -1,6 +1,9 @@
 //! Equal-area pupil quadrature and centroid-referenced geometric spot fitting.
 //! See docs/spot.md for conventions, equations and numerical checks.
 
+mod point;
+pub use point::{point_source, point_source_checked};
+
 use crate::{Outcome, Ray, RayResult, radial_distance};
 use std::{f64::consts::TAU, fmt};
 
@@ -55,6 +58,9 @@ pub struct FocusFit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpotError {
     InvalidPupil,
+    InvalidPointSource,
+    UnresolvedVisibility,
+    UnresolvedSolidAngle,
     InvalidSampling,
     UnresolvedRing,
     InvalidWeights,
@@ -67,6 +73,15 @@ impl fmt::Display for SpotError {
         f.write_str(match self {
             Self::InvalidPupil => {
                 "expected a positive finite pupil radius and a finite launch z in metres"
+            }
+            Self::InvalidPointSource => {
+                "expected a finite object before the optics and a disk within the first aperture"
+            }
+            Self::UnresolvedVisibility => {
+                "cannot establish visibility across the entrance disk from this object"
+            }
+            Self::UnresolvedSolidAngle => {
+                "estimated solid angle exceeds a hemisphere, refine the entrance sampling"
             }
             Self::InvalidSampling => {
                 "expected at least one ring and three azimuths, at most 1048576 samples"

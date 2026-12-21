@@ -111,22 +111,32 @@ after six green checks. #381 closed. [Mac](https://github.com/david-hoffman/meri
 checked 12 frames in each build and 31,908 of 41,088 pixels in both
 headers. Private read 9 used GL_BACK on framebuffer 0, other pixels,
 no GL errors. Main check 50801055813 passed. Main 50801055626
-ran zero steps on Mac due to hosted arm64 capacity. Check attempt 2.
+ran zero steps on Mac due to hosted arm64 capacity. The [retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50801055626/job/156784397398)
+passed with the same 12 frames and header measurements.
 
 [PR #389](https://github.com/david-hoffman/meridian-optics/pull/389)
 merged I37 as `01e215d`. Its tree matches `ada4241` and `1523d90`.
 All six checks passed. #385 closed. The [Mac pilot](https://github.com/david-hoffman/meridian-optics/actions/runs/50801265098/job/156775690027)
-matched the earlier readbacks. Check main 50803879825 and 50803879913.
+matched the earlier readbacks. Main 50803879825 passed. Main 50803879913
+ran zero steps on Mac due to arm64 capacity. Check attempt 2.
 The [designer thread](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7912468651)
 has the signed angles and a separate W33 comparison.
 
-Integrate `development/row-viewport` (U147, `ab776bc`, #386), then
-`development/replay-weighted` (I38, `390883a`, #387), then
-`development/scaled-edit` (U148, #390). Look up PRs by head.
+[PR #392](https://github.com/david-hoffman/meridian-optics/pull/392)
+on `development/row-viewport` (U147, #386) has the same tree at
+`5dbb8ee` as at `ab776bc`. Both native jobs passed. [Mac](https://github.com/david-hoffman/meridian-optics/actions/runs/50804773115/job/156787611550)
+confirmed all three sets of 12 frames, 31,908 of 41,088 header pixels
+and private read 9 on GL_BACK, framebuffer 0 with no errors. The
+Mac check in 50804773139 ran zero steps due to arm64 capacity.
+Check attempt 2 and all six results. Then integrate
+`development/replay-weighted` (I38, `390883a`, #387),
+`development/scaled-edit` (U148, `1053c1a`, #390),
+`development/finite-conjugate` (I39, `9edda16`, #391) and
+`development/point-source` (I40, #393). Look up PRs by head.
 Require all six green checks and review. Compare reviewed trees
 against each squash and preserve history.
 
-This checkpoint has 138 of 148 M2 rows, 36 of 38 M3 rows and 30 of
+This checkpoint has 138 of 148 M2 rows, 38 of 40 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -164,9 +174,11 @@ The 50 µm ruler spanned 160 physical pixels. The RMS dashes measured
 13.00398358 µm. The package stayed private. Two reviews found no
 blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
-(164 Python cases), six browser runs and locked release tests passed. Next, address [I39](https://github.com/david-hoffman/meridian-optics/issues/391)
-for finite-object image distance and signed magnification. Cross-check
-the front focal transition, contact and immersion independently.
+(164 Python cases), six browser runs and locked release tests passed.
+
+Next, make a [read-only finite point preview](https://github.com/david-hoffman/meridian-optics/issues/394)
+for a saved 1.0 lens. Share the cancellable job with the CLI. Keep
+paraxial and sampled results separate and preserve dark outcomes.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -283,6 +295,44 @@ underflow, visible and hidden signs and a stale half-energy radius
 are among the rejection cases. Ruff, make check with 164 Python
 cases, all six browser checks, locked workspace release tests and
 precommit passed. I05 stays open.
+
+### I39 · Finite object distance and signed magnification
+
+The [CPU example](docs/first-order.md#i39--where-does-a-finite-object-form-an-image)
+finds an inverted unit image of the 100 mm object. The 25 mm case
+is upright and virtual. The finite conjugate solver propagates one
+column and independent interval bounds. A nominal identity transfer
+after twelve relays still loses those bounds. Reject the result.
+A second calculation via vergence verified the signed distances.
+The 60-digit check of nine physical ray heights agreed within
+6.13 × 10⁻¹⁴ mm. Each half-scale step gave quadratic convergence
+near the paraxial limit. Four halvings had left an 8.92 µm gap
+error for the real image. Ten gave under 5 nm in both cases.
+Two independent reviews, Ruff, precommit, make check (165 Python tests),
+six offline browser cases and the locked workspace release suite passed.
+The saved design, detector commands
+and editor still use their original object conventions.
+
+### I40 · Solid angle at a curved entrance
+
+The [finite point check](docs/point-source.md) traces a 5 mm disk
+on the first spherical face. An independent 55-digit integral on
+the plane through its rim gives 7.800211 mW for an axial point
+at 1 W/sr and 100 mm distance. At object height +5 mm the best gap
+is 97.899664 mm. Equal projected-area weights shift it by 1.84 µm.
+The checks also cover the opposite height, both curvature signs,
+visibility between samples, clipping, a dark sample set and
+cancellation. Two numerical counterexamples were reproduced. At
+the smallest binary64 length a plane gave π sr instead of the
+one-ring estimate 1.710066 sr. Reject unresolved lengths. At a
+large lateral offset a different normalization hid a 2.23 × 10⁻¹² m
+target miss. Recheck with the batch tracer’s own normalization.
+Independent review passed after both fixes. Visibility applies to
+the first face in a sequential trace. The existing editor, saved
+project and study weights are unchanged. All 288 enabled Linux
+workbench tests passed with the new CPU API. Ruff, staged precommit,
+make check (166 Python tests), six browser cases and locked workspace
+release tests passed.
 
 ### Designer review
 

@@ -22,6 +22,13 @@ documentation. Pin the release or commit when turning a source into a fixture.
 
 ## What to compare
 
+- Pharr, Jakob and Humphreys, *Physically Based Rendering*, fourth
+  edition, [§4.1 Radiometry](https://www.pbr-book.org/4ed/Radiometry,_Spectra,_and_Color/Radiometry)
+  and [§4.2.3 Integrals over Area](https://www.pbr-book.org/4ed/Radiometry,_Spectra,_and_Color/Working_with_Radiometric_Integrals),
+  give the intensity and area-to-solid-angle conventions. The
+  [finite point example](point-source.md) integrates the illuminated
+  cap and checks power independently through its rim.
+
 - [Optiland validation](https://optiland.readthedocs.io/en/latest/validation.html)
   reports comparisons with OpticStudio and CODE V, including open discrepancies.
   For a Meridian cross-check, start with our own constant-index singlet in an
