@@ -5,8 +5,10 @@ mod sampling;
 pub use sampling::{SamplingMismatch, check_sampling};
 
 use crate::{
-    Design,
+    Design, DesignError, invalid,
     job::{JobError, status},
+    positive,
+    schema::{Imaging, Wavelength},
 };
 use meridian_core::{
     Cancelled, Failure, Outcome, RayResult,
@@ -217,9 +219,41 @@ fn finite(x: f64) -> Result<f64, JobError> {
     }
 }
 
-fn fractions(values: impl Iterator<Item = f64> + Clone) -> Vec<f64> {
+fn fractions(
+    axis: &str,
+    values: impl Iterator<Item = f64> + Clone,
+) -> Result<Vec<f64>, DesignError> {
     let total = sum(values.clone());
-    values.map(|x| x / total).collect()
+    if !positive(total) {
+        return Err(invalid(axis, "expected positive weights with a finite sum"));
+    }
+    Ok(values.map(|x| x / total).collect())
+}
+
+// Use the same sums and operation order at load time and at trace time.
+// One ulp in either denominator can change whether a ray is subnormal.
+pub(super) fn normalized_weights(
+    config: &Imaging,
+    lines: &[Wavelength],
+    samples: usize,
+) -> Result<(Vec<f64>, Vec<f64>), DesignError> {
+    let fields = fractions("imaging.fields", config.fields.iter().map(|f| f.weight))?;
+    let colors = fractions("wavelengths", lines.iter().map(|l| l.weight))?;
+    for (i, field) in fields.iter().enumerate() {
+        for (j, color) in colors.iter().enumerate() {
+            if !(field * color / samples as f64).is_normal() {
+                return Err(invalid(
+                    "imaging",
+                    &format!(
+                        "normalized sample weight outside numerical range. Check field {} and line {} against the other weights.",
+                        i + 1,
+                        j + 1,
+                    ),
+                ));
+            }
+        }
+    }
+    Ok((fields, colors))
 }
 
 // Parallel interfaces conserve n sin θ. A curved boundary between equal
@@ -491,14 +525,7 @@ impl Design {
         {
             return Err("imaging request exceeds sample or field-line limit".into());
         }
-        let colors = fractions(lines.iter().map(|l| l.weight));
-        let weights = fractions(config.fields.iter().map(|f| f.weight));
-        if weights
-            .iter()
-            .any(|f| colors.iter().any(|l| !(f * l / n as f64).is_normal()))
-        {
-            return Err("imaging sample weights outside numerical range".into());
-        }
+        let (weights, colors) = normalized_weights(config, lines, n)?;
         let mut first_order = Vec::with_capacity(lines.len());
         let mut parallel_indices = Vec::with_capacity(lines.len());
         for i in 0..lines.len() {

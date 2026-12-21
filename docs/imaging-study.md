@@ -326,6 +326,147 @@ diagram. Use **Retry** after repairing a file or choose another project.
 already in progress can delay the next load. Closing the window still
 checks the original lens for unsaved changes.
 
+## I32 · Try different fields
+
+**How much does the edge of the field matter?** In the achromat example,
+the +6° spot has an RMS radius of 58.092 µm. Giving that field three times
+the weight of another field changes the overall score. The +6° spot
+itself stays the same.
+
+1. Start with **Achromat**, **All** and **6°**. Unpin any comparison.
+   Choose **Fields…** or press **Ctrl + Shift + F** (Command on macOS).
+2. Remove the 0° and +3° rows. Keep −3° at weight 1. Enter **3** in
+   the weight cell for +6°. Use **Tab** between cells. **Add field**
+   appends a blank angle with weight 1. The selected row number is blue.
+3. Choose **Trace copy** or press Enter in a cell. At the original
+   95.39 mm detector gap, the overall RMS should read **50.8678 µm**.
+   Switch between the [spot](screenshots/field-trial-spot.png) and
+   [ray fan](screenshots/field-trial-fan.png) to inspect +6°.
+4. Change the second weight to **1** and trace again. The overall RMS
+   drops to **42.4305 µm**. Only the relative weights changed.
+5. **Export…** writes the results and the modified prescription into
+   a new folder. Open **study.json** to recompute the study at the
+   saved field and wavelength. Use **current/prescription.json** for a
+   [common focus calculation](prescriptions.md#preview-a-detector-change).
+
+![Trying two off-axis fields on a copy of the achromat](screenshots/field-trial-input.png)
+
+An angle in degrees is positive toward +y and must lie strictly between
+−90° and +90°. Each field needs a positive finite weight. You can enter
+one number per cell, including scientific notation. **Cancel** or
+Escape leaves the last complete result in place, even during tracing.
+The worker checks the whole list against the spectral and pupil sample
+limits. If a check fails, correct the draft and try again.
+
+The original project, editor history and recovery copy remain unchanged.
+The new study keeps the wavelength selection, reference line, detector
+and ray fan or spot view. A pinned design stays pinned. Different angles,
+order or relative weights prevent a shared comparison. In that case
+the workbench shows and exports the current design alone. Opening
+another study or leaving the workspace discards an unexported trial.
+
+### Check the signs and the weights separately
+
+The [I29 independent calculation](common-focus.md#i29--try-a-focus-before-writing-a-new-prescription)
+uses the same achromat with F as the reference and F, d, C weights
+of 2, 1, 3. In this second example change +3° to +6° and increase
+its field weight from 1 to 3. There are 32 equal-area rings and 16
+azimuths per wavelength. All 1,536 area rays per field transmit.
+
+| Field | Weight | Centroid y (mm) | RMS radius (µm) |
+| --- | ---: | ---: | ---: |
+| −3° | 1 | −5.235142511 | 14.506914367 |
+| +6° | 3 | +10.496334379 | 57.540355697 |
+
+At fixed gap, the overall radius is the square root of the weighted
+mean of the squared field radii. Each effective weight is the field
+weight times its transmitted fraction. Each field uses its own
+spectrally weighted centroid. For this case the result is
+**50.356549141 µm**, compared with **41.960356875 µm** at equal field
+weights. The ideal +6° height, F-line effective focal length times
+tan(6°), is **10.516395345 mm**. That separate check catches a change
+of reference line even when the measured RMS stays the same.
+
+The [independent skew rays](../tools/test_common_focus.py) and the
+[native worker test](../prototypes/workbench/src/study_job.rs) use
+absolute tolerances of 10⁻⁹ mm for heights and 10⁻⁸ µm for radii at
+this sampling. Run these checks from the repository root.
+
+```sh
+python3 -B -m unittest discover -s tools -p test_common_focus.py
+cd prototypes/workbench
+cargo test --locked field_trial
+cargo build --locked
+python3 -B smoke-x11.py --study-only
+```
+
+The Linux workflow rejects a [90° entry](screenshots/field-trial-invalid.png)
+and a zero weight. It then traces the corrected inputs, checks the
+complete exported prescription and [reopens the study](screenshots/field-trial-reopened.png).
+
+## I33 · Change spectral weights and the reference line
+
+The plotted wavelength, the weights used in a combined spot and the
+reference for distortion are independent settings. You can plot the
+red C line while measuring distortion relative to the blue F line.
+
+1. Choose **Achromat**, **6°**, then **C**. The C spot radius is
+   **57.43 µm**. **Reference** initially names the d line.
+2. Choose **Spectrum…** or press **Ctrl + Shift + L** (Command on
+   macOS). Enter weights **2**, **1**, **3** in F, d, C order.
+   Select **Use** next to F. Its button now reads **Active**.
+   Use Tab to move between controls and Space to select a radio button.
+3. **Trace copy** keeps C visible. Check the
+   [C plot with the F reference](screenshots/spectrum-trial-c.png).
+   The C width stays the same. The overall RMS for the four fields
+   changes from 27.6723 to **27.3282 µm**.
+4. Export and reopen **study.json**. C, F and the three new weights
+   should all be restored. Choose **All** to see the [combined spot
+   with an F reference](screenshots/spectrum-trial-f.png).
+5. Open **Spectrum…** again and change only the reference to d.
+   [Compare the distortion](screenshots/spectrum-trial-d.png).
+   The +6° combined spot stays at **57.54 µm**. The centroid distortion
+   changes from **−0.1908%** to **−0.1340%**.
+
+![Choosing F as the reference while C remains selected for plotting](screenshots/spectrum-trial-input.png)
+
+This trial keeps the original wavelengths, their order, the fields
+and the detector plane. Each weight must be positive and finite.
+Multiplying all three weights by two produces the same result and
+retains a compatible pin. Changing the reference or the relative
+line weights prevents a shared comparison. To keep a copy, export
+before opening a different study or returning to the editor.
+
+### Why the distortion changes
+
+At projected field angle θ, the ideal image height is the reference
+line’s effective focal length times tan(θ) for this lens in air.
+The displayed percentage is 100 × (centroid y / ideal y − 1).
+The chief-ray value uses the reference chief’s y in that same ratio.
+Both percentages are undefined on axis. At +6°, the weighted centroid
+is +10.496334378688 mm in both trials.
+
+| Reference | Ideal y (mm) | Centroid distortion (%) | Reference chief distortion (%) |
+| --- | ---: | ---: | ---: |
+| F | +10.516395345 | −0.190758956 | −0.061792215 |
+| d | +10.510423487 | −0.134048912 | −0.012498912 |
+
+The [independent check](../tools/test_common_focus.py) traces 6,144
+area rays through the achromat at the original 95.39 mm gap. It
+computes both ideal heights from a separate paraxial transfer.
+The [worker tests](../prototypes/workbench/src/study_job.rs)
+use absolute tolerances of 10⁻⁹ mm for image heights, 10⁻⁹ percentage
+points for distortion and 10⁻⁸ µm for RMS. Axial color is the signed
+difference in back focal lengths between F and C. It stays at
+−2.0578 × 10⁻⁸ mm (checked to 10⁻¹² mm against the unrounded value).
+These are checks of the sampled prescription. They give no estimate
+of the manufacturing accuracy of a physical doublet.
+
+Run the I32 checks above with `cargo test --locked spectral_trials`
+and `cargo test --locked proportional_weights` for the additional
+worker cases. The Linux study test also compares the pixels within
+the spot after changing only the reference.
+
 ## Try another glass
 
 1. Start with **Crown**, **0°**, **All**. Choose **Glass…** or press

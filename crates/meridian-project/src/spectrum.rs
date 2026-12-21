@@ -55,7 +55,6 @@ pub(super) fn validate(p: &Prescription, wavelengths: &[Wavelength]) -> Result<(
             "spectral surface tables exceed 1048576 entries",
         ));
     }
-    let mut total = 0.0;
     for (i, field) in settings.fields.iter().enumerate() {
         if !field.angle_deg.is_finite() || field.angle_deg.abs() >= 90.0 {
             return Err(invalid(
@@ -63,30 +62,18 @@ pub(super) fn validate(p: &Prescription, wavelengths: &[Wavelength]) -> Result<(
                 "field must be strictly between -90 and 90 degrees",
             ));
         }
-        total += field.weight;
-        if !positive(field.weight) || !total.is_finite() {
+        if !positive(field.weight) {
             return Err(invalid(
                 &format!("imaging.fields[{i}].weight"),
-                "expected a positive weight and finite sum",
+                "expected a positive finite weight",
             ));
         }
     }
-    let spectral_total = wavelengths.iter().map(|w| w.weight).sum::<f64>();
-    let smallest = wavelengths
-        .iter()
-        .map(|w| w.weight / spectral_total)
-        .fold(1., f64::min)
-        * settings
-            .fields
-            .iter()
-            .map(|f| f.weight / total)
-            .fold(1., f64::min);
-    if !(smallest / (p.analysis.rings * p.analysis.azimuths) as f64).is_normal() {
-        return Err(invalid(
-            "imaging",
-            "normalized sample weight outside numerical range",
-        ));
-    }
+    crate::comparison::normalized_weights(
+        settings,
+        wavelengths,
+        p.analysis.rings * p.analysis.azimuths,
+    )?;
     Ok(())
 }
 

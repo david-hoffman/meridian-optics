@@ -119,6 +119,13 @@ fn number(text: &str, shift: i32) -> Option<f64> {
     (value.is_finite() && !underflow).then_some(value)
 }
 
+/// Parse a decimal in its stated units, using the same exponent and
+/// Unicode minus rules as the prescription grid. Never round an entry
+/// that is too small to represent down to the on-axis field.
+pub fn scalar(text: &str) -> Option<f64> {
+    number(text, 0)
+}
+
 fn length(text: &str, unit: LengthUnit) -> Result<f64, &'static str> {
     let lengths = [
         ("mm", LengthUnit::Mm),

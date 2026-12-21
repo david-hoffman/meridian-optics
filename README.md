@@ -30,6 +30,8 @@ without replacing the lens you are editing. Pin **Crown** and switch to
 **Achromat** to compare [both spots at one scale](docs/screenshots/study-pair-axis.png).
 [Export the pair and reopen it](docs/imaging-study.md#reopen-a-study)
 from one portable file to recompute both designs at the same selection.
+In **Fields…**, [change the field angles and weights on a copy](docs/imaging-study.md#i32--try-different-fields).
+Use **Spectrum…** to [choose the spectral weights and reference line](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line).
 If the spot reports 100% sampled flux, [check the rim probes](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
 before assuming the aperture is clear.
 The editor supports on-axis constant-index projects. Spectral projects open read-only. A packaged

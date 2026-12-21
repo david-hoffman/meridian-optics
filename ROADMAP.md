@@ -26,6 +26,12 @@ M3 has a [paired imaging study](docs/imaging-study.md),
 [signed ray fans for an edited lens](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens) and
 [independent replay](docs/trace-evidence.md). The [common focus comparison](docs/common-focus.md)
 shows what the on-axis spot gives up when one flat detector serves all fields.
+[Try different angles and field weights](docs/imaging-study.md#i32--try-different-fields)
+on a copy and reopen the exported study at the same field and wavelength.
+[Change the distortion reference](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line)
+while keeping the plotted wavelength and detector fixed.
+[Check the smallest ray weight](docs/prescriptions.md#i34--check-the-smallest-ray-weight)
+before tracing either axis at extreme contrast.
 [Focus a saved design](docs/prescriptions.md#preview-a-detector-change)
 with a fresh trace at the proposed gap. [Compare the saved and focused
 copies](docs/imaging-study.md#i31--compare-two-detector-positions-for-the-same-lens)
