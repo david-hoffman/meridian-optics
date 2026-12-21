@@ -132,6 +132,8 @@ jobs:
           test -f "$capture/path-rejected.png"
           test -f "$capture/path-saved.png"
           test -f "$capture/study-crown.png"
+          test -f "$capture/study-rim.png"
+          test -f "$capture/study-rim-pair.png"
           test -f "$capture/study-pair-axis.png"
           test -f "$capture/study-pair-six.png"
           test -f "$capture/study-pair-six-f.png"

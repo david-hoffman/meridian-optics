@@ -1,4 +1,4 @@
-use meridian_project::{Design, MAX_BYTES};
+use meridian_project::{Design, MAX_BYTES, comparison::probe_warning};
 use std::{fs::File, io::Read, path::Path, sync::atomic::AtomicBool};
 
 fn load(file: &str) -> Result<Design, String> {
@@ -32,6 +32,26 @@ pub fn study_copy(file: &str, out: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn sampled_percentage(flux: f64, full: bool) -> String {
+    if full {
+        return "100.000%".into();
+    }
+    let value = format!("{:.3}%", flux * 100.);
+    match value.as_str() {
+        "100.000%" => ">99.999%".into(),
+        "0.000%" if flux > 0. => "<0.001%".into(),
+        _ => value,
+    }
+}
+
+#[test]
+fn rounding_keeps_small_fluxes_and_losses_visible() {
+    assert_eq!(sampled_percentage(1., false), ">99.999%");
+    assert_eq!(sampled_percentage(0.9999999, false), ">99.999%");
+    assert_eq!(sampled_percentage(0.0000001, false), "<0.001%");
+    assert_eq!(sampled_percentage(0., false), "0.000%");
+}
+
 pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
     let project = load(file)?;
     if let Some(imaging) = project.imaging() {
@@ -58,11 +78,15 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
                 None if result.unresolved_flux > 0.0 => "unresolved".to_owned(),
                 None => "no transmitted flux".to_owned(),
             };
+            let full = result.lines.iter().all(|line| line.valid_flux == 1.);
+            let percentage = sampled_percentage(result.valid_flux, full);
             println!(
-                "{:+.3}°   {label}   {:.3}% transmitted",
-                field.angle_deg,
-                result.valid_flux * 100.
+                "{:+.3}°   {label}   {percentage} sampled transmission",
+                field.angle_deg
             );
+            if let Some(warning) = probe_warning(&result.lines) {
+                println!("  {warning} · refine pupil sampling and inspect rays.csv");
+            }
         }
         if let Some(rms) = report.rms_radius_m {
             println!("Field-weighted RMS radius {:.6} µm", rms * 1e6);

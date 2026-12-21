@@ -125,6 +125,8 @@ In a copy of the crown prescription reduce only the rear semi-diameter
 from 8 to **4.925 mm**. With the saved 32 × 16 sampling, the on-axis
 field reports all 512 samples per color transmitted. Integrating to
 the physical edge gives **99.494923%** transmission on axis.
+[Check the warning](imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
+in the native study or CLI. Six zero-weight fan probes clip at the rear.
 
 The last ring centre at N equal-area rings is 5√(1 − 0.5/N) mm. At
 32 and 64 rings that gives 4.960784 and 4.980430 mm. The actual

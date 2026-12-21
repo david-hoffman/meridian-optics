@@ -8,7 +8,7 @@ use eframe::egui::{
 use meridian_core::{glass, imaging::Analysis, spot::Spot};
 use meridian_project::{
     Design,
-    comparison::{Comparison, FieldReport, MAX_COMBINATIONS},
+    comparison::{Comparison, FieldReport, MAX_COMBINATIONS, ProbeWarning, probe_warning},
     job::JobError,
 };
 use std::sync::Arc;
@@ -443,6 +443,7 @@ fn legend(ui: &mut Ui, design: &Design, indices: std::ops::Range<usize>, side: O
 struct Readings {
     metrics: Option<Analysis>,
     transmission: String,
+    warning: Option<ProbeWarning>,
     unresolved: f64,
     unresolved_label: String,
     hits: usize,
@@ -450,6 +451,19 @@ struct Readings {
 }
 
 impl Readings {
+    fn warn(&self, ui: &mut Ui, prefix: &str) {
+        if let Some(warning) = self.warning {
+            let color = if ui.visuals().dark_mode {
+                Color::from_rgb(255, 182, 137)
+            } else {
+                Color::from_rgb(165, 61, 25)
+            };
+            let message = format!("{prefix}{warning} · refine pupil sampling");
+            ui.label(RichText::new(message).strong().size(14.).color(color))
+                .on_hover_text("Every area sample reached the detector. Fan probes carry zero flux. Inspect their outcomes in the ray fan or rays.csv.");
+        }
+    }
+
     fn rows(&self, data: &mut Ui, split: bool) {
         let Self {
             metrics,
@@ -463,7 +477,7 @@ impl Readings {
         if split {
             data.separator();
         }
-        metric(data, "Transmission", transmission.as_str());
+        metric(data, "Sampled flux", transmission.as_str());
         metric(data, "Unresolved", unresolved_label.as_str());
     }
 
@@ -679,6 +693,7 @@ impl<'a> Plot<'a> {
         };
         let readings = Readings {
             metrics,
+            warning: probe_warning(lines),
             transmission: fraction(flux, lines.iter().all(|l| l.valid_flux == 1.)),
             unresolved,
             unresolved_label: fraction(unresolved, lines.iter().all(|l| l.unresolved_flux == 1.)),
@@ -715,9 +730,15 @@ impl<'a> Plot<'a> {
         let rms = self
             .spot()
             .map_or_else(|| "unavailable".into(), |s| distance(s.rms_radius_m));
-        let Readings { drawn, hits, .. } = self.readings;
+        let Readings {
+            drawn,
+            hits,
+            warning,
+            ..
+        } = self.readings;
+        let alert = warning.map_or_else(String::new, |w| format!(" {w}. Refine pupil sampling."));
         format!(
-            "{role}. {name}. Field {}, {angle}°. {spectrum}. RMS radius {rms}. {}. {drawn} marks from {hits} detector hits.",
+            "{role}. {name}. Field {}, {angle}°. {spectrum}. RMS radius {rms}. {}. {drawn} marks from {hits} detector hits.{alert}",
             self.field + 1,
             self.message.unwrap_or(status)
         )
@@ -828,6 +849,7 @@ pub(crate) fn show(
     ui.with_layout(Layout::top_down(Align::Min), |ui| {
         ui.spacing_mut().interact_size.y = 18.;
         ui.spacing_mut().item_spacing.y = 6.;
+        plot.readings.warn(ui, "");
         ui.horizontal(|ui| {
             ui.add_space(indent);
             ui.label(RichText::new("Geometric spot").size(18.).strong());
@@ -1120,6 +1142,8 @@ pub(super) fn pair(
         |ui| {
             ui.spacing_mut().interact_size.y = 18.;
             ui.spacing_mut().item_spacing.y = 4.;
+            left.readings.warn(ui, "Reference · ");
+            right.readings.warn(ui, "Current · ");
             let status = left
                 .limit_m
                 .filter(|_| left.message.is_none() || right.message.is_none());
@@ -1410,7 +1434,7 @@ mod tests {
                 "EE50 radius",
                 "EE80 radius",
                 "F  486.1327 nm",
-                "Transmission",
+                "Sampled flux",
                 "Unresolved",
             ] {
                 assert!(
@@ -1762,6 +1786,47 @@ mod tests {
     }
 
     #[test]
+    fn warn_only_for_the_selected_line_field_and_role() {
+        let crown = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
+        let mut p = crown.prescription().clone();
+        p.surfaces[2].semi_diameter = 4.9374;
+        let selected = study(Design::compile(p, 2).unwrap());
+        let clear = study(crown);
+        let view = |field, line| {
+            draw_frame(vec2(450., 510.), 1., |ui| {
+                show(ui, selected.design(), &selected.spots, field, line, "");
+            })
+        };
+        let (frame, all) = view(1, None);
+        let warning = "4 blocked fan probes · refine pupil sampling";
+        assert!(all.iter().any(|label| label == warning));
+        assert!(all.iter().any(|label| label == "100.00%"));
+        let tree = frame.platform_output.accesskit_update.unwrap();
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.value() == Some(warning) || node.label() == Some(warning))
+        );
+        for (field, line) in [(1, Some(0)), (0, None)] {
+            assert!(!view(field, line).1.iter().any(|s| s.contains("fan probe")));
+        }
+        let red = view(1, Some(2)).1;
+        assert!(red.iter().any(|s| s.starts_with("2 blocked fan probes")));
+        for (a, b, role) in [
+            (&selected, &clear, "Reference"),
+            (&clear, &selected, "Current"),
+        ] {
+            for (size, zoom) in [(vec2(450., 560.), 1.), (vec2(1260., 625.), 1.5)] {
+                let (_, labels) = paired_frame(a, b, 1, None, size, zoom);
+                let messages: Vec<_> = labels.iter().filter(|s| s.contains("fan probe")).collect();
+                assert_eq!(messages, [&format!("{role} · {warning}")]);
+                let (_, isolated) = paired_frame(a, b, 1, Some(0), size, zoom);
+                assert!(!isolated.iter().any(|s| s.contains("fan probe")));
+            }
+        }
+    }
+
+    #[test]
     fn paired_axes_and_origins_survive_field_and_line_switches() {
         let a = study(Design::load(include_str!("../../../examples/crown.json"), 1).unwrap());
         let b = study(achromat());
@@ -1778,7 +1843,7 @@ mod tests {
                 for label in [
                     "EE50 radius",
                     "EE80 radius",
-                    "Transmission",
+                    "Sampled flux",
                     "Unresolved",
                     "1536 of 1536 hits shown",
                     "Detector z  103.39 mm",

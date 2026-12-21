@@ -208,6 +208,41 @@ four different focus settings.
   reflections and absorption. See the
   [metric definitions](imaging.md) and [independent checks](achromat.md).
 
+## I28 · Check the rim when the spot reports 100%
+
+**Sampled flux** is the fraction of area weight that reached the
+detector. If every selected area ray arrived but a fan probe failed,
+read the warning above the spot. In a pair it names the affected
+design. In the example below both designs produce the same sampled
+spot, even though the reference blocks six probes.
+
+![Only the reference clips the rim, with identical on-axis spot samples](screenshots/study-rim-pair.png)
+
+To reproduce this result, copy [crown.json](../examples/crown.json).
+Change only the rear surface’s `semi_diameter` from 8 to **4.925 mm**.
+Open the copy in the study, select **0°** and **All**, then choose
+**Ray fan**. The probes at −5 and +5 mm are blocked in all three colors.
+In **Spot**, isolate F to see the count fall from six to two. Pin the
+narrowed design, open the original crown and select 0° again. Only
+**Reference** should carry the warning.
+
+In the CLI, run `meridian analyze copy.json --out results` with a new
+output directory. For 0°, expect **100.000% sampled transmission** and
+**6 blocked fan probes**. In `rays.csv` filter field 1 (zero-based),
+kind `fan`, status `clipped`. The failed surface is `rear`. The zero
+weights explain why those six rows cannot change the reported spot.
+A separate **unresolved** count means the trace could not establish
+a physical outcome. A missing chief-relative departure alone tells
+you neither the probe status nor the lost area.
+
+Compare several radial grids. The axial fraction stays at 100% for
+32 and 64 rings. At 128 rings it falls to 127/128, so the discrepancy
+warning disappears even though the fan still clips. Independent
+[boundary integration](common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)
+gives **99.494923%**. The probe count cannot estimate that fraction.
+Passing all 21 probes in one meridian leaves the intervening stop
+positions and other azimuths unchecked.
+
 ## Read the chart with assistive technology
 
 Each spot diagram has its own accessible name. In a pair, first check
