@@ -352,6 +352,31 @@ also verifies the saved model and the four directory sync results.
 This verifies synthesized playback. Listener review and VoiceOver
 remain open under U23.
 
+## U131 · Return to an unfinished edit
+
+If you open **File → Recover a session…** during a rejected paste,
+press Escape or click **Close** to return to the same entry. Select
+all and copy without clicking in the editor. The text, error and
+last valid plots should still agree. Choosing **Open a copy** gives
+you a separate chance to keep editing before replacing an unsaved
+project.
+
+Run `AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --rapid-only`
+from the built Linux workbench. The test opens the picker during
+a rejected two-cell paste. It checks Escape at 1,280 × 820 and Close
+at 510 × 570. Both paths must restore the focused entry and copy the
+original tab, Unicode minus sign and incomplete exponent. The journal
+bytes must remain unchanged. The same sequence continues through
+cancelled, failed and successful Open.
+
+The return request belongs to the original table. Disabled frames
+during a dialog or load cannot consume it. Successfully restoring a
+different project replaces that table. A separate Linux X11 trial
+interrupted an edit of the first radius to 51.125 mm. Keeping the
+current draft preserved the rejected paste. Confirming replacement
+loaded 51.125 mm, cleared the old error and left the interrupted copy
+untouched.
+
 ## Verification
 
 Run `cargo test --locked -p meridian-project recovery:: --lib`. The tests

@@ -188,11 +188,19 @@ injected failures left the saved bytes intact. In a separate run a
 fresh edit replaced the warning and survived termination. All 236
 enabled workbench tests passed. Repeat with a listener and VoiceOver.
 
-Next for desktop editing, the
-[U131](https://github.com/david-hoffman/meridian-optics/issues/310)
-keyboard focus loss after closing the recovery picker is reproducible
-with Escape and Close. The invalid text survives. Keep the physical
-desktop checks together in the [offline walkthrough](Desktop-check.html).
+[U131](docs/recovery.md#u131--return-to-an-unfinished-edit)
+on `development/pupil-order-and-recovery` restores keyboard focus when
+a user leaves the recovery picker. Escape at 1,280 × 820 and Close at
+510 × 570 both returned the exact rejected paste in the Debian 13 X11
+workbench. The old build left no entry focused. A separate interruption
+test kept the draft after cancelling replacement and restored a
+51.125 mm radius after confirming. The original checkpoint stayed
+unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
+
+Next, use the [offline walkthrough](Desktop-check.html) to collect
+physical desktop evidence together. Continue W02 with a finite object
+reference while awaiting those checks. Keep the toolkit decision,
+desktop redistribution, native Mac approval and U23 listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.

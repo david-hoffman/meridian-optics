@@ -1254,6 +1254,32 @@ def resume_after_open(w):
         return None
 
     saved = wait_for(checkpoint, 'Missing checkpoint of the rejected paste')
+    # Manual recovery is a separate modal from Open. Close it both ways
+    # before replacing the document. Copy must work without a refocus click.
+    for compact in (False, True):
+        if compact:
+            command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+            await_label('Plots')
+        w.key('ctrl+a')
+        w.expect(raw)
+        w.click(36, 69)
+        verify_labels('Recover a session…')
+        w.click(86, 376)
+        await_label('No interrupted sessions found.')
+        verify_labels('Recover a session', 'Close')
+        if compact:
+            w.click(55, 350)
+        else:
+            w.key('Escape')
+        verify_labels('Unsaved', 'No cells changed', entry=REJECTED_ENTRY,
+                      absent=('Recover a session',))
+        w.key('ctrl+a')
+        w.expect(raw)
+        check(checkpoint() == saved, 'Closing recovery changed the checkpoint')
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    await_label('RMS 13.108 µm')
+    print('U131 resumed the rejected paste after Escape and Close in recovery', flush=True)
+
     opening = 'Unsaved changes. Opening another project will discard your edits.'
     for path in (None, Path.cwd() / 'Missing lens.json', study, source):
         w.key('ctrl+alt+o')

@@ -775,11 +775,21 @@ impl Bench {
             }
             return;
         }
-        if let Some(entry) = self.recovery.as_mut().and_then(|r| r.show(ctx)) {
-            self.restoration = Some(entry);
-            self.ask(ctx, Action::Restore);
-            ctx.request_repaint();
-            return;
+        if let Some(picker) = self.recovery.as_mut().filter(|r| r.visible) {
+            let chosen = picker.show(ctx);
+            if !picker.visible {
+                // As for Open, only the next enabled edit field consumes this
+                // request. A successful restore replaces the entire table.
+                if self.table.editing() {
+                    self.table.resume_edit();
+                }
+                ctx.request_repaint();
+            }
+            if let Some(entry) = chosen {
+                self.restoration = Some(entry);
+                self.ask(ctx, Action::Restore);
+                return;
+            }
         }
         self.poll_dialog(ctx);
     }
@@ -1065,6 +1075,65 @@ mod tests {
         );
         paint(&mut b, &ctx, true, vec![mouse(false)]);
         (b, ctx)
+    }
+
+    #[test]
+    fn dismissing_recovery_returns_to_rejected_radius_paste() {
+        let bad = "59\t5\t1.51\t10\r\n-48\t0\tAir\t10";
+        for close_with_pointer in [false, true] {
+            let (mut b, ctx) = with_radius_selected();
+            ctx.enable_accesskit();
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+            paint(&mut b, &ctx, true, vec![Event::Paste(bad.into())]);
+            study_key(&mut b, &ctx, Key::Enter, Modifiers::NONE);
+            let focused_draft = ctx.memory(|m| m.focused()).unwrap();
+            assert!(!b.editor.draft().unwrap().diagnostics.is_empty());
+            let original_selection = b.table.selected_surface;
+            let (recovery, _fixture) = restore::tests::visible_picker(&ctx);
+            b.recovery = Some(recovery);
+            paint(&mut b, &ctx, true, vec![]);
+
+            if close_with_pointer {
+                let frame = paint(&mut b, &ctx, true, vec![]);
+                let pos = frame
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        egui::Shape::Text(text) if text.galley.text() == "Close" => {
+                            Some(text.pos + 0.5 * text.galley.size())
+                        }
+                        _ => None,
+                    })
+                    .expect("recovery Close button is visible");
+                let button = |pressed| Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                paint(
+                    &mut b,
+                    &ctx,
+                    true,
+                    vec![Event::PointerMoved(pos), button(true)],
+                );
+                paint(&mut b, &ctx, true, vec![button(false)]);
+            } else {
+                study_key(&mut b, &ctx, Key::Escape, Modifiers::NONE);
+            }
+            paint(&mut b, &ctx, true, vec![]);
+
+            assert!(!b.recovery.as_ref().unwrap().visible);
+            assert_eq!(b.table.selected_surface, original_selection);
+            assert_eq!(b.editor.draft().unwrap().text, bad);
+            assert_eq!(ctx.memory(|m| m.focused()), Some(focused_draft));
+            study_key(&mut b, &ctx, Key::A, Modifiers::COMMAND);
+            let copied = paint(&mut b, &ctx, true, vec![Event::Copy]);
+            assert!(copied.platform_output.commands.iter().any(|command| {
+                matches!(command, egui::OutputCommand::CopyText(value) if value == bad)
+            }));
+            b.recovery.take().unwrap().finish();
+        }
     }
 
     fn radius_draft(text: &str) -> (Bench, Context) {
