@@ -8,6 +8,10 @@ keeps the same transmitted rays and follows their moving centroid.
 
 ## Sampling the illuminated disk
 
+For a [finite point source](point-source.md), reuse the transverse
+nodes below on the first face and weight them by incident solid
+angle. The following uniform weights describe a collimated beam.
+
 Let the incident disk have radius `R`, with `N ≥ 1` rings and `M ≥ 3`
 azimuths. Use at most 1,048,576 samples in one generated pupil. For
 zero-based ring `i` and azimuth `j`, the input sample is
