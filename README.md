@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 127 of 137 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 127 of 138 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -66,8 +66,9 @@ drawing conclusions about resolution. A separate [two-color diffraction
 example](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
 shows how opposite shifts can cancel contrast. It uses idealized pupils.
 [Trace phase at all three colors](docs/dispersive-pupil.md) in both saved
-lenses. Reusing d-line ray paths for blue light reverses the sign of
-the rim phase in each lens. Their diffraction comparison remains open.
+lenses. With the saved color weights, [on-axis scalar diffraction](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector)
+predicts 12.63% contrast transfer for the crown and 30.24% for the
+achromat at 100 cycles/mm. In red alone, the crown reverses contrast.
 
 ```sh
 cargo run --locked -- analyze examples/crown.json --out crown-run

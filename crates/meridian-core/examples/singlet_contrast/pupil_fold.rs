@@ -195,10 +195,10 @@ fn folded_trace_stops_before_diffraction_normalization() {
     let lens = lens();
     let plane = reference(&lens);
     for rings in [32, 128, 512] {
-        let regular = super::Profile::from_reference(&plane, 0.004, rings).unwrap();
+        let regular = super::Profile::from_reference(&plane, 0, 0.004, rings).unwrap();
         assert_eq!(regular.nodes.len(), rings + 1);
         assert!((regular.incident_step * rings as f64 - 0.004_f64.powi(2)).abs() < 1e-18);
-        let folded = super::Profile::from_reference(&plane, 0.006, rings);
+        let folded = super::Profile::from_reference(&plane, 0, 0.006, rings);
         assert!(matches!(folded, Err(e) if e.to_string().contains("folded annular mapping")));
     }
 }

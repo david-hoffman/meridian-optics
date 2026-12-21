@@ -115,7 +115,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U90 | M2 | Done | U25,U67 | Compact draft recovery | Restored a rejected paste after interruption in Plots. Checked focus, diagnostic, repair and Undo. See docs/recovery.md. #197. |
 | U133 | M2 | Done | U09,U11,U14 | Mixed-unit rectangle | Verified all four cells in one revision. Native X11 Save after Undo and Redo reproduced both complete files byte for byte. See docs/editing.md. #317. |
 | U135 | M2 | Done | U116,U133 | Reorder and save | Rejected Move up kept keyboard focus. The corrected move preserved the stop, media and gaps through Undo, Redo and reopen. See docs/editing.md. #329. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U138 | M2 | Open | U09 | Plane radius shorthand | Accept Inf, Infinity and ∞ in radius cells. Check paste, history, native save and reopen. Designer request in #254. #343. |
+| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |
@@ -209,7 +210,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W28 | M4 | Done | W27 | Vignetted pupil power | At slope +0.05 the clipped power center changes sign. Independent rim and chord checks cover both signs, refinement, clear and dark limits. See docs/field-illumination.md. #334. |
 | W29 | M4 | Done | W28 | Folded pupil reference | Two clear rays at x = 2 mm have opposite signed area factors. The W25 profile rejected the fold at three sampling densities. See docs/field-illumination.md. #338. |
 | W30 | M4 | Done | W29,I03 | Dispersive pupils | F, d and C pupil traces agree with independent calculations. Freezing the d-line geometry reverses both F rim phases. See docs/dispersive-pupil.md. #340. |
-| W31 | M4 | Open | W30,W26 | Dispersive contrast | Compare on-axis PSF density and signed transfer at a common physical frequency for the saved lenses. Check weighted energy against independent integrals. #342. |
+| W31 | M4 | Done | W30,W26 | Dispersive contrast | At 100 cycles/mm the crown reverses red contrast. Sampled pupil power, PSF density and signed transfer agree with independent integrals. See docs/dispersive-pupil.md. #342. |
 | W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21,W22,W25,W27,W28,W29 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
 | W23 | M4 | Done | W06,W07 | Sampled diffraction | Checked a monochromatic PSF and complex OTF against direct sums, signed tilts, disk refinement and crop loss. See docs/sampled-diffraction.md. #314. |
 | W24 | M4 | Done | W23 | Incoherent spectral diffraction | Weighted PSF and complex OTF matched direct sums. Opposite shifts cancelled at 250 cycles/mm. See docs/sampled-diffraction.md. #322. |

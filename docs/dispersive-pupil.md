@@ -89,3 +89,93 @@ to a 10⁻⁹ wave floor. The largest 64-ring error was 1.053 × 10⁻⁵
 waves in crown F. These tolerances test numerical agreement for the
 specified model. They exclude glass variability, coatings, polarization
 and manufacturing tolerances.
+
+## W31 · Contrast at the saved detector
+
+At 100 cycles/mm a bright stripe in red light is slightly **darker**
+than its surroundings through the crown. The achromat keeps the
+contrast positive at all three lines. With the saved 1:2:1 weights,
+the crown transfers about 12.63% of the modulation and the achromat
+30.24%. Both numbers refer to the optical axis and the same detector.
+They say nothing about the 6° field or other frequencies.
+
+```sh
+cargo run --release --locked -p meridian-project --example dispersive_pupil -- --contrast
+python3 -B tools/test_dispersive_contrast.py -v
+```
+
+| Lens | Line | Center PSF (µm⁻²) | Signed OTF at 100 cycles/mm |
+| --- | --- | ---: | ---: |
+| Crown | F | 0.00055955 | +0.005047 |
+| Crown | d | 0.01977915 | +0.256551 |
+| Crown | C | 0.00032562 | −0.013077 |
+| Crown | Weighted | 0.01011087 | +0.126268 |
+| Achromat | F | 0.03229822 | +0.389697 |
+| Achromat | d | 0.02267439 | +0.295680 |
+| Achromat | C | 0.01820313 | +0.228696 |
+| Achromat | Weighted | 0.02396253 | +0.302439 |
+
+These are continuous scalar integrals. The CSV gives sampled results.
+Hold the d-line ray paths, pupil and OPD fixed but vary the diffraction
+scale and phase with wavelength. The crown would then give **+0.216329**
+in red and **+0.252886** overall. The first result has the wrong sign
+and the second exceeds twice the correctly traced contrast.
+
+### Sampling and units
+
+The [example](../crates/meridian-project/examples/dispersive_pupil/contrast.rs)
+traces 4,096 equal-area annuli per line. Use the [W25 amplitude](singlet-contrast.md#where-the-light-goes)
+A² = d(r²)/d(ρ²), where ρ is exit radius, and interpolate phase in
+ρ². Set amplitude to zero outside the mapped rim. No pupil is clipped
+at its paraxial radius. Assume unit transmission and interpret the
+saved weights as relative detected energy.
+
+For each wavelength use its own propagation distance F = z_detector − zₚ
+and pupil pitch d = λ F f / L at f = 100 cycles/mm. The square has
+4L samples per side, padded to 8L, for L = 8, 32, 64, 128, 256.
+This gives 1.25 µm image pixels for **all** lines. Giving the pupils
+equal pitch instead causes the solver to reject the mismatched image
+axes. Combine [incoherent PSFs](sampled-diffraction.md#w24--contrast-from-two-colors)
+on those axes. Transform the combined intensity before taking the
+magnitude for MTF. The signed response here is the real part at bin L.
+
+Read `power_ratio` before using the normalized image. It is d² Σ A²
+divided by the incident area. The mix reports its weighted average.
+At L = 8, crown F samples only 97.246% of the incident power despite
+the PSF integrating to one. The phase warning appears on that line
+and its mixture. A hard rim can still be poorly sampled without a
+phase warning.
+
+### Independent comparison
+
+The [reference](../tools/dispersive_contrast_reference.py) uses the W30
+decimal traces at Chebyshev extrema in squared launch radius. Construct
+Newton polynomials for r² and physical OPD versus ρ². Differentiate
+the first to get irradiance. Integrate the complex field on axis and
+the real product over the [overlapping disks](singlet-contrast.md#independent-check).
+No FFT or Rust interpolation enters this integral. Changing polynomial
+degree from 8 to 12 and quadrature order from 24 to 32 separately must
+change the result by less than 10⁻¹⁰ in the displayed units. A second
+calculation with meridional angles, inverse rays and vertical chords
+agreed to 12 decimal places.
+
+At L = 8 check the six unnormalized power ratios against direct sums
+of this independent irradiance to 10⁻⁶. For all grids require unit
+integrated PSF and zero imaginary transfer within 2 × 10⁻¹².
+The absolute error limits below apply separately to each line and
+the weighted combination. Rim digitization can make individual
+errors nonmonotonic.
+
+| L | Power fraction | Center (µm⁻²) | Signed transfer |
+| ---: | ---: | ---: | ---: |
+| 32 | 0.006 | 0.00018 | 0.004 |
+| 64 | 0.0018 | 0.000035 | 0.002 |
+| 128 | 0.001 | 0.000016 | 0.0005 |
+| 256 | 0.00045 | 0.000011 | 0.00013 |
+
+At L = 256 the sampled mixtures gave +0.126199 and +0.302427.
+The largest individual power fraction error was 0.000390. Separately,
+doubling the number of annuli from 2,048 to 4,096 at L = 64 changed
+power fraction and signed transfer by less than 10⁻⁶, and center
+density by less than 10⁻⁷ µm⁻². The same assumptions and [model
+limits](singlet-contrast.md#independent-check) apply as for W25.

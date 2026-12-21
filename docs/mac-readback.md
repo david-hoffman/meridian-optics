@@ -102,6 +102,17 @@ or `zero-ninth`. Both commands must fail at the paired header on
 the ninth read. The first returned `unchanged-A5`, the second
 `all-zero`. Neither issued another capture.
 
+## First Mac control
+
+The [Mac job on f7d57eb](https://github.com/david-hoffman/meridian-optics/actions/runs/50745928429/job/156591585893)
+passed the 12 stock frames, 12 instrumented frames, five bundled
+frames and 12 private Foundation frames on Darwin 26.7.3 arm64.
+All three paired studies had 32,286 header pixels. The instrumented
+one followed frames 139 to 141 and passes 151 to 153, matching the
+earlier failure. Read nine used framebuffer 0 and GL_BACK at 1,024 × 642.
+The flags were clear and the bytes were classified as `other`.
+This job provides a passing control for the same frame sequence.
+
 ## Next Mac check
 
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)

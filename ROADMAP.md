@@ -29,8 +29,10 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 and [wavelength-specific pupils](docs/dispersive-pupil.md)
 with [diffraction references](docs/diffraction-reference.md),
 [sampled PSF and OTF](docs/sampled-diffraction.md),
-[two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
-and [traced singlet contrast](docs/singlet-contrast.md). Product
+[two-color contrast](docs/sampled-diffraction.md#w24--contrast-from-two-colors),
+[traced singlet contrast](docs/singlet-contrast.md)
+and [contrast in the saved lenses](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector).
+Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.
 See [current work](DEVELOPMENT_STATE.md), the [task tracker](TRACKER.md)

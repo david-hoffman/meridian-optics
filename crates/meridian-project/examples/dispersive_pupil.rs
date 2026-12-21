@@ -7,13 +7,18 @@ use meridian_core::{
 use meridian_project::Design;
 use std::{error::Error, f64::consts::PI};
 
+#[path = "dispersive_pupil/contrast.rs"]
+mod contrast;
+#[path = "../../meridian-core/examples/singlet_contrast/radial.rs"]
+mod radial;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const CASES: [(&str, &str); 2] = [
     ("crown", include_str!("../../../examples/crown.json")),
     ("achromat", include_str!("../../../examples/achromat.json")),
 ];
 
-fn pupil<'a>(design: &Design, lens: &'a System, wavelength_m: f64) -> Result<ExitPupil<'a>> {
+fn reference<'a>(design: &Design, lens: &'a System, wavelength_m: f64) -> Result<Reference<'a>> {
     if !design
         .imaging()
         .is_some_and(|i| i.fields.iter().any(|f| f.angle_deg == 0.))
@@ -25,8 +30,17 @@ fn pupil<'a>(design: &Design, lens: &'a System, wavelength_m: f64) -> Result<Exi
         position: [0., 0., design.launch_z_m()],
         direction: [0., 0., 1.],
     };
-    let reference = Reference::new(lens, chief, 0.001, design.gap_m(), wavelength_m)?;
-    Ok(reference.exit_pupil(design.stop())?)
+    Ok(Reference::new(
+        lens,
+        chief,
+        0.001,
+        design.gap_m(),
+        wavelength_m,
+    )?)
+}
+
+fn pupil<'a>(design: &Design, lens: &'a System, wavelength_m: f64) -> Result<ExitPupil<'a>> {
+    Ok(reference(design, lens, wavelength_m)?.exit_pupil(design.stop())?)
 }
 
 fn point(pupil: &ExitPupil<'_>, r: f64) -> Result<PupilPoint> {
@@ -61,6 +75,13 @@ fn integrate(pupil: &ExitPupil<'_>, radius_m: f64, rings: usize) -> Result<(f64,
 }
 
 fn main() -> Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    if let Some(arg) = args.next() {
+        if arg == "--contrast" && args.next().is_none() {
+            return contrast::run();
+        }
+        return Err("usage: dispersive_pupil [--contrast]".into());
+    }
     println!(
         "design,line_nm,rings,z_mm,paraxial_radius_mm,rim_x_mm,rim_opd_nm,rim_waves,power_uw,mean_waves"
     );

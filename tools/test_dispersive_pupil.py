@@ -28,7 +28,7 @@ def index(medium, catalog, nm):
     return (1 + D(row["offset"]) + sum(terms)).sqrt()
 
 
-def reference(lens, catalog, nm):
+def radial_map(lens, catalog, nm):
     """Image the plane stop with the second column of the reduced-angle matrix."""
     stop, *interfaces = lens["surfaces"]
     z, b, q, n = D(0), D(0), D(1), D(1)
@@ -75,12 +75,18 @@ def reference(lens, catalog, nm):
         opd = path + t - chief + (distance**2 + x * x).sqrt() - distance
         return x, opd * D("1e6")
 
+    return pupil, rim / q, focus - pupil, rim, trace
+
+
+def reference(lens, catalog, nm):
+    pupil, paraxial, _, rim, trace = radial_map(lens, catalog, nm)
+
     def mean(order):
         # Uniform incident power is uniform in squared launch radius.
         return sum(w * trace(rim * t.sqrt())[1] for t, w in gauss(order)) / nm
 
     x, opd = trace(rim)
-    return (pupil, rim / q, x, opd, opd / nm, TAU * rim**2 / 2), mean(8), mean(16)
+    return (pupil, paraxial, x, opd, opd / nm, TAU * rim**2 / 2), mean(8), mean(16)
 
 
 class DispersivePupil(unittest.TestCase):

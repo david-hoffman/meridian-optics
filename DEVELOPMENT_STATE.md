@@ -40,11 +40,14 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next independent reference.** [W31](https://github.com/david-hoffman/meridian-optics/issues/342)
-compares on-axis PSF density and signed transfer for both saved lenses.
-Use [W30](docs/dispersive-pupil.md) to retrace every color at the
-saved detector. W02 depends on I05 and W03 on W02.
-Standalone references do not pass either gate.
+**Next actionable work.** [U138](https://github.com/david-hoffman/meridian-optics/issues/343)
+implements the designer’s request for infinity as a plane radius.
+Test individual edits and rectangular pastes, including an invalid
+neighbor. Verify Undo, Redo, Save and reopen in the native editor.
+This can proceed independently of the Analysis layout. Exercise the
+stricter U17 notice check alongside ordinary development checks.
+W02 depends on I05 and W03 on W02. Standalone references do not pass
+either gate.
 
 ### Designer review
 
@@ -164,15 +167,20 @@ returned a fully transparent buffer. The [two Linux controls](docs/mac-readback.
 distinguished skipped and zero-filled reads. Both failed at the original
 header check. The Mac cause remains open.
 
-On `development/readback-and-fold` the [private diagnostic](docs/mac-readback.md#reproduce-the-private-readback)
+[U109 and W29](https://github.com/david-hoffman/meridian-optics/pull/341)
+merged as `350af53` with the reviewed `f7d57eb` tree and eight passing
+checks. The [private diagnostic](docs/mac-readback.md#reproduce-the-private-readback)
 instruments a disposable copy of the locked reader alongside the stock
 probe. Both Linux controls passed all 12 frames. The ninth read showed
 framebuffer 0, GL_BACK and both error flags clear. Skipping it left
 the sentinel intact. Simulated zeros produced a separate classification.
 Both failed the original paired header check. The full Linux X11
 walkthrough passed with 85 captures and the workbench tests passed
-with 242 successes and two ignored. Preserve both the stock and
-private results when following [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
+with 242 successes and two ignored. The [Mac trial](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7904427356)
+passed all 41 captures. At step 100 the private Mac read showed
+framebuffer 0, GL_BACK, both flags clear and 32,286 header pixels.
+The previous failure remains unexplained. Preserve stock and private
+results when following [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
 
 [F06 and U110](https://github.com/david-hoffman/meridian-optics/pull/255)
 merged as `d8ad2c9`, matching the reviewed `0824c5a` tree. All ten
@@ -741,7 +749,8 @@ Keep regular installed Mac bundle recovery open.
   passed the release checks. See [#334](https://github.com/david-hoffman/meridian-optics/issues/334).
   The example assumes an unvignetted rear surface and supplies no PSF.
 * [W29](docs/field-illumination.md#w29--two-clear-rays-reach-one-pupil-point)
-  on the same branch as U109 locates a radial fold at 4.698427722 mm.
+  merged with U109 in [#341](https://github.com/david-hoffman/meridian-optics/pull/341).
+  It locates a radial fold at 4.698427722 mm.
   Two clear rays reach x = 2 mm. The independent 75-digit calculation
   and Debian 13 CPU traces agree on opposite determinant signs.
   At 32, 128 and 512 rings the W25 profile accepts the regular disk
@@ -756,7 +765,17 @@ Keep regular installed Mac bundle recovery open.
   rim results. Reusing the d-line ray paths reversed the F phase
   sign for both lenses. See [#340](https://github.com/david-hoffman/meridian-optics/issues/340).
   This reference carries 25π µW in launch annuli for each line.
-  Exit-grid power and polychromatic diffraction remain open.
+  W31 separately checks sampled exit power and image normalization.
+* [W31](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector)
+  on the same branch predicts signed contrast of +0.126268 for the
+  crown and +0.302439 for the achromat at 100 cycles/mm on axis.
+  Freezing the glass at the d line gives the wrong sign for crown C.
+  Two independent integrals agreed to 12 decimal places. The Debian
+  13 release example passed both designs at five sampling densities.
+  The W25 and W26 CSVs matched the prior implementation byte for byte.
+  See [#342](https://github.com/david-hoffman/meridian-optics/issues/342).
+  This model assumes lossless scalar diffraction at the saved detector.
+  Keep general off-axis predictions and the product workflow open.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
