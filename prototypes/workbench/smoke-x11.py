@@ -669,6 +669,36 @@ def reorder_history(w):
     diagnostic = 'object.launch_z: launch before the clear edge of row 1'
     w.click(180, 269)  # Rear radius
     w.expect('-50')
+
+    # U139. A drag must fail the same placement check as Move up.
+    def drag_number(source, target, preview=False):
+        command('xdotool', 'mousemove', '--window', w.id, '42', str(source))
+        time.sleep(0.15)
+        command('xdotool', 'mousedown', '1')
+        try:
+            time.sleep(0.3)
+            command('xdotool', 'mousemove', '--window', w.id, '42', str(target))
+            if AT_SPI_PYTHON:
+                hint = 'Move row 1 after row 2' if preview else 'Move row 2 before row 1'
+                wait_for(lambda: hint in accessibility_snapshot()[0],
+                         f'No drop target before release. Expected {hint!r}')
+            else:
+                time.sleep(0.4)
+            if preview:
+                w.capture('reorder-preview')
+                verify_labels('Surface 1 · rear', 'Surface 2 · front · Stop', 'Saved')
+        finally:
+            command('xdotool', 'mouseup', '1')
+        time.sleep(0.25)
+        w.park()
+
+    drag_number(269, 230)
+    w.expect('-50')
+    verify_labels(diagnostic, 'Saved', 'Revision 1',
+                  cell=('Surface 2 · rear · Radius mm', '-50. Press Enter to edit'))
+    w.key('Right', 'Left')
+    w.expect('-50')
+    verify_labels(absent=(diagnostic,))
     w.click(184, 161)  # Move up
     w.expect('-50')
     verify_labels(diagnostic, 'Saved', 'Revision 1', 'Surface 1 · front · Stop',
@@ -721,6 +751,24 @@ def reorder_history(w):
     check_order(True)
     w.capture('reordered-singlet')
     print('Move up, Undo, Redo and reopen preserved surface identity and the stop', flush=True)
+
+    # The previously selected column is Gap. Move the first row back down.
+    drag_number(230, 269, preview=True)
+    w.expect(INITIAL)
+    verify_labels('Surface 1 · front · Stop', 'Surface 2 · rear', 'Unsaved',
+                  cell=('Surface 2 · rear · Gap mm', f'{INITIAL}. Press Enter to edit'))
+    w.key('ctrl+s')
+    wait_for(lambda: destination.read_bytes() == corrected, 'Drag changed other lens data')
+    for shortcut, saved in [('ctrl+z', moved), ('ctrl+shift+z', corrected)]:
+        w.key(shortcut)
+        w.key('ctrl+s')
+        wait_for(lambda: destination.read_bytes() == saved,
+                 f'{shortcut} did not restore the entire file after dragging a surface')
+    w.key('ctrl+n')
+    w.path('ctrl+alt+o', destination)
+    check_order(False)
+    w.capture('drag-reopened')
+    print('Dragging the row number preserved the stop and both saved prescriptions', flush=True)
 
 
 def rapid_entry(w):
@@ -2396,9 +2444,10 @@ def exercise(binary, shots, mode, ime, peer=''):
             rapid_entry(window)
         with session(binary, shots) as window:
             mixed_unit_paste(window)
+    if mode in ('all', 'rapid', 'reorder'):
         with session(binary, shots) as window:
             reorder_history(window)
-        if AT_SPI_PYTHON:
+        if AT_SPI_PYTHON and mode != 'reorder':
             with session(binary, shots) as window:
                 accessible_entry(window)
                 repeated_errors(window)
@@ -2455,6 +2504,8 @@ def main():
                         help='Use Debian portal packages unpacked under this directory')
     mode.add_argument('--dense-pair-only', dest='mode', action='store_const', const='dense-pair',
                       help='Resize and pick a clipped million-ray pair in a release build')
+    mode.add_argument('--reorder-only', dest='mode', action='store_const', const='reorder',
+                      help='Move surfaces by button and drag, then undo, save and reopen')
     mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
                       help='Enter multiple cells rapidly and verify the saved history')
     mode.add_argument('--paths-only', dest='mode', action='store_const', const='paths',
@@ -2510,7 +2561,7 @@ def main():
     if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
         parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
     if args.ime:
-        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid'):
+        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

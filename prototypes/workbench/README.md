@@ -166,6 +166,10 @@ first. Closing the dialog discards the text and its undo history.
 The [path checks](../../docs/path-entry.md) include recovery from an
 invalid paste and an example with Chinese characters.
 
+To [reorder surfaces](../../docs/editing.md#u139--drag-a-surface-by-its-row-number),
+drag a row number onto a visible row or use **Move up** and **Move down**.
+Check the insertion line before releasing. Escape cancels the drag.
+
 Command/Control + Z undoes, Shift + Z
 with the same modifier redoes. While editing a cell, undo first works on its
 draft. At narrow widths switch between **Lens** and **Plots**. Returning
@@ -234,6 +238,7 @@ at 770 × 600. Add `--recovery-peer PATH` to [recover in another build](../../do
 and repeat in reverse. The `--rapid-only` check also covers
 [correction after a rejected row move](../../docs/editing.md#u135--correct-a-rejected-row-move)
 and [paste after an accessible row change](../../docs/long-prescription.md#select-a-cell-through-accessibility).
+Use `--reorder-only` to isolate the button and drag checks.
 See the [macOS frame harness](macos/README.md) for its separate procedure.
 The [Wayland Pinyin check](../../docs/path-entry.md#u57-and-u58--pinyin-on-wayland)
 exercises a radius draft, its recovery file, a real candidate popup,

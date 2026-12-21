@@ -44,13 +44,21 @@ pub struct Table {
     focus_restored: bool,
     save_focus: Option<(u64, Id)>,
     error: Option<String>,
+    reorder: Option<RowDrag>,
+}
+
+struct RowDrag {
+    grip: Id,
+    source: usize,
+    target: Option<usize>,
+    surface: String,
+    revision: u64,
 }
 
 #[derive(Clone, Copy)]
 enum Command {
     Insert,
-    Up,
-    Down,
+    Move(usize),
     Stop,
     Delete,
 }
@@ -228,8 +236,7 @@ impl Table {
                 };
                 (row + 1, editor.insert(row + 1, surface))
             }
-            Command::Up => (row - 1, editor.reorder(row, row - 1)),
-            Command::Down => (row + 1, editor.reorder(row, row + 1)),
+            Command::Move(to) => (to, editor.reorder(row, to)),
             Command::Stop => (row, editor.set_stop(row)),
             Command::Delete => (row.min(count.saturating_sub(2)), editor.delete(row)),
         };
@@ -1006,6 +1013,7 @@ impl Table {
     // Undo and redo can move a surface while only Plots is visible. Record
     // the new row before a diagram click can reuse the old row number.
     pub(super) fn sync_hidden(&mut self, editor: &Editor) {
+        self.reorder = None;
         self.sync_selection(editor);
         self.remember_selection(editor);
     }
@@ -1041,10 +1049,10 @@ impl Table {
                 self.structure(editor, row, Command::Delete);
             }
             if button(ui, "Move up", has && row > 0, "Move the surface, medium and gap up one row.").clicked() {
-                self.structure(editor, row, Command::Up);
+                self.structure(editor, row, Command::Move(row - 1));
             }
             if button(ui, "Move down", has && row + 1 < count, "Move the surface, medium and gap down one row.").clicked() {
-                self.structure(editor, row, Command::Down);
+                self.structure(editor, row, Command::Move(row + 1));
             }
             if button(ui, "Set stop", has && !stop, "Use the selected surface as the aperture stop.").clicked() {
                 self.structure(editor, row, Command::Stop);
@@ -1057,6 +1065,61 @@ impl Table {
                 edit.clicked_by(egui::PointerButton::Primary)
             }).inner
         }).inner
+    }
+
+    fn drop_row(&mut self, ui: &Ui, editor: &mut Editor, target: Option<(usize, Rect)>) -> bool {
+        let Some(mut drag) = self.reorder.take() else {
+            return false;
+        };
+        if !ui.is_enabled()
+            || self.editing()
+            || editor.has_draft()
+            || ui.input(|i| {
+                !i.focused
+                    || i.key_pressed(Key::Escape)
+                    || i.raw
+                        .events
+                        .iter()
+                        .any(|e| matches!(e, Event::MouseWheel { .. } | Event::PointerGone))
+            })
+            || editor.design().revision() != drag.revision
+            || editor
+                .design()
+                .prescription()
+                .surfaces
+                .get(drag.source)
+                .is_none_or(|r| r.id != drag.surface)
+        {
+            return false;
+        }
+        if ui.ctx().dragged_id() == Some(drag.grip) && ui.input(|i| i.pointer.primary_down()) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            if let Some((to, rect)) = target
+                && to != drag.source
+            {
+                let y = if to < drag.source {
+                    rect.top() + 1.
+                } else {
+                    rect.bottom() - 1.
+                };
+                ui.painter().hline(rect.x_range(), y, (2.5, accent(ui)));
+            }
+            drag.target = target.map(|(index, _)| index).filter(|&i| i != drag.source);
+            self.reorder = Some(drag);
+            return false;
+        }
+        if ui.ctx().drag_stopped_id() == Some(drag.grip)
+            && ui.input(|i| i.pointer.primary_released())
+            && let Some((to, _)) = target
+            && to != drag.source
+        {
+            self.select(drag.source, self.col);
+            self.structure(editor, drag.source, Command::Move(to));
+            ui.ctx()
+                .request_discard("Refresh the reordered prescription");
+            return true;
+        }
+        false
     }
 
     fn grid(&mut self, ui: &mut Ui, editor: &mut Editor, height: f32) -> bool {
@@ -1114,10 +1177,38 @@ impl Table {
             self.offset = scroll
                 .show_rows(ui, ROW, count, |ui, rows| {
                     self.drawn = Some((ui.id(), rows.clone()));
+                    // A later pointer move may share the release packet. Use the
+                    // actual up event for the drop, even when it missed the grid.
+                    let pointer = ui
+                        .input(|i| {
+                            if i.pointer.primary_released() {
+                                i.raw.events.iter().find_map(|e| match e {
+                                    Event::PointerButton {
+                                        pos,
+                                        button: egui::PointerButton::Primary,
+                                        pressed: false,
+                                        ..
+                                    } => Some(*pos),
+                                    _ => None,
+                                })
+                            } else {
+                                i.pointer.interact_pos()
+                            }
+                        })
+                        .filter(|&pos| {
+                            ui.clip_rect().contains(pos)
+                                && ui.ctx().layer_id_at(pos) == Some(ui.layer_id())
+                        });
+                    let mut target = None;
                     for row in rows {
                         let (r, _) = ui.allocate_exact_size(vec2(width, ROW), Sense::hover());
+                        if pointer.is_some_and(|pos| r.contains(pos)) {
+                            target = Some((row, r));
+                        }
                         clicked |= self.row(ui, editor, r, row);
                     }
+                    // Publish once after all rows have read the same revision.
+                    clicked |= self.drop_row(ui, editor, target);
                 })
                 .state
                 .offset
@@ -1133,7 +1224,45 @@ impl Table {
         let stop = editor.design().stop() == row;
         let cell = bounds(rect, 0);
         let response = ui.interact(cell, ui.id().with(("row", row)), Sense::click());
-        if selected {
+        let number_width = if row < 99 { 32. } else { 40. };
+        let movable = ui.is_enabled()
+            && !self.editing()
+            && !editor.has_draft()
+            && editor.design().prescription().surfaces.len() > 1;
+        // The existing surface button owns keyboard and accessibility focus.
+        // Only the number strip captures pointer drags.
+        let grip = ui.interact(
+            cell.with_max_x(cell.left() + number_width + 2.),
+            ui.id().with(("row-grip", row)),
+            if movable {
+                Sense::click_and_drag() - Sense::focusable_noninteractive()
+            } else {
+                Sense::hover()
+            },
+        );
+        if movable
+            && grip.drag_started_by(egui::PointerButton::Primary)
+            && ui.input(|i| {
+                i.pointer
+                    .press_origin()
+                    .is_some_and(|p| grip.interact_rect.contains(p))
+            })
+        {
+            self.error = None;
+            self.last_cell_click = None;
+            self.reorder = Some(RowDrag {
+                grip: grip.id,
+                source: row,
+                target: None,
+                surface: name.clone(),
+                revision: editor.design().revision(),
+            });
+        }
+        let dragging = self.reorder.as_ref().is_some_and(|d| d.grip == grip.id);
+        if dragging {
+            p.rect_filled(rect, 0., accent(ui).linear_multiply(0.14));
+            p.rect_filled(rect.with_max_x(rect.min.x + 3.), 0., accent(ui));
+        } else if selected {
             p.rect_filled(rect, 0., blue(ui).linear_multiply(0.11));
             p.rect_filled(rect.with_max_x(rect.min.x + 3.), 0., blue(ui));
         } else if response.hovered() && !self.editing() {
@@ -1144,7 +1273,18 @@ impl Table {
             rect.bottom(),
             (1., muted(ui).linear_multiply(0.22)),
         );
-        let number_width = if row < 99 { 25. } else { 35. };
+        if movable {
+            let color = if grip.hovered() || dragging {
+                accent(ui)
+            } else {
+                muted(ui)
+            };
+            for x in [cell.left() + 7., cell.left() + 11.] {
+                for y in [-4., 0., 4.] {
+                    p.circle_filled(pos2(x, cell.center().y + y), 1., color);
+                }
+            }
+        }
         let index = cell.left_center() + vec2(number_width, 0.);
         p.text(
             index,
@@ -1197,8 +1337,9 @@ impl Table {
         let accessible_click = |id| {
             ui.input(|i| i.focused && i.has_accesskit_action_request(id, accesskit::Action::Click))
         };
-        let mut clicked = response.clicked_by(egui::PointerButton::Primary);
-        if response.clicked() {
+        let mut clicked = response.clicked_by(egui::PointerButton::Primary)
+            || grip.clicked_by(egui::PointerButton::Primary);
+        if response.clicked() || grip.clicked_by(egui::PointerButton::Primary) {
             clicked |= accessible_click(response.id);
             self.last_cell_click = None;
             if self.editing() {
@@ -1209,7 +1350,13 @@ impl Table {
             }
             ui.ctx().request_repaint();
         }
-        response.on_hover_text(&caption);
+        if movable && grip.hovered() {
+            grip.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(
+                "Drag the row number to move the surface, medium and following gap together.",
+            );
+        } else {
+            response.on_hover_text(&caption);
+        }
         for (col, column) in Column::ALL.iter().copied().enumerate() {
             let cell = bounds(rect, col + 1);
             let id = cell_id(row, col);
@@ -1302,6 +1449,25 @@ impl Table {
     }
 
     fn status(&self, ui: &mut Ui, editor: &Editor) {
+        if let Some(drag) = &self.reorder {
+            let from = drag.source + 1;
+            let message = match drag.target {
+                Some(to) => {
+                    let side = if to < drag.source { "before" } else { "after" };
+                    format!("Move row {from} {side} row {}", to + 1)
+                }
+                None => format!("Drag row {from} onto another row"),
+            };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(message).strong().color(accent(ui)));
+            });
+            ui.label(
+                RichText::new("Medium and gap move with the surface   ·   Esc to cancel")
+                    .size(12.)
+                    .color(muted(ui)),
+            );
+            return;
+        }
         if let Some(row) = self.selected_surface {
             let col = self.column();
             let value = editor.text(row, col).unwrap();
@@ -1720,6 +1886,174 @@ mod tests {
                     self.table.show(ui, &mut self.editor);
                 });
             })
+        }
+    }
+
+    fn movable_lens() -> Probe {
+        let mut p = Probe::new();
+        // The original rear cap would cross the launch plane if moved first.
+        p.editor.stage(1, Column::Radius, "-51").unwrap();
+        p.editor.commit().unwrap();
+        p.editor = Editor::load(p.editor.design().to_json(), 2).unwrap();
+        p.frame(vec![]);
+        p
+    }
+
+    fn number(p: &Probe, row: usize) -> Pos2 {
+        let first = p.ctx.read_response(cell_id(row, 0)).unwrap().rect;
+        // The first numeric cell spans fractions 0.26 to 0.44 of the row.
+        pos2(
+            first.left() - first.width() * (0.26 / 0.18) + 15.,
+            first.center().y,
+        )
+    }
+
+    fn start_move(p: &mut Probe, row: usize) -> Pos2 {
+        let from = number(p, row);
+        let to = number(p, 1 - row);
+        p.frame(vec![Event::PointerMoved(from), primary(from, true)]);
+        p.frame(vec![Event::PointerMoved(to)]);
+        to
+    }
+
+    #[test]
+    fn drag_number_reorders_only_on_release_and_keeps_column() {
+        for row in [0, 1] {
+            let mut p = movable_lens();
+            let before = p.editor.design().to_json().to_owned();
+            let mut expected = p.editor.design().prescription().surfaces.clone();
+            expected.reverse();
+            p.click_cell(row, 1);
+            let to = start_move(&mut p, row);
+            assert_eq!(p.editor.design().to_json(), before);
+            assert!(!p.editor.can_undo());
+            p.frame(vec![primary(to, false)]);
+            assert_eq!(p.editor.design().revision(), 3);
+            assert_eq!(p.editor.design().prescription().surfaces, expected);
+            assert_eq!(p.editor.design().stop(), 1);
+            assert_eq!(p.table.selected_surface, Some(1 - row));
+            assert!(p.ctx.memory(|m| m.has_focus(cell_id(1 - row, 1))));
+            assert!(p.editor.undo().unwrap());
+            assert_eq!(p.editor.design().to_json(), before);
+            assert!(!p.editor.can_undo());
+            assert!(p.editor.redo().unwrap());
+            assert_eq!(p.editor.design().prescription().surfaces, expected);
+        }
+    }
+
+    #[test]
+    fn drag_number_uses_release_position_even_when_pointer_moves_again() {
+        for landed in [false, true] {
+            let mut p = movable_lens();
+            let valid = start_move(&mut p, 0);
+            let outside = pos2(valid.x, p.size.y - 4.);
+            let (release, after) = if landed {
+                (valid, outside)
+            } else {
+                (outside, valid)
+            };
+            p.frame(vec![primary(release, false), Event::PointerMoved(after)]);
+            assert_eq!(p.editor.design().stop(), usize::from(landed));
+        }
+    }
+
+    #[test]
+    fn drag_number_scroll_cancels_and_the_grip_adds_no_tab_stop() {
+        let mut p = movable_lens();
+        let mut model = p.editor.design().prescription().clone();
+        for i in 2..200 {
+            let mut plane = model.surfaces[1].clone();
+            plane.id = format!("s{i}");
+            plane.shape = Shape::Plane {};
+            model.surfaces.push(plane);
+        }
+        p.editor = Editor::new(Design::compile(model, 3).unwrap());
+        p.frame(vec![]);
+        let to = start_move(&mut p, 0);
+        let handle = p.ctx.dragged_id().unwrap();
+        assert!(!p.ctx.read_response(handle).unwrap().sense.is_focusable());
+        p.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0., -320.),
+            modifiers: Modifiers::NONE,
+        }]);
+        p.frame(vec![primary(to, false)]);
+        for _ in 0..30 {
+            p.frame(vec![]);
+        }
+        assert!(p.table.offset > ROW);
+        assert_eq!(p.editor.design().revision(), 3);
+        assert!(!p.editor.can_undo());
+    }
+
+    #[test]
+    fn drag_number_never_overrides_a_newer_revision() {
+        let mut p = movable_lens();
+        let to = start_move(&mut p, 0);
+        p.editor.stage(1, Column::Radius, "-52").unwrap();
+        p.editor.commit().unwrap();
+        let newer = p.editor.design().to_json().to_owned();
+        p.frame(vec![primary(to, false)]);
+        assert_eq!(p.editor.design().to_json(), newer);
+    }
+
+    #[test]
+    fn drag_number_rejection_keeps_source_ready_for_repair() {
+        let mut p = Probe::new();
+        p.click_cell(1, 0);
+        let to = start_move(&mut p, 1);
+        p.frame(vec![primary(to, false)]);
+        assert_eq!(p.editor.design().revision(), 1);
+        assert!(!p.editor.can_undo());
+        assert!(
+            p.table
+                .error
+                .as_ref()
+                .is_some_and(|e| e.contains("launch before"))
+        );
+        assert_eq!(copied(&p.frame(vec![Event::Copy])), ["-50"]);
+    }
+
+    #[test]
+    fn drag_number_cancellation_and_missed_targets_leave_no_history() {
+        for cause in [
+            "escape", "window", "hidden", "outside", "same", "draft", "name", "click",
+        ] {
+            let mut p = movable_lens();
+            let mut from = number(&p, 1);
+            let mut to = number(&p, 0);
+            if cause == "draft" {
+                p.frame(vec![Event::Paste("1e".into()), key(Key::Enter)]);
+            }
+            if cause == "name" {
+                from.x += 40.;
+            }
+            p.frame(vec![Event::PointerMoved(from), primary(from, true)]);
+            if cause != "click" {
+                p.frame(vec![Event::PointerMoved(to)]);
+            }
+            match cause {
+                "escape" => {
+                    p.frame(vec![key(Key::Escape)]);
+                }
+                "window" => {
+                    p.window(false, vec![]);
+                }
+                "hidden" => p.table.sync_hidden(&p.editor),
+                "outside" => to.y = p.size.y - 4.,
+                "same" | "click" => to = from,
+                _ => {}
+            }
+            p.frame(vec![Event::PointerMoved(to), primary(to, false)]);
+            assert_eq!(p.editor.design().revision(), 2, "{cause}");
+            assert!(!p.editor.can_undo(), "{cause}");
+            if cause == "draft" {
+                assert_eq!(p.editor.draft().unwrap().text, "1e");
+            }
+            if cause == "click" {
+                assert_eq!(p.table.selected_surface, Some(1));
+                assert!(!p.table.editing());
+            }
         }
     }
 
@@ -2181,7 +2515,7 @@ mod tests {
         assert_eq!(p.editor.text(1, Column::Radius).unwrap(), "Plane");
         let id = p.editor.design().surface_id(1).to_owned();
         p.frame(vec![]);
-        p.table.structure(&mut p.editor, 1, Command::Up);
+        p.table.structure(&mut p.editor, 1, Command::Move(0));
         p.frame(vec![]);
         assert_eq!(p.editor.design().surface_id(0), id);
         assert_eq!(p.editor.design().stop(), 1);
