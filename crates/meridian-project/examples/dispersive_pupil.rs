@@ -1,5 +1,5 @@
 //! W30. Sample the on-axis field in the two saved dispersive designs.
-//! The physical detector stays fixed. Each wavelength has its own exit plane.
+//! At each detector gap all wavelengths share the image plane. Exit planes vary.
 use meridian_core::{
     Ray, System,
     wavefront::{ExitPupil, PupilPoint, Reference},
@@ -12,10 +12,11 @@ mod contrast;
 #[path = "../../meridian-core/examples/singlet_contrast/radial.rs"]
 mod radial;
 
-type Result<T> = std::result::Result<T, Box<dyn Error>>;
+type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+const ACHROMAT: (&str, &str) = ("achromat", include_str!("../../../examples/achromat.json"));
 const CASES: [(&str, &str); 2] = [
     ("crown", include_str!("../../../examples/crown.json")),
-    ("achromat", include_str!("../../../examples/achromat.json")),
+    ACHROMAT,
 ];
 
 fn reference<'a>(design: &Design, lens: &'a System, wavelength_m: f64) -> Result<Reference<'a>> {
@@ -77,10 +78,15 @@ fn integrate(pupil: &ExitPupil<'_>, radius_m: f64, rings: usize) -> Result<(f64,
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     if let Some(arg) = args.next() {
-        if (arg == "--contrast" || arg == "--cutoffs") && args.next().is_none() {
-            return contrast::run(arg == "--cutoffs");
+        if args.next().is_none() {
+            if arg == "--focus" {
+                return contrast::focus();
+            }
+            if arg == "--contrast" || arg == "--cutoffs" {
+                return contrast::run(arg == "--cutoffs");
+            }
         }
-        return Err("usage: dispersive_pupil [--contrast | --cutoffs]".into());
+        return Err("usage: dispersive_pupil [--contrast | --cutoffs | --focus]".into());
     }
     println!(
         "design,line_nm,rings,z_mm,paraxial_radius_mm,rim_x_mm,rim_opd_nm,rim_waves,power_uw,mean_waves"

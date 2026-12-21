@@ -1,13 +1,14 @@
-"""W31. Continuous on-axis PSF and signed contrast for two saved lenses."""
+"""W31–W33. Continuous on-axis PSF and signed contrast at a chosen detector."""
 
 import cmath
+from copy import deepcopy
 import csv
-from decimal import Decimal as D, localcontext
+from decimal import Decimal as D, InvalidOperation, localcontext
 import json
 import math
 
 from test_dispersive_pupil import LINES, radial_map
-from test_singlet_contrast import integrate_pupil
+from test_singlet_contrast import integrate_pupil, sampled_pupil
 from test_wavefront_plane import ROOT
 
 
@@ -58,21 +59,42 @@ def inputs(design):
     return lens, catalog
 
 
-def coarse_power(design, lag=8):
-    """Sum quadrant irradiance on the coarsest Cartesian pupil before the FFT."""
-    lens, catalog = inputs(design)
+def at_detector(lens, gap_mm):
+    """Change only the final gap of a copy. W30 uses millimetres throughout."""
+    if gap_mm is None:
+        return lens
+    if lens["units"]["length"] != "mm":
+        raise ValueError("Expected a prescription in mm")
+    try:
+        gap = D(str(gap_mm))
+    except InvalidOperation as exc:
+        raise ValueError("Expected a detector gap in mm") from exc
+    if not gap.is_finite() or not 0 < float(gap) < math.inf:
+        raise ValueError("Expected a finite positive detector gap in mm")
+    trial = deepcopy(lens)
+    trial["surfaces"][-1]["gap"] = gap
+    return trial
+
+
+def sampled(design, lag, *, gap_mm=None):
+    """Direct Cartesian sums and correlation on the W31 half-cell grid."""
+    saved, catalog = inputs(design)
+    lens = at_detector(saved, gap_mm)
+    results = []
     with localcontext() as ctx:
         ctx.prec = 60
         for line in LINES:
             _, _, distance, radius, trace = radial_map(lens, catalog, line)
             rim, sample = interpolate(trace, radius, 12)
-            pitch = float(line * distance) * 1e-4 / lag  # nm to mm, 100 cycles/mm
-            coords = [(i + 0.5) * pitch for i in range(2 * lag)]
-            radii = (math.hypot(x, y) for x in coords for y in coords)
-            power = math.fsum(
-                abs(sample(r, float(line))) ** 2 for r in radii if r <= rim
+            power, density, signed = sampled_pupil(
+                rim,
+                float(distance),
+                float(line) * 1e-6,
+                lag,
+                lambda rho, f=sample, nm=float(line): f(rho, nm),
             )
-            yield 4 * pitch**2 * power / (math.pi * float(radius) ** 2)
+            results.append((power / (math.pi * float(radius) ** 2), density, signed))
+    return results
 
 
 def cutoffs(design):
@@ -88,9 +110,27 @@ def cutoffs(design):
     return tuple(result)
 
 
-def continuous(design, degree, order, *, frozen=False, frequency=100.0):
-    """Return (center per µm², signed OTF) for F, d, C and their mixture."""
-    lens, catalog = inputs(design)
+def continuous(
+    design,
+    degree,
+    order,
+    *,
+    frozen=False,
+    frequency=100.0,
+    gap_mm=None,
+    retain_saved_phase=False,
+):
+    """Return (center per µm², signed OTF) for F, d, C and their mixture.
+
+    W33 control: retain_saved_phase uses each line's saved spherical OPD
+    with the new propagation distance for PSF density and pupil separation.
+    Moving the detector leaves the exit pupil and its irradiance unchanged.
+    The W31 frozen control instead borrows d-line geometry and physical OPD.
+    """
+    saved, catalog = inputs(design)
+    lens = at_detector(saved, gap_mm)
+    if retain_saved_phase and (frozen or lens == saved):
+        raise ValueError("Retaining phase requires a moved detector and unfrozen lines")
     weights = [float(w["weight"]) for w in lens["wavelengths"]]
     if weights != [1, 2, 1]:
         raise ValueError("Expected the saved 1:2:1 spectrum")
@@ -98,10 +138,11 @@ def continuous(design, degree, order, *, frozen=False, frequency=100.0):
     with localcontext() as ctx:
         ctx.prec = 60
         for line in LINES:
-            # In the control, freeze geometry and physical OPD, not wavelength.
             _, _, distance, radius, trace = radial_map(
                 lens, catalog, LINES[1] if frozen else line
             )
+            if retain_saved_phase:
+                _, _, _, _, trace = radial_map(saved, catalog, line)
             if radius != 5:
                 raise ValueError("Expected a 5 mm launch disk")
             rim, sample = interpolate(trace, radius, degree)

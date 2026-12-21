@@ -5,6 +5,8 @@ to “Where should I put the detector?” depending on which fields matter.
 Moving the detector 0.451140 mm toward the lens reduces the weighted
 RMS radius from 27.672 to 22.545 µm. The centre of the image gets
 substantially worse. Its RMS radius goes from 1.026 to 16.172 µm.
+The [axial diffraction comparison](dispersive-pupil.md#w33--axial-contrast-after-common-focus)
+shows a reversal of contrast at 100 cycles/mm.
 
 | Design | Detector choice | Rear gap (mm) | On-axis RMS (µm) | Weighted RMS (µm) |
 |---|---|---:|---:|---:|

@@ -237,3 +237,92 @@ absolute errors at the three added frequencies were below 0.001896,
 0.000239, 0.000166 and 0.000090. The W31 bounds apply separately to
 each complex response. This on-axis scalar check leaves the general
 wavefront and diffraction workflows open.
+
+## W33 · Axial contrast after common focus
+
+The [achromat](../examples/achromat.json) gives a smaller weighted
+spot at the common geometric focus. A fine sinusoidal pattern on the
+optical axis gets harder to see. At 100 cycles/mm it retains about
+**1.31%** of its original modulation, with bright and dark stripes
+interchanged.
+
+| Detector | Rear gap (mm) | Weighted RMS (µm) | Axial RMS (µm) | Axial center PSF (µm⁻²) | Signed axial OTF |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Saved | 95.390000 | 27.672 | 1.026 | 0.02396253 | +0.302439 |
+| Common RMS | 94.938860 | 22.545 | 16.172 | 0.00043041 | −0.013148 |
+
+The [geometric solve](common-focus.md#what-the-solve-minimizes) uses
+all four fields (−3°, 0°, +3°, +6° with weights 1, 2, 1, 1), the
+saved F, d, C spectrum (1, 2, 1) and 32 × 16 rays per field and line.
+The last two columns use the **axial** W31 continuous scalar model.
+The example emits sampled estimates of those columns.
+
+```sh
+cargo run --release --locked -p meridian-project --example dispersive_pupil -- --focus
+cargo test --release --locked -p meridian-project --example dispersive_pupil
+python3 -B tools/test_dispersive_contrast.py -v
+```
+
+The [example](../crates/meridian-project/examples/dispersive_pupil/contrast.rs)
+reads the [same RMS solution as the study](common-focus.md#i35--read-both-focus-choices-from-the-same-trace),
+compiles a separate design at that gap and measures both actual planes.
+It retraces the on-axis wave for each line. For a fixed pupil radius
+ρ in image-space air, the reference correction is
+
+    S(F, ρ) = ρ² / (√(F² + ρ²) + F)
+    ΔOPD = S(F_new, ρ) − S(F_saved, ρ)
+
+Moving the detector leaves the exit position and incident power fixed.
+It changes both the reference sphere and the sampling pitch λ F f / L.
+Here F denotes propagation distance, distinct from the blue line label.
+The phase changes below are unwrapped.
+
+| Line | Rim ΔOPD (nm) | Δ waves | New center (µm⁻²) | Signed transfer at 100 cycles/mm |
+| --- | ---: | ---: | ---: | ---: |
+| F | +567.909147 | +1.168218 | 0.00117737 | +0.023317 |
+| d | +567.946997 | +0.966617 | 0.00018172 | −0.027093 |
+| C | +567.939800 | +0.865402 | 0.00018083 | −0.021724 |
+
+Keeping the saved phase and updating only the scale predicts **+0.305056**.
+Averaging color magnitudes gives 0.024807. Both miss the cancellation
+of opposite signs. Take the magnitude **after** combining the complex
+responses to get MTF. At 125 cycles/mm the signed mixture is positive
+again (+0.002072). This check says nothing about off-axis diffraction
+or an optimum for all spatial frequencies.
+
+### Separate the sources of error
+
+* **Geometric sampling.** Independent [skew-ray projections](../tools/common_focus_reference.py)
+  at three planes must agree within 10⁻⁷ mm in gap and 10⁻⁵ µm in both
+  spot radii. Doubling to 64 × 32 moves the minimum by 0.719 nm.
+  Require less than 1 nm and a change below 2 × 10⁻⁷ in each of center
+  density (µm⁻²) and signed transfer. A separate Gaussian integration
+  in squared radius moved the minimum by 0.958 nm and retained the sign.
+* **Wavefront.** Check the rim change against 60-digit decimal traces
+  within 10⁻⁶ nm and 3 × 10⁻⁹ waves. Apply the W31 annular refinement
+  test at both gaps. The [continuous calculation](../tools/dispersive_contrast_reference.py)
+  retains the W31 interpolation and quadrature checks. The weighted
+  center and transfer at the new gap agreed with an independent
+  integration of the outgoing direction over exit radius and horizontal
+  overlap chords within 10⁻¹⁰ in the displayed units before rounding.
+* **Image sampling.** Check pupil power **before** normalization,
+  integrated image energy, the imaginary residual and all four W31
+  convergence bounds for each line and the mixture. Also compare the
+  discrete FFT result with a direct sum on the same half-cell grid.
+  For complex samples P, compute Σ P(x,y) P*(x+L,y) / Σ |P|² with
+  zero continuation. Compare power fraction, center density and signed
+  transfer to 10⁻⁶, 10⁻⁸ µm⁻² and 10⁻⁷ respectively. Apply these
+  bounds even to L = 8, where the d-line power at the saved plane is
+  1.011848 of the incident power despite unit image energy.
+
+| L | Common RMS power ratio | Center (µm⁻²) | Signed transfer |
+| ---: | ---: | ---: | ---: |
+| 8 | 1.005531 | 0.00042312 | −0.010725 |
+| 32 | 0.995135 | 0.00044028 | −0.013981 |
+| 64 | 1.000956 | 0.00042501 | −0.012941 |
+| 128 | 1.000133 | 0.00042981 | −0.013172 |
+| 256 | 0.999872 | 0.00043099 | −0.013148 |
+
+The hard pupil edge makes convergence uneven. No phase warning fired
+on these grids. The coarsest grid still overestimates the C-line
+power by 1.44% at common focus.

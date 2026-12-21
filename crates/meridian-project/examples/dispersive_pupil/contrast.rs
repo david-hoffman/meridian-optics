@@ -1,8 +1,11 @@
-//! W31–W32. All lines share image axes. Only the pupil pitch varies with color.
-use super::{CASES, Result, radial::Profile, reference};
+//! W31–W33. All lines share image axes. Only the pupil pitch varies with color.
+use super::{ACHROMAT, CASES, Result, radial::Profile, reference};
 use meridian_core::diffraction::{Grid, Image, Line, Sample, monochromatic, polychromatic};
-use meridian_project::Design;
-use std::f64::consts::PI;
+use meridian_project::{Design, focus::FocusCriterion, worker::ImagingSnapshot};
+use std::{
+    f64::consts::PI,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 struct Field {
     grid: Grid,
@@ -70,34 +73,73 @@ fn report(name: &str, line: &str, lag: usize, power: f64, image: &Image, cutoffs
     }
 }
 
-pub(super) fn run(cutoffs: bool) -> Result<()> {
-    println!(
-        "design,line,lag,pitch_um,frequency_per_mm,power_ratio,energy,center_per_um2,otf_re,otf_im,phase_alias_risk"
-    );
-    for (name, json) in CASES {
-        let design = Design::load(json, 1)?;
-        for lag in [8, 32, 64, 128, 256] {
-            let fields = fields(&design, 4096, lag)?;
-            let labels = ["F", "d", "C"];
-            if fields.len() != labels.len() {
-                return Err("expected three saved spectral lines".into());
-            }
-            let (mut power, mut weight) = (0., 0.);
-            for (label, field) in labels.into_iter().zip(&fields) {
-                let image = monochromatic(field.grid, &field.samples)?;
-                report(name, label, lag, field.power_ratio, &image, cutoffs);
-                power += field.power_ratio * field.weight;
-                weight += field.weight;
-            }
-            report(
-                name,
-                "mix",
-                lag,
-                power / weight,
-                &combine(&fields)?,
-                cutoffs,
-            );
+const HEADER: &str = "design,line,lag,pitch_um,frequency_per_mm,power_ratio,energy,center_per_um2,otf_re,otf_im,phase_alias_risk";
+
+fn grid_series(name: &str, design: &Design, cutoffs: bool) -> Result<()> {
+    for lag in [8, 32, 64, 128, 256] {
+        let fields = fields(design, 4096, lag)?;
+        let labels = ["F", "d", "C"];
+        if fields.len() != labels.len() {
+            return Err("expected three saved spectral lines".into());
         }
+        let (mut power, mut weight) = (0., 0.);
+        for (label, field) in labels.into_iter().zip(&fields) {
+            let image = monochromatic(field.grid, &field.samples)?;
+            report(name, label, lag, field.power_ratio, &image, cutoffs);
+            power += field.power_ratio * field.weight;
+            weight += field.weight;
+        }
+        report(
+            name,
+            "mix",
+            lag,
+            power / weight,
+            &combine(&fields)?,
+            cutoffs,
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn run(cutoffs: bool) -> Result<()> {
+    println!("{HEADER}");
+    for (name, json) in CASES {
+        grid_series(name, &Design::load(json, 1)?, cutoffs)?;
+    }
+    Ok(())
+}
+
+// W33. Solve with the full saved field and spectrum, then form a fresh
+// optical path and diffraction grid per wavelength at each detector.
+fn focus_planes() -> Result<[ImagingSnapshot; 2]> {
+    let cancel = AtomicBool::new(false);
+    let saved = ImagingSnapshot::compute(Arc::new(Design::load(ACHROMAT.1, 1)?), &cancel)?;
+    let gap = saved.focus_gap_m(FocusCriterion::Rms)?;
+    let trial = saved.design().trial_detector(gap, 2)?;
+    let focused = ImagingSnapshot::compute(Arc::new(trial), &cancel)?;
+    Ok([saved, focused])
+}
+
+pub(super) fn focus() -> Result<()> {
+    println!("plane,gap_mm,axis_rms_um,weighted_rms_um,{HEADER}");
+    for (plane, snapshot) in ["saved", "weighted"].into_iter().zip(focus_planes()?) {
+        let design = snapshot.design();
+        let axis = design
+            .imaging()
+            .and_then(|i| i.fields.iter().position(|f| f.angle_deg == 0.))
+            .ok_or("Missing axial field")?;
+        let spot = snapshot.report().fields[axis]
+            .combined
+            .and_then(|m| m.spot.current)
+            .ok_or("Missing axial spot")?;
+        let prefix = format!(
+            "{plane},{},{},{},{}",
+            design.gap_m() * 1e3,
+            spot.rms_radius_m * 1e6,
+            snapshot.resolved_rms_m()? * 1e6,
+            ACHROMAT.0
+        );
+        grid_series(&prefix, design, false)?;
     }
     Ok(())
 }
@@ -105,15 +147,17 @@ pub(super) fn run(cutoffs: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{point, pupil};
     use meridian_core::diffraction::Error;
 
     #[test]
     fn refine_annuli_at_fixed_cartesian_pitch() -> Result<()> {
-        for (_, json) in CASES {
-            let design = Design::load(json, 1)?;
+        let [saved, moved] = focus_planes()?;
+        let crown = Design::load(CASES[0].1, 1)?;
+        for design in [&crown, saved.design(), moved.design()] {
             let lag = 64;
-            let coarse = fields(&design, 2048, lag)?;
-            let fine = fields(&design, 4096, lag)?;
+            let coarse = fields(design, 2048, lag)?;
+            let fine = fields(design, 4096, lag)?;
             for (a, b) in coarse.iter().zip(&fine) {
                 let x = monochromatic(a.grid, &a.samples)?;
                 let y = monochromatic(b.grid, &b.samples)?;
@@ -126,6 +170,42 @@ mod tests {
                 }
                 assert!((x.psf_per_m2[k] - y.psf_per_m2[k]).abs() * 1e-12 < 1e-7);
             }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn moving_the_detector_changes_the_reference_sphere_and_pitch() -> Result<()> {
+        let [saved, moved] = focus_planes()?;
+        let (a, b) = (saved.design(), moved.design());
+        assert!(moved.resolved_rms_m()? < saved.resolved_rms_m()?);
+        let lag = 32;
+        let before = fields(a, 256, lag)?;
+        let after = fields(b, 256, lag)?;
+        for (i, line) in a.wavelengths().iter().enumerate() {
+            let u = pupil(a, a.system_at(i), line.value)?;
+            let v = pupil(b, b.system_at(i), line.value)?;
+            let r = a.beam_diameter_m() / 2.;
+            let x = point(&u, r)?;
+            let y = point(&v, r)?;
+            assert_eq!(x.position_m, y.position_m);
+            let (g, h) = (before[i].grid, after[i].grid);
+            assert!((h.distance_m - g.distance_m - (b.gap_m() - a.gap_m())).abs() < 1e-15);
+            assert!(
+                (h.pupil_pitch_m / g.pupil_pitch_m - h.distance_m / g.distance_m).abs() < 1e-14
+            );
+            // At a fixed exit radius in air the full OPD change is the
+            // difference of the two unsigned spherical corrections.
+            let rho = x.position_m[0];
+            let sag = |d: f64| rho.powi(2) / (d.hypot(rho) + d);
+            let change = sag(h.distance_m) - sag(g.distance_m);
+            // Independent 60-digit W30 traces, in nm. Only F shifts
+            // by more than one wave. Compare unwrapped phase as well.
+            let change_nm = [567.909146879, 567.946996792, 567.939799881][i];
+            assert!((change * 1e9 - change_nm).abs() < 1e-6);
+            let waves = y.phase.waves - x.phase.waves;
+            assert!((waves - change_nm * 1e-9 / line.value).abs() < 3e-9);
+            assert!((y.phase.opd_m - x.phase.opd_m - change).abs() < 1e-15);
         }
         Ok(())
     }
