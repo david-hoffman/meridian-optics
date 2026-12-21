@@ -68,3 +68,40 @@ All 32 cells completed 30 warm calls and one initial call with exact per-ray par
 * The singlet and train each used 64 MiB for a million launches plus weights and 88 MiB for results at the largest size. Four-worker payload bounds were about 240 MiB. The verifier retained another 88 MiB reference. A parent process read the child's Linux `/proc/PID/status` VmRSS about every 100 ms. Nearest-rank p95 across all 1,213 samples was **344,620 KiB**. This describes the entire run, weighted by elapsed time. Linux reported a slightly different high-water estimate of 344,432 KiB through `getrusage(RUSAGE_CHILDREN)`. The counters have different accounting and sampling behavior. Neither value is a per-variant peak or an application memory guarantee.
 * Disassembly of `benchmark::packets::step` in the measured executable showed packed FP64 `vmulpd`, `vdivpd`, `vsqrtpd` and fused multiply-adds using YMM and ZMM registers. To inspect a Linux build, run `objdump -dC target/release/examples/benchmark` and find that symbol. The architecture and compiler decide actual vector width. Apple silicon performance remains unmeasured.
 * The release executable SHA-256 was `0247d8cb65516970b7634d351ee3563aac9f635f2cea3822e56f76b6919552d1`. The run used the I03 working tree and an isolated Cargo target directory. After measurement, the unchanged case constructor and constants moved into the shared corpus module for G02. The results describe the measured binary. Rebuild and remeasure for decisions on other revisions.
+
+## W17 · Ordinary trace cost
+
+[Four sets of 16 summaries](benchmarks/w17-linux-x86_64-summary.csv)
+compare ordinary tracing before and after the addition of optional
+[optical lengths](optics.md#w17--optical-length-to-the-detector).
+Neither run mode requested lengths. The benchmark checks every result
+against the scalar reference in the same build. Transmission, retry
+counts and reported RMS also matched between builds in all 16 cells.
+
+Use Rust 1.90.0 with the default release target and no extra Rust flags.
+Build the example as above at `927ecb0` and `f5d1b12`. The intervening
+I23 change left the core untouched. Run each with `--threads 2 --check`
+for scalar, parallel and packet parity. For timing, run the new, old,
+old and new executables in that order with `--threads 1 --runs 30`.
+The CSV records all four timing summaries. Individual round times were
+not collected in this experiment.
+
+| 1,048,576 rays | Pair 1, old → new trace median (ms) | Pair 2, old → new trace median (ms) |
+| --- | ---: | ---: |
+| Singlet, scalar | 322.552 → 327.437 | 321.351 → 333.765 |
+| Singlet, packet | 201.789 → 213.778 | 199.077 → 227.636 |
+| Three doublets, scalar | 1617.953 → 1590.485 | 1627.952 → 1576.293 |
+| Three doublets, packet | 505.252 → 508.929 | 498.263 → 503.000 |
+
+The scalar singlet took 1.5–3.9% longer. The packet singlet took
+5.9–14.3% longer with zero retries. Both paths still use the scalar
+kernel for the first surface. The doublet medians changed by at most
+3.2% at this size. These timings measure the whole trace and do not
+isolate a cause. The shared Linux 6.18.64 x86-64 guest reported an
+AMD EPYC 9V74 and four CPUs of quota. Frequency, scheduling and
+competing load were uncontrolled. Remeasure on dedicated hosts before
+drawing conclusions about latency or GPU routing.
+
+Release executable SHA-256 values, in baseline and W17 order, were
+`b3555547fff5b2d2baa5a98599dc9a6c01f23c44893ec3da10077ce2e14ebea0`
+and `8e9897ee9689095c798588f93dc234f3fcb693193e1a2c66dca93ca4c7f512a1`.

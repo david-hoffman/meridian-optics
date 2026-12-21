@@ -7,6 +7,7 @@ pub mod field;
 pub mod first_order;
 pub mod glass;
 pub mod imaging;
+pub mod optical_path;
 pub mod spot;
 pub use batch::{Backend, Cancelled, Cpu, Interaction, Paths, Ray, RayResult};
 
@@ -280,7 +281,12 @@ struct Hit {
 
 // For axis-parallel rays compare radii directly. Rounding the quadratic
 // discriminant can turn an exact tangent into a miss or a transmitted ray.
-fn axial_hit(vertex_z: f64, r: f64, [x, y, z]: Vector) -> Result<Hit, Failure> {
+fn axial_hit(
+    vertex_z: f64,
+    r: f64,
+    [x, y, z]: Vector,
+    measure: impl FnOnce(f64),
+) -> Result<Hit, Failure> {
     let h = radial_distance(x, y);
     if h > r.abs() {
         return Err(Failure::Miss);
@@ -293,6 +299,7 @@ fn axial_hit(vertex_z: f64, r: f64, [x, y, z]: Vector) -> Result<Hit, Failure> {
     if hit_z <= z {
         return Err(Failure::Miss);
     }
+    measure(hit_z - z);
     Ok(Hit {
         position: [x, y, hit_z],
         normal: unit([x / r, y / r, -cosine])?,
@@ -301,9 +308,20 @@ fn axial_hit(vertex_z: f64, r: f64, [x, y, z]: Vector) -> Result<Hit, Failure> {
 }
 
 fn intersect(s: Surface, p: Vector, d: Vector) -> Result<Hit, Failure> {
-    let (position, normal, grazing) = if let Some(r) = s.radius {
+    intersect_segment(s, p, d, |_| {})
+}
+
+// Report the parameter along the incident unit vector directly. Recovering
+// it from rounded z coordinates loses precision on near-transverse rays.
+fn intersect_segment(
+    s: Surface,
+    p: Vector,
+    d: Vector,
+    measure: impl FnOnce(f64),
+) -> Result<Hit, Failure> {
+    let (position, normal, grazing, distance) = if let Some(r) = s.radius {
         if d[0] == 0.0 && d[1] == 0.0 {
-            return axial_hit(s.vertex_z, r, p);
+            return axial_hit(s.vertex_z, r, p, measure);
         }
         // Work relative to the vertex and shift the origin along the ray to
         // closest approach to the vertex. This keeps long gaps out of the
@@ -346,6 +364,7 @@ fn intersect(s: Surface, p: Vector, d: Vector) -> Result<Hit, Failure> {
             [x, y, s.vertex_z + z],
             unit([x / r, y / r, z / r - 1.0])?,
             grazing,
+            shift + t,
         )
     } else {
         let t = (s.vertex_z - p[2]) / d[2];
@@ -353,11 +372,12 @@ fn intersect(s: Surface, p: Vector, d: Vector) -> Result<Hit, Failure> {
             return Err(Failure::Miss);
         }
         let [x, y, _] = advance(p, d, t);
-        ([x, y, s.vertex_z], [0.0, 0.0, -1.0], false)
+        ([x, y, s.vertex_z], [0.0, 0.0, -1.0], false, t)
     };
     if !position.iter().all(|x| x.is_finite()) {
         return Err(Failure::Numerical);
     }
+    measure(distance);
     Ok(Hit {
         position,
         normal,
