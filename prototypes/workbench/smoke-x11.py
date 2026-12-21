@@ -54,6 +54,8 @@ BEST_CLIPPED = 48.816399
 RADIUS_CELL = (180, 230)
 BEST_BUTTON = (426, 390)
 PARAXIAL_BUTTON = (345, 390)
+# The 510 px toolbar uses tighter padding than the 770 px toolbar.
+PLOTS_TAB_510 = (301, 69)
 # Matrix A = 29/30 and C = -59/3 per metre. Evaluating A × (-1/C)
 # in f64, then converting to mm, differs by one ulp from the fixture.
 PARAXIAL = '49.15254237288135'
@@ -2689,7 +2691,7 @@ def lens_study_session(w):
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     time.sleep(0.5)
     for example in (False, True):
-        w.click(355, 69)  # Plots
+        w.click(*PLOTS_TAB_510)
         await_label('Optical layout')
         if example:
             w.click(36, 70)  # File
@@ -2789,6 +2791,122 @@ def grazing_session(w):
     journal = Path.cwd() / 'XDG_DATA_HOME/meridian-optics/recovery-v1'
     wait_for(lambda: not any(journal.glob('meridian-*.draft')),
              'Save after grazing did not clear its checkpoint')
+
+
+def precision_session(w):
+    """Two indices that previously painted the same digits in the Medium cell."""
+    lens = Path.cwd() / 'Critical.json'
+    saved = (HERE.parents[1] / 'data/validation/critical-angle.json').read_bytes()
+    lens.write_bytes(saved)
+    w.path('ctrl+alt+o', lens)
+    error = 'Trace unresolved at rear (critical angle). Check geometry and sampling.'
+    await_label(error)
+    w.click(*RADIUS_CELL)
+    w.key('Right', 'Right')
+    w.expect('1.5')
+
+    sampling = 'Only one sampled radius contributes. Increase the ring count to check focus.'
+
+    def medium(index, rms, counts, name):
+        await_label(rms)
+        w.expect(index)
+        verify_labels(counts, rms, absent=(error, 'Retry'),
+                      cell=('Surface 1 · front · Stop · Medium', f'{index}. Press Enter to edit'))
+        w.capture(name)
+        return w.fingerprint(name, '76x30+311+214')
+
+    w.paste('1.49999999')
+    w.key('Return')
+    below = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-below')
+    verify_labels(absent=(sampling,))
+    w.paste('1.50000001')
+    w.key('Return')
+    above = medium('1.50000001', 'RMS 482.374 µm', '16 / 96 rays', 'critical-above')
+    check(above != below, 'The Medium cell looks identical across the critical angle')
+    verify_labels(sampling)
+    w.key('ctrl+shift+t')
+    await_label('Detector sweep')
+    verify_labels(sampling)
+    w.key('Escape')
+    w.key('ctrl+z')
+    restored = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-undo')
+    check(restored == below, 'Undo did not restore the Medium cell')
+    verify_labels(absent=(sampling,))
+    w.key('ctrl+z')
+    await_label(error)
+    w.expect('1.5')
+    verify_labels('Failed  ·  previous plots', 'Retry', 'Saved', absent=(sampling,))
+    check(lens.read_bytes() == saved, 'The critical lens changed on disk')
+
+
+def refine_session(w):
+    """Hold the gap found on the coarsest grid while doubling pupil rings."""
+    source = Path.cwd() / 'One ring.json'
+    saved = Path.cwd() / 'Refined pupil.json'
+    lens = json.loads((HERE.parents[1] / 'examples/singlet.json').read_bytes())
+    lens['analysis']['rings'] = 1
+    source.write_text(json.dumps(lens))
+    original = source.read_bytes()
+    w.path('ctrl+alt+o', source)
+    sampling = 'Only one sampled radius contributes. Increase the ring count to check focus.'
+    await_label(sampling)
+    verify_labels('Double pupil rings', '16 / 16 rays')
+    w.key('ctrl+shift+f')
+    await_label('Revision 2')
+    gap = w.gap(48.759503063471434)
+    w.capture('one-ring-focus')
+
+    # Independent fixed-gap radii from the disk check in docs/spot.md.
+    for rings, rms in [(2, '13.907'), (4, '15.607'), (8, '16.008'), (16, '16.107')]:
+        w.key('ctrl+alt+r')
+        await_label(f'RMS {rms} µm')
+        verify_labels(f'{16 * rings} / {16 * rings} rays', absent=(sampling,))
+        w.gap(gap)
+    verify_labels('Through focus', '16 rings × 16 azimuths   ·   Detector unchanged')
+    w.capture('refined-focus')
+    w.key('ctrl+z')
+    await_label('RMS 16.008 µm')
+    verify_labels('128 / 128 rays')
+    w.key('ctrl+shift+z')
+    await_label('RMS 16.107 µm')
+    w.gap(gap)
+    w.path('ctrl+alt+s', saved)
+    wait_for(saved.is_file, 'Could not save the refined pupil')
+    lens['analysis']['rings'] = 16
+    lens['surfaces'][-1]['gap'] = float(gap)
+    check(json.loads(saved.read_bytes()) == lens, 'Save As changed the optical model')
+    w.path('ctrl+alt+o', saved)
+    await_label('Revision 1')
+    verify_labels(saved.name, '256 / 256 rays', 'RMS 16.107 µm', absent=(sampling,))
+    check(source.read_bytes() == original, 'Refinement changed the source file')
+    verify_labels('Through focus')
+
+    # Only one radius still passes after the first doubling at 2 mm.
+    clipped = Path.cwd() / 'Clipped ring.json'
+    lens['analysis']['rings'] = 4
+    lens['surfaces'][0]['semi_diameter'] = 2
+    clipped.write_text(json.dumps(lens))
+    w.path('ctrl+alt+o', clipped)
+    await_label('16 / 64 rays')
+    w.key('ctrl+shift+f')
+    await_label('Revision 2')
+    gap = w.gap(49.05478076353024)
+    command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
+    w.capture('four-rings', (510, 570))
+    w.click(394, 69)  # 2× rings
+    await_label('RMS 1.204 µm')
+    verify_labels(sampling, '16 / 128 rays', '8 rings × 16 azimuths   ·   Detector unchanged')
+    w.capture('eight-rings', (510, 570))
+    w.click(394, 69)
+    await_label('RMS 1.014 µm')
+    verify_labels('48 / 256 rays', absent=(sampling,))
+    w.capture('sixteen-rings', (510, 570))
+    command('xdotool', 'windowsize', '--sync', w.id, '1280', '820')
+    w.gap(gap)
+    w.key('ctrl+z', 'ctrl+z', 'ctrl+z')
+    await_label('Saved')
+    verify_labels('16 / 64 rays')
+    print('Verified radial refinement at a fixed detector, history and reopen', flush=True)
 
 
 def sweep_session(w):
@@ -3005,7 +3123,7 @@ def dense_pair_session(w):
     w.capture('dense-pair-counts')
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     time.sleep(0.5)
-    w.click(355, 69)
+    w.click(*PLOTS_TAB_510)
     await_label('Shown · 1022234 outside')
     verify_labels('Unpin', 'Locked', rays, 'Pinned · 344578 outside',
                   'Shown · 1022234 outside', absent=(shown, pinned))
@@ -3168,6 +3286,10 @@ def exercise(binary, shots, mode, ime, peer=''):
             sweep_session(window)
         with session(binary, shots) as window:
             grazing_session(window)
+        with session(binary, shots) as window:
+            precision_session(window)
+        with session(binary, shots) as window:
+            refine_session(window)
     if mode in ('all', 'wheel'):
         with session(binary, shots) as window:
             wheel_session(window)

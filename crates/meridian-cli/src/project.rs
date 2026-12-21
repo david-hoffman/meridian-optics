@@ -45,6 +45,15 @@ fn number(value: f64) -> String {
     }
 }
 
+fn rms_um(metres: f64) -> String {
+    let value = metres * 1e6;
+    if value > 0. && value < 1e-5 {
+        format!("{value:.6e}")
+    } else {
+        format!("{value:.6}")
+    }
+}
+
 fn sampled_percentage(flux: f64, full: bool) -> String {
     if full {
         return "100.000%".into();
@@ -59,6 +68,9 @@ fn sampled_percentage(flux: f64, full: bool) -> String {
 
 #[test]
 fn rounding_keeps_small_fluxes_and_losses_visible() {
+    assert_eq!(rms_um(0.), "0.000000");
+    assert_eq!(rms_um(6.24e-19), "6.240000e-13");
+    assert_eq!(rms_um(1.6139378e-5), "16.139378");
     assert_eq!(sampled_percentage(1., false), ">99.999%");
     assert_eq!(sampled_percentage(0.9999999, false), ">99.999%");
     assert_eq!(sampled_percentage(0.0000001, false), "<0.001%");
@@ -99,7 +111,7 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
                 );
             } else {
                 let label = match result.combined.and_then(|a| a.spot.current) {
-                    Some(spot) => format!("{:.6} µm", spot.rms_radius_m * 1e6),
+                    Some(spot) => format!("{} µm", rms_um(spot.rms_radius_m)),
                     None => "no transmitted flux".to_owned(),
                 };
                 println!(
@@ -112,7 +124,7 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
             }
         }
         if let Some(rms) = report.rms_radius_m {
-            println!("Field-weighted RMS radius {:.6} µm", rms * 1e6);
+            println!("Field-weighted RMS radius {} µm", rms_um(rms));
         }
         println!("Results written to {dir}");
         return Ok(());
@@ -123,9 +135,10 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
     let sampling = project.prescription().analysis;
     let spot = report.spot;
     println!(
-        "{} | CPU f64 | {} equal-area rings × {} azimuths",
+        "{} | CPU f64 | {} equal-area {} × {} azimuths",
         project.prescription().name,
         sampling.rings,
+        if sampling.rings == 1 { "ring" } else { "rings" },
         sampling.azimuths
     );
     let total = sampling.rings * sampling.azimuths;
@@ -163,17 +176,20 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
         "Detector gap {:.6} mm from rear vertex",
         project.gap_m() * 1e3
     );
+    if let Some(warning) = report.sampling_warning() {
+        println!("{warning}");
+    }
     if unresolved > 0 {
         println!("{unresolved} unresolved rays · spot and focus withheld · see rays.csv");
     } else if let Some(current) = spot.current {
         println!(
-            "RMS radius about centroid {:.6} µm",
-            current.rms_radius_m * 1e6
+            "RMS radius about centroid {} µm",
+            rms_um(current.rms_radius_m)
         );
         if let Some(best) = spot.best {
             println!(
-                "Minimum RMS radius {:.6} µm at {:.6} mm",
-                best.rms_radius_m * 1e6,
+                "Minimum RMS radius {} µm at {:.6} mm",
+                rms_um(best.rms_radius_m),
                 best.gap_m * 1e3
             );
         } else {

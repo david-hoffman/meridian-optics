@@ -84,6 +84,110 @@ The tests also check both pairs after exact scaling by 2⁹⁰⁰ and 2⁻⁹⁰
 These fixtures exercise rounding in both directions. They do not establish
 correct rounding for all binary64 pairs.
 
+## U150 · When one radius predicts zero blur
+
+**Only one sampled radius contributes** means the surviving rays in a
+1.0 design all came from one launch ring. Even 16 different azimuths can
+give the same axial crossing. Keep the detector at the reported optimum,
+increase the ring count and check the RMS radius again before refocusing.
+Repeat until both the fixed-plane blur and the optimum stabilize to the
+precision you need. The warning can disappear well before convergence.
+
+Try the [singlet](../examples/singlet.json) with 16 azimuths. Set the ring
+count and front semi-diameter as below. Run [analyze](prescriptions.md)
+and use the exported `refocused.json` for the fixed-plane check. Multiply
+its ring count by 8, 32 and 128 in separate copies. Compare the **current**
+RMS in each run at the same gap. All distances below are in mm except
+the RMS radii in µm. The two coarse grids each transmit 16 rays and
+predict a minimum below 10⁻⁸ µm.
+
+| Rings | Front semi-diameter | Power | Coarse gap | Disk RMS there | Disk best gap | Disk best RMS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 100% | 48.75950306347 | 16.13937840 | 48.62539962 | 13.10839448 |
+| 4 | 2.5 | 25% | 49.05478076353 | 1.97326942 | 49.02200507 | 1.60907737 |
+
+The second grid gets the power exactly right. It still misses the
+variation of focus with radius. In this centered lens the centroid of
+each complete ring lies on the axis. Write the signed meridional height
+at gap `g` as `p + g q`, with `p` the height extrapolated to the rear
+vertex plane and `q = dy/dz` the exit slope. A nonparallel ring can
+give zero blur at `−p/q` when that plane clears the lens. For the full
+transmitted disk use `u = (h/a)²` from 0 to 1, where `h` is incident
+height and `a` the lesser of the front clear radius and 5 mm. The
+area-weighted mean square is `∫(p + g q)² du`. Its minimum occurs at
+`g = −∫p q du / ∫q² du`.
+
+For an independent check use the impact parameter `b` relative to the
+second sphere's center at z = −45. The signed radii are +50 and −50,
+vertex separation is 5 and glass index is 1.5 in air. Resolve the
+refracted unit vector along the forward normal and tangent at each face.
+All square roots below take the positive branch.
+
+```text
+s = h/50        c = √(1−s²)       t = h/75       k = √(1−t²)
+(dy,dz) = k (−s,c) + t (c,s)
+b = h dz − (95 − 50 c) dy
+(ny,nz) = [√(2500−b²) (dy,dz) + b (dz,−dy)] / 50
+v = −1.5 b/50
+(ey,ez) = √(1−v²) (ny,nz) + v (nz,−ny)
+q = ey/ez       p = 50 ny + 50 (1−nz) q
+```
+
+At 64 decimal digits, Gauss–Legendre orders 16 and 32 agree to all
+digits shown. The signed rim heights at the coarse gaps are −39.757432
+and −4.840249 µm. The separate scalar Snell trace in
+[`tools/test_reference.py`](../tools/test_reference.py) checks each
+refinement against the exported RMS within 10⁻¹² m. Each fourfold increase
+cuts the error by more than 14×. The last error is below 0.001 µm.
+A 32,768-ring midpoint check agrees within 10⁻⁷ µm. These tolerances
+apply to these two smooth transmitted disks with aligned clip boundaries.
+
+## U151 · Check a fixed detector in the editor
+
+Use **2× rings** next to **Beam**, or press **Ctrl + Alt + R** on Linux
+or **Command + Option + R** on macOS. This doubles the number of rays.
+The detector, beam and azimuth count stay fixed. The current RMS tells
+you what happens at the same physical plane. **Min RMS** predicts what
+you could get if you moved the detector. Use **Best RMS** only when
+you intend to move it.
+
+Try the first [one-ring example](#u150--when-one-radius-predicts-zero-blur).
+Select **Best RMS** once. Double the rings four times, keeping the gap
+at 48.759503 mm. The sampled RMS at that plane goes from effectively
+zero to 13.907, 15.607, 16.008 and 16.107 µm. The independent disk
+integral gives 16.139 µm. The small residual at the original crossing
+comes from floating-point arithmetic. Extra display digits help compare
+calculations and do not imply physical precision.
+
+![A sixteen-ring trace with the original detector, the current and best spots on the focus curve, and a 16.107 µm RMS radius](screenshots/refined-focus.png)
+
+For a clipping check, set the front semi-diameter to 2 mm, start with
+4 rings × 16 azimuths and choose **Best RMS** once. Keep the detector
+at 49.054781 mm. A second independent Snell calculation reproduced
+these fixed-plane results within 0.001 µm in the release workbench.
+
+| Launch rings | Transmitted radii | Transmission | RMS at the fixed gap |
+| ---: | ---: | ---: | ---: |
+| 4 | 1 | 25% | ≈ 0 µm |
+| 8 | 1 | 12.5% | 1.204 µm |
+| 16 | 3 | 18.75% | 1.014 µm |
+| Continuous pupil | All heights through 2 mm | 16% | 0.914 µm |
+
+The true illuminated fraction is `(2/5)²`. A launch survives when
+`(i + 0.5)/N ≤ 0.16`. Doubling from four to eight rings moves the one
+surviving radius inward. Doubling again admits three distinct radii.
+The warning clears even though the relative error in sampled power
+is still about 17%. Repeat until the measurements you need stabilize.
+
+Each doubling is one undoable edit to a 1.0 project. After a new
+trace the previous ray ID no longer identifies the same launch.
+The pin retains its original sample and revision. **Cancel** stops
+the calculation. **Retry** traces the edited model and **Undo** restores
+the previous grid. **Save As** keeps the chosen sampling when reopened.
+The workbench refuses a step that would exceed 1,048,576 rays or the
+8 MiB file limit. The [Linux workflow](../prototypes/workbench/smoke-x11.py)
+includes the keyboard and 510 × 570 pointer tests under `--sweep-only`.
+
 ## Spot definition
 
 Distances are in metres. Let `z₀` be the last vertex and `g` a detector gap

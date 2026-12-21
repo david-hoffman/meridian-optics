@@ -103,6 +103,9 @@ impl Sweep {
         ui.label(format!(
             "On axis   ·   {spectrum}   ·   {n} transmitted rays"
         ));
+        if let Some(warning) = d.frame.report.sampling_warning() {
+            ui.strong(warning);
+        }
         ui.add_space(4.);
         ui.columns(2, |cols| {
             for (i, label) in ["Near gap (mm)", "Far gap (mm)"].into_iter().enumerate() {

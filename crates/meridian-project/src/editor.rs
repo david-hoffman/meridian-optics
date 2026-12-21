@@ -7,7 +7,7 @@ use crate::{
     Design, DesignError, MAX_BYTES, MAX_SURFACES,
     schema::{Interface, LengthUnit, Medium, Prescription, Shape},
 };
-use meridian_core::glass;
+use meridian_core::{glass, spot::MAX_SAMPLES};
 use std::{collections::VecDeque, fmt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -375,6 +375,27 @@ impl Editor {
         self.publish(p)
     }
 
+    /// Double the radial grid of a collimated 1.0 design in one revision.
+    /// Keep the same detector, optical parameters and azimuth count.
+    pub fn double_rings(&mut self) -> Result<bool, Diagnostic> {
+        self.structural(|p| {
+            if p.schema.minor != 0 {
+                return Err(Diagnostic::model(
+                    "Only a version 1.0 design supports doubling pupil rings",
+                ));
+            }
+            // The input is already validated. Check the prospective launch
+            // count before multiplying. Compilation also checks the file size.
+            if p.analysis.rings > MAX_SAMPLES / p.analysis.azimuths / 2 {
+                return Err(Diagnostic::model(
+                    "Doubling the rings would exceed the sample limit of 1,048,576 rays",
+                ));
+            }
+            p.analysis.rings *= 2;
+            Ok(())
+        })
+    }
+
     fn ready(&self) -> Result<(), Diagnostic> {
         if self.has_draft() {
             return Err(Diagnostic::model(
@@ -578,6 +599,106 @@ mod tests {
 
     fn editor() -> Editor {
         Editor::load(SINGLET, 40).unwrap()
+    }
+
+    #[test]
+    fn double_rings_preserves_the_model_and_is_one_repeatable_history_step() {
+        let mut e = editor();
+        let original = e.design().prescription().clone();
+        let mut doubled = original.clone();
+        doubled.analysis.rings *= 2;
+
+        assert!(e.double_rings().unwrap());
+        assert_eq!(e.design().prescription(), &doubled);
+        assert_eq!(e.design().revision(), 41);
+        assert!(e.can_undo());
+        assert!(e.undo().unwrap());
+        assert_eq!(e.design().prescription(), &original);
+        assert!(e.redo().unwrap());
+        assert_eq!(e.design().prescription(), &doubled);
+        assert_eq!(e.design().revision(), 43);
+
+        // The operation remains available after a previous refinement.
+        assert!(e.double_rings().unwrap());
+        assert_eq!(
+            e.design().prescription().analysis.rings,
+            original.analysis.rings * 4
+        );
+        assert_eq!(e.design().revision(), 44);
+    }
+
+    #[test]
+    fn double_rings_accepts_the_sample_limit_and_rejects_the_next_doubling() {
+        let mut p = Design::load(SINGLET, 1).unwrap().prescription().clone();
+        let azimuths = p.analysis.azimuths;
+        p.analysis.rings = MAX_SAMPLES / azimuths / 2;
+        let mut e = Editor::new(Design::compile(p, 40).unwrap());
+        assert!(e.double_rings().unwrap());
+        assert_eq!(
+            e.design().prescription().analysis.rings * azimuths,
+            MAX_SAMPLES
+        );
+        assert!(e.can_undo());
+
+        let before = e.design().to_json().to_owned();
+        let error = e.double_rings().unwrap_err();
+        assert!(error.to_string().contains("sample limit"));
+        assert_eq!(e.design().to_json(), before);
+        assert_eq!(e.design().revision(), 41);
+        assert!(e.undo().unwrap());
+        assert_eq!(
+            e.design().prescription().analysis.rings * azimuths,
+            MAX_SAMPLES / 2
+        );
+    }
+
+    #[test]
+    fn extra_ring_digit_cannot_make_the_file_unsavable() {
+        let mut p = editor().design().prescription().clone();
+        p.analysis.rings = 8;
+        let used = Design::compile(p.clone(), 1).unwrap().to_json().len();
+        p.name.extend(std::iter::repeat_n('x', MAX_BYTES - used));
+        let mut e = Editor::new(Design::compile(p, 40).unwrap());
+        assert_eq!(e.design().to_json().len(), MAX_BYTES);
+        assert!(e.double_rings().unwrap_err().to_string().contains("8 MiB"));
+        assert_eq!(e.design().revision(), 40);
+        assert_eq!(e.design().prescription().analysis.rings, 8);
+        assert!(!e.can_undo());
+    }
+
+    #[test]
+    fn double_rings_is_blocked_by_a_draft_and_by_version_11_without_edits() {
+        let mut e = editor();
+        let original = e.design().to_json().to_owned();
+        e.stage(0, Column::Radius, "51").unwrap();
+        let error = e.double_rings().unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("commit or cancel the current draft first")
+        );
+        assert_eq!(e.draft().unwrap().text, "51");
+        assert_eq!(e.design().to_json(), original);
+        assert_eq!(e.design().revision(), 40);
+        assert!(!e.can_undo() && !e.can_redo());
+
+        let mut p = Design::load(SINGLET, 1).unwrap().prescription().clone();
+        p.schema.minor = 1;
+        p.object.kind = crate::schema::ObjectKind::InfiniteFields;
+        p.imaging = Some(crate::schema::Imaging {
+            reference_line: 0,
+            fields: vec![crate::schema::FieldSpec {
+                angle_deg: 0.0,
+                weight: 1.0,
+            }],
+        });
+        let mut study = Editor::new(Design::compile(p, 55).unwrap());
+        let before = study.design().to_json().to_owned();
+        let error = study.double_rings().unwrap_err();
+        assert!(error.to_string().contains("version 1.0"));
+        assert_eq!(study.design().to_json(), before);
+        assert_eq!(study.design().revision(), 55);
+        assert!(!study.can_undo() && !study.can_redo());
     }
 
     #[test]

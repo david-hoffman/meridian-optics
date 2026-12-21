@@ -278,6 +278,21 @@ impl Chart {
             Sense::hover()
         };
         let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), 152.), sense);
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Image, ui.is_enabled(), "Through focus")
+        });
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_description(format!(
+                "RMS radius in micrometres over detector gaps from {} to {} mm. {}",
+                number(chart.lo * 1e3),
+                number(chart.hi * 1e3),
+                if editable {
+                    "Open Sweep to inspect values with the detector fixed."
+                } else {
+                    "Read only."
+                }
+            ));
+        });
         let plot = Rect::from_min_max(area.min + vec2(65., 48.), area.max - vec2(16., 25.));
         let p = ui.painter_at(area);
         let ink = ui.visuals().text_color();

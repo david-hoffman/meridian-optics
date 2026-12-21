@@ -57,6 +57,8 @@ fn summary(project: &Design, report: &Report) -> Value {
         "spot": {
             "centering": "weighted centroid of transmitted rays",
             "transmitted": spot.transmitted,
+            "transmitted_rings": report.transmitted_rings,
+            "sampling_warning": report.sampling_warning(),
             "valid_flux": spot.valid_flux, "total_flux": spot.total_flux,
             "unresolved_count": unresolved, "unresolved_flux": unresolved as f64 / count as f64,
             "current": spot.current.map(metric), "best": spot.best.map(metric)

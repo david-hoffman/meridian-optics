@@ -1,6 +1,6 @@
 # Prescription transactions
 
-The `meridian_project::editor` module lets an editor validate a cell or a pasted rectangle without changing the design that produced the visible results. This is the headless model behind the [planned desktop workflow](workbench.md). A desktop client still supplies the grid, selection, clipboard, keyboard controls and worker scheduling.
+The `meridian_project::editor` module lets an editor validate a cell or a pasted rectangle without changing the design that produced the visible results. This is the headless model behind the [native desktop workflow](workbench.md). The workbench supplies the grid, selection, clipboard, keyboard controls and worker scheduling.
 
 ## Editing a singlet
 
@@ -31,6 +31,46 @@ fn main() -> Result<(), meridian_project::job::JobError> {
     Ok(())
 }
 ```
+
+## U149 · Read a shortened number
+
+An ellipsis in a number means digits are hidden. The grid keeps the leading
+digits, including the sign and any exponent. Select the cell to read the
+full value below the table, or hover over it. Very long decimal expansions
+use scientific notation there. Copy, Enter and the accessible cell value
+use the original editable number in file units.
+
+Try the [critical-angle lens](../data/validation/critical-angle.json).
+It opens with an unresolved trace at the rear. Edit **Medium** in row 1.
+At 1280 × 820 and 1024 × 642 the two values below used to appear as
+`1.500000` in the cell. The number of digits that fit depends on scale
+and window size.
+
+| Enter | Grid at 1024 × 642 | Confirmed rays | RMS radius at 12 mm |
+| --- | --- | ---: | ---: |
+| 1.49999999 | 1.49999… | 32/96 | 7871.197 µm |
+| 1.50000001 | 1.50000… | 16/96 | 482.374 µm |
+
+![Medium reads 1.49999… with the full index below the grid and 32 transmitted rays](screenshots/critical-below.png)
+
+![Medium reads 1.50000… with the full index below the grid and 16 transmitted rays](screenshots/critical-above.png)
+
+The [outer transmitting ring](batch.md#i44--a-ring-at-the-critical-angle)
+switches to total reflection. The second sample leaves [just one
+ring](spot.md#u150--when-one-radius-predicts-zero-blur). The sampling
+warning explains why you should check focus at higher resolution.
+Undo once to restore the first index and its spot. Undo again to see
+the original warning. Redo both edits, save a copy and reopen it. Copy
+the selected Medium into a text field to verify all eight decimal places.
+
+The release workbench on Linux X11 passed this sequence at both sizes.
+Each saved model matched the original apart from the index. The source
+was byte-identical. At 1280 × 820 the old cell had identical pixels
+for the two values. The new cell images differ, and Undo recovers the
+first image exactly. The X11 test compares the same cell across edits
+within a single run. In the rendering tests, 1×, 1.25×, 1.5× and 2×
+cover signed radii, very large and small exponents and the minimum
+grid width with a scrollbar.
 
 ## Input rules
 

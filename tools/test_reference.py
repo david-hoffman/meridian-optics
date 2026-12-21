@@ -149,6 +149,46 @@ class ReferenceTests(unittest.TestCase):
         for a, ref, tolerance in zip(focus(128), finer, (2e-6, 2e-5, 2e-6)):
             self.assertAlmostEqual(a, ref, delta=tolerance)
 
+    def test_one_transmitted_radius_does_not_measure_full_aperture_focus(self):
+        # U150. The two continuum limits come from the independent
+        # impact-parameter integral in docs/spot.md. Distances in mm.
+        for clear, rings, gap, limit_um in [
+            (10, 1, 48.759503063471434, 16.13937839953748),
+            (2.5, 4, 49.05478076353024, 1.97326941990524),
+        ]:
+            lens = (SINGLET[0]._replace(clear=clear), SINGLET[1])
+            design = json.loads((ROOT / 'examples/singlet.json').read_text(encoding='utf-8'))
+            design['analysis'].update(rings=rings, azimuths=16)
+            design['surfaces'][0]['semi_diameter'] = clear
+            _, summary, _, _, focused = analyze(design)
+            coarse = summary['spot']
+            self.assertEqual(coarse['transmitted_rings'], 1)
+            self.assertEqual(coarse['transmitted'], 16)
+            self.close(coarse['valid_flux'], (min(5, clear) / 5)**2)
+            self.assertIn('Increase the ring count', coarse['sampling_warning'])
+            self.assertLess(coarse['best']['rms_radius_m'], 1e-14)
+            self.assertAlmostEqual(focused['surfaces'][-1]['gap'], gap, delta=1e-10)
+
+            # Change only the radial grid after moving the detector.
+            # Compare every refined trace at that same coarse focus.
+            last_error = float('inf')
+            for k in (8, 32, 128):
+                n = rings * k
+                focused['analysis']['rings'] = n
+                _, run, _, _, _ = analyze(focused)
+                result = run['spot']
+                self.assertIsNone(result['sampling_warning'])
+                self.assertEqual(result['transmitted_rings'], k)
+                exits = [path[-1] for _, s, path in sample(lens, n) if s == 'transmitted']
+                radius, _, _ = spot(exits, 5 + gap)
+                self.close(result['current']['rms_radius_m'], radius / 1000)
+                error = abs(1000 * radius - limit_um)
+                self.assertLess(error, last_error / 14)
+                last_error = error
+            self.assertLess(last_error, 0.001)
+            exits = [path[-1] for _, s, path in sample(lens, 32768) if s == 'transmitted']
+            self.assertAlmostEqual(1000 * spot(exits, 5 + gap)[0], limit_um, delta=1e-7)
+
     def close(self, actual, expected):
         self.assertAlmostEqual(float(actual), expected, delta=1e-12)
 
@@ -263,6 +303,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(summary['failures_by_surface'], failures)
         report = summary['spot']
         self.assertEqual(report['transmitted'], len(exits) * angles)
+        self.assertEqual(report['transmitted_rings'], len(exits))
         self.close(report['total_flux'], 1)
         self.close(report['valid_flux'], len(exits) / rings)
         if not exits:

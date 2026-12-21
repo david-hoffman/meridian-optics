@@ -1,5 +1,15 @@
 # Meridian development state · 21 December 2026
 
+## Owner instruction · Pause after M2
+
+The owner set the stopping point on 21 December 2026. Complete the
+[desktop alpha acceptance workflow](ROADMAP.md#milestones-and-exit-tests),
+record the evidence for both platforms and pause autonomous development
+when M2 passes. Leave M3 through M6 and the GPU decision for an explicit
+restart. This applies to fresh sessions too. Keep the existing four-hour
+automation unchanged. Until M2 passes, prioritize installed workflows and
+recovery. Keep the remaining engineering work already in review safe.
+
 ## Current checkpoint
 
 M0 and M1 passed. **M2 desktop qualification is the next release gate.**
@@ -40,7 +50,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `2f627b8` (#399). The
+**Integration order.** Latest main checked here is `d4dc57a` (#401). The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -152,19 +162,39 @@ reported other pixels and had no GL error. Keep U109 open.
 
 [PR #399](https://github.com/david-hoffman/meridian-optics/pull/399)
 merged U148 as `2f627b8`, matching the reviewed `1053c1a` and
-`e3593b8` trees. All six checks passed and #390 closed. Watch main
-50819581655 and 50819581529. Integrate
-`development/finite-conjugate` (I39, `9edda16`, #391) together
-with `development/point-source` (I40, `445692c`, #393) using the
-latter head. Next are `development/point-preview` (I41 and I42,
-`bf89a97`, #394 and #396), `development/unresolved-area` (I43,
-`3d55cc5`, #397) and `development/critical-angle` (I44, #398).
-Each branch includes its predecessors. Look up PRs by head. Require
-independent review and all checks. Expect six results on I43 and
-eight with core changes including the GPU jobs. Compare reviewed
-trees against each squash and preserve history.
+`e3593b8` trees. All six checks passed and #390 closed. Main
+50819581655 passed. The first Mac job in 50819581529 ran zero
+steps. The [capacity retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50819581529/job/156849105325)
+passed and confirmed all three sets of twelve frames. Both headers
+gave 31,908 of 41,088 pixels. Framebuffer 0, GL_BACK and read 9
+returned other pixels with no GL errors.
 
-This checkpoint has 138 of 149 M2 rows, 42 of 44 M3 rows and 30 of
+[PR #401](https://github.com/david-hoffman/meridian-optics/pull/401)
+merged I39 (`9edda16`) and I40 (`445692c`) as `d4dc57a`.
+All eight checks passed on `ff9ba85`. Both trees match `445692c`
+and #391 and #393 closed. The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50819771789/job/156838991437)
+verified twelve frames in each of three builds. Both header checks
+found 31,908 of 41,088 pixels. Read 9 used framebuffer 0 and GL_BACK,
+returned other pixels and reported no GL errors. Main runs
+50824285936 and 50824286075 passed. The [native Mac result](https://github.com/david-hoffman/meridian-optics/actions/runs/50824285936/job/156854611215)
+matched all frame counts, pixel counts and GL diagnostics above.
+Main GPU job 156854613042 never acquired an arm64 runner. Check
+the capacity retry of 50824286172. Keep GPU routing disabled.
+
+**Open integrations in order.** Look up PRs by head. Each branch
+includes the preceding reviewed tree. Compare each squash against
+that tree before integrating the next branch. Preserve history.
+Require independent review and all six checks, eight when core
+changes also trigger the GPU jobs.
+
+* [#404](https://github.com/david-hoffman/meridian-optics/pull/404) on `development/point-preview` (I41 and I42, `bf89a97` and identical `932d657`, #394 and #396).
+* `development/unresolved-area` (I43, `3d55cc5`, #397).
+* `development/critical-angle` (I44, `e5fe3f2`, #398).
+* `development/visible-precision` (U149, `707efde`, #400).
+* `development/single-ring` (U150, `0ffd21d`, #402).
+* `development/refine-pupil` (U151, #403).
+
+This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -204,13 +234,14 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-**Next for the editor.** [U149](https://github.com/david-hoffman/meridian-optics/issues/400)
-reproduced two different indices displayed as `1.500000` in the
-Medium cell at 1280 × 820. The selected readout and saved numbers
-were exact. Check the shortened text on each side of 1.5 at both
-widths. Require visible omissions, preserved signs and exponents,
-full-precision accessible values and unchanged files through Undo,
-Redo, Save As and reopen. Use the I44 example below.
+**Next for M2.** Run the installed 1.0 editor and 1.1 study checks
+through package replacement and rollback. Confirm that a failed Open
+cannot redirect Save and that recovery preserves the original model.
+The [schema contract](docs/project-versions.md) forbids automatic
+conversion. The [acceptance table](#m2--evidence-and-remaining-work)
+distinguishes what needs physical input or human review from work
+that can run in a private installation.
+
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -465,6 +496,119 @@ the near-critical CPU retry. Mesa and SwiftShader each completed
 2,236,928 rays with 12 retries and no status mismatches. The
 independent retry check found a maximum coordinate difference of
 3.1551 × 10⁻¹⁸ m. Physical evidence is still missing. Routing stays off.
+
+### U149 · Show hidden digits in the prescription
+
+The [critical-angle comparison](docs/editing.md#u149--read-a-shortened-number)
+showed that 1.49999999 and 1.50000001 painted identical Medium
+cells despite different ray counts. A headless egui test reproduced
+the collision. Preserve a decimal prefix and show an ellipsis before
+any exponent. A second test caught a missing minus sign when the
+minimum-width cell could fit only an ellipsis at the normal size.
+Use smaller type only when even the shortest useful prefix needs it.
+The selected readout uses round-trip scientific notation for long
+expansions. Full editable text remains in AccessKit and on the clipboard.
+
+At 1280 × 820 the new release X11 test verified different Medium cell
+pixels, exact copy and AT-SPI, both RMS values, an exact image match
+on the first Undo and a failed trace on the second. The detector sweep
+and grazing tests passed. Two additional X11 runs at both 1280 × 820
+and 1024 × 642 verified Undo and Redo twice, both Save As models, the
+unmodified source, reopened 482.374 µm RMS and journal cleanup. The
+compact screenshots were byte-identical across runs. AT-SPI reported
+the usual cache warnings. One X client also logged an XIO error as
+the private display shut down after the last assertion. The final
+repeat passed. All 290 enabled Linux workbench tests passed in debug
+and release with two opt-in tests excluded. The pinned Rust format
+and Clippy checks, Ruff and independent reviews passed. Staged
+precommit, make check with 166 Python cases, six offline browser
+cases and the locked workspace release suite passed.
+
+### U150 · One transmitting radius
+
+The [independent disk integral](docs/spot.md#u150--when-one-radius-predicts-zero-blur)
+found 16.139378 µm RMS where 16 singlet rays predict a common
+crossing. With 25% transmission the coarse grid still misses
+1.973269 µm at its own best plane. A separate scalar Snell trace
+confirmed both results and radial convergence. The worker counts
+distinct transmitted rings in launch order and carries the count
+through cached detector moves. A resolved 1.0 report with one
+transmitting ring keeps its sampled optimum and explains the risk in
+the CLI, export, editor and detector sweep. Dark and unresolved
+traces retain separate diagnostics. The count is independent of
+where the worker splits the batch.
+
+In release X11 at 1280 × 820, Best RMS, the sweep, Undo, Redo and
+Save As preserved the one-ring design. The old status rounded the
+minimum to 0.000 µm. It now shows 6.24e−13 µm. Reopening a copy with
+only the ring count changed to 1024 showed 16.139 µm at exactly the
+same detector. The critical-angle edit, history, save and reopen
+passed at both 1280 × 820 and 1024 × 642. The compact warning is
+visible in the [second image](docs/editing.md#u149--read-a-shortened-number).
+The usual AT-SPI cache warning appeared. The tests cover both
+510 × 570 tabs, a pinned result from revision 5 and ±0.000035 µm
+changes from its radius. Independent review caught a stale warning
+when starting a drag before the edited aperture finished tracing.
+The reproduction failed first. A preview now waits for its own trace.
+Both reviewers passed the result. All 292 enabled native tests passed
+in debug and release with two opt-in cases skipped. Formatting,
+Clippy, Ruff, the release X11 sweep and critical-angle trial, make
+check with 167 Python cases, all six browser cases and locked release
+tests passed.
+
+### U151 · Check sampling at a fixed detector
+
+[2× rings](docs/spot.md#u151--check-a-fixed-detector-in-the-editor)
+is one validated 1.0 revision. The original and projected ray counts
+bound each step. A new trace replaces selected ray IDs. The old
+selection remains associated with the previous plot until then.
+Retry can reuse a completed trace of the refined grid if cancellation
+arrived late. The test checks the actual exit table and count.
+The previous single-radius pin keeps its own warning. A new trace
+can add a line above the result. The footer now requests a layout
+pass if the result would disappear below the window. An early
+confirmation message also hid the focus curve at 1280 × 820. The
+wide window now shows confirmation on the existing status line.
+The rendered chart title was absent in AT-SPI. The chart now exposes
+its name, physical range and units as an image.
+
+In release X11, four keyboard doublings kept the exact copied gap,
+through-focus curve and 16 azimuths. Undo, Redo, Save As and reopen
+returned 16.107 µm at 16 rings. At 510 × 570 two clicks at a clipped
+pupil changed the RMS to 1.204 then 1.014 µm. A separate decimal
+trace agreed at all six grids. The warning survived the first click.
+The two-ring model recovered exactly in a fresh process after a
+forced interruption of the disposable child. The original file and
+journal stayed byte-identical. A third run reached 1,048,576 rays,
+rejected the next doubling and undid to 524,288 rays. A unit test
+caught an extra decimal digit at the 8 MiB file boundary. The
+normal multi-field Open and recovery guards keep 1.1 studies out
+of the editable grid. Two independent reviews covered sampling
+and UI behavior. The X11 AT-SPI cache warnings persist.
+All 295 enabled debug and release workbench tests passed with two
+opt-in tests skipped. Formatting, Clippy, Ruff, the release X11 sweep,
+staged precommit, make check with 167 Python tests, six browser cases
+and the locked workspace release suite passed.
+
+The [Linux job on fe12f2d](https://github.com/david-hoffman/meridian-optics/actions/runs/50842847258/job/156919283458)
+missed Plots when opening a study at 510 × 570. The reduced padding
+moved the tab. The old 770 px click at x = 355 landed in empty space.
+The debug lens study and release dense pair both reproduced this on
+X11. With the narrow click at x = 301 both study routes returned to
+the unsaved −51 mm cell. The dense pair showed 1,022,234 current
+and 344,578 pinned hits outside the frame. The wider clicks and
+all original assertions remain in place.
+
+The [installed recovery pilot](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
+passed with this release binary and `5c986f0`. Offline Debian
+13 amd64 restored 48.93712567890123 mm on upgrade and
+47.68712567890123 mm on rollback, including the rejected paste.
+Removal left the two journals, recovered files, originals and
+unrelated file intact. Candidate ELF SHA-256 was
+`c475dfe26eedf0ee28d4ad597897b7a50c12677ab0bfca7e772118ada3f504db`.
+The package stayed private. See [#405](https://github.com/david-hoffman/meridian-optics/issues/405)
+for the installed file-version checks. Physical input, affirmative Mac
+choices and listening remain open.
 
 ### Designer review
 
