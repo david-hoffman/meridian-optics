@@ -174,8 +174,8 @@ launch offsets and differences from the sphere center remain resolvable.
 A failed reference prevents evaluation. Each lost sample keeps its ray
 ID and first failure, with no phase. This calculation follows one ray
 branch. The caller chooses the reference and plane. The grid carries
-no area or flux weights. W20 adds a paraxial exit pupil. Finite fields,
-vignetting and caustics remain open. W19 uses explicit launch coordinates.
+no area or flux weights. W20 adds a paraxial exit pupil and W22 adds
+finite object points. W19 uses explicit plane-wave launch coordinates.
 
 ## W19 · Modes over the launch disk
 
@@ -360,9 +360,9 @@ intersection, refraction or near-singular imaging error.
 A finite pupil and a sphere center downstream of both planes are
 required. The result follows one geometric ray branch, with no caustic
 phase correction. The immersed example crosses a focus. Its signed
-path checks the geometry only. Pupil distortion, flux, vignetting,
-finite objects and coherent combination of multiple branches require
-separate models before predicting diffraction.
+path checks the geometry only. Pupil distortion, flux, vignetting
+and coherent combination of multiple branches require separate models
+before predicting diffraction.
 
 ## W21 · Is the focus beyond the pupil?
 
@@ -438,3 +438,99 @@ Before W21 the first group included 40 false acceptances on Linux.
 The corrected debug and release builds rejected all 1,036 and passed
 all 1,714 separated controls. They also rejected all 941 downstream
 neighbors. Use a resolvable separation for physical work.
+
+## W22 · One finite object point
+
+For a finite source, **keep the launch point fixed and vary direction**.
+For a plane wave, keep direction fixed and vary launch position. The
+distinction matters even in air. A field-dependent phase ramp at the
+stop would count part of the point source's incident path twice.
+
+Create a [reference](../crates/meridian-core/src/wavefront.rs) with a
+ray leaving the object in air. Use `sample_from_point(id, direction)`
+on the reference or its [exit pupil](../crates/meridian-core/src/wavefront/pupil.rs).
+Pass a direction toward the lens, such as the launch direction from
+an [aimed ray](field.md) at the same object point. The kernel normalizes
+it. The caller chooses the reference ray. For a chief reference, aim
+at the stop center. `sample(id, xy)` retains the W18 plane-wave convention.
+
+Let L be the optical path from the common point to P, with signed
+continuation through the image medium if evaluating at the pupil.
+For reference path L₀ to P₀ and reference sphere center C, use
+
+```text
+OPD = L − L₀ + n′ (|C − P| − |C − P₀|)
+waves = OPD / λ₀
+```
+
+The common origin contributes no initial phase difference. The trace
+retains the physical detector hit even for a virtual pupil. A clipped
+or invalid direction keeps the ray ID and its failure, without a phase.
+
+### Reproduce the comparison
+
+```sh
+cargo test --locked --offline -p meridian-core --test finite_source
+cargo run --locked --offline -q -p meridian-core --example finite_source
+python3 -B tools/test_finite_source.py -v
+```
+
+The [example](../crates/meridian-core/examples/finite_source.rs) aims
+253 rays from (−3, 0, −4) mm at a 0.5 mm grid within 4.5 mm of the
+stop center. The stop is a plane at z = 0 entering index 1.5. A plane
+at z = 6 mm exits into index 1.25. Use 500 nm in vacuum, a focus gap
+of 10 mm, and detector gaps of 2 and 8 mm. The exit pupil lies 5 mm
+before the rear face. The detector positions change the plane phase.
+The projected pupil phase should agree from either detector.
+
+The [70-digit reference](../tools/test_finite_source.py) starts with
+the distance from the object to each known stop hit. The transverse
+optical momentum **p** equals the transverse incident unit direction
+in air and remains constant across these plane interfaces. For each
+signed axial distance h through index n, compute
+
+```text
+p_z = √(n² − |p|²)
+transverse advance = h p / p_z
+optical length increment = h n² / p_z
+```
+
+Add the advance to the **actual stop coordinates**. The skew sample
+below starts at y = 3 mm on the stop and reaches y = 6.712920489 mm
+at z = 8 mm. Its optical length equals the chief's. The phase difference
+therefore comes entirely from the sphere term.
+
+| Stop hit (mm) | Plane z = 8 mm (waves) | Virtual pupil z = 1 mm (waves) |
+| --- | ---: | ---: |
+| (0, 0) | 0 | 0 |
+| (−3, 0) | +7049.03226798 | +1999.15431139 |
+| (−3, 3) | +15285.30757285 | +4443.59578581 |
+
+Check all 1,012 rows at 10⁻¹² m in position and the equivalent of
+10⁻⁸ waves in optical path difference, waves and radians. The maximum
+phase discrepancy on Debian 13 was 3.261 × 10⁻¹¹ waves. Debug and
+release CSVs matched byte for byte. These are geometric checks at
+deliberately large phase excursions. The grid does not resolve a
+diffraction pattern.
+
+### A curved stop with both phase signs
+
+The [signed test](../crates/meridian-core/tests/finite_source.rs)
+uses a single interface from air to index 1.5, radius +50 mm. An
+axial source 200 mm before the vertex images at 300 mm paraxially.
+For a ray at height 5 mm, the cap sag is s = 50 − √2475 mm. With
+a = atan(5/(200 + s)) and b = asin(5/50), Snell's law gives the
+outgoing angle c = asin(sin(a + b)/1.5) − b. At gap g in mm use
+
+```text
+x = 5 + (g − s) tan(c)
+L = hypot(5, 200 + s) + 1.5 (g − s) / cos(c)
+OPD = L + 1.5 hypot(x, f − g) − (200 + 1.5 f)
+```
+
+For focus gaps f of 200 and 400 mm the phase at g = 2 mm changes
+from +62.07802840 to −31.94880631 waves. Projection to the vertex
+plane gives +61.87682457 and −32.00607984 waves. Mirroring the
+launch gives the same phase. Signed continuation at g = 0 crosses
+no additional interface. No flux weights, clipping correction or
+diffraction prediction follow from these phase samples.

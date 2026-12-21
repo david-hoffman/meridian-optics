@@ -1,9 +1,9 @@
 //! W20. Sample the outgoing wave on the paraxial image of a centered stop.
 use super::{Arrival, Error, Outcome, Phase, Reference, Trace};
 use crate::field::{self, AimError, Pupil};
-use crate::{Surface, span::Span};
+use crate::{Ray, Surface, span::Span};
 
-/// Paraxial pupil geometry paired with a physical plane-wave reference.
+/// Paraxial pupil geometry paired with a physical reference ray.
 #[derive(Clone, Debug)]
 pub struct ExitPupil<'a> {
     plane: Reference<'a>,
@@ -115,7 +115,17 @@ impl ExitPupil<'_> {
 
     /// Launch at the supplied absolute x and y coordinates in metres.
     pub fn sample(&self, id: u64, xy: [f64; 2]) -> Result<PupilSample, Error> {
-        let (launch, trace) = self.plane.trace(id, xy)?;
+        self.sample_ray(self.plane.plane_launch(id, xy))
+    }
+
+    /// Project a finite-source sample to this pupil. The direction leaves
+    /// the reference ray's object point, as in [Reference::sample_from_point].
+    pub fn sample_from_point(&self, id: u64, direction: [f64; 3]) -> Result<PupilSample, Error> {
+        self.sample_ray(self.plane.point_launch(id, direction))
+    }
+
+    fn sample_ray(&self, launch: Ray) -> Result<PupilSample, Error> {
+        let trace = self.plane.trace(launch)?;
         let point = match trace.ray.outcome {
             Outcome::Failed { .. } => None,
             Outcome::Transmitted { direction, .. } => {
