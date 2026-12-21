@@ -1,7 +1,7 @@
 """U60. Opt-in local Debian 13 package test for two trusted Linux builds.
 
 Add --build-singlet for the U99 installed editor trial on the upgraded build.
-Use --study-rollback for the same trial plus I19 study checks on both builds.
+Use --study-rollback to add I19 replay and U03 Save destination checks on both builds.
 Use --pair-rollback for I21 multi-field export and replay on both builds.
 Use --recovery-rollback for U125 installed recovery in both directions.
 Use --wayland-rollback for U146 to U148 on Sway without XWayland.
@@ -119,6 +119,12 @@ exercise() {
             if test "$stage" = fresh; then remember 'public long.json'; fi
             if test "$stage" = upgrade; then remember '2x lens.json'; fi
         fi
+    fi
+    if test "$mode" = study && { test "$stage" = upgrade || test "$stage" = rollback; }; then
+        remember "$stage editable.json"
+        for backup in "$stage editable.json".meridian-backup-*.json; do
+            remember "$backup"
+        done
     fi
     if test "$mode" = recovery; then
         case "$stage" in
@@ -328,6 +334,73 @@ def installed_study(window, *, rollback):
     for name, data in snapshot.items():
         check((original / name).read_bytes() == data, f'{phase} modified the original {name}')
     print(f'I19 {phase} verified original and changed study, restored editor', flush=True)
+    installed_schema(window, phase.lower(), smoke)
+
+
+def project_snapshot(path):
+    meta = path.lstat()
+    check(path.is_file() and not path.is_symlink(), 'Expected a regular file')
+    return meta.st_dev, meta.st_ino, meta.st_mtime_ns, path.read_bytes()
+
+
+def check_replacement(target, prior, expected):
+    saved = project_snapshot(target)
+    check(saved[:2] != prior[:2] and json.loads(saved[-1]) == expected,
+          'Save did not replace just the intended editable model')
+    backups = list(target.parent.glob(f'{target.name}.meridian-backup-*.json'))
+    check(len(backups) == 1 and project_snapshot(backups[0])[-1] == prior[-1],
+          'Expected exactly one byte-identical backup of the editable model')
+    return saved
+
+
+def installed_schema(window, stage, smoke):
+    """Leave the editor in charge of its 1.0 destination after both 1.1 refusals."""
+    wait, labels = smoke['await_label'], smoke['verify_labels']
+    root = Path.cwd()
+    study = root / 'Portable/current/prescription.json'
+    untouched = project_snapshot(study)
+    check(json.loads(untouched[-1])['schema'] == {'major': 1, 'minor': 1}, 'Expected a 1.1 study')
+    target = root / f'{stage} editable.json'
+    check(not os.path.lexists(target), 'Expected a new editor copy')
+    window.path('ctrl+alt+s', target)
+    wait(target.name)
+    wait('Saved')
+    prior = project_snapshot(target)
+    expected = json.loads(prior[-1])
+    check(expected['schema'] == {'major': 1, 'minor': 0}, 'Expected an editable 1.0 model')
+    window.path('ctrl+alt+o', study)
+    wait('Open failed')
+    labels(target.name, 'Saved', 'Open failed',
+           'Open failed. Use File → Crown and achromat examples → Open for multi-field projects.')
+    window.gap(expected['surfaces'][-1]['gap'])
+    window.paste('48')
+    window.key('Return')
+    wait('RMS 45.825 µm')
+    window.path('ctrl+alt+s', study)
+    wait('Save As failed')
+    labels(target.name, 'Unsaved', 'RMS 45.825 µm')
+    check(project_snapshot(study) == untouched and project_snapshot(target) == prior, 'Refusal changed a file')
+    expected['surfaces'][-1]['gap'] = 48
+    window.key('ctrl+s')
+    wait('Project saved')
+    labels(target.name, 'Saved', 'RMS 45.825 µm')
+    saved = check_replacement(target, prior, expected)
+    window.key('ctrl+n')
+    wait('Afocal')
+    window.path('ctrl+alt+o', target)
+    wait('RMS 45.825 µm')
+    labels(target.name, 'Saved', '2048 / 2048 rays', 'Revision 1')
+    window.gap('48')
+    window.key('ctrl+shift+i')
+    wait('Read-only')
+    window.path('ctrl+alt+o', study)
+    wait('39.263 µm')
+    labels('Read-only', '2048 of 2048 hits shown', '39.263 µm')
+    window.key('Escape')
+    wait('RMS 45.825 µm')
+    check(project_snapshot(study) == untouched and project_snapshot(target) == saved, 'Reopen changed a file')
+    print('U03', stage, 'saved 1.0 after refused 1.1 Open and Save As, both reopened, backup exact',
+          PILOT['digest'](saved[-1]), flush=True)
 
 
 def installed_pair(window, *, rollback):

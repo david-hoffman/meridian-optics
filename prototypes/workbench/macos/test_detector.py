@@ -1,11 +1,15 @@
 """U106, U109 and U112. Negative controls for the native probe reports."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from pathlib import Path
 import runpy
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from smoke import (ROOT, check_detector, check_history_report, check_readback,
-                   check_project_path_copies, check_project_path_report)
+                   check_project_path_copies, check_project_path_report, keep_completed, run_window)
 
 
 MERIDIAN = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))['meridian']
@@ -49,6 +53,88 @@ class DetectorReport(unittest.TestCase):
 
 
 class ReadbackReport(unittest.TestCase):
+    first = """U109 requesting initial at step 0
+U109 GL read=1 size=160x100 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=other
+U109 initial step=0 frame=0->2 pass=0->2 elapsed=87.2ms
+U109 readback initial frame=1 size=160 × 100 pass=1
+U109 initial masthead=1000/1000 required>800"""
+    failed = """U109 requesting best-rms at step 2
+U109 GL read=2 size=160x100 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=unchanged-A5
+U109 readback best-rms frame=5 size=160 × 100 pass=6
+U109 best-rms masthead=0/1000 required>800"""
+
+    def test_failure_keeps_only_completed_frames_and_readback_lines(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            output = work / 'failed'
+            rgb = bytes((20, 41, 63)) * 16000
+            (work / 'initial-160-100.rgb').write_bytes(rgb)
+            (work / 'unrelated-160-100.rgb').write_bytes(rgb)
+            (work / 'private.json').write_text('private')
+            report = self.first + '\n' + self.failed + '\n'
+            keep_completed(work, report + 'U109 private.json\nU109 requesting ../path at step 1\n', output)
+            self.assertEqual({f.name for f in output.iterdir()}, {'readback.txt', 'initial.png'})
+            self.assertEqual((output / 'readback.txt').read_text(), report)
+            png = runpy.run_path(str(ROOT.parent / 'grid/macos/smoke.py'))['png']
+            self.assertEqual((output / 'initial.png').read_bytes(), png(rgb, 160, 100))
+            with redirect_stderr(StringIO()):
+                keep_completed(work, self.first, output)
+            self.assertEqual((output / 'readback.txt').read_text(), report)
+
+    def test_paired_study_failure_retains_the_eight_preceding_images(self):
+        # U109 requests in the Mac private Foundation job 156876830076.
+        steps = [(0, 'initial'), (2, 'best-rms'), (4, 'undo'), (6, 'dark'),
+                 (8, 'narrow'), (43, 'constructed'), (46, 'lens-study'), (86, 'study')]
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            output = work / 'target/private-foundation-failed-smoke'
+            report = []
+            for step, name in steps:
+                report.append(f'U109 requesting {name} at step {step}')
+                report.append(f'U109 readback {name} frame={step+1} size=160 × 100 pass={step+1}')
+                report.append(f'U109 {name} masthead=1000/1000 required>800')
+                (work / f'{name}-160-100.rgb').write_bytes(bytes((20, 41, 63)) * 16000)
+            report.append(self.failed.replace('best-rms', 'paired-study'))
+            keep_completed(work, '\n'.join(report), output)
+            self.assertEqual({p.stem for p in output.glob('*.png')}, {name for _, name in steps})
+            self.assertIn('paired-study masthead=0', (output / 'readback.txt').read_text())
+
+    def test_window_failure_keeps_original_exception_and_excludes_manual_mode(self):
+        for action, error in [('exit(0)', RuntimeError), ('exit(7)', subprocess.CalledProcessError),
+                              ('import time; time.sleep(10)', subprocess.TimeoutExpired)]:
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+                work = Path(tmp)
+                command = [sys.executable, '-c', f'print({self.first!r}, flush=True); {action}']
+                with self.assertRaises(error):
+                    run_window(command, work, work / 'probe.txt', failure=work / 'failed', timeout=2)
+                self.assertEqual((work / 'failed/readback.txt').read_text().strip(), self.first)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            with self.assertRaises(RuntimeError):
+                run_window([sys.executable, '-c', f'print({self.first!r})'], work, work / 'log', failure=None)
+            self.assertEqual(list(work.iterdir()), [work / 'log'])
+
+    def test_no_frame_on_partial_write_or_untrusted_file(self):
+        for mode in ('short', 'symlink', 'hardlink', 'duplicate', 'failed'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+                work = Path(tmp)
+                source = work / 'source'
+                source.write_bytes(bytes(48000))
+                frame = work / 'initial-160-100.rgb'
+                report = self.first
+                if mode == 'symlink':
+                    frame.symlink_to(source)
+                elif mode == 'hardlink':
+                    frame.hardlink_to(source)
+                else:
+                    frame.write_bytes(bytes(47999 if mode == 'short' else 48000))
+                    if mode == 'duplicate':
+                        report += '\n' + self.first
+                    elif mode == 'failed':
+                        report = self.failed.replace('best-rms', 'initial')
+                keep_completed(work, report, work / 'failed')
+                self.assertEqual([f.name for f in (work / 'failed').iterdir()], ['readback.txt'])
+
     def test_each_requested_read_has_one_ordered_result(self):
         row = 'U109 GL read={} size=1024x642 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=other'
         first, second = row.format(1), row.format(2)
@@ -123,8 +209,6 @@ class ProjectPathReport(unittest.TestCase):
 
     def test_copy_files_are_regular_distinct_and_byte_exact(self):
         import os
-        import tempfile
-        from pathlib import Path
 
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)

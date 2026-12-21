@@ -367,6 +367,11 @@ Expect a missing masthead with count zero. Then color the first
 `5 × width` pixels in that region (20, 41, 63). At 1,024 pixels wide,
 5,120 must still fail. All three controls failed as expected on Linux.
 The probe does not store a failed buffer or collect other windows.
+For a failed automated capture check the [completed frames and
+readback log](../../../docs/mac-readback.md#keep-the-first-failure)
+in the corresponding `*-failed-smoke` directory. An existing failure
+directory is kept intact. Use `--failure-output` with a new directory
+for a separate automated smoke.py experiment.
 
 Two further Linux controls disconnected the paint callback from its
 receiver and replaced the entire returned image with transparent black.
@@ -382,7 +387,9 @@ builds and preserve the first failure log if it recurs.
 After the stock run, use `python3 macos/smoke.py --readback inspect`
 to record the GL target, errors and byte classification for all 12
 captures. The [private diagnostic and controls](../../../docs/mac-readback.md#reproduce-the-private-readback)
-use a temporary reader and write to a separate directory. Keep
+use a temporary reader and write to a separate directory. The
+[Foundation debug probe](../../../docs/mac-readback.md#inspect-the-private-foundation-build)
+uses the same diagnostic in its own temporary project. Keep
 [the issue](https://github.com/david-hoffman/meridian-optics/issues/250)
 open until the Mac failure is explained.
 

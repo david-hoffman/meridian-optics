@@ -2,6 +2,7 @@
 
 from base64 import b64decode
 from collections.abc import Callable
+import json
 from pathlib import Path
 import re
 import shutil
@@ -81,6 +82,33 @@ def check_board(page: Page) -> None:
 def check_desktop(page: Page) -> None:
     with TemporaryDirectory(prefix="Row 200 ") as folder:
         compare_files(page, Path(folder))
+        check_installed_steps(page, Path(folder))
+
+
+def check_installed_steps(page: Page, folder: Path) -> None:
+    visit = page.get_by_role("region", name="On each installed desktop")
+    for summary in visit.locator("summary").all():
+        summary.press("Enter")
+    rows = visit.get_by_label("Copy both rows with their tabs")
+    expect(rows).to_be_visible()
+    expect(rows).to_have_value("50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10")
+    expect(visit.get_by_text("Reopen the saved lens")).to_be_visible()
+    expect(visit.get_by_text("With Orca or VoiceOver", exact=False)).to_be_visible()
+    expect(visit.get_by_text("File → Save recovery copy")).to_be_visible()
+    expect(visit.get_by_text("File → Open project…")).to_be_visible()
+    with page.expect_download() as pending:
+        visit.get_by_role("link", name="Download dense.json").press("Enter")
+    download = pending.value
+    require(download.suggested_filename == "dense.json", "Wrong dense filename")
+    target = folder / "dense.json"
+    download.save_as(target)
+    expected = json.loads((ROOT / "examples/singlet.json").read_bytes())
+    expected["analysis"] = dict(sampling="equal_area", rings=1024, azimuths=1024)
+    require(json.loads(target.read_bytes()) == expected, "Wrong dense singlet")
+    report = visit.get_by_label("One report per desktop")
+    expect(report).to_be_visible()
+    expect(report).to_have_js_property("readOnly", True)
+    expect(page.locator("#summary")).to_have_text("Both files matched byte for byte.")
 
 
 def compare_files(page: Page, folder: Path) -> None:

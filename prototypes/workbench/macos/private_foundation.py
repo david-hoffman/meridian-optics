@@ -82,7 +82,8 @@ def render(root, target, control):
     # The disposable probe mirrors the stock test with the prepared manifest,
     # lock and patched sources. The paired study checks run only in this
     # separate debug build, after the private release launch.
-    for name in (MAC / 'smoke.py', MAC / 'probe.rs', MAC / 'launcher.rs', MAC / 'panels.m',
+    for name in (MAC / 'smoke.py', MAC / 'readback.py', MAC / 'probe.rs',
+                 MAC / 'launcher.rs', MAC / 'panels.m',
                  'prototypes/grid/macos/smoke.py', 'tools/long_prescription.py',
                  'tools/achromat_reference.py', 'tools/desktop_pair.py',
                  'tools/trace_differences.py', 'tools/pair_metrics.py',
@@ -92,13 +93,18 @@ def render(root, target, control):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open('xb') as stream:
             stream.write(data)
-    command = [sys.executable, '-B', root / MAC / 'smoke.py']
+    # The transparent paired study occurred in this configuration. Instrument
+    # only smoke.py's temporary debug copy, leaving the verified release intact.
+    command = [sys.executable, '-B', root / MAC / 'smoke.py', '--readback', 'inspect']
     if control:
         command.append('--linux-control')
+    else:
+        # The prepared project and its target directory are temporary.
+        command.extend(['--failure-output', prep.ROOT / prep.APP / 'target/private-foundation-failed-smoke'])
     subprocess.run(command, cwd=root / prep.APP, check=True,
                    env=dict(os.environ, CARGO_HOME=str(prep.cargo_home()), RUSTUP_TOOLCHAIN='1.90.0',
                             CARGO_TARGET_DIR=str(target), CARGO_NET_OFFLINE='true'))
-    output = target / ('linux-control' if control else 'macos-smoke')
+    output = target / ('linux-readback' if control else 'macos-readback-smoke')
     frames = {}
     for frame in FRAMES:
         png = prep.read(output / f'{frame}.png')

@@ -50,7 +50,8 @@ class PrivateFoundation(unittest.TestCase):
         probe = checkout / pilot.MAC / 'foundation_probe.rs'
         probe.parent.mkdir(parents=True)
         probe.write_bytes(pilot.PROBE.read_bytes())
-        for path in (pilot.MAC / 'smoke.py', pilot.MAC / 'probe.rs', pilot.MAC / 'launcher.rs',
+        for path in (pilot.MAC / 'smoke.py', pilot.MAC / 'readback.py',
+                     pilot.MAC / 'probe.rs', pilot.MAC / 'launcher.rs',
                      pilot.MAC / 'panels.m', Path('prototypes/grid/macos/smoke.py'),
                      Path('tools/long_prescription.py')):
             (checkout / path).parent.mkdir(parents=True, exist_ok=True)
@@ -166,15 +167,17 @@ class PrivateFoundation(unittest.TestCase):
                 if issue == 'late notice':
                     notice.write_bytes(b'changed')
             self.assertEqual(cwd, project)
-            expected = [sys.executable, '-B', root / pilot.MAC / 'smoke.py']
-            self.assertEqual(args, expected + (['--linux-control'] if control else []))
+            self.assertEqual(pilot.prep.read(root / pilot.MAC / 'readback.py'), b'fixture')
+            expected = [sys.executable, '-B', root / pilot.MAC / 'smoke.py', '--readback', 'inspect']
+            failure = self.evidence.with_name('private-foundation-failed-smoke')
+            self.assertEqual(args, expected + (['--linux-control'] if control else ['--failure-output', failure]))
             env = kwargs['env']
             target = Path(env['CARGO_TARGET_DIR'])
             self.assertEqual(target, external if control else work / 'frames')
             self.assertEqual(env['CARGO_NET_OFFLINE'], 'true')
             self.assertEqual(env['RUSTUP_TOOLCHAIN'], '1.90.0')
             self.assertEqual(env['CARGO_HOME'], str(Path('relative cache').resolve()))
-            output = target / ('linux-control' if control else 'macos-smoke')
+            output = target / ('linux-readback' if control else 'macos-readback-smoke')
             output.mkdir(parents=True)
             for frame in pilot.FRAMES:
                 if issue == 'missing' and frame == 'study':

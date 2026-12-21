@@ -49,6 +49,43 @@ class CleanDebian(unittest.TestCase):
                     RuntimeError, 'differs from the singlet'):
                 pilot.check_singlet(raw(model), **options)
 
+    def test_installed_save_requires_the_original_schema_model_and_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / 'editable.json'
+            backup = root / 'editable.json.meridian-backup-test.json'
+            original = (pilot.HERE.parents[1] / 'examples/singlet.json').read_bytes()
+            target.write_bytes(original)
+            prior = pilot.project_snapshot(target)
+            expected = json.loads(original)
+            expected['surfaces'][-1]['gap'] = 48
+            saved = json.dumps(expected).encode()
+            target.write_bytes(saved)
+            backup.write_bytes(original)
+            with self.assertRaisesRegex(RuntimeError, 'replace'):
+                pilot.check_replacement(target, prior, expected)
+            replacement = root / 'new'
+            replacement.write_bytes(saved)
+            replacement.replace(target)
+            pilot.check_replacement(target, prior, expected)
+            backup.write_bytes(original + b' ')
+            with self.assertRaisesRegex(RuntimeError, 'backup'):
+                pilot.check_replacement(target, prior, expected)
+            backup.write_bytes(original)
+            for change in ('schema', 'medium'):
+                wrong = deepcopy(expected)
+                if change == 'schema':
+                    wrong['schema']['minor'] = 1
+                else:
+                    wrong['surfaces'][0]['medium']['index'] = 1.6
+                target.write_text(json.dumps(wrong))
+                with self.assertRaisesRegex(RuntimeError, 'replace'):
+                    pilot.check_replacement(target, prior, expected)
+            alias = root / 'link'
+            alias.symlink_to(target)
+            with self.assertRaisesRegex(RuntimeError, 'regular file'):
+                pilot.project_snapshot(alias)
+
     def test_keyboard_traversal_observes_role_and_focus(self):
         keys = []
         window = SimpleNamespace(key=keys.append)

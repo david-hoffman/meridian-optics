@@ -41,7 +41,7 @@ the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
 at default CPU affinity. Keep physical presentation latency open.
 
 **Next for M2.** Inspect [U109](docs/mac-readback.md) on Mac. For
-the first failing capture preserve the stock or private build, frame,
+the first failing capture record the build identity, frame,
 read target, GL error flags and byte classification where available.
 Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
 Continue active U01 with the offline
@@ -50,7 +50,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Integration order.** Latest main checked here is `d4dc57a` (#401). The
+**Recent integrations.** The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
 #362 closed. Both subsequent main workflows passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50777896360/job/156696552565)
@@ -178,21 +178,70 @@ found 31,908 of 41,088 pixels. Read 9 used framebuffer 0 and GL_BACK,
 returned other pixels and reported no GL errors. Main runs
 50824285936 and 50824286075 passed. The [native Mac result](https://github.com/david-hoffman/meridian-optics/actions/runs/50824285936/job/156854611215)
 matched all frame counts, pixel counts and GL diagnostics above.
-Main GPU job 156854613042 never acquired an arm64 runner. Check
-the capacity retry of 50824286172. Keep GPU routing disabled.
+Main GPU jobs 156854613042 and 156865397040 in 50824286172 never
+acquired an arm64 runner. Both ran zero steps. Inspect the newer
+main run 50830695617. Keep GPU routing disabled.
 
-**Open integrations in order.** Look up PRs by head. Each branch
-includes the preceding reviewed tree. Compare each squash against
-that tree before integrating the next branch. Preserve history.
-Require independent review and all six checks, eight when core
-changes also trigger the GPU jobs.
+[PR #404](https://github.com/david-hoffman/meridian-optics/pull/404)
+merged I41 and I42 as `20cf52c`. Its tree matches the reviewed
+`bf89a97` and integrated `932d657`. All eight checks passed, including
+the Mac capacity retry in 50825400933. #394 and #396 closed.
+Main runs 50830695687 and 50830695833 passed. The [Mac job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830695833/job/156876830076)
+confirmed twelve frames in each build, 31,908 of 41,088 header
+pixels on both paired checks and private read 9 on framebuffer 0,
+GL_BACK, other bytes and no GL errors. The Mac GPU job in 50830695617
+ran zero steps due to arm64 capacity. The [retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50830695617/job/156888336114)
+passed. All three main workflows passed.
 
-* [#404](https://github.com/david-hoffman/meridian-optics/pull/404) on `development/point-preview` (I41 and I42, `bf89a97` and identical `932d657`, #394 and #396).
-* `development/unresolved-area` (I43, `3d55cc5`, #397).
-* `development/critical-angle` (I44, `e5fe3f2`, #398).
-* `development/visible-precision` (U149, `707efde`, #400).
-* `development/single-ring` (U150, `0ffd21d`, #402).
-* `development/refine-pupil` (U151, #403).
+[PR #406](https://github.com/david-hoffman/meridian-optics/pull/406)
+merged I43 (`3d55cc5`) and I44 (`e5fe3f2`) as `f456ce5`. The main
+tree matches `e5fe3f2` and `d7bbad1`. All eight checks passed.
+#397 and #398 closed. Hosted arm64 capacity prevented two native
+and three GPU attempts from starting. The [native job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830810762/job/156902134916)
+passed all 41 captures, the row 200 recovery in both directions and
+the install, replacement and rollback checks. Both logged paired
+headers gave 31,908 of 41,088 pixels. Read 9 used framebuffer 0 and
+GL_BACK with no GL errors and result `other`. The [GPU job](https://github.com/david-hoffman/meridian-optics/actions/runs/50830810780/job/156913183194)
+passed. Main check 50842729182, GPU 50842729291 and native
+50842729055 passed. The [main Mac repeat](https://github.com/david-hoffman/meridian-optics/actions/runs/50842729055/job/156918869816)
+matched the frame counts, both header counts and read 9.
+
+[PR #407](https://github.com/david-hoffman/meridian-optics/pull/407)
+combines U149 (`707efde`, #400), U150 (`0ffd21d`, #402) and U151
+(`f50f6a5`, #403). The integrated tree `fe12f2d` matches `f50f6a5`.
+On `fe12f2d` the Linux native test missed the narrower Plots tab.
+The Mac push check ran zero steps. [The fix](https://github.com/david-hoffman/meridian-optics/pull/407#issuecomment-7919085778)
+at `014189d` changes only the two compact clicks and this log. On
+Debian 13 the full X11 run passed with 154 captures and 285 AT-SPI
+checks. Both native jobs in 50845704337 passed. The [Mac run](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704337/job/156929244661)
+verified 41 frames, row 200 in both directions and both installed
+payloads through rollback. Both paired headers had 31,908 of
+41,088 pixels. Read 9 again reported other bytes with clear flags.
+The push check 50845692120 passed on retry. Jobs 156929246197,
+156940159347, 156951152336 and 156962186735 in [50845704553](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704553)
+never acquired an arm64 runner. All four ran zero steps. The
+[fifth attempt](https://github.com/david-hoffman/meridian-optics/actions/runs/50845704553/job/156973034947)
+passed. All six checks succeeded. #407 merged as `055d8db` with the
+exact `014189d` tree and #400, #402 and #403 closed. Main runs
+50861009951 and 50861009583 started. Check their results.
+
+**Installed workflow and U109.** The next branch after #407 is
+`development/readback-evidence`. It includes the installed version
+checks (`279453a`, #405), the [desktop walkthrough](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7917190930)
+(`453fd73`) and [evidence retention](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7917493256)
+(`d99abc4`). All three push checks passed, the last after a Mac
+capacity retry. `ed01671` added the reviewed private debug reader.
+`cc835c8` integrated the two corrected X11 clicks. The combined tree
+passed make preview, pinned Ruff, staged precommit, make check
+(167 Python tests), all six browser cases and the locked release
+suite. The reviewed content already includes the exact #407
+tree. Compare the integration against `cc835c8` except for this
+checkpoint. Find the PR by head and check all six jobs before
+merging. Compare main with the PR tip and inspect both Mac readback
+series. Close only #405 with that PR. Keep #5 and #250 open.
+[The installed trial](https://github.com/david-hoffman/meridian-optics/issues/5)
+and [Mac diagnostics](https://github.com/david-hoffman/meridian-optics/issues/250)
+track follow-up evidence, including the final merge and CI results.
 
 This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
@@ -205,7 +254,7 @@ also failed to acquire a runner. The failed job passed on retry.
 Check annotations and attempt numbers before a retry. For actual
 test failures follow test triage and the U109 guide.
 
-**Next actionable work.** Check hosted CI and the integrations.
+**Installed workflow evidence.**
 During U01 a clean Wayland install opened the public 200-row project.
 Copy, Paste, Undo, Redo and three canonical files survived upgrade and
 rollback, but the upper row leaked three pixels into the static column
@@ -234,17 +283,81 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-**Next for M2.** Run the installed 1.0 editor and 1.1 study checks
-through package replacement and rollback. Confirm that a failed Open
-cannot redirect Save and that recovery preserves the original model.
-The [schema contract](docs/project-versions.md) forbids automatic
-conversion. The [acceptance table](#m2--evidence-and-remaining-work)
-distinguishes what needs physical input or human review from work
-that can run in a private installation.
+**U03 and U05 · #405.** The [installed version check](docs/installed-singlet.md#u03--which-file-does-save-replace)
+passed offline on Debian 13 with stock releases `5c986f0` and `f50f6a5`
+in both directions. The editor refused a 1.1 Open. Save As refused
+the existing file. Save replaced the active 1.0 lens and retained a
+byte-exact backup. Reopening gave 45.825 µm for the edit and
+39.263 µm for the preserved study. The separate U125 recovery trial
+preserved interrupted row 200 edits through the same upgrade and
+rollback. Checksums matched after purge. This exercises the
+[schema contract](docs/project-versions.md) without conversion.
+Independent review, 30 targeted tests, pinned Ruff, make check
+(167 Python tests), browser checks and locked release tests passed.
 
-Keep the Quick Focus and Analysis layout in designer review.
-I05 follows I04, W02 follows I05 and W03 follows W02.
-Standalone references do not pass those gates.
+**U01, U03 and U05 · #5.** The [offline walkthrough](Desktop-check.html#visit)
+now includes physical desktop steps, a keyboard singlet, a dense
+lens, named recovery, interrupted sessions, native file choices,
+listening and an outline for recording observations separately.
+On Debian 13 the text from the browser exactly reproduced the two
+tab-separated rows in the installed singlet test. A supplemental
+private run on `f50f6a5` used File → Save recovery copy at Best RMS.
+Undo restored the saved state. The named recovery file reopened at
+13.108 µm and the original at 39.263 µm, each with 2,048 hits. Both
+survived rollback and purge. The recovery file had SHA-256
+`3cb1815bbeb7ebd974f4b70b3945af352c58da4eab2f6bc0231045de5c714ac5`.
+This is separate from the interrupted-session trial.
+
+Two X11 runs of the release opened the downloaded million-ray sample.
+The first showed cancellation after 109 ms and completed Retry in
+1.70 s. In three additional inserts, six theme changes appeared with
+the previous result during tracing in 121–291 ms. These include
+polling and software rendering on a shared host. Inspect physical
+response separately. Browser tests at 390 and 1,366 px verified the
+two downloads, full lens model, clipboard text and expanded steps.
+Independent review, pinned Ruff, make check (167 Python tests), all
+six browser runs and locked release tests passed.
+
+**U109 · #250.** The old Mac probe deleted all eight completed
+images after an injected error on the ninth read in a Linux control.
+The [failure collector](docs/mac-readback.md#keep-the-first-failure)
+now retains only validated earlier PNGs and selected U109 lines.
+Skipped-read and zero-result controls each failed at the ninth
+header. The eight images each matched the normal instrumented run
+byte for byte in the first comparison. In a repeat, seven matched
+and the eighth differed in two columns near the right edge, with
+identical header counts. The Linux stock and instrumented runs
+passed twelve frames at 1,280 × 820. Each paired header contained 49,699 of 65,600
+pixels. Read 9 used framebuffer 0, GL_BACK and reported no GL errors.
+
+A regression with a stray RGB file next to a failed header initially
+retained that file. The collector now requires a matching successful
+header count. Check capture order against Rust and the request log.
+Python decodes PNGs in a different sequence on success. The first eight
+images include **lens-study** and end at **study**. The bundled and
+standalone probes share failure handling. Timeouts, nonzero exit,
+early closure and manual exclusion are covered. Independent review,
+50 portable Mac tests, pinned Ruff, make check (167 Python tests),
+six browser runs and locked release tests passed.
+
+The [private Foundation debug check](docs/mac-readback.md#inspect-the-private-foundation-build)
+now also records the read target, GL errors and result. The old
+Foundation driver produced no GL classifications in the Linux
+control. At 1,024 × 768 the revised driver confirmed all twelve
+reads and preserved the paired image byte for byte. Both injected
+faults failed on frame nine with the expected distinct results.
+The release build, notices and number of Mac runs are unchanged.
+A separate review and all 50 portable Mac tests passed. U109 still
+needs a genuine failed read.
+
+**Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
+on the physical desktops. Inspect the first failed Mac capture in
+#250. Obtain the remaining attended checks and channel review.
+Keep the owner pause after M2 in force on every branch.
+
+The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346)
+collects the three open questions in one place. Check replies first.
+Keep I05, W02 and W03 in dependency order for a future restart.
 
 ### U145 · Nested KWin
 
@@ -1206,7 +1319,9 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
+| [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
+| [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat the [1.0 and 1.1 Save trial](docs/installed-singlet.md#u03--which-file-does-save-replace), insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
@@ -1266,6 +1381,9 @@ two Linux controls. Both U103 checks passed. These are test executables.
 Keep regular installed Mac bundle recovery open.
 
 ## Independent development while hardware is unavailable
+
+The following research is background for a future restart. Follow the
+owner instruction at the top and stay on the M2 acceptance workflow.
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
   exports and [independent replay](docs/trace-evidence.md) of 13,006
@@ -1791,7 +1909,9 @@ an incomplete directory after interruption.
 
 ## Resume from a fresh checkout
 
-1. Read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
+1. Check the owner instruction at the top. If M2 has passed, leave
+   autonomous development paused until the owner explicitly resumes.
+   Read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
    Inspect `git status -sb`, `git branch -avv`, remote PRs, issues and
    current CI runs. Preserve any in-flight edits and use the latest verified
    branch. Never overwrite remote work or assume an earlier run covered a new commit.

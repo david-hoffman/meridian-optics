@@ -85,7 +85,8 @@ still uses registry sources. Both builds use Cargo offline and locked.
 The diagnostic writes separate frames and `probe.txt` under
 `target/macos-readback-smoke` or `target/linux-readback`. On failure
 inspect the job log. The original header test still stops at the
-first bad frame. CI attempts to retain completed frames on failure.
+first bad frame. Inspect the [failure evidence](#keep-the-first-failure)
+alongside the job log.
 
 Each `U109 GL` line records the read number, dimensions, read framebuffer
 and buffer, one GL error flag immediately before and after the read
@@ -112,6 +113,81 @@ one followed frames 139 to 141 and passes 151 to 153, matching the
 earlier failure. Read nine used framebuffer 0 and GL_BACK at 1,024 × 642.
 The flags were clear and the bytes were classified as `other`.
 This job provides a passing control for the same frame sequence.
+
+## Keep the first failure
+
+The old runner printed the failure and then deleted the temporary
+workspace. Its successful PNG export never ran. In particular a
+failure on **paired-study** lost all eight preceding images. The
+private Foundation probe also uses a disposable build directory.
+
+If an automated window probe fails, times out or closes before its
+completion marker, look in the Mac workflow artifact for a directory
+ending in `-failed-smoke`. Its prefix identifies
+the build (`macos-stock`, `macos-readback`, `macos-bundle` or
+`private-foundation`). Use the job log for the assertion and compare
+`readback.txt` with the preceding PNGs. The `macos-readback` and
+`private-foundation` debug probes report GL targets, errors and byte
+classifications. The stock and bundled controls use the original reader.
+
+The collector runs after the child exits. It selects readback
+diagnostics by format and checks the known frame names in order.
+The renderer writes each RGB file only after its image checks pass.
+The collector additionally checks dimensions, header count, regular
+file type, link count and exact length. It stops at the first missing
+or invalid frame. No project, unfiltered log, failed pixel buffer,
+other window or executable is copied. The manual picker run is excluded.
+A pre-existing directory is left unchanged.
+
+For a private Linux control use a new destination per case. Each of
+the next two commands **must fail**. Run them in an isolated X11 session
+from the workbench directory.
+
+```sh
+python3 -B macos/smoke.py --linux-control --readback skip-ninth --failure-output target/skipped
+python3 -B macos/smoke.py --linux-control --readback zero-ninth --failure-output target/zero
+```
+
+On Debian 13 at 1,280 × 820 both cases stopped at the ninth header,
+with 0 of 65,600 pixels and a threshold of 6,400. Both preserved
+the first eight frames through **study**. The two ninth reads were
+`unchanged-A5` and `all-zero`, both on framebuffer 0, GL_BACK with
+clear error flags. Each of the eight images matched the corresponding
+PNG from a successful instrumented run. The paired header on that
+run counted 49,699 pixels. In a second pair of independent processes,
+seven images matched exactly. The eighth, **lens-study**, differed at
+1,375 pixels in columns 1,266 and 1,267. Both header counts were
+48,457. Earlier 1,024-wide captures also differed in two columns
+near the right edge. These injected faults test evidence retention.
+The Mac failure still needs its own diagnosis.
+
+## Inspect the private Foundation build
+
+The transparent ninth image came from the private Foundation probe.
+Running the instrumented reader on the stock dependency graph alone
+could leave that failure unclassified. The existing Foundation debug
+run now uses `--readback inspect` too. The temporary reader applies
+only to the debug copy. The release, release notices and verified
+Foundation inputs stay unchanged. Look in the final Mac switch step
+for the second series of twelve GL reads.
+
+Run `python3 -B macos/private_foundation.py --linux-control` from
+`prototypes/workbench` on an isolated Linux display to check the
+driver and its disposable manifest. This does not run Apple code.
+On Debian 13 at 1,024 × 768 the earlier driver passed twelve images
+without printing a GL classification. The revised driver passed all
+twelve. The paired study matched byte for byte with 37,923 of 49,152
+header pixels. Read nine used framebuffer 0 and GL_BACK with both
+error flags clear and result `other`. Only **lens-study** differed,
+at 1,310 pixels in columns 1,010 and 1,011.
+
+In two disposable Linux controls, replace `inspect` in the debug
+invocation with `skip-ninth` or `zero-ninth`, each with a fresh
+`--failure-output` directory. Both stopped at zero header pixels
+on the ninth capture. The skipped read retained the fill. The zero
+read returned transparent black. Each saved eight earlier images.
+Only **lens-study** differed from the normal instrumented run, in
+the same two columns.
 
 ## Next Mac check
 

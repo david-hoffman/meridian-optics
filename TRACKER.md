@@ -28,7 +28,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
-| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Qualify egui on Linux and macOS with a 200-row prescription, keyboard, IME, scaling, clipboard and accessibility. Record go or switch. #5. |
+| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Run Desktop-check.html on physical Linux and Mac desktops. Check 200 rows, keyboard, IME, scaling, clipboard, speech and a dense trace. Record go or switch. #5. |
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
@@ -136,7 +136,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U130 | M2 | Done | U129,U118 | Distinguish recovery from Save | Orca played the confirmed Save and cleanup warning once each through two injected errors. See docs/recovery.md. #308. |
 | U131 | M2 | Done | U128 | Return from the recovery picker | Escape and Close returned focus and exact clipboard text to the rejected draft. Successful recovery replaced it. See docs/recovery.md. #310. |
 | U134 | M2 | Done | U104,U123 | Interrupted replacement after rename | Both schemas kept the published edit and older journal. Stale Save failed and a new replacement preserved both backups. See docs/storage.md. #321. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. Check the active save destination across versions. #405. |
 | U132 | M2 | Done | U106,U113 | Focus sweep comparisons | A held slider and layout handle kept the same spot scale. Both hid the stale difference from the pin on the first move after settling. See docs/linked-views.md. #316. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140,U141,U142,U143,U144,U150,U151 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
@@ -157,7 +157,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | A private probe distinguishes skipped and zero reads on Linux. Check the first Mac failure against the read target and GL errors in docs/mac-readback.md. #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | Both debug probes classify reads. Linux faults retained eight verified frames. Inspect the first failed Mac read and GL errors in docs/mac-readback.md. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Active | U25,U41 | Designer feedback | Original Mac review complete in #254. Review U137 and the revised focus, plot status and recovery screens with the designer before closing. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |
@@ -175,7 +175,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
 | U146 | M2 | Done | U07,U60,U145 | Installed Wayland launch | Checked the RMS circle and scale bar, saved and reopened the same singlet through upgrade and rollback, and verified purge. See docs/debian-pilot.md. #382. |
-| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99,U146 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
+| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99,U146 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. See #405 for the installed file checks. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |

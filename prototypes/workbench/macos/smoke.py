@@ -10,6 +10,7 @@ from math import fsum, isclose, sqrt
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import shutil
 import signal
@@ -24,6 +25,78 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.environ.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve()
 BINARY = 'meridian-workbench-probe'
 FRAMES = ('initial', 'best-rms', 'undo', 'dark', 'narrow')
+# Rust walkthrough() issues these requests in order. Python inspects
+# the resulting files in a different order after a successful run.
+AUTOMATED = FRAMES + ('constructed', 'lens-study', 'study', 'paired-study',
+                      'glass-trial', 'row-200', 'rejected-path')
+
+
+def keep_completed(work, report, output, frames=AUTOMATED):
+    """U109. Keep the first failure separate from any successful probe output."""
+    try:
+        # Only these synthetic diagnostics. The rest of stdout can include paths.
+        names = '(?:' + '|'.join(frames) + ')'
+        allowed = re.compile(
+            rf'U109 (?:requesting {names} at step \d+'
+            rf'|{names} step=\d+ frame=\d+->\d+ pass=\d+->\d+ elapsed=[\d.]+(?:ns|µs|ms|s)'
+            rf'|(?:readback|painted) {names} frame=\d+ size=\d+ × \d+ pass=\d+'
+            rf'|{names} masthead=\d+/\d+ required>\d+'
+            r'|GL read=\d+ size=\d+x\d+ framebuffer=-?\d+ buffer=0x[\da-f]+'
+            r' before=0x[\da-f]+ after=0x[\da-f]+ result=(?:unchanged-A5|all-zero|other))')
+        lines = [line for line in report.splitlines() if allowed.fullmatch(line)]
+        if not lines:
+            return
+        output.mkdir(mode=0o700, parents=True)
+        with (output / 'readback.txt').open('x', encoding='utf-8') as stream:
+            stream.write('\n'.join(lines) + '\n')
+        encode = runpy.run_path(str(ROOT.parent / 'grid/macos/smoke.py'))['png']
+        # capture() writes one RGB file only after all pixel assertions pass.
+        # Stop at the first missing or incomplete capture. Never scan the tree.
+        for name in frames:
+            sizes = [m.groups() for line in lines if (m := re.fullmatch(
+                rf'U109 readback {name} frame=\d+ size=(\d+) × (\d+) pass=\d+', line))]
+            if len(sizes) != 1:
+                break
+            w, h = map(int, sizes[0])
+            if not (100 <= w <= 4096 and 100 <= h <= 4096):
+                break
+            headers = [m[1] for line in lines if (m := re.fullmatch(
+                rf'U109 {name} masthead=(\d+)/{w * h // 16} required>{w * 5}', line))]
+            if len(headers) != 1 or not w * 5 < int(headers[0]) <= w * h // 16:
+                break
+            image = work / f'{name}-{w}-{h}.rgb'
+            if not image.exists():
+                break
+            meta = image.lstat()
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1
+                    or meta.st_size != 3 * w * h):
+                break
+            with (output / f'{name}.png').open('xb') as stream:
+                stream.write(encode(image.read_bytes(), w, h))
+        print(f'U109 preserved failure diagnostics in {output}', flush=True)
+    except (OSError, ValueError) as error:
+        # An existing destination or failed write must not mask the probe failure.
+        print(f'U109 could not save diagnostics: {error}', file=sys.stderr)
+
+
+def run_window(command, work, log, *, failure, frames=AUTOMATED, host=None, env=None, timeout=45):
+    """Keep the failing subprocess result even if it closed normally but too soon."""
+    try:
+        with log.open('x', encoding='utf-8') as stream:
+            if host:
+                print(host, file=stream, flush=True)
+            subprocess.run(command, cwd=work, stdout=stream, env=env, timeout=timeout, check=True)
+        report = log.read_text(encoding='utf-8')
+        if 'Workbench probe complete' not in report:
+            raise RuntimeError('Window closed before all checks completed')
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, RuntimeError):
+        report = log.read_text(encoding='utf-8', errors='replace')
+        print(report, end='')
+        if failure is not None:
+            keep_completed(work, report, failure, frames)
+        raise
+    print(report, end='')
+    return report
 
 
 def build(tmp, readback=None):
@@ -355,8 +428,10 @@ def main():
                       help='exercise the probe on a private Linux test display')
     parser.add_argument('--readback', choices=('inspect', 'skip-ninth', 'zero-ninth'),
                         help='instrument a temporary GL reader, optionally injecting a failed read')
+    parser.add_argument('--failure-output', type=Path,
+                        help='new directory for completed frames if an automated probe fails')
     args = parser.parse_args()
-    if args.readback and args.manual_native:
+    if (args.readback or args.failure_output) and args.manual_native:
         parser.error('readback diagnostics require the automated walkthrough')
     expected = 'linux' if args.linux_control else 'darwin'
     if sys.platform != expected:
@@ -392,16 +467,11 @@ def main():
             with source.open('xb') as stream:
                 stream.write(original)
         log = tmp / 'probe.txt'
-        try:
-            with log.open('w', encoding='utf-8') as stream:
-                print(host, file=stream, flush=True)
-                subprocess.run(command, cwd=work, stdout=stream,
-                               timeout=240 if args.manual_native else 45, check=True)
-        finally:
-            report = log.read_text(encoding='utf-8')
-            print(report, end='')
-        if 'Workbench probe complete' not in report:
-            raise RuntimeError('Window closed before all checks completed')
+        variant = 'readback' if args.readback else 'stock'
+        system = 'linux' if args.linux_control else 'macos'
+        failure = args.failure_output or TARGET / f'{system}-{variant}-failed-smoke'
+        report = run_window(command, work, log, host=host, timeout=240 if args.manual_native else 45,
+                            failure=None if args.manual_native else failure)
         if args.manual_native and not {'Native Save As verified', 'Native Open verified'}.issubset(
                 report.splitlines()):
             raise RuntimeError('Missing manual native file results')
