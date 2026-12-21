@@ -160,13 +160,27 @@ pub fn analyze_checked<E: From<SpotError>>(
     rear_z_m: f64,
     gap_m: f64,
     ideal_height_m: [f64; 2],
-    mut check: impl FnMut() -> Result<(), E>,
+    check: impl FnMut() -> Result<(), E>,
 ) -> Result<Analysis, E> {
+    Ok(analyze_with_fit_checked(results, weights, rear_z_m, gap_m, ideal_height_m, check)?.0)
+}
+
+/// As [analyze_checked], returning the coefficients for [spot::common_gap_m]
+/// from the same ray pass. Combine colors before fitting each field.
+pub fn analyze_with_fit_checked<E: From<SpotError>>(
+    results: &[RayResult],
+    weights: &[f64],
+    rear_z_m: f64,
+    gap_m: f64,
+    ideal_height_m: [f64; 2],
+    mut check: impl FnMut() -> Result<(), E>,
+) -> Result<(Analysis, spot::FocusFit), E> {
     let radius = radial_distance(ideal_height_m[0], ideal_height_m[1]);
     if radius != 0.0 && !radius.is_normal() {
         return Err(SpotError::Numerical.into());
     }
-    let spot = spot::analyze_checked(results, weights, rear_z_m, gap_m, &mut check)?;
+    let (spot, fit) =
+        spot::analyze_with_fit_checked(results, weights, rear_z_m, gap_m, &mut check)?;
     let mut report = Analysis {
         spot,
         ee50_m: None,
@@ -176,7 +190,7 @@ pub fn analyze_checked<E: From<SpotError>>(
         distortion_percent: None,
     };
     let Some(current) = spot.current else {
-        return Ok(report);
+        return Ok((report, fit));
     };
     let tangential = if radius == 0.0 {
         [0.0, 1.0]
@@ -264,7 +278,7 @@ pub fn analyze_checked<E: From<SpotError>>(
     report.tangential_gap_m = t.gap(flux.value, min_gap, rear_z_m)?;
     report.sagittal_gap_m = s.gap(flux.value, min_gap, rear_z_m)?;
     check()?;
-    Ok(report)
+    Ok((report, fit))
 }
 
 #[cfg(test)]
