@@ -1,4 +1,4 @@
-.PHONY: check preview precommit lint-python
+.PHONY: check preview precommit lint-python check-browser
 
 check:
 	cargo fmt --all -- --check
@@ -28,9 +28,12 @@ preview:
 	python3 tools/comparison.py
 	python3 -B tools/desktop_check.py
 
+check-browser:
+	python3 -B tools/check_browser.py
+
 precommit:
 	python3 -B tools/check_staged.py
 
 lint-python:
 	ruff check --no-cache .
-	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_finite_source.py
+	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_finite_source.py tools/check_browser.py

@@ -99,7 +99,7 @@ This is experimental software. Desktop qualification, diffraction, optimization 
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating both offline pages with `make preview`.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating all three offline pages with `make preview`.
 
 ```sh
 cargo run --locked
@@ -114,7 +114,8 @@ make check
 
 See [developer checks](docs/development.md) for the optional pre-commit
 hook, Python linting and focused Rust tests with nextest. Git is needed
-for the hook fixtures in `make check`.
+for the hook fixtures in `make check`. Run [`make check-browser`](docs/development.md#offline-browser-checks)
+with Playwright to exercise the three offline pages in Chromium.
 
 - [Roadmap and exit tests](ROADMAP.md) · [Tasks and prerequisites](TRACKER.md) · [Current handoff](DEVELOPMENT_STATE.md)
 - [Architecture decisions](docs/architecture.md) · [GPU feasibility and benchmarks](docs/compute.md)

@@ -37,7 +37,8 @@ make lint-python
 ```
 
 Lint covers Python across the repository. The formatting check covers
-the staged-file and README progress tools and the exit pupil reference.
+the staged-file and progress tools, the pupil and finite-source
+references and the offline browser checks.
 Use `ruff format path/to/file.py` for new
 files and add them to the format list in the Makefile. Keep large
 format-only conversions separate from numerical changes. Ruff and the
@@ -72,3 +73,41 @@ cargo test --tests --workspace --locked --offline
 cargo nextest run --no-fail-fast --workspace --locked --offline
 cargo test --doc --workspace --locked --offline
 ```
+
+## Offline browser checks
+
+Run `make check-browser` to exercise the existing HTML after a change.
+Use `make preview` first if you edited a template, sample or tracker row.
+The command needs Python 3.10 or later, [Playwright for Python](https://playwright.dev/python/)
+(Apache-2.0) and a locally installed Chromium. These are optional
+developer tools. The application and the usual `make check` need neither
+Playwright nor a browser.
+
+With a disposable virtual environment active, prepare the tools once.
+
+```sh
+python3 -m pip install playwright==1.62.0
+# Only if chromium is absent from PATH and Playwright has no local Chromium
+python3 -m playwright install chromium
+make check-browser
+```
+
+The [runner](../tools/check_browser.py) prefers `chromium` on PATH and
+otherwise uses Playwright’s local browser. The check itself downloads
+no tools and starts no server. Each page runs in a fresh offline context
+at 1,366 × 950 and 390 × 844. Playwright loads the generated HTML from
+memory. This exercises the page controls and the generated download.
+Opening a local file from a file manager and native desktop interaction
+remain separate checks.
+
+| Page | What the check exercises |
+| --- | --- |
+| [Board](../Meridian.html) | Tracker counts, Ready and Done filters, search, focus presets, 1 µm arrow steps and return navigation |
+| [Desktop check](../Desktop-check.html) | Downloaded row 200 lens, reversed files, a one-digit error, both exact matches, keyboard reset and reselection |
+| [Comparison](../Comparison.html) | On-axis and +6° RMS, clipping without a change in statistics, F line, ray fan and sample paging |
+
+The first failed expectation stops the run. The last printed page and
+size identify the case. Inspect the corresponding template under
+`tools/` and regenerate the output. A clean run checks the displayed
+values against existing [singlet](optics.md) and [achromat](achromat.md)
+references. It does not replace numerical or native workflow tests.
