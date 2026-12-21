@@ -16,7 +16,7 @@ for failing checks. Run `make precommit` on the staged changes. For Python
 changes run [`make lint-python`](docs/development.md) with the pinned Ruff.
 
 - Reproduce the bug or add the acceptance fixture first. Keep units, coordinate signs, tolerances and sources explicit. Include pathological inputs. Never update a golden value solely to match a new result.
-- For UI changes, exercise keyboard and pointer workflows on representative sizes. Verify cancellation and stale-result handling where applicable. For the offline page check Ready, search, the two focus presets and arrow keys.
+- For UI changes, exercise keyboard and pointer workflows on representative sizes. Verify cancellation and stale-result handling where applicable. For the offline page check Ready, search, the two focus presets and arrow keys. With Playwright available, [`make check-browser`](docs/development.md#offline-browser-checks) runs those checks plus the file and comparison workflows.
 - Run `make preview` after roadmap gate, tracker, template or sample changes. Include any changed README progress graphic and offline pages. Run `make check` for every handoff and `cargo test --workspace --release --locked` for numerical changes. Record OS, limitations and remaining hardware checks. See docs/third-party.md before updating dependencies.
 - Check licenses before incorporating dependencies, data, assets or sample prescriptions. Keep local paths, secrets, private designs and build artifacts out of commits.
 

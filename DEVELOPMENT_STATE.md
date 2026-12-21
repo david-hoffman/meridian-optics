@@ -16,6 +16,17 @@ milestone’s tracker rows. Run `make preview` when either changes.
 The seven gates advance on acceptance, independently of task counts.
 CI checks the SVG and its Markdown alternative text together.
 
+[F08](docs/development.md#offline-browser-checks)
+on `development/offline-browser-workflows` adds an optional
+`make check-browser`. In Debian 13, Python Playwright 1.62.0 and
+Chromium 156 exercised the board, row 200 and lens comparison at
+1,366 and 390 px in about six seconds. Seven disposable faults failed
+as expected, including an incorrect slider step, an altered file
+passing comparison and a change in reported RMS during zoom. The
+runner loads generated HTML in memory. It does not cover launching
+a local file, native controls or physical display checks.
+See [#319](https://github.com/david-hoffman/meridian-optics/issues/319).
+
 **Designer review** — Check [U111 · feedback on the workbench](https://github.com/david-hoffman/meridian-optics/issues/254)
 for comments before changing focus controls, plot revision labels or
 recovered drafts. Link each actionable finding to a task and show the
@@ -200,7 +211,9 @@ test kept the draft after cancelling replacement and restored a
 unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
 
 [U132](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep)
-on `development/focus-and-unit-paste` fixes a stale comparison when a
+and U133 merged in [#318](https://github.com/david-hoffman/meridian-optics/pull/318)
+as `5b621b1` with the reviewed `8a141c5` tree. All six PR checks
+passed. U132 fixes a stale comparison when a
 designer pauses during a drag, then moves again. Both controls failed
 the first-frame test before the fix. They now show the previous plot
 number and hide the difference from the pin until the new result is
@@ -533,7 +546,8 @@ Keep regular installed Mac bundle recovery open.
   Ordering alone cannot bound the phase error near collimation.
 * [W22](docs/wavefront-reference.md#w22--one-finite-object-point)
   and W23 merged in [#315](https://github.com/david-hoffman/meridian-optics/pull/315)
-  as `1aacf0f` with the reviewed `d172653` tree. Eight checks passed.
+  as `1aacf0f` with the reviewed `d172653` tree. Eight PR checks
+  and six checks on main passed.
   W22 traces from a common object point with changing direction. [#312](https://github.com/david-hoffman/meridian-optics/issues/312)
   compares 1,012 plane and pupil samples against a 70-digit calculation.
   The maximum discrepancy was 3.261 × 10⁻¹¹ waves on Debian and
