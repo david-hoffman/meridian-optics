@@ -65,6 +65,7 @@ impl Design {
         });
         let study = Self::compile(copy, revision)?;
         let launch = self.analyze(&[], cancel)?;
+        launch.report.require_resolved()?;
         let comparison = study.compare(cancel)?;
         let field = &comparison.fields[0];
         if comparison.unresolved_flux != 0. || field.combined.is_none() {

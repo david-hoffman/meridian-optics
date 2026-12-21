@@ -18,6 +18,8 @@ pub type JobError = Box<dyn Error + Send + Sync>;
 pub struct Report {
     pub revision: u64,
     pub first_order: FirstOrder,
+    /// The current and best spots are also absent on unresolved launches.
+    /// Inspect [Report::unresolved_count] before interpreting an empty spot.
     pub spot: Analysis,
     pub status_counts: BTreeMap<&'static str, usize>,
     pub failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
@@ -35,6 +37,41 @@ pub fn status(outcome: Outcome) -> &'static str {
             Failure::NonForward => "non_forward",
             Failure::Numerical => "numerical",
         },
+    }
+}
+
+// The saved status vocabulary is shared by launch jobs, aimed samples
+// and exported counts. A failed aim has no known launch. D07 grazing
+// includes unresolved shallow hits, even if an endpoint is available.
+pub(crate) fn unresolved_status(s: &str) -> bool {
+    matches!(s, "invalid_input" | "numerical" | "grazing") || s.starts_with("aim_")
+}
+
+impl Report {
+    /// Each collimated launch has the same positive area.
+    pub fn unresolved_count(&self) -> usize {
+        self.status_counts
+            .iter()
+            .filter(|(reason, _)| unresolved_status(reason))
+            .map(|(_, count)| count)
+            .sum()
+    }
+
+    /// Refuse a spot, detector change or cache entry built on an
+    /// incomplete bundle. Raw diagnostic exports remain available.
+    pub fn require_resolved(&self) -> Result<(), JobError> {
+        if self.unresolved_count() > 0 {
+            for (surface, counts) in &self.failures {
+                if let Some(reason) = counts.keys().find(|s| unresolved_status(s)) {
+                    return Err(format!(
+                        "Trace unresolved at {surface} ({reason}). Check geometry and sampling."
+                    )
+                    .into());
+                }
+            }
+            return Err("Unresolved launch rays".into());
+        }
+        Ok(())
     }
 }
 
@@ -71,7 +108,6 @@ struct Traced {
     results: Vec<RayResult>,
     status_counts: BTreeMap<&'static str, usize>,
     failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
-    spot: Analysis,
 }
 
 fn check(cancel: &AtomicBool) -> Result<(), JobError> {
@@ -106,12 +142,8 @@ impl Design {
         )?;
         let traced = self.trace_pupil(&pupil, Paths::None, cancel, |batch| {
             for ray in batch {
-                // D07 also flags shallow intersections in the roundoff
-                // band as grazing. Those rays may still carry power.
-                if let Outcome::Failed {
-                    surface,
-                    reason: Failure::InvalidInput | Failure::Numerical | Failure::Grazing,
-                } = ray.outcome
+                if let Outcome::Failed { surface, .. } = ray.outcome
+                    && unresolved_status(status(ray.outcome))
                 {
                     return Err(format!(
                         "point-source ray {} unresolved at {} ({})",
@@ -130,7 +162,7 @@ impl Design {
             revision: self.revision(),
             source,
             conjugate,
-            spot: traced.spot,
+            spot: self.resolved_spot(&traced, &pupil, cancel)?,
             failures: traced.failures,
         })
     }
@@ -160,13 +192,35 @@ impl Design {
             || check(cancel),
         )?;
         let traced = self.trace_pupil(&pupil, paths, cancel, consume)?;
+        let spot = if traced
+            .status_counts
+            .keys()
+            .any(|&reason| unresolved_status(reason))
+        {
+            // This launch disk has equal positive weights. Only the counts
+            // are needed, even if fitting the surviving rays would overflow.
+            let transmitted = traced
+                .status_counts
+                .get("transmitted")
+                .copied()
+                .unwrap_or(0);
+            Analysis {
+                transmitted,
+                total_flux: 1.,
+                valid_flux: transmitted as f64 / pupil.rays.len() as f64,
+                current: None,
+                best: None,
+            }
+        } else {
+            self.resolved_spot(&traced, &pupil, cancel)?
+        };
         Ok(Run {
             pupil,
             results: traced.results,
             report: Report {
                 revision: self.revision(),
                 first_order,
-                spot: traced.spot,
+                spot,
                 status_counts: traced.status_counts,
                 failures: traced.failures,
             },
@@ -201,8 +255,21 @@ impl Design {
             results.extend(batch);
         }
         check(cancel)?;
+        Ok(Traced {
+            results,
+            status_counts,
+            failures,
+        })
+    }
+
+    fn resolved_spot(
+        &self,
+        traced: &Traced,
+        pupil: &Pupil,
+        cancel: &AtomicBool,
+    ) -> Result<Analysis, JobError> {
         let mut spot = spot::analyze_checked(
-            &results,
+            &traced.results,
             &pupil.weights,
             self.rear_z_m(),
             self.gap_m(),
@@ -211,11 +278,6 @@ impl Design {
         // The best sampled gap might intersect unsampled glass at the rim.
         spot.best = spot.best.filter(|fit| self.clears_optics(fit.gap_m));
         check(cancel)?;
-        Ok(Traced {
-            results,
-            status_counts,
-            failures,
-            spot,
-        })
+        Ok(spot)
     }
 }

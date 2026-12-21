@@ -23,6 +23,8 @@ fn summary(project: &Design, report: &Report) -> Value {
     let first = report.first_order;
     let spot = report.spot;
     let source = project.prescription();
+    let count = source.analysis.rings * source.analysis.azimuths;
+    let unresolved = report.unresolved_count();
     json!({
         "format": "meridian-results-1",
         "project": source.name,
@@ -56,6 +58,7 @@ fn summary(project: &Design, report: &Report) -> Value {
             "centering": "weighted centroid of transmitted rays",
             "transmitted": spot.transmitted,
             "valid_flux": spot.valid_flux, "total_flux": spot.total_flux,
+            "unresolved_count": unresolved, "unresolved_flux": unresolved as f64 / count as f64,
             "current": spot.current.map(metric), "best": spot.best.map(metric)
         }
     })

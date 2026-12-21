@@ -3,7 +3,7 @@
 use crate::{
     Design,
     comparison::{Comparison, LineReport},
-    job::JobError,
+    job::{JobError, unresolved_status},
 };
 use meridian_core::Cancelled;
 use std::{
@@ -33,7 +33,7 @@ fn counts(line: &LineReport) -> Result<Counts, JobError> {
     let unresolved = line
         .status_counts
         .iter()
-        .filter(|&(&s, _)| s.starts_with("aim_") || matches!(s, "invalid_input" | "numerical"))
+        .filter(|&(&s, _)| unresolved_status(s))
         .map(|(_, n)| *n)
         .sum::<usize>();
     if line.status_counts.values().sum::<usize>() != area

@@ -54,11 +54,7 @@ fn trace(d: &Arc<Design>, solve: Option<Criterion>) -> Result<Plane, JobError> {
         })
     } else {
         let report = d.analyze(&[], &cancel)?.report;
-        if report.status_counts.contains_key("numerical")
-            || report.status_counts.contains_key("invalid_input")
-        {
-            return Err("Unresolved launch rays prevent a focus comparison".into());
-        }
+        report.require_resolved()?;
         let spot = report.spot;
         let radius_m = spot
             .current

@@ -57,6 +57,9 @@ and compare power and best focus with an independent rim calculation.
 and check the detector against an independent integral. An
 [uncertain oblique contact](docs/batch.md#i42--can-the-aperture-settle-a-grazing-hit)
 stops the preview before it reports transmitted power.
+[Inspect unresolved samples](docs/prescriptions.md#diagnose-an-unresolved-ray)
+and [recover a valid trace](docs/focus-curve.md#i43--recover-from-an-unresolved-ray)
+without applying focus from a previous revision.
 [Replay every ray after refocusing](docs/trace-evidence.md#i38--replay-the-refocused-achromat)
 to check the unselected colors and the field whose spot grows.
 [Compare the saved and focused

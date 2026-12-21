@@ -133,22 +133,29 @@ and private read 9 on GL_BACK, framebuffer 0 with no errors. The
 Mac check in 50804773139 ran zero steps due to arm64 capacity.
 Attempt 2 passed. Six PR checks passed, #386 closed. On main
 50809303876 and 50809303842 passed on Linux. Both Mac jobs
-reported zero steps due to hosted arm64 capacity. Check attempt 2.
+reported zero steps due to hosted arm64 capacity. The check
+passed on attempt 2. The [native retry](https://github.com/david-hoffman/meridian-optics/actions/runs/50809303842/job/156812713089)
+also passed. Each build reported 12 frames, with 31,908 of 41,088
+for both headers. Private read 9 gave other pixels on GL_BACK,
+framebuffer 0 with no errors.
 
 [PR #395](https://github.com/david-hoffman/meridian-optics/pull/395)
 on `development/replay-weighted` (I38, #387) has the same tree at
 `206f797` as at `390883a`. Both push and PR checks passed. Native
 50809442806 passed on Linux. The Mac job had zero steps due to
-capacity. Check attempt 2. Then integrate
+capacity. Inspect [attempt 2](https://github.com/david-hoffman/meridian-optics/actions/runs/50809442806/job/156812986792). Then integrate
 `development/scaled-edit` (U148, `1053c1a`, #390),
 `development/finite-conjugate` (I39, `9edda16`, #391),
 `development/point-source` (I40, `445692c`, #393) and
-`development/point-preview` (I41 and I42, #394 and #396).
+`development/point-preview` (I41 and I42, `bf89a97`, #394 and #396),
+then `development/unresolved-area` (I43, #397).
 I39 and I40 are adjacent parts of one finite-object calculation.
-Look up PRs by head. Require all six green checks and review.
+Look up PRs by head. Require independent review and all checks.
+Expect six results on U148 and I43, eight with core changes including
+the two GPU jobs.
 Compare reviewed trees against each squash and preserve history.
 
-This checkpoint has 138 of 148 M2 rows, 40 of 43 M3 rows and 30 of
+This checkpoint has 138 of 148 M2 rows, 41 of 43 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -188,15 +195,15 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-Next, propagate the unresolved grazing status through ordinary
-[project and study results](https://github.com/david-hoffman/meridian-optics/issues/397)
-(I43). Preserve raw diagnostic exports. A collimated beam can
-reach the second face at an oblique tangent after refraction.
-On Linux the six-ring control actually moved the gap from 15 mm
-to 23.365110949 mm with Ctrl + Shift + F. Its spot read 1.25 × 10⁻¹³
-µm from four survivors despite four uncertain rays. A study
-with the same sampling proposed 23.452650 mm despite one grazing
-area ray at +30°. Verify both a failed revision and its recovery.
+Next, check refraction at the [critical angle](https://github.com/david-hoffman/meridian-optics/issues/398)
+(I44). In the steep rear lens in docs/validation.md change the beam
+diameter to 16 mm and sampling to six rings × 16 angles. The second
+ring is 4 mm high in glass at n = 1.5, exactly the critical height.
+On Linux the CPU transmitted eight of its azimuths and returned TIR
+on the other eight. The nearly symmetric case needs a numerical
+diagnostic, independently derived controls to both sides, and a
+check that the experimental GPU's existing retry reaches that same
+CPU decision. Keep all production routing off.
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -377,6 +384,39 @@ reviews passed. All 288 enabled native tests passed in debug and
 release on Linux. Ruff, precommit, make check with 166 Python tests,
 six browser cases and locked release tests passed. See #394 and
 #396. I43 tracks other consumers.
+
+### I43 · Focus needs a resolved bundle
+
+On Linux, the [collimated control](data/validation/grazing-lens.json)
+moved the detector from 15 mm to 23.365110949 mm with Ctrl + Shift + F.
+The spot read 1.25 × 10⁻¹³ µm from four survivors despite four uncertain
+rays. A [study](data/validation/grazing-study.json) proposed 23.452650
+mm despite a positive-weight grazing ray at +30°. The [derivation and
+counts](docs/batch.md#i43--why-one-uncertain-ring-can-change-best-focus)
+were checked independently. A 10 pm gap change resolves the ring in
+either direction. A zero-weight grazing probe alone leaves focus
+available with a warning.
+
+Both files retain the raw ray diagnostics. The affected spot, fit
+and refocused file are withheld. The first change still fitted the
+survivor variance before discarding it. Review found a representable
+1e200 mm gap where that fit overflowed. Skip it and count the equal
+weights directly. A study-copy regression also caught a changed error
+message. Retain the existing unresolved diagnostic with the surface
+ID and reason. The unresolved frame never enters the worker cache.
+
+The [X11 release test](docs/focus-curve.md#i43--recover-from-an-unresolved-ray)
+verified the 15 mm detector, three focus shortcuts, button, status
+and revision labels. At 24.156 mm row spacing the new result has
+eight survivors. Undo keeps revision 2 clearly labelled while the
+lens is at revision 3. Redo and Best RMS gave 988.434 µm at 11.625002
+mm. Saving a new file preserved all unrelated values and the original
+bytes. The usual AT-SPI cache warning persisted. Independent review
+passed after the diagnostic export fix. Both CI filters now cover
+the grazing inputs. Ruff, staged precommit, make check with 166
+Python tests, six browser cases, locked workspace release tests and
+288 enabled Linux workbench release tests passed. The release
+sweep and grazing scenario passed again after the overflow fix.
 
 ### Designer review
 

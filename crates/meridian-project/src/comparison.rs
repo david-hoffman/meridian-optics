@@ -6,7 +6,7 @@ pub use sampling::{SamplingMismatch, check_sampling};
 
 use crate::{
     Design, DesignError, invalid,
-    job::{JobError, status},
+    job::{JobError, status, unresolved_status},
     positive,
     schema::{Imaging, Wavelength},
 };
@@ -195,17 +195,7 @@ impl Sample {
     /// Aiming failed or the trace did not establish a physical outcome.
     /// A blocked ray with a known outcome is resolved.
     pub fn unresolved(&self) -> bool {
-        matches!(
-            self.aimed,
-            Err(_)
-                | Ok(AimedRay {
-                    outcome: Outcome::Failed {
-                        reason: Failure::Numerical | Failure::InvalidInput,
-                        ..
-                    },
-                    ..
-                })
-        )
+        unresolved_status(self.status())
     }
 }
 

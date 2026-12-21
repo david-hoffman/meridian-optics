@@ -86,6 +86,71 @@ cargo test --locked -p meridian-core --lib an_uncertain_double_root
 cargo test --locked -p meridian-project --test point_preview grazing
 ```
 
+## I43 · Why one uncertain ring can change best focus
+
+The [collimated example](../data/validation/grazing-lens.json) has two
+spheres. Their signed radii are −10 and +5 mm. The indices after them
+are 1.5 and 2. Six equal-area rings × four azimuths put the second
+ring at height h = 2.5 mm. A meridional ray leaves the first cap
+at z₁ = √(100 − h²) − 10 mm with angle
+θ = asin(h/10) − asin(h/15) from +z toward +y by Snell's law.
+
+For a second sphere of radius R centered on axis at g + R, the
+line from (h, z₁) passes the centre at perpendicular distance
+
+```text
+b = h cos θ + (g + R − z₁) sin θ.
+```
+
+Tangency requires b = R. Solving for g gives 24.15625251722813 mm
+to the precision of the example. The first ring transmits. All
+four azimuths of the second ring fall in the D07 band. The last
+four rings miss. Treating the uncertain ring as lost gave a nearly
+zero RMS radius at 23.365111 mm, using only four survivors.
+
+In the [two-field study](../data/validation/grazing-study.json),
+the first surface is a plane in air. Put z₁ = 0, R = 10 mm and
+θ = +30°. The +y ray at the same h is tangent at g = 10 − 2.5√3 mm.
+The other azimuths have different perpendicular distances. At nonzero
+x use b² + x² for squared distance to the centre, with signed y in
+place of h. All 24 samples at 0° transmit. The two fields have equal
+weight. One uncertain sample at +30° accounts for 1/48 of the total.
+The grazing fan probe at that same height has **zero weight**.
+
+Shortening either gap makes the perpendicular distance smaller.
+The first root of these shallow secants is on the incident cap.
+At the rear both examples enter a higher index, so there is
+no total internal reflection there. A 10⁻⁸ mm gap
+change gives a leading change of ∓2 R sin θ × 10⁻⁸ mm² in R² − b².
+Either sign lies outside the numerical band in both examples.
+The counts below include only positive-area rays.
+
+| Case | Change to first gap (mm) | Transmitted | Grazing | Missed |
+| --- | ---: | ---: | ---: | ---: |
+| Collimated | −10⁻⁸ | 8 | 0 | 16 |
+| Collimated | 0 | 4 | 4 | 16 |
+| Collimated | +10⁻⁸ | 4 | 0 | 20 |
+| Study at +30° | −10⁻⁸ | 20 | 0 | 4 |
+| Study at +30° | 0 | 19 | 1 | 4 |
+| Study at +30° | +10⁻⁸ | 19 | 0 | 5 |
+
+At the nominal gaps the sign depends on the precision of the inputs
+and direction calculation. Do not infer the continuous power loss
+from the weight of an uncertain midpoint. These deliberately coarse
+examples test status and propagation. They do not estimate an optimal
+detector setting for a real lens.
+
+```sh
+cargo test --release --locked -p meridian-project --test study_export grazing
+cargo test --release --locked -p meridian-project --lib unresolved_rays_never
+cargo test --release --locked -p meridian-cli --test grazing
+```
+
+For the probe-only control, use g = 10 − 5√3 mm in the study.
+Only the positive fan rim at h = 5 mm is tangent. All area nodes
+transmit, focus remains available and the CLI warns about the
+unresolved fan probe. See [the diagnostic exports](prescriptions.md#diagnose-an-unresolved-ray).
+
 ## Reproducible checks
 
 Positions of well-conditioned fixtures must agree to 1e−12 m, directions to 1e−12 per component. IDs, statuses, failing surfaces and ordering must agree exactly.

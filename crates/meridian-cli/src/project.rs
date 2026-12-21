@@ -86,17 +86,27 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
         }
         println!("Polychromatic RMS radius about centroid at the common detector");
         for (field, result) in imaging.fields.iter().zip(&report.fields) {
-            let label = match result.combined.and_then(|a| a.spot.current) {
-                Some(spot) => format!("{:.6} µm", spot.rms_radius_m * 1e6),
-                None if result.unresolved_flux > 0.0 => "unresolved".to_owned(),
-                None => "no transmitted flux".to_owned(),
-            };
             let full = result.lines.iter().all(|line| line.valid_flux == 1.);
             let percentage = sampled_percentage(result.valid_flux, full);
-            println!(
-                "{:+.3}°   {label}   {percentage} sampled transmission",
-                field.angle_deg
-            );
+            if result.unresolved_flux > 0. {
+                println!(
+                    "{:+.3}°   unresolved   {percentage} confirmed transmitted   {} unresolved",
+                    field.angle_deg,
+                    sampled_percentage(
+                        result.unresolved_flux,
+                        result.lines.iter().all(|l| l.unresolved_flux == 1.)
+                    )
+                );
+            } else {
+                let label = match result.combined.and_then(|a| a.spot.current) {
+                    Some(spot) => format!("{:.6} µm", spot.rms_radius_m * 1e6),
+                    None => "no transmitted flux".to_owned(),
+                };
+                println!(
+                    "{:+.3}°   {label}   {percentage} sampled transmission",
+                    field.angle_deg
+                );
+            }
             if let Some(warning) = probe_warning(&result.lines) {
                 println!("  {warning} · refine pupil sampling and inspect rays.csv");
             }
@@ -118,12 +128,21 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
         sampling.rings,
         sampling.azimuths
     );
-    println!(
-        "Transmitted {}/{} | {:.3}% of uniform incident flux",
-        spot.transmitted,
-        sampling.rings * sampling.azimuths,
-        spot.valid_flux / spot.total_flux * 100.0
-    );
+    let total = sampling.rings * sampling.azimuths;
+    let unresolved = report.unresolved_count();
+    let percentage =
+        sampled_percentage(spot.valid_flux / spot.total_flux, spot.transmitted == total);
+    if unresolved > 0 {
+        println!(
+            "Confirmed transmitted {}/{total} | {percentage} of uniform incident flux",
+            spot.transmitted
+        );
+    } else {
+        println!(
+            "Transmitted {}/{total} | {percentage} of uniform incident flux",
+            spot.transmitted
+        );
+    }
     for (id, counts) in &report.failures {
         for (cause, n) in counts {
             println!("  {id} · {cause} {n}");
@@ -144,7 +163,9 @@ pub fn analyze(file: &str, dir: &str) -> Result<(), String> {
         "Detector gap {:.6} mm from rear vertex",
         project.gap_m() * 1e3
     );
-    if let Some(current) = spot.current {
+    if unresolved > 0 {
+        println!("{unresolved} unresolved rays · spot and focus withheld · see rays.csv");
+    } else if let Some(current) = spot.current {
         println!(
             "RMS radius about centroid {:.6} µm",
             current.rms_radius_m * 1e6

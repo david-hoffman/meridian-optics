@@ -180,6 +180,39 @@ from clipping along a successfully aimed path. An unresolved area sample
 suppresses the affected combined metrics. Use the v1.0 workflow for full
 interaction paths of an on-axis, constant-index design.
 
+## Diagnose an unresolved ray
+
+Run these commands with new output directories. Both examples
+deliberately put a positive-weight sample [near tangency](batch.md#i43--why-one-uncertain-ring-can-change-best-focus).
+
+```sh
+cargo run --locked -- analyze data/validation/grazing-lens.json --out lens-diagnostics
+cargo run --locked -- analyze data/validation/grazing-study.json --out study-diagnostics
+```
+
+* The lens has 4 confirmed transmissions, 4 grazing rays and 16 misses.
+  In `summary.json`, `spot.unresolved_count` is 4 and
+  `spot.unresolved_flux` is 4/24. Both spots are null. There is no
+  `refocused.json`. Inspect `rays.csv` and `paths.csv` for the
+  affected surface. A grazing endpoint can be a double-root estimate.
+* The study retains the on-axis result. At +30°, 19/24 of the
+  sampled weight transmits and 1/24 is unresolved. The affected
+  line, combined spot and field-weighted RMS are unavailable.
+  Independent chief and fan coordinates can still be inspected.
+  The same line in an exported workbench study has status
+  `unresolved` and blank image metrics in `metrics.csv`.
+* Neither example supports a focus trial. In the [editor](focus-curve.md#i43--recover-from-an-unresolved-ray)
+  an edit can restore a valid result. Compare nearby spacings and
+  refine the sampling before interpreting the power.
+
+The project conservatively treats all `grazing` statuses as
+unresolved when computing image metrics, including an axial
+contact. The status alone cannot distinguish an exact tangent
+from an uncertain hit. The same rule covers `numerical`,
+`invalid_input` and failed aiming. A resolved clip, miss or total
+internal reflection still contributes zero transmitted power.
+A fully resolved dark sample set has zero unresolved flux.
+
 ## Prescription 1.0
 
 Every field of the example is required. Version 1.0 accepts only its known
