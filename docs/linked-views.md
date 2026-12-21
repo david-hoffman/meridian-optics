@@ -464,3 +464,33 @@ reported the same radii and revision throughout. Save As before and
 after produced identical bytes. One Undo restored the original focus.
 Wheel deltas depend on the device. The tests check clipping and framing
 without requiring a particular number of physical detents.
+
+## U141 · Zoom the detector with the keyboard
+
+The **−** and **+** buttons beside **Lock scale** change only the spot
+view. Each step changes the magnification by √2. Two presses of **+**
+halve the range. Use Tab and Enter or Space. The [accessible scale
+description](screen-reader.md#u141--read-the-spot-scale-while-zooming)
+names the shorter axis of the viewport. Equal physical scales in x and
+y give a wider range along the longer axis. A wheel gesture and the
+buttons share the same zoom setting and limits. Use the controls beside
+the layout's **Fit** to zoom that view separately.
+
+## U142 · Finish the wheel walkthrough at the saved focus
+
+A full Debian 13 debug run passed the wheel comparison and then missed
+the first prescription click in a new window. Its initial screenshot
+showed **Recover a session** for the synthetic After wheel.json. The
+click dismissed recovery and Copy left the clipboard sentinel in place.
+
+To reproduce on a disposable X11 profile, focus the sample, Save As,
+Undo and wait for its recovery draft. Interrupt that process. Reopen
+with the same profile and use the front name, End, Right and Copy. The
+prompt consumed the name click even though the initial revision and RMS
+labels were present behind it. Six timing variants without a dirty
+profile copied the expected rear gap.
+
+The test now waits for Undo to publish the draft, then uses Redo to
+return to the saved focus. The application clears its own checkpoint.
+Check both saved files byte for byte and verify that the next window
+starts without a recovery prompt. Leave recovery enabled throughout.

@@ -35,7 +35,7 @@ The object is at infinity on axis in air. The incident beam is 10 mm in **diamet
 
 ## Reading a result
 
-Show effective focal length and paraxial back focal length separately from the adjustable detector gap. Label the geometric spot metric **RMS radius about centroid**. Keep x and y scales equal, mark the origin and provide a scale bar. A focus sweep locks the scale across frames. [Wheel zoom](linked-views.md#u140--zoom-a-locked-comparison) centres on the pointer in the layout and on the origin in the spot. It magnifies both spot layers together. Indicate any points outside the viewport and offer **Fit both** for a pinned comparison.
+Show effective focal length and paraxial back focal length separately from the adjustable detector gap. Label the geometric spot metric **RMS radius about centroid**. Keep x and y scales equal, mark the origin and provide a scale bar. A focus sweep locks the scale across frames. [Wheel zoom](linked-views.md#u140--zoom-a-locked-comparison) centres on the pointer in the layout and on the origin in the spot. It magnifies both spot layers together. [Keyboard zoom](screen-reader.md#u141--read-the-spot-scale-while-zooming) exposes the physical range and off-screen counts. Indicate any points outside the viewport and offer **Fit both** for a pinned comparison.
 
 Under the [compute proposal](compute.md), label accelerated previews **GPU preview**, give a visible reason for any fallback and offer **Recompute on CPU**. Require a completed CPU reference run for scientific exports.
 

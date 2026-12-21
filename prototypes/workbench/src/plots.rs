@@ -140,6 +140,10 @@ fn fit(bounds: &Bounds, rect: Rect) -> Transform {
 }
 
 fn control(ui: &mut Ui, label: &str, selected: bool, tip: &str) -> bool {
+    control_response(ui, label, selected, tip).clicked()
+}
+
+fn control_response(ui: &mut Ui, label: &str, selected: bool, tip: &str) -> egui::Response {
     ui.add(
         Button::new(RichText::new(label).size(13.))
             .min_size(vec2(25., 24.))
@@ -147,7 +151,6 @@ fn control(ui: &mut Ui, label: &str, selected: bool, tip: &str) -> bool {
             .selected(selected),
     )
     .on_hover_text(tip)
-    .clicked()
 }
 
 fn text(p: &Painter, at: Pos2, align: Align2, label: impl ToString, color: Color) {
@@ -873,11 +876,32 @@ impl Plots {
         }
     }
 
+    // Wheel and button input share the same limits for both layers.
+    fn zoom_spot(&mut self, steps: f32) {
+        self.spot_steps = (self.spot_steps + steps).clamp(-3., 10.);
+    }
+
+    fn scale_mode(&self) -> &'static str {
+        if self.range_um.is_some() {
+            "Locked"
+        } else if self.sweep_range_um.is_some() {
+            "Sweep"
+        } else {
+            "Auto"
+        }
+    }
+
     fn spot(&mut self, ui: &mut Ui, d: &Design, run: &Frame, v: &Views, height: f32, c: Theme) {
         let top = ui.cursor().top();
         let narrow = ui.available_width() < 485.;
         let rms = run.report.spot.current.map(|s| s.rms_radius_m * 1e6);
-        ui.horizontal(|ui| {
+        let zoom_buttons = ui.horizontal(|ui| {
+            // At the split-pane breakpoint a pinned, cancelled trace needs
+            // room for both the plot revision and all six controls.
+            if narrow {
+                ui.spacing_mut().button_padding.x = 4.;
+                ui.spacing_mut().item_spacing.x = 4.;
+            }
             let title = if narrow { "Spot" } else { "Detector spot" };
             ui.label(self.heading(title, "Spot", v.revision, c));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -930,7 +954,7 @@ impl Plots {
                         "Fit"
                     },
                     false,
-                    "Reset wheel zoom and fit all points. Keep the lock setting.",
+                    "Reset zoom and fit all points. Keep the lock setting.",
                 ) {
                     self.spot_steps = 0.;
                     self.range_um = self.range_um.map(|_| auto);
@@ -951,7 +975,17 @@ impl Plots {
                         Some(auto)
                     };
                 }
-            });
+                [("+", "Zoom in on spot", 1.), ("−", "Zoom out of spot", -1.)].map(
+                    |(symbol, name, steps)| {
+                        let button = control_response(ui, symbol, false, name);
+                        if button.clicked() {
+                            self.zoom_spot(steps);
+                        }
+                        (button.id, name)
+                    },
+                )
+            })
+            .inner
         });
         let h = (height - (ui.cursor().top() - top)).max(157.);
         let (body, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
@@ -959,7 +993,7 @@ impl Plots {
         let chart = body.with_max_x(body.right() - metrics);
         let side = body.with_min_x(chart.right() + 12.);
         if let Some((_, steps)) = self.wheel(ui, chart) {
-            self.spot_steps = (self.spot_steps + steps).clamp(-3., 10.);
+            self.zoom_spot(steps);
         }
         // Keep the detector origin fixed and apply one magnification to
         // both layers without overwriting the locked or automatic base.
@@ -969,6 +1003,15 @@ impl Plots {
             .unwrap_or_else(|| self.fit_limit(v))
             / 2f64.powf(f64::from(self.spot_steps) / 2.);
         let (outside, legend) = self.scatter(ui, v, chart, limit, rms);
+        // Use the displayed projection, including a wheel event in this frame.
+        if let Some(frame) = &self.live.frame {
+            for (id, name) in zoom_buttons.inner {
+                ui.ctx().accesskit_node_builder(id, |node| {
+                    node.set_label(name);
+                    node.set_description(format!("{} {}", self.scale_mode(), frame.axis_range()));
+                });
+            }
+        }
         let mut data = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(side)
@@ -1191,6 +1234,7 @@ impl Plots {
             viewport,
         );
         grid(&p, r, &t, limit / 2., rgb(30, 59, 78), rgb(66, 97, 117));
+        let mode = self.scale_mode();
         let (frame, pin) = self.live.prepare_pair(
             self.reference.as_mut(),
             (&v.spots, extent(v)),
@@ -1207,6 +1251,25 @@ impl Plots {
             sampled |= pin.sampled;
             pin.paint(&p);
         }
+        let axis_range = frame.axis_range();
+        response.widget_info(|| {
+            let status = match self.state {
+                PlotState::Previous(_) => "Previous plot",
+                PlotState::Uncommitted => "Edit or preview pending. Displayed plot",
+                PlotState::Current => "Plot",
+            };
+            let mut name = format!(
+                "Detector spot. {status} revision {}. {mode} {axis_range}. Shown {} hits, {} outside.",
+                v.revision, v.spots.len(), outside.shown
+            );
+            if let (Some(pin), Some(n)) = (&self.reference, outside.pinned) {
+                name.push_str(&format!(" Pinned revision {}, {} hits, {n} outside.", pin.revision, pin.points.len()));
+            }
+            if sampled {
+                name.push_str(" Plot sampled. Counts include all hits.");
+            }
+            egui::WidgetInfo::labeled(egui::WidgetType::Image, ui.is_enabled(), name)
+        });
         // Dense clouds can hide the entire pin. Sparse hits can instead
         // disappear under both outlines when they lie on a single ring.
         // Prefer live hits on top if their combined diagonal lengths
@@ -1311,24 +1374,11 @@ impl Plots {
             &p,
             r.right_top() + vec2(-11., 12.),
             Align2::RIGHT_CENTER,
-            format!(
-                "{}{} ±{} µm",
-                if self.spot_steps == 0. || r.width() < 300. {
-                    ""
-                } else if self.range_um.is_some() {
-                    "Locked · "
-                } else if self.sweep_range_um.is_some() {
-                    "Sweep · "
-                } else {
-                    "Auto · "
-                },
-                if viewport.width() < viewport.height() {
-                    "x"
-                } else {
-                    "y"
-                },
-                concise(limit, 1)
-            ),
+            if self.spot_steps == 0. || r.width() < 300. {
+                axis_range
+            } else {
+                format!("{mode} · {axis_range}")
+            },
             SKY,
         );
         text(
@@ -1856,6 +1906,16 @@ struct Projected {
 }
 
 impl Projected {
+    // The longer direction has a wider field of view at equal physical scale.
+    fn axis_range(&self) -> String {
+        let axis = if self.viewport.width() < self.viewport.height() {
+            "x"
+        } else {
+            "y"
+        };
+        format!("{axis} ±{} µm", concise(self.limit, 1))
+    }
+
     fn nearest(&self, pos: Pos2) -> Option<u64> {
         self.marks
             .iter()
@@ -3064,6 +3124,14 @@ mod tests {
         let previous = panels(&mut b, &ctx, vec![]);
         visible_text(&previous, "Shown trace · no hits");
         visible_text(&previous, "Previous plot 2");
+        let tree = previous.platform_output.accesskit_update.as_ref().unwrap();
+        assert!(tree.nodes.iter().any(|(_, node)| {
+            node.role() == egui::accesskit::Role::Image
+                && node.label().is_some_and(|name| {
+                    name.starts_with("Detector spot. Previous plot revision 2. Locked ")
+                        && name.contains("Shown 0 hits, 0 outside. Pinned revision 1, 2048 hits, ")
+                })
+        }));
         visible_text(&previous, "Lens 2 · Retry below");
     }
 
@@ -3193,9 +3261,24 @@ mod tests {
                 }));
                 visible_text(&frame, "Layout · revision 98765");
                 visible_text(&frame, "Pinned 98765 · 39.263 µm");
+                let title = visible_text(&frame, "Spot · revision 98765");
+                let tree = frame.platform_output.accesskit_update.as_ref().unwrap();
+                let bounds = |label| {
+                    tree.nodes
+                        .iter()
+                        .find(|(_, n)| n.label() == Some(label))
+                        .unwrap_or_else(|| panic!("missing {label} at {width}"))
+                        .1
+                        .bounds()
+                        .unwrap()
+                };
+                let out = bounds("Zoom out of spot");
+                let inside = bounds("Zoom in on spot");
                 assert!(
-                    visible_text(&frame, "Spot · revision 98765").right()
-                        < visible_text(&frame, "Lock scale").left()
+                    f64::from(title.right()) < out.x0
+                        && out.x1 < inside.x0
+                        && inside.x1 < bounds("Lock scale").x0,
+                    "overlapping controls at {width}: {title:?}, {out:?}, {inside:?}"
                 );
             } else {
                 visible_text(&frame, shown);
@@ -3363,6 +3446,75 @@ mod tests {
         assert!(fitted > range);
         assert_eq!(b.plots.range_um, Some(fitted));
         assert_eq!(b.plots.live.frame.as_ref().unwrap().limit, fitted);
+    }
+
+    #[test]
+    fn keyboard_spot_zoom_reports_the_same_range_and_never_edits() {
+        use egui::Key::{Enter, Space, Tab};
+        use egui::accesskit::{Action, ActionRequest, Role};
+        let (mut b, ctx) = navigation_bench(false);
+        let before = b.editor.design().to_json().to_owned();
+        let revision = b.requested;
+        let tree = |b: &mut crate::Bench, events| {
+            panels(b, &ctx, events)
+                .platform_output
+                .accesskit_update
+                .unwrap()
+        };
+        let initial = tree(&mut b, vec![]);
+        let button = |name| {
+            initial
+                .nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::Button && n.label() == Some(name))
+                .unwrap_or_else(|| panic!("Missing {name}"))
+                .0
+        };
+        let zoom_in = button("Zoom in on spot");
+        let zoom_out = button("Zoom out of spot");
+        let focus = |target| {
+            vec![Event::AccessKitActionRequest(ActionRequest {
+                target,
+                action: Action::Focus,
+                data: None,
+            })]
+        };
+        assert_eq!(tree(&mut b, focus(zoom_in)).focus, zoom_in);
+        let pos = b.plots.live.frame.as_ref().unwrap().viewport.center();
+        b.plots.selected_ray = Some(20);
+        for _ in 0..2 {
+            tree(&mut b, detail_keys(&[Enter]));
+        }
+        let enlarged = tree(&mut b, vec![]);
+        let frame = b.plots.live.frame.as_ref().unwrap();
+        let outside = frame.outside;
+        assert!(outside > 0);
+        assert_eq!(frame.limit, 40.);
+        let focused = enlarged
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == zoom_in)
+            .unwrap();
+        assert_eq!(focused.1.description(), Some("Auto y ±40.0 µm"));
+        let name = format!(
+            "Detector spot. Plot revision {revision}. Auto y ±40.0 µm. Shown 2048 hits, {outside} outside."
+        );
+        assert!(
+            enlarged
+                .nodes
+                .iter()
+                .any(|(_, n)| n.role() == Role::Image && n.label() == Some(&name))
+        );
+        tree(&mut b, detail_keys(&[Tab]));
+        assert_eq!(tree(&mut b, vec![]).focus, zoom_out);
+        tree(&mut b, detail_keys(&[Space]));
+        tree(&mut b, wheel(pos, -1.));
+        assert_eq!(b.plots.live.frame.as_ref().unwrap().limit, 80.);
+        assert_eq!(b.plots.zoom_steps, 0.);
+        assert_eq!(b.plots.selected_ray, Some(20));
+        assert_eq!(b.requested, revision);
+        assert_eq!(b.editor.design().to_json(), before);
+        assert!(!b.editor.can_undo() && !b.editor.can_redo());
     }
 
     #[test]

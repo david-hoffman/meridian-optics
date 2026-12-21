@@ -45,7 +45,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
 | U127 | M2 | Done | U117,U121 | Focus the safe choice | Keep editing preserved a live draft. Orca read each pending action and both choices. See docs/screen-reader.md. #299. |
 | U136 | M2 | Done | U64,U86 | Removed accessibility nodes | Interrupted role lookup discarded partial labels and focus. Fresh X11 reads passed while other errors still failed. See docs/path-entry.md. #333. |
-| U23 | M2 | Active | U06,U127,U136 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
+| U23 | M2 | Active | U06,U127,U136,U141 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -118,6 +118,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U138 | M2 | Done | U09 | Plane radius shorthand | Inf, Infinity and ∞ become Plane in Radius. Verified paste, Undo, Redo and native X11 save and reopen with the stop intact. See docs/editing.md. #343. |
 | U139 | M2 | Done | U135 | Drag surfaces | Drag by row number. Verified the release location, interrupted gestures, rejection, focus, history and saved stop in docs/editing.md. #345. |
 | U140 | M2 | Done | U132 | Zoom both plots | Verified wheel zoom at the pointer and a locked spot comparison, clipping, Fit and unchanged saved bytes. See docs/linked-views.md. #347. |
+| U141 | M2 | Done | U140 | Keyboard spot zoom | Wheel and keys produced identical crops. AT-SPI exposed the scale, plotted revision and outside counts. See docs/screen-reader.md. #355. |
+| U142 | M2 | Done | U140 | Wheel session recovery | Reproduced the lost click after Undo. Verified checkpoint publication and cleanup with Redo before the next window. See docs/linked-views.md. #357. |
 | U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
@@ -128,7 +130,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U134 | M2 | Done | U104,U123 | Interrupted replacement after rename | Both schemas kept the published edit and older journal. Stale Save failed and a new replacement preserved both backups. See docs/storage.md. #321. |
 | U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. |
 | U132 | M2 | Done | U106,U113 | Focus sweep comparisons | A held slider and layout handle kept the same spot scale. Both hid the stale difference from the pin on the first move after settling. See docs/linked-views.md. #316. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140,U141,U142 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
 | U93 | M2 | Done | U53,U71 | AppKit history shortcuts | Standard and private Apple Silicon probes verified Command-Z and Shift-Command-Z through the saved gap on row 200. #203. |

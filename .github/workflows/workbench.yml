@@ -104,6 +104,8 @@ jobs:
           test -f "$capture/best-rms.png"
           test -f "$capture/wheel-spot.png"
           test -f "$capture/wheel-fit.png"
+          test -f "$capture/wheel-keyboard-in.png"
+          test -f "$capture/wheel-keyboard-back.png"
           test -f "$capture/rapid-pair.png"
           test -f "$capture/reorder-preview.png"
           test -f "$capture/drag-reopened.png"

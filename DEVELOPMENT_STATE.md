@@ -40,9 +40,9 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [U141](https://github.com/david-hoffman/meridian-optics/issues/355)
-will make the detector spot zoom accessible by keyboard and expose its
-physical scale over AT-SPI. Compare the locked pair with U140.
+**Next actionable work.** [I27](https://github.com/david-hoffman/meridian-optics/issues/356)
+will show signed meridional ray fans for the edited lens in its existing
+native study. Use each line’s chief and leave gaps at missing samples.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -427,6 +427,30 @@ Repository checks, six offline browser cases, release workspace tests
 and the independent review passed. Physical mouse and trackpad
 evaluation remains open.
 
+[U141](docs/screen-reader.md#u141--read-the-spot-scale-while-zooming)
+and [U142](docs/linked-views.md#u142--finish-the-wheel-walkthrough-at-the-saved-focus)
+on `development/keyboard-spot` address
+[#355](https://github.com/david-hoffman/meridian-optics/issues/355)
+and [#357](https://github.com/david-hoffman/meridian-optics/issues/357).
+The initial egui test found no zoom button. The 955 px test caught
+overlapping controls before tightening narrow button padding. On
+Debian 13, keyboard and wheel crops matched at ±20 µm and restored
+the same ±80 µm framing. AT-SPI reported the y range and 46 shown
+and 944 pinned hits outside. The first full run failed when Undo left
+a checkpoint after that walkthrough. A controlled interruption reproduced
+the recovery prompt consuming the next name click. Redo now clears
+that draft through the application. Both saved files stay byte-identical.
+Independent reviews passed. Workbench Clippy and 254 tests passed,
+with two opt-in probes excluded. The full private X11 session passed
+109 captures and 195 AT-SPI assertions. The known cache warning persists.
+The separate wheel run also passed without AT-SPI. Precommit, Ruff,
+repository checks, six offline browser cases and release workspace tests
+passed. The browser check rejected a new tracker row added mid-run, then
+passed on the matching staged board and tracker. Keep human listening open.
+The [Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50757001193/job/156626919553)
+in #354 still saw 32,286 header pixels and no GL error on read 9. U109
+remains open.
+
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
 vendored dependency and 258 texts on Debian 13. Ordinary verification
@@ -707,8 +731,11 @@ Keep regular installed Mac bundle recovery open.
   staged checks, Ruff, repository verification, six offline browser cases
   and release workspace tests passed.
   See [#351](https://github.com/david-hoffman/meridian-optics/issues/351).
-* [I26](docs/comparison.md) on `development/focus-comparison` adds four
-  detector choices to the offline study. [Saved and alternative CPU
+* [I26](docs/comparison.md) merged in
+  [#358](https://github.com/david-hoffman/meridian-optics/pull/358) as
+  `c16e2f2` with the reviewed `040eeff` tree. All six PR checks passed.
+  [Shared the four detector choices](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7906231522)
+  with the designer. [Saved and alternative CPU
   bundles](https://github.com/david-hoffman/meridian-optics/issues/353)
   supplied 49,152 area hits and 2,016 fan departures. Each matched the
   independent signed-angle calculation to 0.00000101 µm. Fault tests
