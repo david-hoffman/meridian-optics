@@ -304,6 +304,37 @@ and timeouts still fail the test. From `prototypes/workbench` run
 `python3 -B test_accessibility_snapshot.py -v` for the portable Linux
 controls, then repeat the native checks at both scales.
 
+## U136 · An object disappears during a redraw
+
+In the [dense X11 workflow](dense-plots.md), Undo moves from the
+minimum RMS setting back to 39.263 µm. One Debian 13 release run
+failed while reading the role of an object whose name had just been
+read. A repeat passed without changes. The first reader exited 1
+before the expected optical label could be checked.
+
+To reproduce the interruption separately, open **Open project** by
+path. In a disposable AT-SPI reader, after reading the name
+**Project path** and before asking for its role, send Escape to the
+private workbench window. In the local test a 220 ms delay let the
+dialog close. The role request returned a GLib error identifying the
+removed object. The original reader stopped with status 1 again.
+
+The [reader](../prototypes/workbench/smoke-x11.py) now discards all
+labels and focus observations from the interrupted traversal. It
+recognizes the observed `atspi_error` domain with code 1 only when
+the message is the current numeric AccessKit node path or
+`Unknown object '<path>'` for that same path. The separate missing
+cache warning does not match. The [U64 retry limit](#u64--read-the-whole-accessibility-tree)
+is unchanged. A different path, unrelated error, timeout, wrong
+focus or failed label assertion still fails the check.
+
+The interrupted reader exited 75 with no JSON output. One fresh
+worker then found 39.263 µm RMS and neither the dialog nor its entry.
+The [portable tests](../prototypes/workbench/test_accessibility_snapshot.py)
+exercise both message forms and discard focus recorded before a
+later node disappears. These checks cover the test reader. They do
+not establish screen-reader intelligibility.
+
 ## U92 · Native GTK dialogs
 
 Open the example singlet and press **Ctrl + Shift + F** for best focus.

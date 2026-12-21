@@ -44,7 +44,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U21 | M2 | Done | U09 | Detector drag cancellation | Escape, focus loss, shortcuts during a drag and hiding the chart during a resize preserve the original revision. #38. |
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
 | U127 | M2 | Done | U117,U121 | Focus the safe choice | Keep editing preserved a live draft. Orca read each pending action and both choices. See docs/screen-reader.md. #299. |
-| U23 | M2 | Active | U06,U127 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
+| U136 | M2 | Done | U64,U86 | Removed accessibility nodes | Interrupted role lookup discarded partial labels and focus. Fresh X11 reads passed while other errors still failed. See docs/path-entry.md. #333. |
+| U23 | M2 | Active | U06,U127,U136 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |

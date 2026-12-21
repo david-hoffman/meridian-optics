@@ -379,3 +379,43 @@ pixel. At U85 the sidebar placed a combined offscreen count next
 to the current layer's received count. [U86](linked-views.md#u86--which-hits-are-outside-the-view)
 separates them. The current replay checks the two counts, a second
 gap of 52 mm, the compact Plots tab and Unpin.
+
+## U01 · December repeat on a shared Linux host
+
+On Debian 13 x86-64 the [timing procedure](#reproduce-the-timing)
+ran at `5ca5459` with the locked release profile. The machine reported
+a Xeon Platinum 8573C with five logical CPUs available to this process
+and a cgroup quota of four CPUs. Each of the [twelve runs](dense-december.csv)
+used a new process. The first six used the default affinity in the
+order 256, 1024, 1024, 256, 256, 1024 samples per side. The last six
+used 1024 per side with `taskset -c` masks 2, then 2 and 3 together,
+both together again, 2, 2, then both.
+
+Each entry below is the median of three process p50 or p95 values,
+in milliseconds, for resizing the view with a pinned spot. The
+clipped view uses ±20 µm. Each process measured 30 frames after
+four warmups. The CSV also records pointer, selection and fixed-size
+pinning timings. The cgroup throttled time counter did not advance
+during any measured process.
+
+| Rays per layer | Logical CPUs | Fitted p50 / p95 | Clipped p50 / p95 | Clipped p95 range |
+| ---: | --- | ---: | ---: | ---: |
+| 65,536 | 0–4 | 3.682 / 5.165 | 3.930 / 5.040 | 4.237–9.106 |
+| 1,048,576 | 0–4 | 3.566 / 4.177 | 16.202 / 48.722 | 38.823–113.505 |
+| 1,048,576 | 2 | 3.587 / 4.926 | 22.157 / 26.047 | 24.513–26.857 |
+| 1,048,576 | 2 and 3 | 3.425 / 4.617 | 13.396 / 21.456 | 16.420–24.635 |
+
+The printed optical results agreed exactly within each pupil size.
+All nine million-ray runs had 1,048,576 transmissions and 13.108421 µm
+RMS at the 48.625 mm gap. At that size, every clipped p95 under the
+default affinity exceeded 33 ms. Restricting placement narrowed the
+range in these trials. The runs were sequential on a shared host,
+so they do not isolate a cause or justify changing CPU affinity.
+The timing includes egui layout and tessellation. Input, native
+presentation, device execution and physical display latency remain
+unmeasured here.
+
+The [U136 workflow](path-entry.md#u136--an-object-disappears-during-a-redraw)
+separately checks an X11 window with 1,048,576 rays per layer.
+Keep that count and the 128 rays in the [200-row prescription](long-prescription.md)
+distinct when repeating the physical desktop walkthrough.

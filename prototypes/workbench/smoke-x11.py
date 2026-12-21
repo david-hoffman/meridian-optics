@@ -30,6 +30,7 @@ import json
 from math import isclose
 import os
 from pathlib import Path
+import re
 import runpy
 import signal
 import shutil
@@ -71,7 +72,7 @@ def read_labels():
     # Python running the rest of the smoke test does not.
     import gi
     gi.require_version('Atspi', '2.0')
-    from gi.repository import Atspi
+    from gi.repository import Atspi, GLib
 
     roles = {Atspi.Role.ENTRY: 'entry', Atspi.Role.TABLE_CELL: 'cell',
              Atspi.Role.PUSH_BUTTON: 'button'}
@@ -82,12 +83,25 @@ def read_labels():
             # A dialog closed between counting children and reading one.
             # Discard the entire snapshot, including any focus evidence.
             raise SystemExit(os.EX_TEMPFAIL)
-        yield node.get_name()
-        role = node.get_role()
-        if role in roles and node.get_state_set().contains(Atspi.StateType.FOCUSED):
-            focused[roles[role]].append([node.get_name(), node.get_description()])
-        for i in range(node.get_child_count()):
-            yield from labels(node.get_child_at_index(i))
+        try:
+            name = node.get_name()
+            role = node.get_role()
+            if role in roles and node.get_state_set().contains(Atspi.StateType.FOCUSED):
+                focused[roles[role]].append([name, node.get_description()])
+            children = [node.get_child_at_index(i) for i in range(node.get_child_count())]
+        except GLib.Error as error:
+            # AccessKit can remove a node between two calls. Only accept
+            # UnknownObject for this exact numeric accessible, never a
+            # parent, cache failure or unrelated bus error.
+            path = node.path
+            if (error.domain == 'atspi_error' and error.code == 1 and path
+                    and re.fullmatch(r'/org/a11y/atspi/accessible/[0-9]+/[0-9]+', path)
+                    and error.message in (path, f"Unknown object '{path}'")):
+                raise SystemExit(os.EX_TEMPFAIL) from error
+            raise
+        yield name
+        for child in children:
+            yield from labels(child)
 
     Atspi.init()
     print(json.dumps([list(labels(Atspi.get_desktop(0))), focused]))
