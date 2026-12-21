@@ -443,11 +443,9 @@ impl Store {
     }
 
     fn sync(&self) -> io::Result<()> {
-        self.directory.sync_all().map_err(|e| {
-            Error::other(format!(
-                "recovery directory changed but sync failed ({e}), rescan before retrying"
-            ))
-        })
+        self.directory
+            .sync_all()
+            .map_err(|e| Error::other(format!("recovery directory changed but sync failed ({e})")))
     }
 
     pub fn scan(&self) -> io::Result<Catalog> {
@@ -532,7 +530,9 @@ impl Entry {
     pub fn discard(&self) -> io::Result<()> {
         let _guard = self.select()?;
         fs::remove_file(&self.path)?;
-        self.store.sync()
+        self.store
+            .sync()
+            .map_err(|e| Error::other(format!("{e}, rescan before retrying")))
     }
 }
 

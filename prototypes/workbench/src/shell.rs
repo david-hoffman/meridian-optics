@@ -708,14 +708,8 @@ impl Bench {
             .show(ctx, |ui| {
                 let warning = self.warning_color();
 
-                if let Some(err) = self.recovery_start_error.as_deref().or_else(|| {
-                    self.recovery
-                        .as_ref()
-                        .and_then(|r| r.checkpoint_error.as_deref())
-                }) {
-                    let alert = format!("Automatic recovery unavailable. Save your work. {err}");
-                    ui.add(egui::Label::new(RichText::new(&alert).color(warning)).truncate())
-                        .on_hover_text(alert);
+                if let Some(err) = self.recovery_warning() {
+                    err.show(ui, warning);
                 }
                 if !self.notice.is_empty() || self.failed.is_some() {
                     let message = match &self.failed {

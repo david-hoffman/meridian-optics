@@ -93,7 +93,7 @@ struct Bench {
     files: Files,
     recovery: Option<restore::Recovery>,
     restoration: Option<Entry>,
-    recovery_start_error: Option<String>,
+    recovery_start_error: Option<restore::Warning>,
     untitled: Untitled,
     dialogs: Dialogs,
     saved: String,
@@ -101,6 +101,7 @@ struct Bench {
     error: bool,
     save_confirmation: bool,
     file_announcement: Option<&'static str>,
+    recovery_speech: Option<(&'static str, f64)>,
     confirm: Option<Action>,
     confirm_id: u64,
     focus_keep: bool,
@@ -158,6 +159,7 @@ impl Bench {
             error: false,
             save_confirmation: false,
             file_announcement: None,
+            recovery_speech: None,
             confirm: None,
             confirm_id: 0,
             focus_keep: false,
@@ -509,6 +511,29 @@ impl Bench {
         }
     }
 
+    fn recovery_warning(&self) -> Option<&restore::Warning> {
+        self.recovery_start_error
+            .as_ref()
+            .or_else(|| self.recovery.as_ref()?.checkpoint_error.as_ref())
+    }
+
+    // Orca 48 drops a second announcement from the same application
+    // within 100 ms. Show the warning immediately, but give Save its own
+    // speech event. Never announce a warning that has since cleared.
+    fn recovery_announcement(&mut self, ctx: &Context) -> Option<&'static str> {
+        let message = self.recovery_warning().map(restore::Warning::summary);
+        let now = ctx.input(|i| i.time);
+        if self.recovery_speech.map(|(text, _)| text) != message {
+            self.recovery_speech = message.map(|text| (text, now + 0.6));
+        }
+        let (text, due) = self.recovery_speech?;
+        if due > now {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(due - now));
+            return None;
+        }
+        Some(text)
+    }
+
     fn paint(&mut self, ctx: &Context) {
         self.paint_workbench(ctx);
         // Keep the same status node mounted in every view. Removing it
@@ -517,20 +542,26 @@ impl Bench {
         if self.blocked() {
             self.file_announcement = None;
         }
-        ctx.accesskit_node_builder(egui::Id::new("file-result"), |node| {
-            node.set_role(egui::accesskit::Role::Status);
-            let warning = self
-                .confirm
-                .filter(|_| self.announce_confirm)
-                .map(Action::discard_warning);
-            if let Some(text) = warning.or(self.file_announcement) {
-                node.set_label(text);
-                // AccessKit on macOS announces the value.
-                #[cfg(target_os = "macos")]
-                node.set_value(text);
-                node.set_live(egui::accesskit::Live::Polite);
-            }
-        });
+        let status = |name: &'static str, text: Option<&str>| {
+            ctx.accesskit_node_builder(egui::Id::new(name), |node| {
+                node.set_role(egui::accesskit::Role::Status);
+                if let Some(text) = text {
+                    node.set_label(text);
+                    // AccessKit on macOS announces the value.
+                    #[cfg(target_os = "macos")]
+                    node.set_value(text);
+                    node.set_live(egui::accesskit::Live::Polite);
+                }
+            });
+        };
+        let warning = self
+            .confirm
+            .filter(|_| self.announce_confirm)
+            .map(Action::discard_warning);
+        status("file-result", warning.or(self.file_announcement));
+        // A confirmed Save can coexist with a failed cleanup. Announce
+        // each independently, without sending technical details to speech.
+        status("recovery-result", self.recovery_announcement(ctx));
         // egui's label cursor survives keyboard focus changes. Its plugin
         // emits a pending copy after widgets, overriding the editor's copy.
         // Give fresh focus, edits and explicit clipboard writes priority,
@@ -792,7 +823,9 @@ fn main() -> eframe::Result {
             let mut app = Bench::new(&cc.egui_ctx)?;
             match restore::Recovery::start(&cc.egui_ctx) {
                 Ok(r) => app.recovery = Some(r),
-                Err(err) => app.recovery_start_error = Some(err.to_string()),
+                Err(err) => {
+                    app.recovery_start_error = Some(restore::Warning::Unavailable(err.to_string()))
+                }
             }
             Ok(Box::new(app))
         }),

@@ -923,9 +923,19 @@ def recovery_sync_session(w):
               f'Unexpected recovery sync sequence {results!r}')
         return len(results) >= count
 
+    alert = 'An older recovery copy may remain. Retrying cleanup.'
+
     def warning():
-        return next((label for label in accessibility_snapshot()[0]
-                     if label and label.startswith('Automatic recovery unavailable.')), None)
+        # A correct status must not mask a stale or more revealing footer.
+        labels, _ = accessibility_snapshot()
+        forbidden = ('An older recovery copy', 'Retrying cleanup.', 'Automatic recovery unavailable.',
+                     'Save your work.', 'Could not clear the recovery copy.', 'Retrying automatically.',
+                     'recovery directory changed', 'sync failed', 'rescan before retrying',
+                     'Input/output error', 'os error', 'EIO', str(journal))
+        check(not any(part in label for label in labels if label and label != alert
+                      for part in forbidden),
+              'Recovery alert exposed stale advice or private diagnostics')
+        return alert in labels
 
     source = Path.cwd() / 'Recovery sync lens.json'
     original = (HERE.parents[1] / 'examples/singlet.json').read_bytes()
@@ -948,9 +958,7 @@ def recovery_sync_session(w):
     started = time.monotonic()
     w.key('ctrl+s')
     await_label('Project saved')
-    alert = wait_for(lambda: synced(2) and warning(), 'Missing recovery clear warning')
-    check('Could not clear the recovery copy.' in alert and 'Retrying automatically.' in alert,
-          f'Unexpected warning {alert!r}')
+    wait_for(lambda: synced(2) and warning(), 'Missing recovery cleanup warning')
     verify_labels('Saved', 'Project saved', alert, absent=('Unsaved',))
     check(not draft.exists() and source.read_bytes() == expected,
           'Expected the saved prescription and an already unlinked journal')
@@ -958,6 +966,7 @@ def recovery_sync_session(w):
     # The first retry is due after 2 seconds, the second after 4 more.
     wait_for(lambda: synced(3), 'No retry of the failed recovery directory sync')
     check(time.monotonic() - started >= 1.9, 'First retry skipped backoff')
+    check(warning(), 'Recovery cleanup warning disappeared during retry')
     verify_labels('Saved', 'Project saved', alert, absent=('Unsaved',))
     wait_for(lambda: synced(4), 'No successful sync after the second failure')
     check(time.monotonic() - started >= 5.9, 'Second retry skipped backoff')
