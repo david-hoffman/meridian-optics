@@ -152,3 +152,53 @@ fn study_copy_writes_only_a_new_verified_file() {
         assert!(!unused.exists());
     }
 }
+
+#[test]
+fn report_blocked_fan_probes_even_when_the_area_grid_misses_a_clipped_rim() {
+    use meridian_project::Design;
+    let dir = Scratch::new("rim");
+    let crown = fixture().with_file_name("crown.json");
+    let input = dir.0.join("narrow.json");
+    let mut p = Design::load(&fs::read_to_string(&crown).unwrap(), 1)
+        .unwrap()
+        .prescription()
+        .clone();
+    p.surfaces[2].semi_diameter = 4.925;
+    fs::write(&input, Design::compile(p, 2).unwrap().to_json()).unwrap();
+    let result = dir.analyze(input, "clipped");
+    assert!(result.status.success(), "{result:?}");
+    let out = String::from_utf8(result.stdout).unwrap();
+    let mut axial = out.lines().skip_while(|s| !s.starts_with("+0.000°"));
+    assert_eq!(
+        axial.next(),
+        Some("+0.000°   20.855576 µm   100.000% sampled transmission")
+    );
+    let warning = axial.next().unwrap();
+    assert!(warning.contains("6 blocked fan probes") && warning.contains("refine"));
+    assert_eq!(out.matches("fan probe").count(), 1);
+    let rays = fs::read_to_string(dir.0.join("clipped/rays.csv")).unwrap();
+    let mut area = [0; 3];
+    let mut blocked = [Vec::new(), Vec::new(), Vec::new()];
+    for row in rays.lines().filter(|s| s.starts_with("1,")) {
+        let columns: Vec<_> = row.split(',').collect();
+        let line = columns[1].parse::<usize>().unwrap();
+        if columns[2] == "area" {
+            assert_eq!(columns[7], "transmitted");
+            area[line] += 1;
+        } else if columns[7] != "transmitted" {
+            assert_eq!(columns[2], "fan");
+            assert_eq!(&columns[4..6], ["0", "0"]);
+            assert_eq!(&columns[7..], ["clipped", "rear", "", "", ""]);
+            blocked[line].push(columns[6]);
+        }
+    }
+    assert_eq!(area, [512; 3]);
+    for edges in blocked {
+        assert_eq!(edges, ["-0.005", "0.005"]);
+    }
+    let clear = dir.analyze(crown, "clear");
+    assert!(clear.status.success(), "{clear:?}");
+    let out = String::from_utf8(clear.stdout).unwrap();
+    assert_eq!(out.matches("100.000% sampled transmission").count(), 4);
+    assert!(!out.contains("fan probe"));
+}

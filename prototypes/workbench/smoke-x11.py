@@ -1959,6 +1959,41 @@ def study_session(w, *, sync_failure=None):
     study('study-mismatch', 'Unpin', 'Different sampling',
           'Showing one study. The stop sampling patterns differ.', '768 of 768 hits shown')
     w.key('ctrl+shift+r')
+
+    # Equal area hits can conceal a clipped rim. Only the pinned role clips.
+    narrow = Path.cwd() / 'Clipped rim.json'
+    clear = Path.cwd() / 'Clear rim.json'
+    clipped = json.loads(external.read_bytes())
+    clipped['name'] = 'Crown with 8 mm rear semi-diameter'
+    clear.write_text(json.dumps(clipped))
+    original[clear] = snapshot(clear)
+    clipped['name'] = 'Crown with 4.925 mm rear semi-diameter'
+    clipped['surfaces'][2]['semi_diameter'] = 4.925
+    narrow.write_text(json.dumps(clipped))
+    original[narrow] = snapshot(narrow)
+    warning = '6 blocked fan probes · refine pupil sampling'
+    paired_warning = 'Reference · ' + warning
+    w.path('ctrl+alt+o', narrow)
+    await_label('27.34 µm')
+    verify_labels('97.46%', absent=(warning,))
+    w.key('ctrl+Right')  # On axis every area sample passes.
+    w.capture('study-rim')
+    verify_labels('20.856 µm', 'Sampled flux', '100.00%', warning, '1536 of 1536 hits shown')
+    w.key('ctrl+shift+r')
+    await_label('Unpin')
+    w.path('ctrl+alt+o', clear)
+    await_label('Shared scale')
+    w.key('ctrl+Right')
+    w.capture('study-rim-pair')
+    verify_labels('20.856 µm', 'Sampled flux', '100.00%', paired_warning,
+                  absent=(warning, 'Current · ' + warning))
+    w.key('ctrl+Down')
+    verify_labels('Reference · 2 blocked fan probes · refine pupil sampling',
+                  '512 of 512 hits shown', absent=(paired_warning,))
+    w.key('ctrl+shift+r')
+    verify_labels('Pin reference', absent=(paired_warning, warning,
+                  'Reference · 2 blocked fan probes · refine pupil sampling'))
+
     w.key('ctrl+s', 'ctrl+z')  # Editing shortcuts must not reach the lens.
     w.path('ctrl+alt+o', malformed)
     check(sample('study-malformed')[0] > 0.85, 'Malformed file left a stale plot')

@@ -40,11 +40,7 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [I28](https://github.com/david-hoffman/meridian-optics/issues/361)
-will surface the I25 sampling discrepancy. At 4.925 mm the axial
-analysis CLI printed 100.000% transmitted even with six rear clips in
-the fan CSV. The X11 spot also showed 100.00% with no probe warning.
-[U144](https://github.com/david-hoffman/meridian-optics/issues/362)
+**Next actionable work.** [U144](https://github.com/david-hoffman/meridian-optics/issues/362)
 will expose user limits for through focus, including in short windows.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
@@ -457,7 +453,9 @@ in #354 still saw 32,286 header pixels and no GL error on read 9. U109
 remains open.
 
 [U143](docs/imaging-study.md#u143--choose-a-lens-and-return-to-its-prescription)
-on `development/study-return` addresses
+merged in [#364](https://github.com/david-hoffman/meridian-optics/pull/364)
+as `a986625` with the reviewed `d02eb34` tree and six passing checks.
+It closes
 [#359](https://github.com/david-hoffman/meridian-optics/issues/359).
 An X11 probe entered from compact Plots with rear radius −51 mm.
 Neither the return button nor Escape after widening restored focus.
@@ -478,6 +476,9 @@ tests, precommit and independent review passed. The full X11 run passed
 display logged an XIO error at teardown. The driver exited successfully.
 The separate Linux control of the Mac harness passed all three focus
 checks, 12 rendered frames and five detector states.
+In the [hosted Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50769065948/job/156666939260),
+read 9 counted 31,908 of 41,088 header pixels after the label change.
+The GL error flags were clear. Keep U109 open for an actual failure.
 
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
@@ -807,6 +808,24 @@ Keep regular installed Mac bundle recovery open.
   [Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50766796145/job/156659406449)
   passed all 12 frames in stock and private runs. Read 9 again counted
   32,286 header pixels with no GL errors.
+* [I28](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
+  on `development/sampled-rim` addresses
+  [#361](https://github.com/david-hoffman/meridian-optics/issues/361).
+  The CLI originally said 100.000% transmitted and X11 showed 100.00%
+  without a warning for the I25 crown on axis. Six actual zero-weight
+  probes had clipped at the rear. The CLI and native study now distinguish
+  failed probes from full sampled transmission. No change to flux, filling
+  of missing departures or correction of the geometric RMS. Release
+  analysis produced byte-identical prescription, rays and summary files.
+  Independent checks included the 4.9374 mm F-only clear rim, six unresolved
+  aims beyond a 5 mm sphere and the 128-ring grid resolving a sampled loss.
+  The [paired image](docs/screenshots/study-rim-pair.png) shows two identical
+  20.856 µm spots and a warning on the reference alone. Selecting F changes
+  its count from six to two. On Debian 13, workbench Clippy, 262 tests
+  (two opt-in probes excluded), 121 X11 captures and 215 AT-SPI assertions
+  passed. The known cache warning persisted. No XIO at teardown on this run.
+  Ruff, repository checks, six offline Chromium cases, release workspace
+  tests, precommit and independent review passed. Keep physical checks open.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

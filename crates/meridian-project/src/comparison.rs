@@ -71,6 +71,60 @@ pub struct LineReport {
     pub failures: BTreeMap<String, BTreeMap<&'static str, usize>>,
 }
 
+/// Non-transmitting, zero-weight meridional probes when every selected
+/// area sample transmits. Counts describe samples, never lost power.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProbeWarning {
+    pub blocked: usize,
+    pub unresolved: usize,
+}
+
+/// Check one field and either one or all of its spectral lines. Use each
+/// line's hit fraction (an integer count divided by the disk size), since a
+/// weighted average or a displayed percentage can round to 100%. A clear
+/// fan does not rule out clipping between probes or away from the meridian.
+pub fn probe_warning(lines: &[LineReport]) -> Option<ProbeWarning> {
+    if lines.iter().any(|line| line.valid_flux != 1.) {
+        return None;
+    }
+    let mut blocked = 0;
+    let mut unresolved = 0;
+    for probe in lines.iter().flat_map(|line| &line.fan) {
+        // A missing chief suppresses every departure, even for rays
+        // reaching the detector. Look at the individual outcomes instead.
+        if probe.unresolved() {
+            unresolved += 1;
+        } else if probe.failed_surface().is_some() {
+            blocked += 1;
+        }
+    }
+    (blocked + unresolved > 0).then_some(ProbeWarning {
+        blocked,
+        unresolved,
+    })
+}
+
+impl std::fmt::Display for ProbeWarning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let word = |n| if n == 1 { "probe" } else { "probes" };
+        if self.blocked > 0 {
+            write!(f, "{} blocked fan {}", self.blocked, word(self.blocked))?;
+        }
+        if self.unresolved > 0 {
+            if self.blocked > 0 {
+                f.write_str(", ")?;
+            }
+            write!(
+                f,
+                "{} unresolved fan {}",
+                self.unresolved,
+                word(self.unresolved)
+            )?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Sample {
     /// Within this field and line, disk first, then chief, then fan.
@@ -519,6 +573,8 @@ mod tests {
     fn near(x: f64, y: f64) {
         assert!((x - y).abs() < 1e-12, "{x} vs {y}");
     }
+
+    mod probes;
 
     #[test]
     fn independent_achromat_and_crown_comparison() {
