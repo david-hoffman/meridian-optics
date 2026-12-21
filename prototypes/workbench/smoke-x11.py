@@ -54,6 +54,8 @@ BEST_CLIPPED = 48.816399
 RADIUS_CELL = (180, 230)
 BEST_BUTTON = (426, 390)
 PARAXIAL_BUTTON = (345, 390)
+# The 510 px toolbar uses tighter padding than the 770 px toolbar.
+PLOTS_TAB_510 = (301, 69)
 # Matrix A = 29/30 and C = -59/3 per metre. Evaluating A × (-1/C)
 # in f64, then converting to mm, differs by one ulp from the fixture.
 PARAXIAL = '49.15254237288135'
@@ -2689,7 +2691,7 @@ def lens_study_session(w):
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     time.sleep(0.5)
     for example in (False, True):
-        w.click(355, 69)  # Plots
+        w.click(*PLOTS_TAB_510)
         await_label('Optical layout')
         if example:
             w.click(36, 70)  # File
@@ -3121,7 +3123,7 @@ def dense_pair_session(w):
     w.capture('dense-pair-counts')
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     time.sleep(0.5)
-    w.click(355, 69)
+    w.click(*PLOTS_TAB_510)
     await_label('Shown · 1022234 outside')
     verify_labels('Unpin', 'Locked', rays, 'Pinned · 344578 outside',
                   'Shown · 1022234 outside', absent=(shown, pinned))
