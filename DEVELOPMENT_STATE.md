@@ -33,7 +33,7 @@ at default CPU affinity. Keep physical presentation latency open.
 **Next for M2.** Follow [U109](docs/mac-readback.md) on Mac. The
 renderer callback ran before a transparent image. Distinguish a
 read that leaves memory untouched from one that writes zeros.
-For the next design review, start with [U137](#designer-review).
+Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
 Continue active U01 with the offline
 walkthrough on clean Linux and Mac desktops. U16 needs affirmative
 native Mac choices, U23 needs listeners, and U17 needs redistribution
@@ -56,12 +56,13 @@ the spot scale before using Best RMS. Open, Save and surface selection worked
 well. The two study commands and the route back to the editor were
 unclear. The designer wanted to see a ray fan for the lens being edited.
 
-**U137 is ready.** Follow the [research brief](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7903531613)
-before changing the layout. Assign one reviewer per product in parallel.
-Compare field and source setup, surface editing, quick focus, spot and
-ray fan views, through-focus limits and the return to editing. Bring
-a sourced proposal to #254. Keep the editor (U02), linked plots (U04)
-and imaging workspace (I04) requests in that discussion.
+[U137](docs/workflow-review.md) compares OSLO, CODE V, OpticStudio and
+Quadoa from four independent reviews of vendor documentation. In the
+Debian 13 CLI, changing the rear radius to −51 mm gave 13.004 µm at the
+original gap. Reopening the refocused copy gave 12.725 µm at 49.114016 mm.
+Proposal on `development/workflow-comparison` for [#254](https://github.com/david-hoffman/meridian-optics/issues/254).
+Keep the editor (U02), linked plots (U04) and imaging workspace (I04)
+requests there. No vendor software was run and no layout has been chosen.
 
 The Mac build predates U113–U115 and U132. Keep U111 open for review
 of those changes and the proposal. Show a cancelled trace separately

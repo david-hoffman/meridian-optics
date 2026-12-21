@@ -147,7 +147,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U109 | M2 | Active | U105 | Native capture diagnostics | A renderer callback preceded a transparent paired-study image. Use the controls in docs/mac-readback.md to distinguish an untouched buffer from a zero result on Mac. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Active | U25,U41 | Designer feedback | Original Mac review complete in #254. Review U137 and the revised focus, plot status and recovery screens with the designer before closing. |
-| U137 | M2 | Open | U41,U81 | Compare optical design workflows | Follow the brief in #254. Compare OSLO, CODE V, Zemax OpticStudio and Quadoa Optical CAD on the same lens. Cite sources and propose a Quick Focus and Analysis workflow. |
+| U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |
 | U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
 | U114 | M2 | Done | U75 | Predicted best radius | The predicted 13.108 µm at 48.625408 mm matched both keyboard and pointer focus. Undo restored the singlet. See docs/build-singlet.md. #260. |
