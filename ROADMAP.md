@@ -13,6 +13,8 @@ speech, affirmative Mac file choices, redistribution and clean installations
 are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
 awaits designer review. In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
+[Wheel zoom](docs/linked-views.md#u140--zoom-a-locked-comparison)
+keeps the two detector images at the same physical scale.
 
 M3 has a [paired imaging study](docs/imaging-study.md) and
 [independent replay](docs/trace-evidence.md). M4 has [conic geometry](docs/conics.md),

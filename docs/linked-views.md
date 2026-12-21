@@ -427,3 +427,40 @@ by 10 and 20 pixels gave 117.527 and 197.015 µm. Escape returned to
 frame after moving again, run `cargo test --locked sweep_` in
 `prototypes/workbench`. Both controls failed the previous-result
 label check before the fix. Physical input timing remains open.
+
+## U140 · Zoom a locked comparison
+
+Open the example singlet. Choose **Pin baseline**, **Lock scale** and
+**Best RMS**. The gold circle marks the original RMS radius of 39.263 µm.
+The smaller white circle marks the current 13.108 µm. Roll the wheel up
+over the spot to magnify the difference. Both circles use one scale
+centred on the detector origin. The two outside counts tell you how much
+of each cloud is out of view. All 2,048 rays still reach the detector.
+
+[Before zoom](screenshots/wheel-before.png) ·
+[Magnified comparison](screenshots/wheel-spot.png)
+
+In this example the vertical range changed from ±80 to ±20 µm.
+The view cropped 46 current and 944 pinned points. **Fit both** shows
+the whole pair again and keeps **Locked** selected. With an automatic
+scale the same magnification applies to each newly fitted result, so
+choose **Lock scale** first to judge a change in focus at a constant scale.
+
+Over the layout the same wheel gesture keeps the point beneath the
+cursor in place. Drag to pan. **Fit** restores the original scale and
+position. The two plots zoom independently. In a short window, scroll
+over the headings or numbers beside the charts to move the panel.
+Finish a detector drag before zooming. Modified wheel gestures keep
+their usual meaning.
+
+### Reproduce the comparison
+
+In the [workbench](../prototypes/workbench/README.md) run
+`cargo test --locked wheel_` and, on Linux with the X11 dependencies,
+`AT_SPI_PYTHON=/usr/bin/python3 python3 smoke-x11.py --wheel-only`.
+The Debian 13 run compared rendered plot pixels. Only the target plot
+changed. Reverse zoom and Fit restored the original framing. AT-SPI
+reported the same radii and revision throughout. Save As before and
+after produced identical bytes. One Undo restored the original focus.
+Wheel deltas depend on the device. The tests check clipping and framing
+without requiring a particular number of physical detents.

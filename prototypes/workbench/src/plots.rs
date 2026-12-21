@@ -61,7 +61,9 @@ pub struct Plots {
     focus_blocked: bool,
     drag: Option<Drag>,
     // View-only controls. Resetting the view never changes the prescription.
-    zoom_steps: i8,
+    zoom_steps: f32,
+    spot_steps: f32,
+    chart_scrolling: bool,
     pan: Vec2,
     range_um: Option<f64>,
     sweep_range_um: Option<f64>,
@@ -358,6 +360,48 @@ impl Plots {
         self.sweep_range_um = initial.map(|v| self.fit_limit(v));
     }
 
+    // Count the original wheel events once. egui also generates a smoothed
+    // tail over later frames for ScrollArea, even if the pointer has moved.
+    fn wheel(&mut self, ui: &Ui, canvas: Rect) -> Option<(Pos2, f32)> {
+        if !ui.rect_contains_pointer(canvas) || !ui.is_enabled() {
+            return None;
+        }
+        ui.input(|i| {
+            let pos = i.pointer.hover_pos()?;
+            if !i.focused || !i.modifiers.is_none() {
+                return None;
+            }
+            let mut steps = 0.;
+            for event in &i.events {
+                if let egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    modifiers,
+                } = event
+                    && modifiers.is_none()
+                    && delta.y.abs() > delta.x.abs()
+                {
+                    steps += match unit {
+                        egui::MouseWheelUnit::Point => delta.y / 40.,
+                        egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => delta.y,
+                    };
+                }
+            }
+            if !steps.is_finite() || steps == 0. {
+                return None;
+            }
+            self.chart_scrolling = true;
+            if self.drag.is_some()
+                || self.sweep_range_um.is_some()
+                || i.pointer.any_down()
+                || i.pointer.any_released()
+            {
+                return None;
+            }
+            Some((pos, steps))
+        })
+    }
+
     fn fit_limit(&self, v: &Views) -> f64 {
         let active = extent(v);
         range(
@@ -391,6 +435,9 @@ impl Plots {
         }
         let previous = (self.selected_ray, self.selected_surface);
         let theme = Theme::new(ui.visuals().dark_mode);
+        if ui.input(|i| i.raw_scroll_delta != Vec2::ZERO || i.smooth_scroll_delta.y == 0.) {
+            self.chart_scrolling = false;
+        }
         let height = ui.available_height();
         let mut edit = None;
         let mut paint = |ui: &mut Ui| {
@@ -425,6 +472,11 @@ impl Plots {
                 ui.set_min_width(ui.available_width());
                 self.spot(ui, design, run, views, total - upper - 24., theme);
             });
+            // Consume only the chart's wheel and its tail before the
+            // compact outer ScrollArea processes this frame.
+            if self.chart_scrolling {
+                ui.input_mut(|i| i.smooth_scroll_delta.y = 0.);
+            }
         };
         ui.scope(|ui| {
             if height < 488. {
@@ -472,15 +524,20 @@ impl Plots {
                 );
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if control(ui, "Fit", false, "Show the entire layout at equal scale") {
-                    self.zoom_steps = 0;
+                if control(
+                    ui,
+                    "Fit",
+                    false,
+                    "Reset pan and zoom. Wheel over the layout to zoom at the pointer.",
+                ) {
+                    self.zoom_steps = 0.;
                     self.pan = Vec2::ZERO;
                 }
                 if control(ui, "+", false, "Zoom in") {
-                    self.zoom_steps = (self.zoom_steps + 1).min(10);
+                    self.zoom_steps = (self.zoom_steps + 1.).min(10.);
                 }
                 if control(ui, "−", false, "Zoom out") {
-                    self.zoom_steps = (self.zoom_steps - 1).max(-3);
+                    self.zoom_steps = (self.zoom_steps - 1.).max(-3.);
                 }
                 if ui.available_width() > 161. {
                     ui.label(
@@ -510,7 +567,14 @@ impl Plots {
             .as_ref()
             .map_or_else(|| layout_bounds(v.layout, selected.as_ref()), |g| g.layout);
         let frame = r.shrink2(vec2(29., 24.));
-        let size = frame.size() * 2f32.powf(self.zoom_steps as f32 / 2.);
+        if let Some((pointer, steps)) = self.wheel(ui, r) {
+            let next = (self.zoom_steps + steps).clamp(-3., 10.);
+            let ratio = 2f32.powf((next - self.zoom_steps) / 2.);
+            let anchor = pointer - frame.center();
+            self.pan = anchor + (self.pan - anchor) * ratio;
+            self.zoom_steps = next;
+        }
+        let size = frame.size() * 2f32.powf(self.zoom_steps / 2.);
         let t = fit(
             &bounds,
             Rect::from_center_size(frame.center() + self.pan, size),
@@ -866,8 +930,9 @@ impl Plots {
                         "Fit"
                     },
                     false,
-                    "Show all points at the current scale setting",
+                    "Reset wheel zoom and fit all points. Keep the lock setting.",
                 ) {
+                    self.spot_steps = 0.;
                     self.range_um = self.range_um.map(|_| auto);
                 }
                 if control(
@@ -893,10 +958,16 @@ impl Plots {
         let metrics = (body.width() * 0.32).clamp(165., 236.);
         let chart = body.with_max_x(body.right() - metrics);
         let side = body.with_min_x(chart.right() + 12.);
+        if let Some((_, steps)) = self.wheel(ui, chart) {
+            self.spot_steps = (self.spot_steps + steps).clamp(-3., 10.);
+        }
+        // Keep the detector origin fixed and apply one magnification to
+        // both layers without overwriting the locked or automatic base.
         let limit = self
             .range_um
             .or(self.sweep_range_um)
-            .unwrap_or_else(|| self.fit_limit(v));
+            .unwrap_or_else(|| self.fit_limit(v))
+            / 2f64.powf(f64::from(self.spot_steps) / 2.);
         let (outside, legend) = self.scatter(ui, v, chart, limit, rms);
         let mut data = ui.new_child(
             egui::UiBuilder::new()
@@ -1241,7 +1312,16 @@ impl Plots {
             r.right_top() + vec2(-11., 12.),
             Align2::RIGHT_CENTER,
             format!(
-                "{} ±{} µm",
+                "{}{} ±{} µm",
+                if self.spot_steps == 0. || r.width() < 300. {
+                    ""
+                } else if self.range_um.is_some() {
+                    "Locked · "
+                } else if self.sweep_range_um.is_some() {
+                    "Sweep · "
+                } else {
+                    "Auto · "
+                },
                 if viewport.width() < viewport.height() {
                     "x"
                 } else {
@@ -3171,6 +3251,206 @@ mod tests {
         let _ = panels(&mut b, &ctx, vec![]);
         let detail = panels(&mut b, &ctx, vec![]);
         visible_text(&detail, "Shown revision 98766  ·  Gap 5.000000 mm");
+    }
+
+    fn wheel(pos: Pos2, lines: f32) -> Vec<Event> {
+        vec![
+            Event::PointerMoved(pos),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: vec2(0., lines),
+                modifiers: Modifiers::NONE,
+            },
+        ]
+    }
+
+    #[test]
+    fn wheel_layout_targets_the_cursor_and_never_edits_the_lens() {
+        let (mut b, ctx) = navigation_bench(false);
+        let before = b.editor.design().to_json().to_owned();
+        let revision = b.requested;
+        let detector = |out: &egui::FullOutput| {
+            out.shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Circle(c) if c.radius == 5. || c.radius == 7. => Some(c.center),
+                    _ => None,
+                })
+                .expect("detector grip")
+        };
+        let initial = panels(&mut b, &ctx, vec![]);
+        let start = detector(&initial);
+        let limit = b.plots.live.frame.as_ref().unwrap().limit;
+        let pointer = start - vec2(80., 0.);
+        let zoom = panels(&mut b, &ctx, wheel(pointer, 2.));
+        assert!((detector(&zoom).x - pointer.x - 160.).abs() < 0.1);
+        let shrink = panels(&mut b, &ctx, wheel(pointer, -2.));
+        assert!(detector(&shrink).distance(start) < 0.01);
+        for pos in [pos2(1110., 571.), pos2(1160., 132.), pos2(183., 230.)] {
+            panels(&mut b, &ctx, wheel(pos, 1.));
+        }
+        assert_eq!(b.plots.zoom_steps, 0.);
+        assert_eq!(b.plots.live.frame.as_ref().unwrap().limit, limit);
+        assert_eq!(b.requested, revision);
+        assert_eq!(b.editor.design().to_json(), before);
+        assert!(!b.editor.can_undo() && !b.editor.can_redo());
+    }
+
+    #[test]
+    fn wheel_spot_shares_a_locked_range_and_keeps_pick_and_fit_in_sync() {
+        let (mut b, ctx) = navigation_bench(false);
+        let click = |b: &mut crate::Bench, name| {
+            let pos = visible_text(&panels(b, &ctx, vec![]), name).center();
+            panels(b, &ctx, vec![Event::PointerMoved(pos), primary(pos, true)]);
+            panels(b, &ctx, vec![primary(pos, false)]);
+        };
+        click(&mut b, "Pin baseline");
+        click(&mut b, "Lock scale");
+        let range = b.plots.range_um.unwrap();
+        let pos = b.plots.live.frame.as_ref().unwrap().viewport.center();
+        let before = b.editor.design().to_json().to_owned();
+        let revision = b.requested;
+        let out = panels(&mut b, &ctx, wheel(pos, 2.));
+        visible_text(&out, "Locked");
+        visible_text(&out, "39.263 µm");
+        let live = b.plots.live.frame.as_ref().unwrap();
+        assert_eq!(live.limit, range / 2.);
+        let pinned = b
+            .plots
+            .reference
+            .as_ref()
+            .unwrap()
+            .layer
+            .frame
+            .as_ref()
+            .unwrap();
+        assert!(live.outside > 0 && live.outside == pinned.outside);
+        assert_eq!(live.transform, pinned.transform);
+        assert_eq!(b.plots.range_um, Some(range));
+        assert_eq!(b.plots.zoom_steps, 0.);
+        let mark = live.marks[0].0;
+        let id = live.nearest(mark).unwrap();
+        panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(mark), primary(mark, true)],
+        );
+        panels(&mut b, &ctx, vec![primary(mark, false)]);
+        assert_eq!(b.plots.selected_ray, Some(id));
+        panels(&mut b, &ctx, wheel(pos, 1.));
+        assert_eq!(b.plots.selected_ray, Some(id));
+        assert_eq!(b.requested, revision);
+        assert_eq!(b.editor.design().to_json(), before);
+        assert!(!b.editor.can_undo() && !b.editor.can_redo());
+        b.focus(FocusEdit::Commit(54.152542));
+        ready(&mut b);
+        panels(&mut b, &ctx, vec![]);
+        let live = b.plots.live.frame.as_ref().unwrap();
+        let pinned = b
+            .plots
+            .reference
+            .as_ref()
+            .unwrap()
+            .layer
+            .frame
+            .as_ref()
+            .unwrap();
+        assert_eq!(live.transform, pinned.transform);
+        assert!((live.limit - range / 2f64.powf(1.5)).abs() < 1e-12);
+        click(&mut b, "Fit both");
+        panels(&mut b, &ctx, vec![]);
+        let fitted = b.plots.fit_limit(&b.display.as_ref().unwrap().views);
+        assert!(fitted > range);
+        assert_eq!(b.plots.range_um, Some(fitted));
+        assert_eq!(b.plots.live.frame.as_ref().unwrap().limit, fitted);
+    }
+
+    #[test]
+    fn wheel_in_short_panels_leaves_scroll_to_the_margins_and_respects_modifiers() {
+        let (mut b, ctx) = navigation_bench(false);
+        let display = b.display.as_ref().unwrap();
+        let paint = |plots: &mut Plots, events| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(600., 403.))),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    plots.show(ui, &display.design, &display.frame, &display.views);
+                });
+            });
+            plots.live.frame.as_ref().unwrap().viewport.top()
+        };
+        paint(&mut b.plots, vec![]);
+        let top = paint(&mut b.plots, vec![]);
+        let chart = pos2(221., 335.);
+        let side = pos2(495., 335.);
+        for modifiers in [
+            Modifiers::COMMAND,
+            Modifiers::CTRL,
+            Modifiers::SHIFT,
+            Modifiers::ALT,
+        ] {
+            let mut events = wheel(chart, 1.);
+            if let Event::MouseWheel { modifiers: m, .. } = &mut events[1] {
+                *m = modifiers;
+            }
+            paint(&mut b.plots, events);
+        }
+        assert_eq!(b.plots.spot_steps, 0.);
+        paint(&mut b.plots, wheel(chart, -50.));
+        assert_eq!(b.plots.spot_steps, -3.);
+        for _ in 0..12 {
+            assert_eq!(paint(&mut b.plots, vec![Event::PointerMoved(side)]), top);
+        }
+        paint(&mut b.plots, wheel(chart, 50.));
+        assert_eq!(b.plots.spot_steps, 10.);
+        paint(
+            &mut b.plots,
+            vec![
+                Event::PointerMoved(chart),
+                Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0., -10.),
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        assert_eq!(b.plots.spot_steps, 9.75);
+        assert!(b.plots.range_um.is_none());
+        paint(&mut b.plots, wheel(side, -100.));
+        for _ in 0..5 {
+            paint(&mut b.plots, vec![]);
+        }
+        assert!(b.plots.live.frame.as_ref().unwrap().viewport.top() < top);
+        assert_eq!(b.plots.spot_steps, 9.75);
+    }
+
+    #[test]
+    fn wheel_during_a_detector_drag_never_changes_the_conversion_to_mm() {
+        let (mut b, ctx) = navigation_bench(false);
+        let start = pos2(1124., 166.);
+        let next = start + vec2(10., 0.);
+        panels(&mut b, &ctx, vec![]);
+        panels(
+            &mut b,
+            &ctx,
+            vec![Event::PointerMoved(start), primary(start, true)],
+        );
+        panels(&mut b, &ctx, vec![Event::PointerMoved(next)]);
+        assert!(b.plots.dragging_detector());
+        panels(&mut b, &ctx, wheel(next, 2.));
+        assert_eq!(b.plots.zoom_steps, 0.);
+        assert_eq!(b.plots.pan, Vec2::ZERO);
+        panels(&mut b, &ctx, detail_keys(&[egui::Key::Escape]));
+        panels(&mut b, &ctx, vec![primary(next, false)]);
+        assert!(!b.editor.can_undo());
+        b.focus(FocusEdit::Preview(51.));
+        ready(&mut b);
+        assert!(b.plots.sweep_range_um.is_some());
+        panels(&mut b, &ctx, wheel(pos2(710., 594.), 1.));
+        assert_eq!(b.plots.spot_steps, 0.);
     }
 
     fn check_sweep(start: Pos2, dx: f32, locked: bool, cancel: bool) {

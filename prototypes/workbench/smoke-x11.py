@@ -14,6 +14,7 @@ Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
 Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ray layers.
 Pass --rapid-only for queued edits, history and optional AT-SPI and discard checks.
+Pass --wheel-only for zoom, Fit and the locked before/after comparison.
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --study-only to inspect, export and reopen imaging studies.
 Use --study-sync-failure role or record for a one-shot storage fault and retry.
@@ -2217,6 +2218,63 @@ def lens_study_session(w):
     print('Verified lens study export, reopen, history and stop rejection', flush=True)
 
 
+def wheel_session(w):
+    """Zoom each plot over a fixed-scale before/after comparison."""
+    def crop(name, region):
+        source = f'{w.shots / name}.png[{region}]'
+        return subprocess.run(['convert', source, '-depth', '8', 'RGB:-'],
+                              check=True, stdout=subprocess.PIPE, timeout=8).stdout
+
+    def roll(x, y, button):
+        command('xdotool', 'mousemove', '--window', w.id, str(x), str(y))
+        time.sleep(0.1)
+        command('xdotool', 'click', '--repeat', '2', '--delay', '140', str(button))
+        time.sleep(0.2)
+        w.park()
+
+    def capture(name):
+        w.capture(name)
+        verify_labels('Locked', 'Unpin', '2048 / 2048 rays', 'RMS 13.108 µm',
+                      'Pinned 1 · 39.263 µm', 'Revision 2')
+        return crop(name, '720x210+520+155'), crop(name, '500x290+512+471')
+
+    w.click(1152, 446)
+    await_label('Unpin')
+    w.click(1034, 446)
+    await_label('Locked')
+    w.key('ctrl+shift+f')
+    await_label('RMS 13.108 µm')
+    original = Path.cwd() / 'Before wheel.json'
+    w.path('ctrl+alt+s', original)
+    before = original.read_bytes()
+    layout, spot = capture('wheel-before')
+    roll(721, 255, 4)
+    enlarged, other = capture('wheel-layout')
+    def changed(a, b):
+        return len(a) == len(b) and sum(x != y for x, y in zip(a, b)) > 3000
+
+    check(changed(enlarged, layout) and other == spot, 'Wheel must zoom only the layout')
+    w.click(1240, 126)
+    roll(765, 616, 4)
+    fitted, close = capture('wheel-spot')
+    check(fitted == layout and changed(close, spot), 'Layout Fit or spot zoom failed')
+    if AT_SPI_PYTHON:
+        labels, _ = accessibility_snapshot()
+        check(any(re.fullmatch(r'Pinned · [1-9][0-9]* outside', label) for label in labels),
+              'Magnifying the locked spot did not report the cropped baseline')
+    roll(765, 616, 5)
+    check(capture('wheel-back') == (layout, spot), 'Reverse wheel did not restore both plots')
+    roll(765, 616, 4)
+    w.click(1107, 431)
+    check(capture('wheel-fit') == (layout, spot), 'Fit both did not restore the locked scale')
+    after = Path.cwd() / 'After wheel.json'
+    w.path('ctrl+alt+s', after)
+    check(original.read_bytes() == after.read_bytes() == before, 'Wheel changed the prescription')
+    w.key('ctrl+z')
+    await_label('RMS 39.263 µm')
+    print('Verified wheel zoom, locked comparison, Fit, saved bytes and focus history', flush=True)
+
+
 def dense_pair_session(w):
     """Repeat the pre-U85 serial fixture on a private 1× X11 display."""
     lens = Path.cwd() / 'Dense.json'
@@ -2433,6 +2491,9 @@ def exercise(binary, shots, mode, ime, peer=''):
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
     if mode == 'gtk-portal':
         gtk_session(binary, shots)
+    if mode in ('all', 'wheel'):
+        with session(binary, shots) as window:
+            wheel_session(window)
     if mode == 'dense-pair':
         with session(binary, shots) as window:
             dense_pair_session(window)
@@ -2504,6 +2565,8 @@ def main():
                         help='Use Debian portal packages unpacked under this directory')
     mode.add_argument('--dense-pair-only', dest='mode', action='store_const', const='dense-pair',
                       help='Resize and pick a clipped million-ray pair in a release build')
+    mode.add_argument('--wheel-only', dest='mode', action='store_const', const='wheel',
+                      help='Zoom both plots and restore the locked comparison')
     mode.add_argument('--reorder-only', dest='mode', action='store_const', const='reorder',
                       help='Move surfaces by button and drag, then undo, save and reopen')
     mode.add_argument('--rapid-only', dest='mode', action='store_const', const='rapid',
@@ -2545,7 +2608,7 @@ def main():
         if not AT_SPI_PYTHON or args.ime:
             parser.error('Sync failure checks require AT_SPI_PYTHON and a run without --ime')
         required.append('strace')
-    if args.mode in ('all', 'blank'):
+    if args.mode in ('all', 'blank', 'wheel'):
         required.append('convert')
     if args.portal_root and args.mode != 'gtk-portal':
         parser.error('--portal-root requires --gtk-portal-only')
@@ -2561,7 +2624,7 @@ def main():
     if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
         parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
     if args.ime:
-        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder'):
+        if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder', 'wheel'):
             parser.error('--ime requires the beam or path workflow')
         required.extend(['fcitx5', 'fcitx5-remote', 'gdbus', 'xprop'])
     for exe in required:

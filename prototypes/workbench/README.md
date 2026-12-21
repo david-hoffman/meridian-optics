@@ -93,7 +93,10 @@ to the built-in example. Save your work before discarding any edits.
    **Pin baseline** and **Lock scale** to keep the original image for comparison.
 2. Select **Best RMS** or press Command/Control + Shift + F. The gap becomes
    **48.625408 mm**, with RMS **13.108 µm**. All 2,048 rays still reach the
-   detector. Drag the detector or the slider to inspect intermediate gaps.
+   detector. [Zoom the comparison](../../docs/linked-views.md#u140--zoom-a-locked-comparison)
+   with the wheel over the spot. **Fit both** restores the full pair.
+   Roll over the layout to zoom at the pointer. Its **Fit** also resets pan.
+   Drag the detector or the slider to inspect intermediate gaps.
    The [spot scale stays fixed during a drag](../../docs/linked-views.md#u132--compare-spots-during-a-focus-sweep).
    When unlocked, it fits the results again on release. Escape cancels
    a drag. The − and + controls step by 1 µm. When the window
