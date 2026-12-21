@@ -61,7 +61,64 @@ fn compare(name: &str, json: &str, rings: usize, clipped: bool) -> Result<()> {
     Ok(())
 }
 
+// I25. Separate radial and angular sampling of a vignetted image.
+fn refinement() -> Result<()> {
+    let mut p = Design::load(CROWN, 1)?.prescription().clone();
+    p.surfaces.last_mut().unwrap().semi_diameter = 4.925;
+    let cancel = AtomicBool::new(false);
+    println!(
+        "rings,azimuths,minus3_flux,axis_flux,plus3_flux,plus6_flux,valid_flux,gap_mm,weighted_rms_um,axis_rms_um"
+    );
+    for (rings, azimuths) in [
+        (32, 16),
+        (32, 128),
+        (64, 16),
+        (128, 16),
+        (256, 16),
+        (64, 32),
+        (128, 64),
+        (256, 128),
+        (512, 128),
+    ] {
+        p.analysis.rings = rings;
+        p.analysis.azimuths = azimuths;
+        let d = Design::compile(p.clone(), 2)?;
+        let (_, gap) = d.compare_with_focus(&cancel)?;
+        let gap = gap.ok_or("Missing common focus")?;
+        let mut at_focus = p.clone();
+        at_focus.surfaces.last_mut().unwrap().gap = gap * 1000.;
+        let report = Design::compile(at_focus, 3)?.compare(&cancel)?;
+        let [neg, axis, pos, rim] = report.fields.as_slice() else {
+            return Err("Expected the four crown fields".into());
+        };
+        let rms = report.rms_radius_m.ok_or("Missing weighted RMS")?;
+        let center = axis
+            .combined
+            .and_then(|a| a.spot.current)
+            .ok_or("Missing axial image")?;
+        println!(
+            "{rings},{azimuths},{:.15},{:.15},{:.15},{:.15},{:.15},{:.12},{:.12},{:.12}",
+            neg.valid_flux,
+            axis.valid_flux,
+            pos.valid_flux,
+            rim.valid_flux,
+            report.valid_flux,
+            gap * 1e3,
+            rms * 1e6,
+            center.rms_radius_m * 1e6
+        );
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    if let Some(arg) = args.next() {
+        if arg == "--aperture" && args.next().is_none() {
+            return refinement();
+        }
+        return Err("Expected no arguments or --aperture".into());
+    }
     println!("design,rings,plane,gap_mm,axis_rms_um,weighted_rms_um,valid_flux");
     for (name, lens) in [("crown", CROWN), ("achromat", ACHROMAT)] {
         for rings in [16, 32, 64] {
