@@ -166,6 +166,70 @@ use `--study-rollback` alone. Both add the public blank prescription
 and AT-SPI tools. The second also sends the independent Python
 reference and reads the study with both installed versions.
 
+### U146 · Focus and reopen on native Wayland
+
+The dashed RMS circle shrinks only slightly after focusing this lens.
+Its RMS radius in micrometres drops by two thirds. **Read the scale bar** when
+comparing these two installed views. The workbench fits each spot to
+the available space.
+
+[Before focus](screenshots/installed-wayland-start.png) ·
+[After Ctrl + Shift + F](screenshots/installed-wayland-focus.png) ·
+[Reopened by the upgraded app](screenshots/installed-wayland-upgrade.png)
+
+| Detector | Gap (mm) | RMS radius (µm) | Range in y (µm) | Bar | Measured radius (px) |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Initial | 49.152542 | 39.263 | ±80 | 50 µm in 79 px | 62.050 |
+| Focused or reopened | 48.625408 | 13.108 | ±30 | 20 µm in 84 px | 55.274 |
+
+To repeat on Debian 13 amd64, use the [clean pilot prerequisites](#repeat-the-trial)
+and two different trusted builds. In `prototypes/workbench` run
+
+```sh
+python3 -B test_clean_debian.py -v
+python3 -B clean_debian.py --wayland-rollback \
+  --previous "$EARLIER_BUILD" --binary "$CURRENT_BUILD"
+```
+
+The [driver](../prototypes/workbench/installed_wayland.py) uses a
+separate non-root session inside the offline container at each stage.
+After checking the installed libraries, the pilot adds Sway, wtype, grim,
+D-Bus and accessibility tools from the local cache. It rejects Xvfb,
+Xorg and XWayland. Sway uses a headless Pixman output at 1280 × 820
+with XWayland disabled. The app receives no X display.
+
+1. Launch the registered desktop entry through GIO. Match the focused
+   native `xdg_shell` window to the installed executable, user and child
+   process. Verify 2,048 rays and the starting and predicted RMS radii.
+2. Use **Ctrl + Shift + F** on the first installation. Use **Ctrl + Alt + S**
+   to save. On upgrade and rollback use **Ctrl + Alt + O** to open
+   the preceding save. Check the focused image before saving under a
+   new name. Verify the entire prescription against the public singlet
+   with only the detector gap changed, to 10⁻⁹ mm. Require identical
+   bytes after reopening.
+3. Request closure through Sway on that window. Require a normal
+   zero exit before cleanup. After purge, verify the package and
+   launcher are gone and the three projects and unrelated file survive.
+
+For each full RGB frame, the plot spans 126.5 px from the centroid to
+either vertical limit. Check the measured bar length to one pixel.
+For an RMS radius *r* and bar length *b* in µm, the expected radius is
+*r* × (bar span in px) / *b*. Locate the white dashes independently
+of the teal samples and central marker. Each quadrant needs at least
+30 pixels and a median radius within 1.5 px of the prediction. These
+tolerances cover rasterization and ruler endpoint rounding. The
+[optical reference](optics.md) and file checks provide the underlying
+numerical comparison. The frame check is specific to this size,
+light theme and example. Controls reject a stale circle, stale bar,
+missing quadrant, blank frame, wrong client and abnormal exit.
+
+The Debian 13 run used Sway 1.10.1 and the [two stock release
+builds](#repeat-with-the-i36-release-build). The three files shared
+SHA-256 `3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c`.
+The linked frames come from a separate replay with PNG capture enabled
+for this public example. The standard check keeps pixels in memory.
+Physical display, portal approvals, listening and U17 review remain open.
+
 ### U125 · Recover an interrupted edit
 
 Run the [two-direction recovery check](recovery.md#u125--recover-after-an-installed-upgrade-or-rollback)
@@ -196,6 +260,9 @@ The later writer's recovered file had
 `26b5e542b211a53f06ce907628fd15df2dbfc41aed5115617a587fd49ec3d251`.
 A second pair, I23 and the [W18 build](https://github.com/david-hoffman/meridian-optics/pull/294),
 reproduced both saved files byte for byte.
+A repeat with the [U146 pair](#u146--focus-and-reopen-on-native-wayland)
+preserved 48.93712567890123 mm on upgrade and 47.68712567890123 mm
+on rollback.
 This exercises application interruption and subsequent package changes
 using journal v1 and lens schema 1.0 under Xvfb. Power loss, an interrupted
 installer, a schema change, macOS and physical desktop use are separate

@@ -169,7 +169,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U122 | M2 | Done | U121,U98,U93 | Mac project path | Probe checks the active Unicode path after a collision and return to row 200. See prototypes/workbench/macos/README.md. #274. |
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
-| U146 | M2 | Active | U07,U60,U145 | Installed Wayland launch | Verify the installed release under private native Wayland, including keyboard save, rollback and purge. #382. |
+| U146 | M2 | Done | U07,U60,U145 | Installed Wayland launch | Checked the RMS circle and scale bar, saved and reopened the same singlet through upgrade and rollback, and verified purge. See docs/debian-pilot.md. #382. |
 | U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99,U146 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
