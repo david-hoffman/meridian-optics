@@ -130,7 +130,9 @@ From `prototypes/workbench` run
     --previous-prepared "$PRIOR" --prepared "$CURRENT"
 ```
 
-`--study-rollback` includes the singlet build above. For stock builds
+`--study-rollback` includes the singlet build above, the I19 study
+replay and the [U03 Save check](#u03--which-file-does-save-replace)
+after upgrade and rollback. For stock builds
 with the same audited dependencies and assets use `--previous` and
 `--binary` as in U60. The two Python test suites use temporary fixtures
 and run without Docker. The last command installs the two packages
@@ -186,3 +188,52 @@ manifest SHA-256 was `8d2f1a9a99222170e48cb2cb99a55acbe1c492930a002db9e4734c502a
 This exercises one on-axis input in two builds of the same format.
 Multi-field comparisons on clean installations, schema migration,
 physical Linux and Mac desktops and redistribution review remain open.
+
+## U03 · Which file does Save replace?
+
+An editable 1.0 lens and a read-only 1.1 study can describe the
+same singlet. After the editor refuses to open the study, **Save**
+must still update the lens. **Save As** refuses to overwrite any
+existing file, including the study. The [project version rules](project-versions.md)
+also guard against a different schema being written to an open file.
+
+The [study rollback trial](#i19--reopen-the-same-study-after-rollback)
+now continues in the installed editor after each return from the study.
+To follow it manually, use only the disposable working copies.
+
+1. Save a new 1.0 copy. From the editor try to open the exported
+   `Portable/current/prescription.json`. The message directs you to
+   the multi-field viewer. Check the 1.0 filename and **Saved**.
+2. Change the detector gap to 48 mm. Expect **45.825 µm**. Attempt
+   **Save As** to the existing 1.1 prescription. Check for the error,
+   the original editor filename and **Unsaved**.
+3. Choose **Save**. Reopen the 1.0 copy. It should show the same
+   48 mm and 45.825 µm, with all 2,048 rays. Open the 1.1 prescription
+   in the study workspace. Check **Read-only** and **39.263 µm** at
+   its original gap. Escape returns to the edited 45.825 µm result.
+
+The automated trial records file identity, modification time and bytes
+before trying either operation. The ordinary Save must atomically
+replace the 1.0 file, preserve its entire original contents in one
+backup and change only the gap in the model. The study must retain its
+identity and contents. Both saved copies and their original backups
+must survive package removal. The [storage test](../crates/meridian-project/src/storage.rs)
+`cross_version_saves_require_a_separate_destination` separately submits
+a different schema for both Save and named recovery in each direction.
+Both formats open directly. This exercise checks preservation without
+performing a format conversion.
+
+On 21 December 2026 the offline Debian 13 trial used private stock
+builds `5c986f0` and `f50f6a5` with Xvfb and software OpenGL. Both
+directions reproduced the I19 errors above. The saved lens and backup
+hashes matched after removal. The lenses have different starting
+surface IDs because one was built in the editor and one came from the
+focus example.
+
+| File | SHA-256 |
+| --- | --- |
+| Upgrade, edited | `7b901873d8b3f54de89766263941e27299b2224e82276cfbc128361e2f3edd11` |
+| Upgrade, original and backup | `139cbd2d01cbdc52fae52eba8ed7be33313df5f7d8c6a8783c7e53b724e872bb` |
+| Rollback, edited | `f7c3d45b5f0d57a4e9faaf9db336f109154504fe0e2c6a915c3c526229cc88fb` |
+| Rollback, original and backup | `3e717c5c628ecff5b44ed62ea4e09bc9b34af62a466da97b7e684844e8854a9c` |
+| Preserved study prescription | `cb27e6b05c10b78e159e477be7a194e2bb7cac0b40732aeaffd407bafb4e7097` |

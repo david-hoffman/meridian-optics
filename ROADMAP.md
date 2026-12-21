@@ -6,7 +6,9 @@
 [offline focus lab](Meridian.html#focus) or run the [file workflow](docs/prescriptions.md).
 M2 is qualifying the [native workbench](prototypes/workbench/README.md).
 The [installed Debian trial](docs/installed-singlet.md) built, focused
-and reopened a singlet. The [nested KWin comparison](docs/kde-blur.md#u145--compare-the-clients-under-kwin)
+and reopened a singlet. The [file-version check](docs/installed-singlet.md#u03--which-file-does-save-replace)
+follows the Save destination after the editor rejects a study.
+The [nested KWin comparison](docs/kde-blur.md#u145--compare-the-clients-under-kwin)
 checked both Wayland clients through maximize, restore and reopen.
 The [installed Wayland trial](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
 checks the rendered RMS circles and saved lens across upgrade and rollback.

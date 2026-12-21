@@ -16,6 +16,9 @@ or use the CLI for exports.
 | Use Save As with a validated design | `ProjectFile::create` writes to a new path, keeping the design's schema and establishing a separate handle. Existing destinations are refused. |
 | Open an unknown version or a file with a mismatched version tag | Validation fails. Leave the input intact and open it with a reader supporting its actual schema. |
 
+For an installed check, follow [which file Save replaces](installed-singlet.md#u03--which-file-does-save-replace)
+after a failed Open and a refused Save As.
+
 ## U80 · Create a checked study copy
 
 For an unsaved edit, use [File → Study this lens](imaging-study.md#study-this-lens)

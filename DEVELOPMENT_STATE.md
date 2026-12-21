@@ -192,7 +192,8 @@ changes also trigger the GPU jobs.
 * `development/critical-angle` (I44, `e5fe3f2`, #398).
 * `development/visible-precision` (U149, `707efde`, #400).
 * `development/single-ring` (U150, `0ffd21d`, #402).
-* `development/refine-pupil` (U151, #403).
+* `development/refine-pupil` (U151, `f50f6a5`, #403).
+* `development/installed-versions` (U03 and U05, #405).
 
 This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
@@ -234,13 +235,22 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-**Next for M2.** Run the installed 1.0 editor and 1.1 study checks
-through package replacement and rollback. Confirm that a failed Open
-cannot redirect Save and that recovery preserves the original model.
-The [schema contract](docs/project-versions.md) forbids automatic
-conversion. The [acceptance table](#m2--evidence-and-remaining-work)
-distinguishes what needs physical input or human review from work
-that can run in a private installation.
+**U03 and U05 · #405.** The [installed version check](docs/installed-singlet.md#u03--which-file-does-save-replace)
+passed offline on Debian 13 with stock releases `5c986f0` and `f50f6a5`
+in both directions. The editor refused a 1.1 Open. Save As refused
+the existing file. Save replaced the active 1.0 lens and retained a
+byte-exact backup. Reopening gave 45.825 µm for the edit and
+39.263 µm for the preserved study. The separate U125 recovery trial
+preserved interrupted row 200 edits through the same upgrade and
+rollback. Checksums matched after purge. This exercises the
+[schema contract](docs/project-versions.md) without conversion.
+Independent review, 30 targeted tests, pinned Ruff, make check
+(167 Python tests), browser checks and locked release tests passed.
+
+**Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
+on the physical desktops. Inspect the first failed Mac capture in
+#250. Obtain the remaining attended checks and channel review.
+Keep the owner pause after M2 in force on every branch.
 
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
@@ -1197,7 +1207,7 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat the [1.0 and 1.1 Save trial](docs/installed-singlet.md#u03--which-file-does-save-replace), insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
 
