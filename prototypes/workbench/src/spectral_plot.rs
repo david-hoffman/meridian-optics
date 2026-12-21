@@ -13,6 +13,8 @@ use meridian_project::{
 };
 use std::sync::Arc;
 
+pub(crate) mod fan;
+
 const MARKS: usize = 4096;
 const _: () = assert!(MARKS >= MAX_COMBINATIONS);
 const SCOPE: Color = Color::from_rgb(13, 34, 52);
@@ -258,7 +260,7 @@ impl Symbol {
         Self(standard(design, i).unwrap_or(3 + i % 46))
     }
 
-    fn draw(self, p: &Painter, c: Pos2, r: f32, legend: bool) {
+    fn ink(self) -> Color {
         const COLORS: [Color; 7] = [
             Color::from_rgb(85, 193, 255),
             Color::from_rgb(112, 239, 185),
@@ -269,8 +271,12 @@ impl Symbol {
             Color::from_rgb(145, 232, 237),
         ];
         // Cycle through the other 46 symbol/color pairs for nonstandard lines.
+        COLORS[(self.0 % 7 + self.0 / 7) % 7]
+    }
+
+    fn draw(self, p: &Painter, c: Pos2, r: f32, legend: bool) {
         let shape = self.0 % 7;
-        let ink = COLORS[(shape + self.0 / 7) % 7];
+        let ink = self.ink();
         if legend {
             p.rect_filled(Rect::from_center_size(c, vec2(20., 20.)), 5., SCOPE);
         }
@@ -550,6 +556,37 @@ impl Layer {
     }
 }
 
+fn spectrum_name(
+    design: &Design,
+    key: &Design,
+    selected: std::ops::Range<usize>,
+    isolated: bool,
+) -> String {
+    if selected.len() > 1 {
+        // Keep full-spectrum descriptions short for long line lists.
+        let count = selected.len();
+        if count <= 3 {
+            let tags = selected
+                .clone()
+                .map(|i| line_label(key, i))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("All {count} wavelengths ({tags})")
+        } else {
+            format!("All {count} wavelengths")
+        }
+    } else {
+        let i = selected.start;
+        // Match the shared legend's marker and report this panel's wavelength.
+        let line = format!("{} {}", line_label(key, i), wavelength(design, i));
+        if isolated {
+            line
+        } else {
+            format!("All ({line})")
+        }
+    }
+}
+
 // The geometry and statistics refer to the same immutable worker result.
 // An isolated line keeps the combined origin whenever one exists.
 struct Plot<'a> {
@@ -674,30 +711,7 @@ impl<'a> Plot<'a> {
 
     fn chart_name(&self, role: &str, name: &str, status: &str) -> String {
         let angle = field_angle(self.design.imaging().unwrap().fields[self.field].angle_deg);
-        let spectrum = if self.selected.len() > 1 {
-            // Keep full-spectrum descriptions short for long line lists.
-            let count = self.selected.len();
-            if count <= 3 {
-                let tags = self
-                    .selected
-                    .clone()
-                    .map(|i| line_label(self.key, i))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                format!("All {count} wavelengths ({tags})")
-            } else {
-                format!("All {count} wavelengths")
-            }
-        } else {
-            let i = self.selected.start;
-            // Match the shared legend's marker and report this panel's wavelength.
-            let line = format!("{} {}", line_label(self.key, i), wavelength(self.design, i));
-            if self.isolated {
-                line
-            } else {
-                format!("All ({line})")
-            }
-        };
+        let spectrum = spectrum_name(self.design, self.key, self.selected.clone(), self.isolated);
         let rms = self
             .spot()
             .map_or_else(|| "unavailable".into(), |s| distance(s.rms_radius_m));
@@ -1301,7 +1315,7 @@ mod tests {
         );
     }
 
-    fn draw_frame(
+    pub(super) fn draw_frame(
         size: egui::Vec2,
         zoom: f32,
         draw: impl Fn(&mut Ui),
@@ -1620,7 +1634,7 @@ mod tests {
         assert!(single.iter().any(|s| s.contains("this line’s centroid")));
     }
 
-    fn study(d: Design) -> Study {
+    pub(super) fn study(d: Design) -> Study {
         let snapshot = meridian_project::worker::ImagingSnapshot::compute(
             Arc::new(d),
             &AtomicBool::new(false),

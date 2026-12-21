@@ -33,6 +33,61 @@ refraction before the stop can change which rays enter the lens.
 The [message for a rear stop](screenshots/lens-study-stop.png) leaves
 the stop in place. Use **Back to lens** to inspect the original.
 
+## I27 · Inspect the ray fan of an edited lens
+
+From the checked 51.125 mm lens, select **Ray fan** next to **Spot**.
+**Ctrl+Shift+D** toggles between the diagrams. Use Command on macOS.
+At the minimum width the button names the diagram you can switch to.
+Select **Inspect samples** below the plot to see the stop coordinates
+and signed departures. Scroll down to read the last rows. The editor
+and detector stay in place. Return to **Spot** to see the same 13.389 µm
+RMS radius. Export still includes both sets of samples.
+
+![Signed ray fan for the edited singlet](screenshots/lens-study-fan.png)
+
+Read left to right from the negative edge of the illuminated stop.
+All 21 targets have x = 0. The horizontal axis is stop y in millimetres.
+The vertical axis is the signed difference in detector y between each
+probe and that wavelength’s chief ray. Positive is up. These rays carry
+zero weight. The area samples alone determine the spot and flux.
+
+| Stop y (mm) | −5 | −2.5 | 0 | +2.5 | +5 |
+|---|---:|---:|---:|---:|---:|
+| Edited singlet Δy (µm) | +21.421748 | −18.501840 | 0 | +18.501840 | −21.421748 |
+
+These [independent values](../prototypes/workbench/src/spectral_plot/fan/tests.rs)
+come from a signed meridional Snell calculation through both spherical
+surfaces and projection to z = 54.152542372881356 mm. The CPU tests use
+an absolute tolerance of 1 pm for these probes. The tolerance measures
+agreement for these prescriptions, not lens manufacturing accuracy.
+
+### Compare the off-axis fans
+
+Pin the crown and choose the achromat as described below. Set the field
+to **+6°**. The crown’s blue line reaches +205.078 µm at −5 mm. The
+achromat gives +61.548 µm there. Isolate a wavelength to inspect its
+table. Both charts keep their ±250 µm range. The d-line departures at
+the positive stop edge are −51.282 and −144.151 µm, respectively.
+The fan omits the displacement between the color chiefs. Switch back
+to the spot to see the effect of lateral color on the combined image.
+
+![Three signed fans for each lens at +6°](screenshots/study-fan-all.png)
+
+The range uses the greatest absolute available departure at the selected
+field, including hidden lines and both designs in a compatible pair.
+It allows 5% headroom, then rounds up to a convenient scale. An exactly
+flat fan gets a ±1 µm window. If a line has no chief ray, a transmitted
+probe still lacks a reference. A missing probe leaves a gap in the
+curve. A blocked ray has a known outcome. Unresolved means that aiming
+or tracing could not establish one. Check the counts below the plot.
+A surviving chief and central probe can give a real zero even when every
+area sample is blocked.
+
+[See a single wavelength in a compact window](screenshots/study-compact-fan.png).
+Reopening a study recomputes the probes from its embedded prescriptions.
+The chosen diagram is a view setting for the current visit. Returning
+to the editor and starting another study opens **Spot**.
+
 ## Compare the two examples
 
 1. Start with **Crown**, **0°**, **All**. The detector receives 1,536
@@ -99,8 +154,8 @@ centroid at the origin and holds the scale fixed. The dashed circle
 follows the selected spectrum's own centroid and RMS radius. If only
 an individual line can be resolved, the caption identifies its local
 origin. Read the limits again after changing designs or fields.
-Use the [offline comparison](comparison.md) for ray fans and numerical
-coordinates of both examples.
+The [offline comparison](comparison.md) can also show both designs at
+four different focus settings.
 
 * **F, d and C** are the 486.1327, 587.5618 and 656.2725 nm reference
   lines, with weights 1, 2 and 1 in the examples. Colors and shapes are

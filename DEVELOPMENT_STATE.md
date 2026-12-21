@@ -40,9 +40,13 @@ native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**Next actionable work.** [I27](https://github.com/david-hoffman/meridian-optics/issues/356)
-will show signed meridional ray fans for the edited lens in its existing
-native study. Use each line’s chief and leave gaps at missing samples.
+**Next actionable work.** [U143](https://github.com/david-hoffman/meridian-optics/issues/359)
+will distinguish the sample from the edited lens and return focus to the
+selected cell. An X11 probe entered from compact Plots with rear radius
+−51 mm. Neither the return button in compact mode nor Escape after widening
+restored cell focus. Copy left the clipboard sentinel unchanged in both.
+[I28](https://github.com/david-hoffman/meridian-optics/issues/361)
+will use existing rim probes to warn about the I25 sampling discrepancy.
 Keep the desktop Quick Focus and Analysis layout in designer review.
 W02 depends on I05 and W03 on W02. Standalone references do not pass
 either gate.
@@ -429,7 +433,9 @@ evaluation remains open.
 
 [U141](docs/screen-reader.md#u141--read-the-spot-scale-while-zooming)
 and [U142](docs/linked-views.md#u142--finish-the-wheel-walkthrough-at-the-saved-focus)
-on `development/keyboard-spot` address
+merged in [#360](https://github.com/david-hoffman/meridian-optics/pull/360)
+as `79a9b59` with the reviewed `b297bbc` tree. All six PR checks passed.
+The changes address
 [#355](https://github.com/david-hoffman/meridian-optics/issues/355)
 and [#357](https://github.com/david-hoffman/meridian-optics/issues/357).
 The initial egui test found no zoom button. The 955 px test caught
@@ -749,6 +755,26 @@ Keep regular installed Mac bundle recovery open.
   and release workspace tests passed. Both forms of bundle reuse left
   the checked page byte-identical. Independent review found no blockers.
   No new native analysis layout or change to saved examples.
+* [I27](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens)
+  on `development/study-ray-fan` adds the signed meridional fan in
+  [#356](https://github.com/david-hoffman/meridian-optics/issues/356).
+  The study reads the 21 probes and chief per wavelength from its original
+  CPU snapshot. No new rays, document changes or export fields. The range
+  includes hidden lines and both designs. The view uses physical stop y in
+  mm, matching the CSV. The [editor proposal](docs/workflow-review.md)
+  still has a normalized coordinate under consideration.
+  Independent signed-angle checks matched the edited 51.125 mm lens and
+  +6° pair within 1 pm. Six Rust cases include blocked chiefs, an isolated
+  zero despite dark area samples, and a rendering check for a gap between
+  two surviving branches. On Debian 13, Clippy and 260 tests passed, two
+  opt-in probes excluded. Targeted X11 runs passed 42 captures and 51
+  AT-SPI assertions, including +21.421748 µm at −5 mm, both 1,280 and
+  510 px widths, identical restored spot crops and a reopened study.
+  The full private X11 run passed 117 captures and 205 AT-SPI assertions.
+  The known accessibility cache warning persisted. Precommit, Ruff,
+  repository checks, six offline browser cases, release workspace
+  tests and independent review passed. [Mac read 9](https://github.com/david-hoffman/meridian-optics/actions/runs/50763391380/job/156648052681)
+  from #360 still had 32,286 header pixels and no GL errors. Keep U109 open.
 * **M4** has reference problems for [wavefront](docs/wavefront-reference.md),
   [diffraction](docs/diffraction-reference.md) and [tilt](docs/tilt-reference.md).
   The [local conic evaluator](docs/conics.md) supports sag and normals.

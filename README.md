@@ -53,6 +53,9 @@ The first run exports the original design, a refocused copy, first-order propert
 Use [study-copy](docs/project-versions.md#u80--create-a-checked-study-copy)
 to inspect the same singlet in the spectral workspace. The command
 writes a new file after comparing both CPU traces at the original detector.
+In the desktop application, **Study this lens** also shows a
+[signed ray fan](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens)
+for the current edit without saving a copy.
 
 ## Compare color correction across the field
 

@@ -18,7 +18,8 @@ keeps the two detector images at the same physical scale.
 [Keyboard zoom](docs/screen-reader.md#u141--read-the-spot-scale-while-zooming)
 also exposes the physical range and cropped counts to assistive technology.
 
-M3 has a [paired imaging study](docs/imaging-study.md) and
+M3 has a [paired imaging study](docs/imaging-study.md),
+[signed ray fans for an edited lens](docs/imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens) and
 [independent replay](docs/trace-evidence.md). The [common focus comparison](docs/common-focus.md)
 shows what the on-axis spot gives up when one flat detector serves all fields.
 [Two boundary integrals](docs/common-focus.md#i25--a-rear-aperture-can-hide-lost-rays)

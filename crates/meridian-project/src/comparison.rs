@@ -117,7 +117,9 @@ impl Sample {
         }
     }
 
-    fn unresolved(&self) -> bool {
+    /// Aiming failed or the trace did not establish a physical outcome.
+    /// A blocked ray with a known outcome is resolved.
+    pub fn unresolved(&self) -> bool {
         matches!(
             self.aimed,
             Err(_)

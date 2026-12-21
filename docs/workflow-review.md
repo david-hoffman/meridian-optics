@@ -102,6 +102,12 @@ telecentricity and editable field weights visible in the design review
 as future editor work. Track row dragging, plane-radius shorthand and
 working units separately from the plot layout.
 
+The [native ray fan](imaging-study.md#i27--inspect-the-ray-fan-of-an-edited-lens)
+now uses physical stop y in mm so each chart point can be checked against
+the exported target. To compare with the normalized coordinate above,
+divide by half the beam diameter. The present study opens a checked
+copy and leaves the proposed editor layout open for review.
+
 ## What to check with the designer
 
 Meridian's [file workflow](prescriptions.md) gives these results with

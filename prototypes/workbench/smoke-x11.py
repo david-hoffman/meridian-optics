@@ -195,6 +195,11 @@ class Window:
             check(actual == expected, f'Expected {expected!r}, copied {actual!r}')
         return actual
 
+    def fingerprint(self, name, crop):
+        region = f'{self.shots / (name + ".png")}[{crop}]'
+        mean, digest = command('identify', '-format', '%[fx:mean] %#', region).split()
+        return float(mean), digest
+
     def capture(self, name, expected_size=(1280, 820)):
         time.sleep(0.4)
         check(self.process.poll() is None, 'Workbench exited before ' + name)
@@ -1731,14 +1736,9 @@ def study_session(w, *, sync_failure=None):
     # a visible dark chart with different pixels for each optical state.
     charts = set()
 
-    def fingerprint(name, crop):
-        region = f'{w.shots / (name + ".png")}[{crop}]'
-        mean, digest = command('identify', '-format', '%[fx:mean] %#', region).split()
-        return float(mean), digest
-
     def sample(name):
         w.capture(name)
-        return fingerprint(name, '360x350+445+284')
+        return w.fingerprint(name, '360x350+445+284')
 
     def study(name, *expected, absent=()):
         def changed():
@@ -1761,7 +1761,7 @@ def study_session(w, *, sync_failure=None):
 
         def rendered():
             w.capture(name, size)
-            panels = [fingerprint(name, f'180x180+{x}+{top}') for x in (left, right)]
+            panels = [w.fingerprint(name, f'180x180+{x}+{top}') for x in (left, right)]
             fresh = {digest for mean, digest in panels if mean < 0.45}
             if len(fresh) != 2 or charts.intersection(fresh):
                 return False
@@ -1791,6 +1791,43 @@ def study_session(w, *, sync_failure=None):
              'Δy vs all lines', '−2.453 µm', '+0.273 µm')
     pair('study-pair-six-f', 3, 0, 200, 512, *six_f)
 
+    def inspect_fans(source, compact=False):
+        size = (510, 570) if compact else (1280, 820)
+        left, right, top = (52, 278, 344) if compact else (129, 751, 432)
+
+        def panels(name):
+            return [w.fingerprint(name, f'180x180+{x}+{top}') for x in (left, right)]
+
+        baseline = panels(source)
+        w.key('ctrl+shift+d')
+        fan = source + '-fan'
+        w.capture(fan, size)
+        curves = panels(fan)
+        check(len({digest for mean, digest in curves if mean < 0.45}) == 2
+              and all(a != b for a, b in zip(baseline, curves)),
+              f'Missing, identical or unchanged fans in {fan}')
+        names = ('Reference ray fan. Crown singlet · 100 mm.',
+                 'Current ray fan. Cemented achromat · 100 mm.')
+        suffix = (' Field 4, 6°. F 486.1327 nm. Stop y ±5 mm. '
+                  'Δy ±250 µm. 21 departures.')
+        verify_labels('Read-only', 'Unpin', 'Ray fan', 'Stop y ±5 mm',
+                      'Δy ±250 µm', 'F  486.1327 nm', *(n + suffix for n in names),
+                      absent=('±200 µm on both axes',))
+        if not compact:
+            w.key('ctrl+Up')
+            w.capture('study-fan-all')
+            verify_labels('Δy ±250 µm', '63 departures', absent=('21 departures',))
+            w.key('ctrl+Down')
+            verify_labels(*(n + suffix for n in names))
+        w.key('ctrl+shift+d')
+        restored = source + '-restored'
+        w.capture(restored, size)
+        check(panels(restored) == baseline, f'Fans did not restore the plots in {source}')
+        verify_labels('Shared scale', '±200 µm on both axes', *six_f,
+                      absent=('Δy ±250 µm',))
+
+    inspect_fans('study-pair-six-f')
+
     def export(path, paired, prefix='study-export'):
         if sync_failure and path == both:
             retry_sync_error(w, path)
@@ -1814,6 +1851,7 @@ def study_session(w, *, sync_failure=None):
     export(both, True)
     command('xdotool', 'windowsize', '--sync', w.id, '510', '570')
     pair('study-pair-compact', 3, 0, 200, 512, *six_f, compact=True)
+    inspect_fans('study-pair-compact', compact=True)
     w.click(226, 23)  # Export… at the minimum width
     abandoned = Path('Cancelled output')
     w.paste(str(abandoned))
@@ -1880,9 +1918,13 @@ def study_session(w, *, sync_failure=None):
             pair('study-reopen-pair', 3, 0, 200, 512, *six_f, recomputed, selection)
             # At +6° the crown F spot extends farther above the axis. Check
             # the marks in the upper strip of each chart to catch swapped roles.
-            left, right = [fingerprint('study-reopen-pair', f'88x44+{x}+385')[0]
+            left, right = [w.fingerprint('study-reopen-pair', f'88x44+{x}+385')[0]
                            for x in (175, 797)]
             check(left > right + 0.02, 'Expected the wider crown F spot on the left')
+            w.key('ctrl+shift+d')
+            verify_labels('Recomputed from embedded prescriptions', 'Δy ±250 µm',
+                          'F  486.1327 nm', '21 departures')
+            w.key('ctrl+shift+d')
         else:
             study('study-reopen-single', recomputed, selection, 'Pin reference',
                   'Cemented achromat · 100 mm', '56.981 µm', '±150 µm on both axes')
@@ -2145,6 +2187,27 @@ def lens_study_session(w):
         'RMS radius 13.389 µm. ±25 µm on both axes. '
         '2048 marks from 2048 detector hits.',
     )
+
+    region = '360x350+445+284'
+    spot = w.fingerprint('lens-study', region)
+    w.click(596, 67)  # Ray fan, beside Spot
+    w.capture('lens-study-fan')
+    fan = w.fingerprint('lens-study-fan', region)
+    check(fan[0] < 0.45 and fan[1] != spot[1], 'The edited-lens fan did not appear')
+    verify_labels('Checked copy of the edited lens', 'Focus a singlet', 'Ray fan',
+                  'Stop y ±5 mm', 'Δy ±25 µm', '13.3892 µm', 'Inspect samples',
+                  'Current ray fan. Focus a singlet. Field 1, 0°. All (d 587.5618 nm). '
+                  'Stop y ±5 mm. Δy ±25 µm. 21 departures.',
+                  absent=('Geometric spot',))
+    w.click(342, 742)  # Inspect samples
+    w.capture('lens-study-samples')
+    verify_labels('Stop y (mm)', 'Δy (µm)', '+21.421748')
+    w.key('ctrl+shift+d')
+    w.capture('lens-study-spot-restored')
+    check(w.fingerprint('lens-study-spot-restored', region) == spot,
+          'The edited-lens spot did not return at the original scale')
+    verify_labels('Geometric spot', '13.389 µm', '2048 of 2048 hits shown',
+                  absent=('Δy ±25 µm',))
 
     w.key('ctrl+shift+e')
     verify_labels('Export imaging study', 'All fields and wavelengths',
