@@ -198,7 +198,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W21 | M4 | Done | W20 | Certify pupil ordering | Exact slopes checked 3,691 focus positions. All 1,036 on or upstream of the pupil failed safely. See docs/wavefront-reference.md. #309. |
 | W22 | M4 | Done | W18,W20,W21 | Finite source phase | A 70-digit calculation checked positions and signed phase from a common object at 1,012 samples. See docs/wavefront-reference.md. #312. |
 | W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21,W22 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
-| W03 | M4 | Open | W02,W06,W07 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W23 | M4 | Done | W06,W07 | Sampled diffraction | Checked a monochromatic PSF and complex OTF against direct sums, signed tilts, disk refinement and crop loss. See docs/sampled-diffraction.md. #314. |
+| W03 | M4 | Open | W02,W06,W07,W23 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |

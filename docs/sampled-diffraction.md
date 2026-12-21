@@ -1,0 +1,91 @@
+# W23 · Sampled diffraction
+
+A pupil tilt can move the image while preserving the contrast of every
+sinusoidal pattern. Run the [CPU example](../crates/meridian-core/examples/diffraction.rs)
+to see the displacement and the phase of the optical transfer function
+(OTF) change together.
+
+```sh
+cargo run --release --locked -p meridian-core --example diffraction
+cargo test --release --locked -p meridian-core --test diffraction --test sampled_pupil
+```
+
+The [W06 disk](diffraction-reference.md) is 10 mm across. The propagation
+distance is 50 mm, the vacuum wavelength 500 nm and the final index 1.25.
+With 128 samples across the disk padded to 512, one pixel spans 0.5 µm.
+The [W07 ramp](tilt-reference.md) adds half a wave across x and subtracts
+a quarter wave across y.
+
+| Ramp | Peak x, y (µm) | OTF at (+250, 0) cycles/mm | MTF |
+| --- | --- | --- | --- |
+| None | 0, 0 | 0.391561 | 0.391561 |
+| Forward | +1, −0.5 | −0.391561 i | 0.391561 |
+| Reversed | −1, +0.5 | +0.391561 i | 0.391561 |
+
+Each peak is 0.196716309 µm⁻². Integrated energy over one period is one
+to within 10⁻¹¹. Taking the magnitude before comparing the OTF would
+hide a sign error.
+
+## From a pupil to an image
+
+[The solver](../crates/meridian-core/src/diffraction.rs) uses scalar
+paraxial propagation. Supply an N × N square of field amplitudes A and
+unwrapped phase W in waves relative to a converging sphere. Sample with
+pitch d in metres on both axes. Set A to zero in the obscured region.
+With λ equal to vacuum wavelength divided by image index, F the propagation
+distance and M the padded side, the discrete calculation is
+
+```text
+a       = A / max(A)
+P       = a exp(+2π i W)
+U       = DFT(P padded with zeros to M × M)
+mass    = |U|² / (M² Σ a²)
+Δx      = λ F / (M d)
+PSF     = mass / Δx²                per square metre
+OTF     = DFT(mass)
+Δf      = 1 / (M Δx)                cycles per metre
+MTF     = |OTF|
+```
+
+Both transforms use an unscaled negative exponent. Parseval's identity
+sets the scale from the incident power. The OTF is computed before
+centering either output. The returned arrays have their origins at
+column and row M/2. Columns increase toward +x and rows toward +y.
+Reverse the row order on a display with y increasing down the screen.
+
+Choose a power of two M ≥ 2N to prevent overlap of opposite correlation
+lags. The largest supported M is 2,048, with 96 MiB for the two output
+arrays. Increasing M refines image sampling while keeping the periodic
+width λ F / d fixed. Reduce d at fixed aperture size to widen that field.
+Check both refinements before interpreting a crop.
+
+## Independent checks
+
+* [An asymmetric 3 × 3 pupil](../crates/meridian-core/tests/sampled_pupil.rs)
+  checks all 64 bins against direct complex field sums and nonperiodic
+  pupil autocorrelation. The absolute tolerances for pixel mass and each
+  transfer component are 2 × 10⁻¹⁴. Common piston and amplitude scale
+  cancel. Invalid grids, darkness and unresolved scales fail explicitly.
+* [Midpoint disk tests](../crates/meridian-core/tests/diffraction.rs)
+  count illuminated cells and their overlap at half cutoff. At N = 32,
+  64, 128 and 256 the counts are 812, 3,228, 12,892 and 51,468. The
+  overlap counts are 320, 1,264, 5,048 and 20,120. At 256 the peak
+  in µm⁻² and the half-cutoff transfer agree with the continuous values
+  π/16 and 0.391002219 within 10⁻⁴. The tilted cases also check both
+  signs, an oblique frequency and zero contrast at and beyond cutoff.
+* Summing each pupil row as a finite geometric series gives separate
+  predictions for the energy inside a circular crop. Include pixels by
+  center position. At N = 64 the fractions within the first dark radius
+  of 2.439340 µm are 0.83467005, 0.83806796 and 0.83780824 for M/N of
+  2, 4 and 8. The continuous value is 0.83778487. With 8× padding the
+  nearest sampled minimum is at 2.5 µm and has positive intensity.
+  The release test at N = 256, M = 2,048 retains 0.90595306 within
+  4 µm. Renormalizing that crop would hide the remaining 9.4%.
+
+The alias warning flags a difference of at least half a wave between
+illuminated horizontal or vertical neighbors. It cannot detect variation
+between samples or exclude energy wrapping from the edge. Input phase
+must be finite and the spacing of representable illuminated values must
+be at most 10⁻⁸ waves. The caller supplies the sampled field. W02 still
+needs a validated mapping and energy measure from traced rays. W03 still
+needs weighted spectra on common physical axes and desktop inspection.

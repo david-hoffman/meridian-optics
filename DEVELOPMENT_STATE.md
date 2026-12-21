@@ -200,8 +200,8 @@ test kept the draft after cancelling replacement and restored a
 unchanged. See [#310](https://github.com/david-hoffman/meridian-optics/issues/310).
 
 Next, use the [offline walkthrough](Desktop-check.html) to collect
-physical desktop evidence together. Continue W03 sampling checks
-while awaiting those results. Keep the toolkit decision,
+physical desktop evidence together. Continue W02 pupil weighting and
+W03 spectral checks while awaiting those results. Keep the toolkit decision,
 desktop redistribution, native Mac approval and U23 listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
@@ -520,6 +520,14 @@ Keep regular installed Mac bundle recovery open.
   in the independent skew construction gave +4,443.59579 waves at the
   virtual pupil. A curved stop test checks both signs. The W20 CSV
   stayed byte-identical.
+* [W23](docs/sampled-diffraction.md) on the same branch computes a
+  monochromatic point spread and complex transfer from a supplied
+  pupil. On Linux the W07 tilt moved the peak by (+1, −0.5) µm.
+  Reversal conjugated the transfer at 250 cycles/mm. A separate
+  correlation checked all 64 asymmetric bins. The 2,048² release
+  case retained 90.5953% within 4 µm. See [#314](https://github.com/david-hoffman/meridian-optics/issues/314).
+  Keep W02 and W03 open for traced pupil weights, spectral sampling
+  on common physical axes and desktop presentation.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.

@@ -111,9 +111,9 @@ subtracting nearly equal areas and provides a check on the angle series.
 
 The tool rejects invalid geometry, non-finite values and scales too small
 or large to resolve the tabulated samples in normal binary64 arithmetic.
-This monochromatic reference checks an ideal disk only. W03 still needs a
-sampled solver, traced phase, weighted spectra on shared physical axes and
-padding and alias diagnostics. The symmetric disk cannot detect a reversed
+The [sampled solver](sampled-diffraction.md) compares this ideal disk
+with a discrete pupil at several resolutions and padding factors. W03
+still needs traced phase and weighted spectra on shared physical axes. The symmetric disk cannot detect a reversed
 axis or phase sign. The [tilted pupil](tilt-reference.md) checks both
 by introducing a known off-axis displacement. No qualification of an actual lens follows from these
 analytic values.

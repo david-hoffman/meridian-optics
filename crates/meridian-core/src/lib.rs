@@ -3,6 +3,7 @@
 
 mod batch;
 pub mod conic;
+pub mod diffraction;
 pub mod field;
 pub mod first_order;
 pub mod glass;
