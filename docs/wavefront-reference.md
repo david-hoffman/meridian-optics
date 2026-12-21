@@ -174,7 +174,7 @@ launch offsets and differences from the sphere center remain resolvable.
 A failed reference prevents evaluation. Each lost sample keeps its ray
 ID and first failure, with no phase. This calculation follows one ray
 branch. The caller chooses the reference and plane. The grid carries
-no area or flux weights. Exit pupil construction, finite object fields,
+no area or flux weights. W20 adds a paraxial exit pupil. Finite fields,
 vignetting and caustics remain open. W19 uses explicit launch coordinates.
 
 ## W19 · Modes over the launch disk
@@ -254,5 +254,112 @@ that move by more than 10⁻¹² of the radius in either coordinate after
 rounding. A failed sample stops the projection and identifies the ray.
 No node is on the rim. A clear sample grid cannot prove absence of
 vignetting. A call with cancellation discards partial results. W02 still
-needs exit pupil geometry, finite fields and weights for obscured pupils.
+needs pupil weights for obscured regions and finite fields.
 These launch-area coefficients cannot establish image contrast.
+
+## W20 · Phase at the exit pupil
+
+For the W18 singlet the 5 mm marginal ray has **−3.23763607 waves**
+at the virtual exit pupil. The value at the physical plane 1 mm
+behind the glass was −3.22844952 waves. Moving the evaluation plane
+changes where the ray and the converging reference sphere are compared.
+
+Create a W18 reference with indices evaluated at the vacuum wavelength
+and a physical observation plane clear of every exit hit. Call
+[`exit_pupil(stop)`](../crates/meridian-core/src/wavefront/pupil.rs)
+with the zero-based stop index. Its `geometry()` gives the axial coordinate
+and clear radius of the paraxial image. Call `sample(id, [x, y])` with
+absolute launch coordinates in metres. The physical trace still ends
+on the original plane. The separate pupil point carries position and
+unwrapped phase. A lost ray has no pupil point.
+
+### Geometry and sign
+
+Use the [stop imaging](field.md) matrix from the stop through the
+rear surface, in height and reduced angle. Let B and D denote its
+second column, a the clear stop radius and n the image index. The
+signed pupil gap from the rear vertex is gₑ = −nB/D and the paraxial
+radius is a/|D|. The singlet has B = 10/3 mm and D = 29/30. The
+front stop images to z = 45/29 mm with radius 300/29 mm. This is the
+image of the full 10 mm radius, even though our launch offsets only
+span 5 mm.
+
+For a transmitted ray at A on the physical plane with gap g, unit
+exit direction q and optical path L, use
+
+```text
+t = (gₑ − g) / q_z
+E = A + t q
+Lₑ = L + n t
+```
+
+Continue the reference ray separately. Substitute both projected
+points and lengths into W18, keeping the incident term and the same
+sphere center C. Use the difference of the specified focus and pupil
+gaps in the sphere calculation. A virtual image uses a negative t,
+continuing the outgoing ray in the image medium without a second
+pass through glass. For the axial 5 mm ray from z = 6 mm,
+t = −4.47036440 mm and xₑ = 5.16950603 mm.
+
+### Reproduce the check
+
+```sh
+cargo run --locked --offline -q -p meridian-core --example exit_pupil
+cargo test --locked --offline -p meridian-core --test exit_pupil
+python3 -B tools/test_exit_pupil.py -v
+```
+
+The [example](../crates/meridian-core/examples/exit_pupil.rs) uses the
+same slopes, focus shifts and launch offsets as W18. Each result is
+computed twice, via the physical planes at z = 6 and 10 mm. At u = 5 mm
+and v = 0 the reference results are
+
+| Incident slope | Focus shift (mm) | Pupil x (mm) | OPD (µm) | Waves |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | −0.1 | 5.16950603 | −1.42194621 | −2.42007939 |
+| 0 | 0 | 5.16950603 | −1.90231128 | −3.23763607 |
+| 0 | +0.1 | 5.16950603 | −2.38086643 | −4.05211236 |
+| +0.05 | 0 | 5.17432720 | −1.54277210 | −2.62571886 |
+| −0.05 | 0 | 5.16713662 | −4.19260001 | −7.13558983 |
+
+The [70-digit calculation](../tools/test_exit_pupil.py) solves both
+sphere quadratics, refracts by vector Snell and continues directly
+from the rear cap. Compare 1,458 samples within 10⁻¹² m in position
+and radius and 10⁻⁸ waves in each reported phase unit. On Linux
+the largest phase error was 5.482 × 10⁻¹² waves. The two routes
+differed by at most 6.090 × 10⁻¹² waves.
+
+An [immersed control](../crates/meridian-core/tests/exit_pupil.rs)
+puts a 1.01 mm radius stop on a plane into index 1.5. At z = 100 mm
+a −10 mm radius refracts into index 1.2. The stop has a real image
+at z = 180 mm. Use an axial reference with C at z = 220 mm.
+A ray at x = 1 mm emerges at z = 90 + √99 mm. Its incidence and
+transmission sines are 1/10 and 1/8. It reaches xₑ = −1.01451909 mm
+with OPD +30.81184442 µm, or +52.44017636 waves at 587.5618 nm.
+The physical apertures passed this ray. The paraxial radius does
+not clip it again. Changing the rear radius to −20 mm puts the
+pupil at infinity.
+
+### Resolution and limits
+
+Both W18 and W20 reject phase inputs that cannot resolve 10⁻⁸ waves.
+For a curved hit, check the spacing at the larger absolute vertex or
+hit z times the larger adjacent index. Even a zero-sag reference can
+fail this conservative test during construction. Translating a 5 mm
+radius to z = 2⁴² m rounded a 1 mm sag to 0.9765625 mm, changing
+phase by over 17 waves before the guard. A translated plane plate
+with exactly representable thickness still gives +4,000 waves for
+a 6–8–10 mm sphere triangle at 500 nm.
+
+Check the spacing of the absolute paths, launch terms, signed
+continuation, projected paths, sphere contribution, final OPD and
+waves. A short result can hide a coarse term after cancellation.
+These are necessary resolution checks. They cannot bound accumulated
+intersection, refraction or near-singular imaging error.
+
+A finite pupil and a sphere center downstream of both planes are
+required. The result follows one geometric ray branch, with no caustic
+phase correction. The immersed example crosses a focus. Its signed
+path checks the geometry only. Pupil distortion, flux, vignetting,
+finite objects and coherent combination of multiple branches require
+separate models before predicting diffraction.

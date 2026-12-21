@@ -1,0 +1,110 @@
+//! W20. Sample the outgoing wave on the paraxial image of a centered stop.
+use super::{Arrival, Error, Outcome, Phase, Reference, Trace};
+use crate::field::{self, AimError, Pupil};
+
+/// Paraxial pupil geometry paired with a physical plane-wave reference.
+#[derive(Clone, Debug)]
+pub struct ExitPupil<'a> {
+    plane: Reference<'a>,
+    pupil: Pupil,
+    gap_m: f64,
+    reference: Arrival,
+}
+
+/// A continuation of an outgoing ray in the homogeneous image medium.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PupilPoint {
+    pub position_m: [f64; 3],
+    pub phase: Phase,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PupilSample {
+    /// The physical trace ends on the original observation plane.
+    pub trace: Trace,
+    /// Absent for a lost ray. A virtual point is not a physical hit.
+    pub point: Option<PupilPoint>,
+}
+
+impl<'a> Reference<'a> {
+    /// Project to the finite paraxial exit pupil of a zero-based stop.
+    /// The sphere center must be downstream of both planes. As with
+    /// [Reference::sample], supply a chief ray if that is the desired reference.
+    pub fn exit_pupil(&self, stop: usize) -> Result<ExitPupil<'a>, Error> {
+        let (pupil, gap_m) = field::exit_image(self.system, stop)
+            .map_err(|e| match e {
+                AimError::InvalidStop => Error::InvalidStop,
+                _ => Error::Numerical,
+            })?
+            .ok_or(Error::InfinitePupil)?;
+        if self.focus_gap_m <= gap_m || self.center[2] <= pupil.z_m {
+            return Err(Error::InvalidFocus);
+        }
+        let reference = self.project(self.reference, self.exit_direction, pupil.z_m, gap_m)?;
+        Ok(ExitPupil {
+            plane: self.clone(),
+            pupil,
+            gap_m,
+            reference,
+        })
+    }
+
+    fn project(
+        &self,
+        hit: Arrival,
+        direction: [f64; 3],
+        z_m: f64,
+        gap_m: f64,
+    ) -> Result<Arrival, Error> {
+        // The physical trace stops at the observation plane. In particular a
+        // virtual pupil uses a negative distance, without crossing glass again.
+        let [dx, dy, dz] = direction;
+        let advance = gap_m - self.plane_gap_m;
+        let t = advance / dz;
+        let correction = self.image_index * t;
+        if advance != 0. && (!t.is_normal() || !correction.is_normal()) {
+            return Err(Error::Numerical);
+        }
+        let x = t.mul_add(dx, hit.position_m[0]);
+        let y = t.mul_add(dy, hit.position_m[1]);
+        if !x.is_finite() || !y.is_finite() {
+            return Err(Error::Numerical);
+        }
+        // A small extrapolated path cannot recover lost physical precision.
+        self.resolve(hit.optical_path_m.max(correction.abs()))?;
+        let optical_path_m = t.mul_add(self.image_index, hit.optical_path_m);
+        self.resolve(optical_path_m.abs())?;
+        Ok(Arrival {
+            position_m: [x, y, z_m],
+            optical_path_m,
+        })
+    }
+}
+
+impl ExitPupil<'_> {
+    /// The radius images the clear stop. It implies neither uniform flux
+    /// nor an additional aperture for extrapolated nonparaxial rays.
+    pub fn geometry(&self) -> Pupil {
+        self.pupil
+    }
+
+    /// Launch at the supplied absolute x and y coordinates in metres.
+    pub fn sample(&self, id: u64, xy: [f64; 2]) -> Result<PupilSample, Error> {
+        let (launch, trace) = self.plane.trace(id, xy)?;
+        let point = match trace.ray.outcome {
+            Outcome::Failed { .. } => None,
+            Outcome::Transmitted { direction, .. } => {
+                let physical = trace.detector.ok_or(Error::Numerical)?;
+                let hit = self
+                    .plane
+                    .project(physical, direction, self.pupil.z_m, self.gap_m)?;
+                let phase = self.plane.phase(launch, hit, self.reference, self.gap_m)?;
+                Some(PupilPoint {
+                    position_m: hit.position_m,
+                    phase,
+                })
+            }
+        };
+        Ok(PupilSample { trace, point })
+    }
+}

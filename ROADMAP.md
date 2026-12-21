@@ -20,7 +20,8 @@ M3 has a [paired imaging study](docs/imaging-study.md) and
 [refraction controls](docs/conics.md#w16--follow-a-contact-through-refraction),
 [optical lengths to the detector](docs/optics.md#w17--optical-length-to-the-detector),
 [signed phase on a plane](docs/wavefront-reference.md#w18--signed-phase-on-a-traced-plane),
-[launch disk modes](docs/wavefront-reference.md#w19--modes-over-the-launch-disk)
+[launch disk modes](docs/wavefront-reference.md#w19--modes-over-the-launch-disk),
+[exit pupil phase](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil)
 and [diffraction references](docs/diffraction-reference.md). Product
 tracing still uses planes and spheres. The [GPU experiment](prototypes/gpu/README.md)
 needs physical Vulkan and Metal evidence. Routing stays disabled.
