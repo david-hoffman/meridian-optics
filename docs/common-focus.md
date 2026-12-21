@@ -203,3 +203,95 @@ absolute limits against the integrated solution for this example.
 The 512 × 128 case allows 0.0004 in flux fraction, 0.0002 mm in
 gap and 0.004 µm in each radius. These are regression tolerances.
 They do not certify the error of an arbitrary prescription.
+
+## I29 · Try a focus before writing a new prescription
+
+The [CLI](prescriptions.md#preview-a-detector-change) accepts the same
+1.0 and 1.1 files as `analyze`. **rms** places one detector for the
+weighted sampled image. **paraxial** uses the back focal length of
+the reference line. Both commands trace again after recompiling the
+new gap in the original length unit. The RMS column still includes
+every transmitted sample at the indicated plane. Read each field
+to see which spots grow as the weighted radius falls.
+
+For a case without an axial field, copy the achromat. Keep −3° and
++6° with weights 1 and 3. Give F, d and C weights 2, 1 and 3. Set
+`reference_line` to 0 to use F. The 32 × 16 grid passes all 1,536
+area rays in each field. Switching to the reference plane makes the
+weighted spot larger. At the RMS minimum the +6° spot tightens, while
+the −3° radius more than doubles.
+
+| Plane | Gap (mm) | Weighted (µm) | −3° (µm) | +6° (µm) |
+| --- | ---: | ---: | ---: | ---: |
+| Saved | 95.390000 | 50.356549 | 14.506914 | 57.540356 |
+| Paraxial F | 95.418576 | 51.234743 | 15.395976 | 58.489200 |
+| RMS | 94.189363 | 26.144685 | 30.934854 | 24.339358 |
+
+[Independent projections](../tools/test_common_focus.py) reconstruct the
+doublet without the project reader, fit the variance at three planes
+and compare CLI values within 10⁻⁹ mm and 10⁻⁸ µm. A weighted average
+of the two fitted gaps would give 94.194213 mm. Using d by mistake
+would put paraxial focus at 95.368450 mm. The [file tests](../crates/meridian-cli/tests/focus.rs)
+check complete reopened prescriptions and full-precision gaps, including
+the 4.925 mm clipped crown and a singlet in m, mm and µm.
+
+## I30 · When every spot translates without changing size
+
+Replace the two spherical surfaces of the crown with planes, keeping
+the glass. At a fixed field angle θ in incident air, each plane conserves
+n sin θₙ. In medium n the slope is therefore
+
+```text
+q(n) = sin θ / sqrt(n² − sin² θ).
+```
+
+A curved interface between identical indices also preserves direction.
+In image air all colors exit with slope tan θ. Every ray in a field
+moves by the same amount, even if the aperture clips one side. The
+centroid follows the rays. The sampled RMS radius is constant at
+**3535.533918218 µm** for the weighted clear example. An earlier
+calculation used the last-bit differences between refracted directions
+and proposed a gap of **21,594,391,719.746 m**.
+
+For each transmitted wavelength check that every curved boundary is
+index matched. When this holds and all surviving image indices are
+equal, suppress the RMS, tangential and sagittal minima. At zero field
+angle equality of the image indices is unnecessary. Such a field still
+contributes to the aggregate RMS at every detector. It has no derivative
+in the aggregate fit. No tolerance on power or slope is involved.
+
+### Two ways to get a real minimum
+
+* Replace the glass by N-F2 and the image medium by N-BK7. At +30°,
+  use a 1 × 4 grid with radius 5/√2 mm, azimuths starting at zero and
+  the crown's 1:2:1 spectrum. The stop is 1 mm before a 4 mm thick
+  plate. For each launch (x, y), the rear ordinate is
+  p = y + 1 mm q(1) + 4 mm q(N-F2). The three positive-y ring samples
+  reach 5.400215, 5.410772 and 5.415212 mm. A 5.413 mm rear radius
+  blocks only the C sample. The remaining colors have different
+  q(N-BK7). Despite zero paraxial power they have a real sampled
+  common minimum at **365.622988688 mm**. The saved, minimum and
+  two bracketing (±100 mm) RMS radii are 3522.248967, 3516.507698
+  and 3517.312210 µm respectively.
+* Change the 1.1 copy of the constant-index singlet to radii ±10¹⁸ mm.
+  With n = 1.5, the leading power is 1/R and the thickness correction
+  to the gap is below 1 mm. The real minimum near 10¹⁵ m survives
+  even though the sampled slope variance is only 1.25 × 10⁻³⁵.
+
+The [regression cases](../crates/meridian-project/src/comparison/tests/parallel.rs)
+use independent 70-digit calculations. For the plate, sum over surviving
+pairs with products of their incident weights. The stationary gap is
+−Σ wᵢwⱼ(pᵢ−pⱼ)(qᵢ−qⱼ) / Σ wᵢwⱼ(qᵢ−qⱼ)². The x slopes are zero.
+A zero denominator gives no unique minimum. Check the clipped case and
+its −30° reflection to 10⁻⁷ mm and 10⁻⁷ µm. Adding the axial field
+keeps the same minimum. At a 2.128 mm rear radius and six azimuths,
+only two C rays pass and the minimum disappears. The weak singlet
+must match the gap within 10⁻¹² relative and the best radius must
+stay below 10⁻⁷ µm. These deliberately coarse and extreme fixtures
+test numerical behavior. They do not qualify the sampling for design.
+
+```sh
+cargo test --locked --release -p meridian-project --lib tests::parallel
+cargo test --locked --release -p meridian-cli --test focus --test focus_invalid
+python3 -B -m unittest discover -s tools -p test_common_focus.py -v
+```
