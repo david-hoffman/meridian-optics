@@ -65,7 +65,7 @@ def reference(gap, order, wavelength=WAVELENGTH):
     )
 
 
-def integrate_pupil(rim, distance, wavelength, order, sample):
+def integrate_pupil(rim, distance, wavelength, order, sample, *, frequency=100.0):
     """Continuous circular pupil from a lossless 5 mm launch disk."""
     rule = [(float(t), float(w)) for t, w in gauss(order)]
     # Integrate in squared exit radius, with the same field magnitude for zero phase.
@@ -75,7 +75,11 @@ def integrate_pupil(rim, distance, wavelength, order, sample):
     relative = axis / sum(map(abs, terms)) ** 2
     # Positive quadrant of two identical disks centered at ±half.
     # Reflection across y conjugates the product. Both reflections preserve its real part.
-    half = wavelength * distance * 100 / 2
+    if not math.isfinite(frequency) or frequency < 0:
+        raise ValueError("Expected a finite radial frequency in cycles/mm")
+    half = wavelength * distance * frequency / 2
+    if half >= rim:
+        return density, relative, 0.0
     limit = math.acos(half / rim)
     integral = 0.0
     for t, wt in rule:
@@ -113,6 +117,19 @@ def example(*args):
 
 
 class SingletContrast(unittest.TestCase):
+    def test_overlap_limit(self):
+        def uniform(frequency):
+            return integrate_pupil(
+                5, 100, 0.001, 16, lambda _: 1.0, frequency=frequency
+            )
+
+        self.assertGreater(uniform(99.9)[2], 0.0)
+        self.assertEqual(uniform(100.0)[2], 0.0)
+        self.assertEqual(uniform(100.1)[2], 0.0)
+        for invalid in (-1.0, math.nan, math.inf):
+            with self.assertRaises(ValueError):
+                uniform(invalid)
+
     def test_signed_contrast_and_flux(self):
         rows = example()
         self.assertEqual(next(rows), HEADER.split(","))

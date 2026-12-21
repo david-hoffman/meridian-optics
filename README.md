@@ -76,6 +76,8 @@ shows how opposite shifts can cancel contrast. It uses idealized pupils.
 lenses. With the saved color weights, [on-axis scalar diffraction](docs/dispersive-pupil.md#w31--contrast-at-the-saved-detector)
 predicts 12.63% contrast transfer for the crown and 30.24% for the
 achromat at 100 cycles/mm. In red alone, the crown reverses contrast.
+[At 187.5 cycles/mm](docs/dispersive-pupil.md#w32--which-colors-still-carry-contrast)
+only the blue line still carries modulation in either lens.
 
 ```sh
 cargo run --locked -- analyze examples/crown.json --out crown-run

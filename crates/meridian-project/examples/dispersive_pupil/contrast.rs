@@ -1,4 +1,4 @@
-//! W31. All lines share image axes. Only the pupil pitch varies with color.
+//! W31–W32. All lines share image axes. Only the pupil pitch varies with color.
 use super::{CASES, Result, radial::Profile, reference};
 use meridian_core::diffraction::{Grid, Image, Line, Sample, monochromatic, polychromatic};
 use meridian_project::Design;
@@ -46,20 +46,31 @@ fn combine(fields: &[Field]) -> Result<Image> {
     Ok(polychromatic(&lines)?)
 }
 
-fn report(name: &str, line: &str, lag: usize, power: f64, image: &Image) {
-    let center = (image.side / 2) * (image.side + 1);
-    let [re, im] = image.otf[center + lag];
-    let energy = image.psf_per_m2.iter().sum::<f64>() * image.pitch_m.powi(2);
-    println!(
-        "{name},{line},{lag},{},{},{power},{energy},{},{re},{im},{}",
-        image.pitch_m * 1e6,
-        image.frequency_step_per_m * lag as f64 * 1e-3,
-        image.psf_per_m2[center] * 1e-12,
-        image.phase_alias_risk
-    );
+// The W31 grid parameter L is the lag at 100 cycles/mm. L is divisible
+// by eight even on the coarsest grid. All four offsets are exact bins.
+fn bins(lag: usize) -> [usize; 4] {
+    [8, 13, 15, 17].map(|n| n * lag / 8)
 }
 
-pub(super) fn run() -> Result<()> {
+fn report(name: &str, line: &str, lag: usize, power: f64, image: &Image, cutoffs: bool) {
+    let center = (image.side / 2) * (image.side + 1);
+    let energy = image.psf_per_m2.iter().sum::<f64>() * image.pitch_m.powi(2);
+    for bin in bins(lag) {
+        let [re, im] = image.otf[center + bin];
+        println!(
+            "{name},{line},{lag},{},{},{power},{energy},{},{re},{im},{}",
+            image.pitch_m * 1e6,
+            image.frequency_step_per_m * bin as f64 * 1e-3,
+            image.psf_per_m2[center] * 1e-12,
+            image.phase_alias_risk
+        );
+        if !cutoffs {
+            break;
+        }
+    }
+}
+
+pub(super) fn run(cutoffs: bool) -> Result<()> {
     println!(
         "design,line,lag,pitch_um,frequency_per_mm,power_ratio,energy,center_per_um2,otf_re,otf_im,phase_alias_risk"
     );
@@ -74,11 +85,18 @@ pub(super) fn run() -> Result<()> {
             let (mut power, mut weight) = (0., 0.);
             for (label, field) in labels.into_iter().zip(&fields) {
                 let image = monochromatic(field.grid, &field.samples)?;
-                report(name, label, lag, field.power_ratio, &image);
+                report(name, label, lag, field.power_ratio, &image, cutoffs);
                 power += field.power_ratio * field.weight;
                 weight += field.weight;
             }
-            report(name, "mix", lag, power / weight, &combine(&fields)?);
+            report(
+                name,
+                "mix",
+                lag,
+                power / weight,
+                &combine(&fields)?,
+                cutoffs,
+            );
         }
     }
     Ok(())
@@ -101,7 +119,11 @@ mod tests {
                 let y = monochromatic(b.grid, &b.samples)?;
                 let k = (x.side / 2) * (x.side + 1);
                 assert!((a.power_ratio - b.power_ratio).abs() < 1e-6);
-                assert!((x.otf[k + lag][0] - y.otf[k + lag][0]).abs() < 1e-6);
+                for bin in bins(lag) {
+                    let [re, im] = x.otf[k + bin];
+                    let [re2, im2] = y.otf[k + bin];
+                    assert!((re - re2).hypot(im - im2) < 1e-6);
+                }
                 assert!((x.psf_per_m2[k] - y.psf_per_m2[k]).abs() * 1e-12 < 1e-7);
             }
         }

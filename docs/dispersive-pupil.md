@@ -179,3 +179,61 @@ doubling the number of annuli from 2,048 to 4,096 at L = 64 changed
 power fraction and signed transfer by less than 10⁻⁶, and center
 density by less than 10⁻⁷ µm⁻². The same assumptions and [model
 limits](singlet-contrast.md#independent-check) apply as for W25.
+
+## W32 · Which colors still carry contrast?
+
+At **187.5 cycles/mm**, only the blue F line carries modulation. Red
+and yellow still add light. With the saved 1:2:1 weights, the signed
+transfer of the mixture is therefore **one quarter** of the blue
+transfer. The crown reverses the stripes at this frequency. Taking
+the magnitude before adding the colors would lose this information.
+
+For a given wavelength, the incoherent OTF integrates the field
+product over two copies of the mapped pupil whose centers are
+separated by λ F f. Here F denotes the propagation distance in mm,
+λ is in mm and f is in cycles/mm. When the disks just touch, the
+overlap area is zero. The cutoff is **2 X / (λ F)** for the W30
+marginal ray height X. Use each line's own true disk and distance.
+
+| Design | F cutoff (cycles/mm) | d cutoff | C cutoff |
+| --- | ---: | ---: | ---: |
+| Crown | 206.280378 | 170.620911 | 152.737266 |
+| Achromat | 206.162976 | 170.579444 | 152.719110 |
+
+The continuous signed values below use the W31 integral. At 212.5
+cycles/mm, all six monochromatic transfers and both mixtures vanish.
+
+| Lens | Cycles/mm | F | d | C | Weighted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Crown | 162.5 | −0.003464555 | +0.012323833 | 0 | +0.005295778 |
+| Crown | 187.5 | −0.002097880 | 0 | 0 | −0.000524470 |
+| Achromat | 162.5 | +0.110156182 | +0.012229875 | 0 | +0.033653983 |
+| Achromat | 187.5 | +0.031895439 | 0 | 0 | +0.007973860 |
+
+```sh
+cargo run --release --locked -p meridian-project --example dispersive_pupil -- --cutoffs
+python3 -B tools/test_dispersive_contrast.py -v
+```
+
+The CSV keeps `lag` equal to L, the bin for 100 cycles/mm. Read the
+actual frequency from `frequency_per_mm`. Each W31 image gives four
+exact offsets L, 13L/8, 15L/8 and 17L/8 from the origin. None requires
+interpolation or a new FFT. The 1.25 µm image pitch puts Nyquist at
+400 cycles/mm. The padded grid separates the pupil from periodic copies.
+
+The [test](../tools/test_dispersive_contrast.py) compares independent
+cutoffs within 10⁻⁸ cycles/mm. It checks unit DC and positive response
+at 99.9% of cutoff, then zero at 100.1%. The polynomial and quadrature
+changes use the W31 tolerances. A separate signed-angle trace with
+inverse rays and vertical chords agreed to 12 decimal places.
+For each grid, check the magnitude of the complex residual below
+2 × 10⁻¹² for every missing color, every mixture identity and the
+blue-only dilution. These absolute bounds also apply near zero.
+
+At L = 8, crown F gives **+0.10376** and **+0.02886** at 162.5
+and 187.5 cycles/mm. Both signs are wrong even though all missing
+colors have vanished. For L = 32, 64, 128 and 256 the largest
+absolute errors at the three added frequencies were below 0.001896,
+0.000239, 0.000166 and 0.000090. The W31 bounds apply separately to
+each complex response. This on-axis scalar check leaves the general
+wavefront and diffraction workflows open.
