@@ -168,7 +168,7 @@ opt-in probes stayed excluded. Repeat native dialogs on real desktops.
 [U129](docs/recovery.md#u129--when-recovery-cleanup-fails-after-save)
 merged in [#306](https://github.com/david-hoffman/meridian-optics/pull/306)
 as `e510bf9`, matching the reviewed `cfd45d4` tree.
-All six PR checks passed. It keeps a failed directory sync pending
+Six PR checks and four post-merge checks passed. It keeps a failed directory sync pending
 after removing a recovery checkpoint. The old Debian 13 X11 build
 cleared the warning at two seconds without a second call. With the fix
 two injected I/O errors left the warning visible until the next sync
@@ -177,6 +177,22 @@ Exiting before backoff retried once. A second failure at exit was
 reported on standard error. A fresh edit replaced the removed journal
 and survived interruption. All 16 journal tests passed, including
 substituted names and directories. Device power loss remains untested.
+
+[U130](docs/recovery.md#u130--which-copy-needs-attention)
+on `development/recovery-messages` separates cleanup from recovery
+updates and unavailable storage. In two private Debian 13 runs Orca
+finished “Project saved” followed by the cleanup warning once. Two
+injected failures left the saved bytes intact. In a separate run a
+fresh edit replaced the warning and survived termination. All 236
+enabled workbench tests passed. Repeat with a listener and VoiceOver.
+
+Next, fix the [W21 pupil ordering](https://github.com/david-hoffman/meridian-optics/issues/309)
+boundary. The rounded gap admits an exactly coincident focus and two
+upstream neighbors in the first reproduction. The separate
+[U131](https://github.com/david-hoffman/meridian-optics/issues/310)
+keyboard focus loss after closing the recovery picker is reproducible
+with Escape and Close. The invalid text survives. Keep the physical
+desktop checks together in the [offline walkthrough](Desktop-check.html).
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
@@ -464,9 +480,11 @@ Keep regular installed Mac bundle recovery open.
   was 4.494 × 10⁻¹⁰ waves on both hosts. Refine both grid dimensions.
   A lost ray rejects the fit. The grid excludes the rim.
 * [W20](docs/wavefront-reference.md#w20--phase-at-the-exit-pupil)
-  on `development/exit-pupil` continues each outgoing ray to the
+  merged in [#307](https://github.com/david-hoffman/meridian-optics/pull/307)
+  as `b280c0a` with the reviewed `caa2b6c` tree. Eight PR checks
+  and six post-merge checks passed. It continues each outgoing ray to the
   paraxial image of the stop. The axial 5 mm singlet ray gives
-  −3.23763607 waves at the virtual pupil. On Linux, 1,458 samples
+  −3.23763607 waves at the virtual pupil. On Linux and macOS, 1,458 samples
   agreed with a 70-digit direct calculation to 5.482 × 10⁻¹² waves.
   Debug and release CSVs matched byte for byte. The real pupil in
   index 1.2 gave +52.44017636 waves. Four deliberate errors failed

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Optional U47 probe for a disposable Debian 13 amd64 container. See docs/screen-reader.md.
 set -eu
-case ${1:-} in keyboard|focus|charts|trial|paste|files|location|discard) ;; *) echo "usage: $0 keyboard|focus|charts|trial|paste|files|location|discard executable [package-root]" >&2; exit 2;; esac
+case ${1:-} in keyboard|focus|charts|trial|paste|files|location|discard|cleanup) ;; *) echo "usage: $0 keyboard|focus|charts|trial|paste|files|location|discard|cleanup executable [package-root]" >&2; exit 2;; esac
 app=$(realpath -e "${2:?missing workbench binary}")
 root=$(realpath -e "${3:-/}")
 exec env -i PATH=/usr/bin:/bin LANG=C.UTF-8 APP="$app" ROOT="$root" MODE="$1" bash <<'SETUP'
@@ -90,7 +90,16 @@ gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
 orca --debug-file "$PWD/orca.log" --user-prefs "$PWD/settings" --disable braille,sound --enable speech >reader.log 2>&1 &
 reader=$!
 sleep 3
-"$APP" >app.log 2>&1 &
+launch=()
+if test "$MODE" = cleanup; then
+    # Only this child and only its private recovery directory. Keep tracing
+    # through the successful retry, leaving the project directory untouched.
+    journal="$XDG_DATA_HOME/meridian-optics/recovery-v1"
+    mkdir -m 700 -p "$journal"
+    launch=(strace -D -f -yy -qq -P "$journal" -e trace=fsync
+            -e inject=fsync:error=EIO:when=2..3 -o "$PWD/sync.trace")
+fi
+"${launch[@]}" "$APP" >app.log 2>&1 &
 app=$!
 win=$(timeout 15 xdotool search --sync --onlyvisible --pid "$app" | head -1)
 timeout -k 2 10 xdotool windowfocus --sync "$win"
@@ -118,7 +127,7 @@ if test "$MODE" = files || test "$MODE" = location; then
     # still be buffered here. Check the utterance in the completed capture.
     for i in {1..10}; do key .9 Tab; done
     sleep 6
-elif test "$MODE" != charts && test "$MODE" != trial && test "$MODE" != discard; then
+elif test "$MODE" != charts && test "$MODE" != trial && test "$MODE" != discard && test "$MODE" != cleanup; then
     for i in {1..24}; do
         key .75 Tab
         if grep -q 'SPEECH: .*Radius mm' orca.log; then break; fi
@@ -134,6 +143,12 @@ if test "$MODE" = keyboard; then
     key .65 Right
     key 10 Down
     key 10 ctrl+shift+f
+elif test "$MODE" = cleanup; then
+    path_choice ctrl+alt+s "$PWD/Focus.json"
+    test -s Focus.json
+    # Let the full gap finish before Save and both cleanup retries.
+    key 10 ctrl+shift+f
+    key 12 ctrl+s
 elif test "$MODE" = discard; then
     # Start from window focus. Allow each button and its description
     # to finish before the next key. Escape never discards the change.

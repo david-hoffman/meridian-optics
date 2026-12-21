@@ -11,7 +11,8 @@ import sys
 import wave
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("route", choices=["discard", "keyboard", "focus", "charts", "trial", "paste", "files", "location"])
+parser.add_argument("route", choices=["discard", "keyboard", "focus", "charts", "trial", "paste", "files",
+                                      "location", "cleanup"])
 parser.add_argument("directory", type=Path)
 args = parser.parse_args()
 root = args.directory
@@ -25,6 +26,7 @@ corrected = ("Surface 2 · rear · Radius mm.", "-51. Press Enter to edit.")
 pair = "Row 2 · Radius entry -8.125 mm 42.8e+ µm."
 rejected = "row 2, Gap — expected a finite length in m, mm or µm. No cells changed."
 saved = "Project saved"
+cleanup = "An older recovery copy may remain. Retrying cleanup."
 opened = "Project opened"
 open_failed = "Open failed"
 new_warning = "Unsaved changes. Starting a new prescription will discard your edits."
@@ -60,6 +62,10 @@ route = {
         ("Tab", "Discard and continue button.", new_warning),
         ("shift+Tab", "Keep editing button.", new_warning), ("Escape",),
         ("ctrl+alt+o", open_warning), ("Escape",), ("ctrl+n", new_warning), ("Escape",),
+    ],
+    "cleanup": [
+        ("ctrl+alt+s",), ("ctrl+v",), ("Return", saved),
+        ("ctrl+shift+f", best), ("ctrl+s", saved, cleanup),
     ],
     "paste": [
         ("Tab",), ("Down", *rear), ("ctrl+v", pair),
@@ -101,7 +107,7 @@ route = {
     ],
 }[args.route]
 chart_route = args.route in ("charts", "trial")
-steps = route if chart_route or args.route == "discard" else [("Tab",)] * 9 + route
+steps = route if chart_route or args.route in ("discard", "cleanup") else [("Tab",)] * 9 + route
 
 with wave.open(str(root / "monitor.wav")) as recording:
     if recording.getparams()[:3] != (1, 2, 22050):
@@ -153,18 +159,33 @@ for i, step in enumerate(steps):
     target_variants = [prefix + [(i, text) for text in choice]
                        for prefix in target_variants for choice in choices]
 messages = {text for variant in target_variants for _, text in variant}
-if args.route in ("files", "location"):
+if args.route in ("files", "location", "cleanup"):
     # Recognize all file outcomes so an unexpected failure/success cannot
     # be silently ignored as unrelated speech.
     messages |= {saved, opened, open_failed, "Save failed", "Save As failed", "Recovery copy saved",
                  "Recovery copy failed", "File operation failed"}
-    project = root / "Corrected.json" if args.route == "files" else first
+    project = {"files": root / "Corrected.json", "location": first, "cleanup": root / "Focus.json"}[args.route]
     try:
         actual = json.loads(project.read_text())
         example_path = Path(__file__).resolve().parents[2] / "examples" / "singlet.json"
         expected = json.loads(example_path.read_text())
         if args.route == "location" and first.read_bytes() != second.read_bytes():
             sys.exit("The copies no longer match")
+        if args.route == "cleanup":
+            expected["surfaces"][1]["gap"] = 48.62540776710226
+            journal = root.resolve() / "data/meridian-optics/recovery-v1"
+            results = []
+            # Ignore termination signals, but account for every traced sync.
+            for line in (root / "sync.trace").read_text().splitlines():
+                if "fsync" not in line:
+                    continue
+                call, _, result = line.partition(" = ")
+                if not call.rstrip().endswith(f"<{journal}>)"):
+                    sys.exit("Expected fsync only on the private recovery directory")
+                results.append(result)
+            fault = "-1 EIO (Input/output error) (INJECTED)"
+            if results != ["0", fault, fault, "0"]:
+                sys.exit("Expected checkpoint sync, two injected cleanup failures and a successful retry")
     except (OSError, json.JSONDecodeError) as exc:
         sys.exit(f"Could not read saved project or example: {exc}")
     if args.route == "files":
@@ -184,6 +205,13 @@ if args.route == "trial" and any(s.startswith("Geometric spot.") and s not in me
     sys.exit("Unexpected single chart identity")
 if args.route == "discard" and any(s.startswith("Unsaved changes.") and s not in messages for s in spoken):
     sys.exit("Unexpected action in discard warning")
+if args.route == "cleanup" and any(
+        s != cleanup and any(part in s for part in (
+            "An older recovery copy", "Retrying cleanup", "Automatic recovery unavailable",
+            "Recovery update unconfirmed", "Save your work", "Input/output error", "os error",
+            "recovery directory changed", "rescan before retrying", "Save unconfirmed"))
+        for s in spoken):
+    sys.exit("Unexpected recovery or file warning")
 observed = [s for s in spoken if s in messages]
 matching = [variant for variant in target_variants
             if [text for _, text in variant] == observed]

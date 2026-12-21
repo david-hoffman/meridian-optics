@@ -310,6 +310,48 @@ pre-fix build cleared the warning after one error with no second call.
 The final successful system call cannot establish that a damaged device
 has persisted previously failed writes.
 
+## U130 · Which copy needs attention?
+
+Read the project status and the recovery warning separately. The
+project file and the background copy can have different outcomes.
+
+| Warning | What to do |
+| --- | --- |
+| An older recovery copy may remain. Retrying cleanup. | If the project says **Project saved**, the save succeeded. Compare any older copy offered at startup before discarding it. |
+| Recovery update unconfirmed. Retrying automatically. | Keep editing or save the project directly. The recovery copy might lack your latest changes. |
+| Automatic recovery unavailable. Save changes manually. | Use Save or Save As. Automatic recovery cannot protect new edits in this session. |
+
+Hover over a warning for its local error. Only the short summary
+enters the separate live status. The worker identifies the operation
+that actually failed, even if a newer edit has arrived. A successful
+retry or a fresh checkpoint clears the warning.
+
+On Debian 13 the [U129 test](#u129--when-recovery-cleanup-fails-after-save)
+previously displayed “Save your work” beside “Project saved”. The
+updated build showed the cleanup message at 1,280 × 820 and 510 × 570.
+A separate fault on the first two checkpoint syncs left **Unsaved**
+visible after the third sync succeeded. The named file stayed unchanged
+until Save. A nonprivate directory produced the manual-save warning.
+
+To check spoken output, follow the [private audio setup](screen-reader.md#u47--orca-speech-through-a-private-virtual-output)
+with `strace` in the disposable Linux container. In `prototypes/workbench` run
+
+```sh
+bash smoke-orca.sh cleanup target/release/meridian-workbench
+python3 -B check-orca.py cleanup "$capture"
+```
+
+Use the printed evidence directory for `capture`. With immediate
+announcements Orca 48.1 ignored the second event as a duplicate.
+A 200 ms delay also failed while the key events were being processed.
+The visible warning now appears immediately and speech waits 600 ms.
+A message that clears in that interval stays silent. Both full captures
+completed the initial Save As, detector gap, Save and cleanup warning
+in order. The two retries produced no extra utterance. The checker
+also verifies the saved model and the four directory sync results.
+This verifies synthesized playback. Listener review and VoiceOver
+remain open under U23.
+
 ## Verification
 
 Run `cargo test --locked -p meridian-project recovery:: --lib`. The tests

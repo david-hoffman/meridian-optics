@@ -39,8 +39,36 @@ enum Command {
     Finish,
 }
 
+// Retain the operation that actually failed. The active project and
+// its dirty state may already have changed when the reply arrives.
+pub(super) enum Warning {
+    Update(io::Error),
+    Cleanup(io::Error),
+    Unavailable(String),
+}
+
+impl Warning {
+    pub(super) fn summary(&self) -> &'static str {
+        match self {
+            Self::Update(_) => "Recovery update unconfirmed. Retrying automatically.",
+            Self::Cleanup(_) => "An older recovery copy may remain. Retrying cleanup.",
+            Self::Unavailable(_) => "Automatic recovery unavailable. Save changes manually.",
+        }
+    }
+
+    pub(super) fn show(&self, ui: &mut egui::Ui, color: egui::Color32) {
+        ui.add(egui::Label::new(egui::RichText::new(self.summary()).color(color)).truncate())
+            .on_hover_ui(|ui| {
+                match self {
+                    Self::Update(err) | Self::Cleanup(err) => ui.label(err.to_string()),
+                    Self::Unavailable(reason) => ui.label(reason),
+                };
+            });
+    }
+}
+
 enum Report {
-    Updated(io::Result<()>),
+    Updated(Result<(), Warning>),
     List(io::Result<Catalog>),
     Restored(io::Result<Box<Recovered>>),
     Discarded(io::Result<()>),
@@ -65,7 +93,7 @@ pub struct Recovery {
     retry: Duration,
     /// Picker operations have their own error, independent of automatic writes.
     pub error: Option<String>,
-    pub checkpoint_error: Option<String>,
+    pub(super) checkpoint_error: Option<Warning>,
     disconnected: bool,
 }
 
@@ -78,37 +106,32 @@ fn run(
     let store = open()?;
     let mut journal = store.journal();
     for command in commands {
-        let result =
-            match command {
-                Command::Write(design, source, draft, beam) => {
-                    let result = match beam {
-                        Some(text) => journal.checkpoint_beam(&design, source.as_deref(), &text),
-                        None => journal.checkpoint(&design, source.as_deref(), draft.as_ref()),
-                    };
-                    Report::Updated(result.map_err(|e| {
-                        io::Error::other(format!("Could not checkpoint this edit. {e}"))
-                    }))
+        let result = match command {
+            Command::Write(design, source, draft, beam) => {
+                let result = match beam {
+                    Some(text) => journal.checkpoint_beam(&design, source.as_deref(), &text),
+                    None => journal.checkpoint(&design, source.as_deref(), draft.as_ref()),
+                };
+                Report::Updated(result.map_err(Warning::Update))
+            }
+            Command::Clear => Report::Updated(journal.clear().map_err(Warning::Cleanup)),
+            Command::Restore(entry) => Report::Restored(entry.restore(1).and_then(|r| {
+                if r.design.imaging().is_some() {
+                    return Err(io::Error::other(
+                        "Multi-field recovery is unavailable in the singlet workbench",
+                    ));
                 }
-                Command::Clear => Report::Updated(journal.clear().map_err(|e| {
-                    io::Error::other(format!("Could not clear the recovery copy. {e}"))
-                })),
-                Command::Restore(entry) => Report::Restored(entry.restore(1).and_then(|r| {
-                    if r.design.imaging().is_some() {
-                        return Err(io::Error::other(
-                            "Multi-field recovery is unavailable in the singlet workbench",
-                        ));
-                    }
-                    Ok(Box::new(r))
-                })),
-                Command::Discard(entry) => Report::Discarded(entry.discard()),
-                Command::Scan => Report::List(store.scan()),
-                Command::Finish => {
-                    if let Err(e) = journal.clear() {
-                        eprintln!("Could not remove the active recovery copy. {e}");
-                    }
-                    break;
+                Ok(Box::new(r))
+            })),
+            Command::Discard(entry) => Report::Discarded(entry.discard()),
+            Command::Scan => Report::List(store.scan()),
+            Command::Finish => {
+                if let Err(e) = journal.clear() {
+                    eprintln!("Could not remove the active recovery copy. {e}");
                 }
-            };
+                break;
+            }
+        };
         if reports.send(result).is_err() {
             break;
         }
@@ -183,7 +206,7 @@ impl Recovery {
         self.loading = false;
         self.pending_restore = None;
         self.pending_scan = false;
-        self.checkpoint_error = Some(reason);
+        self.checkpoint_error = Some(Warning::Unavailable(reason));
     }
 
     pub fn scan(&mut self) {
@@ -258,7 +281,7 @@ impl Recovery {
                 self.checkpoint_error = None;
             }
             Report::Updated(Err(e)) => {
-                self.checkpoint_error = Some(format!("{e} Retrying automatically."));
+                self.checkpoint_error = Some(e);
                 // Preserve an earlier deadline for a newer edit or clear.
                 // Retry the current editor state, never the failed snapshot.
                 self.next_write.get_or_insert(Instant::now() + self.retry);
@@ -467,7 +490,7 @@ impl Recovery {
                 "Open an interrupted edit as an unsaved copy. The original file stays untouched.",
             );
             if let Some(err) = &self.checkpoint_error {
-                ui.colored_label(ui.visuals().error_fg_color, err);
+                err.show(ui, ui.visuals().error_fg_color);
             }
             if let Some(err) = &self.error {
                 ui.colored_label(ui.visuals().error_fg_color, err);
@@ -648,6 +671,80 @@ mod tests {
     }
 
     #[test]
+    fn recovery_status_is_separate_from_save_and_keeps_diagnostics_private() {
+        use egui::accesskit::{Live, NodeId, Role};
+
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let mut bench = crate::Bench::new(&ctx).unwrap();
+        let f = Fixture::new();
+        let mut recovery = f.start(&ctx);
+        settle(&mut recovery);
+        bench.recovery = Some(recovery);
+        bench.file_announcement = Some("Project saved");
+        let diagnostic = "private test filename";
+        let mut check = |time: f64, warning: Option<Warning>, expected: Option<&str>| {
+            bench.recovery.as_mut().unwrap().checkpoint_error = warning;
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            let update = ctx
+                .run(input, |ctx| bench.paint(ctx))
+                .platform_output
+                .accesskit_update
+                .unwrap();
+            for (key, message) in [
+                ("recovery-result", expected),
+                ("file-result", Some("Project saved")),
+            ] {
+                let id = NodeId(egui::Id::new(key).value());
+                let (_, node) = update.nodes.iter().find(|(key, _)| *key == id).unwrap();
+                assert_eq!(node.role(), Role::Status);
+                assert_eq!(node.label(), message);
+                assert_eq!(node.live(), message.map(|_| Live::Polite));
+                #[cfg(target_os = "macos")]
+                assert_eq!(node.value(), message);
+            }
+            for (_, node) in &update.nodes {
+                for text in [node.label(), node.value(), node.description()]
+                    .into_iter()
+                    .flatten()
+                {
+                    assert!(!text.contains(diagnostic));
+                }
+            }
+        };
+        let cleanup = || Some(Warning::Cleanup(io::Error::other(diagnostic)));
+        let update = || Some(Warning::Update(io::Error::other(diagnostic)));
+        let unavailable = || Some(Warning::Unavailable(diagnostic.into()));
+        check(0., None, None);
+        check(0.01, cleanup(), None);
+        check(0.09, cleanup(), None);
+        check(
+            0.75,
+            cleanup(),
+            Some("An older recovery copy may remain. Retrying cleanup."),
+        );
+        check(0.76, update(), None);
+        check(
+            1.55,
+            update(),
+            Some("Recovery update unconfirmed. Retrying automatically."),
+        );
+        check(1.57, cleanup(), None);
+        check(1.58, None, None);
+        check(2.30, None, None);
+        check(3., unavailable(), None);
+        check(
+            3.8,
+            unavailable(),
+            Some("Automatic recovery unavailable. Save changes manually."),
+        );
+        bench.recovery.take().unwrap().finish();
+    }
+
+    #[test]
     fn background_writes_continue_behind_dialogs_and_omit_uncommitted_drags() {
         let f = Fixture::new();
         let ctx = Context::default();
@@ -796,7 +893,8 @@ mod tests {
         r.observe(&ctx, &editor, None, true, false, None);
         due(&mut r, &ctx, &editor, true);
         settle(&mut r);
-        assert!(r.checkpoint_error.is_some() && r.next_write.unwrap() > Instant::now());
+        assert!(matches!(r.checkpoint_error, Some(Warning::Update(_))));
+        assert!(r.next_write.unwrap() > Instant::now());
         f.mode(0o700);
         r.scan();
         settle(&mut r);
@@ -811,7 +909,7 @@ mod tests {
         f.mode(0o755);
         r.observe(&ctx, &editor, None, false, false, None);
         settle(&mut r);
-        assert!(r.checkpoint_error.is_some());
+        assert!(matches!(r.checkpoint_error, Some(Warning::Cleanup(_))));
         f.mode(0o700);
         due(&mut r, &ctx, &editor, false);
         settle(&mut r);
@@ -858,7 +956,10 @@ mod tests {
         let ctx = Context::default();
         let mut failed = Recovery::spawn(&ctx, || Err(io::Error::other("test failure"))).unwrap();
         settle(&mut failed);
-        assert!(failed.disconnected && failed.checkpoint_error.unwrap().contains("test failure"));
+        assert!(failed.disconnected);
+        assert!(
+            matches!(failed.checkpoint_error, Some(Warning::Unavailable(reason)) if reason.contains("test failure"))
+        );
         let f = Fixture::new();
         let mut r = f.start(&ctx);
         settle(&mut r);

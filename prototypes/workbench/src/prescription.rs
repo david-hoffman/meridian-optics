@@ -2167,7 +2167,8 @@ mod tests {
             }
             if size == small {
                 bench.message("Project saved", false);
-                bench.recovery_start_error = Some("Disk full".into());
+                bench.recovery_start_error =
+                    Some(crate::restore::Warning::Unavailable("Disk full".into()));
             }
             frame(&mut bench, size, scale, vec![]);
             let out = frame(&mut bench, size, scale, vec![]);
