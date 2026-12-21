@@ -1396,8 +1396,7 @@ impl Table {
             } else if response.hovered() && !self.editing() {
                 p.rect_filled(cell.shrink(1.), 3., muted(ui).linear_multiply(0.1));
             }
-            let font = FontId::monospace(if cell.width() < 73. { 12. } else { 13. });
-            let text = compact(&value, column, cell.width(), &font, ui);
+            let (text, font) = compact(&value, column, cell.width(), ui);
             p.text(
                 cell.right_center() - vec2(7., 0.),
                 Align2::RIGHT_CENTER,
@@ -1413,12 +1412,11 @@ impl Table {
                     Color32::from_rgb(14, 83, 151)
                 },
             );
-            let unit = if column == Column::Medium {
-                ""
-            } else {
-                units(editor)
-            };
-            let title = format!("{caption} · {} {unit}", column.label());
+            let mut title = format!("{caption} · {}", column.label());
+            if column != Column::Medium {
+                title.push(' ');
+                title.push_str(units(editor));
+            }
             ui.ctx().accesskit_node_builder(id, |node| {
                 node.set_role(accesskit::Role::Cell);
                 node.set_row_index(row);
@@ -1458,7 +1456,7 @@ impl Table {
                 }
                 ui.ctx().request_repaint();
             }
-            response.on_hover_text(format!("{title}\n{value}"));
+            response.on_hover_text(format!("{title}\n{}", readout(&value)));
         }
         clicked
     }
@@ -1501,7 +1499,7 @@ impl Table {
                 ui.label(RichText::new(label).color(muted(ui)));
                 ui.add(
                     egui::Label::new(
-                        RichText::new(format!("{value} {unit}"))
+                        RichText::new(format!("{} {unit}", readout(&value)))
                             .monospace()
                             .color(blue(ui)),
                     )
@@ -1731,35 +1729,77 @@ fn muted(ui: &Ui) -> Color32 {
     }
 }
 
-// Keep the sign and exponent visible. Hover, copy and editing always use the
-// complete stored value, including for cells too narrow for the display form.
-fn compact(value: &str, col: Column, width: f32, font: &FontId, ui: &Ui) -> String {
-    if col == Column::Medium && value == "1" {
-        return "Air".into();
+// Use a round-trip exponent in the selected readout when a long run of
+// zeros would hide the significant digits. Editing and copying use the
+// original text in file units.
+fn readout(value: &str) -> std::borrow::Cow<'_, str> {
+    if value.len() > 24
+        && let Ok(x) = value.parse::<f64>()
+    {
+        return format!("{x:e}").into();
     }
-    let fits = |s: &str| {
+    value.into()
+}
+
+fn compact(value: &str, col: Column, width: f32, ui: &Ui) -> (String, FontId) {
+    let font = FontId::monospace(if width < 73. { 12. } else { 13. });
+    if col == Column::Medium && value == "1" {
+        return ("Air".into(), font);
+    }
+    let fits = |s: &str, font: &FontId| {
         ui.painter()
             .layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE)
             .size()
             .x
-            <= width - 12.
+            <= width - 10.
     };
-    if fits(value) {
-        return value.into();
+    if fits(value, &font) {
+        return (value.into(), font);
     }
-    if let Ok(x) = value.parse::<f64>() {
-        for n in (1..=7).rev() {
-            let s = if (0.001..10000.).contains(&x.abs()) {
-                format!("{x:.n$}")
-            } else {
-                format!("{x:.n$e}")
-            };
-            if fits(&s) && s.parse::<f64>().is_ok_and(|v| v != 0.) {
-                return s;
-            }
+    let Ok(x) = value.parse::<f64>() else {
+        return ("…".into(), font);
+    };
+    let exact = if (0.001..10000.).contains(&x.abs()) {
+        value.to_owned()
+    } else {
+        format!("{x:e}")
+    };
+    // Only shrink a label if even the shortest marked prefix would
+    // lose the first significant digit, the sign or the exponent.
+    for candidate in [font.clone(), FontId::monospace(10.)] {
+        if fits(&exact, &candidate) {
+            return (exact, candidate);
+        }
+        if let Some(label) = prefix_label(&exact, |s| fits(s, &candidate)) {
+            return (label, candidate);
         }
     }
-    "…".into()
+    ("…".into(), font)
+}
+
+// Keep a prefix of the shortest decimal representation. Rounding
+// 1.49999999 and 1.50000001 to the same number hides which side of
+// a critical angle the lens is on. The mantissa is ASCII and the
+// width increases with each digit in the monospaced grid.
+fn prefix_label(exact: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
+    let (mantissa, exponent) = exact.split_at(exact.find('e').unwrap_or(exact.len()));
+    let mut lo = mantissa.find('.')? + 1;
+    let mut hi = mantissa.len();
+    let mut best = None;
+    while lo < hi {
+        let end = lo + (hi - lo) / 2;
+        let prefix = &mantissa[..end];
+        let label = format!("{prefix}…{exponent}");
+        if fits(&label) {
+            if prefix.bytes().any(|b| matches!(b, b'1'..=b'9')) {
+                best = Some(label);
+            }
+            lo = end + 1;
+        } else {
+            hi = end;
+        }
+    }
+    best
 }
 
 #[cfg(test)]
@@ -2464,6 +2504,122 @@ mod tests {
         assert_eq!(p.editor.draft().unwrap().text, "33 mm");
         assert!(p.table.error.as_ref().unwrap().contains("8 MiB"));
         assert_eq!(p.editor.design().revision(), 1);
+    }
+
+    #[test]
+    fn narrow_numeric_cells_retain_sign_and_order_of_magnitude() {
+        for scale in [1., 1.25, 1.5, 2.] {
+            let ctx = Context::default();
+            let mut input = RawInput::default();
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .unwrap()
+                .native_pixels_per_point = Some(scale);
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let width = (MIN_WIDTH - 12.) * 0.18; // include the row scrollbar
+                    assert_eq!(ctx.pixels_per_point(), scale);
+                    let label = |s: &str| {
+                        let (text, font) = compact(s, Column::Radius, width, ui);
+                        let galley =
+                            ui.painter()
+                                .layout_no_wrap(text.clone(), font, Color32::WHITE);
+                        assert!(galley.size().x <= width - 10., "{text} at {scale}");
+                        text
+                    };
+                    assert_eq!(label("Plane"), "Plane");
+                    assert_eq!(compact("1", Column::Medium, width, ui).0, "Air");
+                    for x in [
+                        -f64::MAX,
+                        -f64::MIN_POSITIVE,
+                        -f64::from_bits(1),
+                        -0.00100000001,
+                        -1.999999999,
+                        -9999.9999999,
+                        1e-40,
+                        1.234567891234567e100,
+                        1e50,
+                    ] {
+                        let exact = x.to_string();
+                        assert_eq!(readout(&exact).parse::<f64>(), Ok(x));
+                        let shown = label(&exact);
+                        assert_eq!(shown.starts_with('-'), x < 0., "{x:e} shown as {shown}");
+                        if let Some((prefix, suffix)) = shown.split_once('…') {
+                            let expected = if (0.001..10000.).contains(&x.abs()) {
+                                exact
+                            } else {
+                                format!("{x:e}")
+                            };
+                            assert!(
+                                prefix.contains('.') && expected.starts_with(prefix),
+                                "{x:e} shown as {shown}"
+                            );
+                            assert!(prefix.bytes().any(|b| matches!(b, b'1'..=b'9')));
+                            assert_eq!(
+                                suffix,
+                                &expected[expected.find('e').unwrap_or(expected.len())..]
+                            );
+                        } else {
+                            assert_eq!(shown.parse::<f64>(), Ok(x));
+                        }
+                    }
+                });
+            });
+        }
+    }
+
+    #[test]
+    fn medium_cells_distinguish_the_two_sides_of_the_critical_angle() {
+        for width in [MIN_WIDTH, 445., 725.] {
+            let mut p = Probe::new();
+            p.size.x = width;
+            p.editor = Editor::load(
+                include_str!("../../../data/validation/critical-angle.json"),
+                1,
+            )
+            .unwrap();
+            p.frame(vec![]);
+            p.frame(vec![key(Key::ArrowRight), key(Key::ArrowRight)]);
+            assert_eq!(p.table.column(), Column::Medium);
+            for (index, prefix) in [("1.49999999", "1.49"), ("1.50000001", "1.50")] {
+                p.frame(vec![Event::Paste(index.into()), key(Key::Enter)]);
+                assert_eq!(
+                    p.editor.text(0, Column::Medium).as_deref(),
+                    Some(index),
+                    "draft {:?}, error {:?}",
+                    p.table.draft,
+                    p.table.error
+                );
+                let output = p.frame(vec![Event::Copy]);
+                assert_eq!(copied(&output), [index]);
+                let rect = p.ctx.read_response(cell_id(0, 2)).unwrap().rect;
+                let shown = output
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if rect.contains(t.pos) => {
+                            assert!(rect.contains_rect(t.galley.rect.translate(t.pos.to_vec2())));
+                            Some(t.galley.text())
+                        }
+                        _ => None,
+                    })
+                    .expect("painted medium");
+                if width < 500. {
+                    assert!(
+                        shown.starts_with(prefix) && shown.ends_with('…'),
+                        "{index} displayed as {shown}"
+                    );
+                    assert!(index.starts_with(shown.trim_end_matches('…')));
+                } else {
+                    assert_eq!(shown, index);
+                }
+                let tree = output.platform_output.accesskit_update.unwrap();
+                let (_, cell) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+                assert_eq!(cell.role(), accesskit::Role::Cell);
+                assert_eq!(cell.value(), Some(index));
+            }
+        }
     }
 
     #[test]

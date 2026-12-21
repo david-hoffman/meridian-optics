@@ -2791,6 +2791,43 @@ def grazing_session(w):
              'Save after grazing did not clear its checkpoint')
 
 
+def precision_session(w):
+    """Two indices that previously painted the same digits in the Medium cell."""
+    lens = Path.cwd() / 'Critical.json'
+    saved = (HERE.parents[1] / 'data/validation/critical-angle.json').read_bytes()
+    lens.write_bytes(saved)
+    w.path('ctrl+alt+o', lens)
+    error = 'Trace unresolved at rear (critical angle). Check geometry and sampling.'
+    await_label(error)
+    w.click(*RADIUS_CELL)
+    w.key('Right', 'Right')
+    w.expect('1.5')
+
+    def medium(index, rms, counts, name):
+        await_label(rms)
+        w.expect(index)
+        verify_labels(counts, rms, absent=(error, 'Retry'),
+                      cell=('Surface 1 · front · Stop · Medium', f'{index}. Press Enter to edit'))
+        w.capture(name)
+        return w.fingerprint(name, '76x30+311+214')
+
+    w.paste('1.49999999')
+    w.key('Return')
+    below = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-below')
+    w.paste('1.50000001')
+    w.key('Return')
+    above = medium('1.50000001', 'RMS 482.374 µm', '16 / 96 rays', 'critical-above')
+    check(above != below, 'The Medium cell looks identical across the critical angle')
+    w.key('ctrl+z')
+    restored = medium('1.49999999', 'RMS 7871.197 µm', '32 / 96 rays', 'critical-undo')
+    check(restored == below, 'Undo did not restore the Medium cell')
+    w.key('ctrl+z')
+    await_label(error)
+    w.expect('1.5')
+    verify_labels('Failed  ·  previous plots', 'Retry', 'Saved')
+    check(lens.read_bytes() == saved, 'The critical lens changed on disk')
+
+
 def sweep_session(w):
     """Inspect both sides of focus without submitting the detector."""
     lens = Path.cwd() / 'Before sweep.json'
@@ -3168,6 +3205,8 @@ def exercise(binary, shots, mode, ime, peer=''):
             sweep_session(window)
         with session(binary, shots) as window:
             grazing_session(window)
+        with session(binary, shots) as window:
+            precision_session(window)
     if mode in ('all', 'wheel'):
         with session(binary, shots) as window:
             wheel_session(window)

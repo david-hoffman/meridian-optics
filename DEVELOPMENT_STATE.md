@@ -152,19 +152,24 @@ reported other pixels and had no GL error. Keep U109 open.
 
 [PR #399](https://github.com/david-hoffman/meridian-optics/pull/399)
 merged U148 as `2f627b8`, matching the reviewed `1053c1a` and
-`e3593b8` trees. All six checks passed and #390 closed. Watch main
-50819581655 and 50819581529. Integrate
-`development/finite-conjugate` (I39, `9edda16`, #391) together
-with `development/point-source` (I40, `445692c`, #393) using the
-latter head. Next are `development/point-preview` (I41 and I42,
-`bf89a97`, #394 and #396), `development/unresolved-area` (I43,
-`3d55cc5`, #397) and `development/critical-angle` (I44, #398).
+`e3593b8` trees. All six checks passed and #390 closed. Main
+50819581655 passed. Watch the Mac job in 50819581529.
+
+[PR #401](https://github.com/david-hoffman/meridian-optics/pull/401)
+combines I39 (`9edda16`, #391) and I40 (`445692c`, #393) on
+`development/point-source`. The `ff9ba85` integration matches
+`445692c` exactly. Check 50819771789 before merging. The two
+Check runs and both GPU jobs passed. Next are
+`development/point-preview` (I41 and I42, `bf89a97`, #394 and #396),
+`development/unresolved-area` (I43, `3d55cc5`, #397),
+`development/critical-angle` (I44, `e5fe3f2`, #398), then
+`development/visible-precision` (U149, #400).
 Each branch includes its predecessors. Look up PRs by head. Require
 independent review and all checks. Expect six results on I43 and
 eight with core changes including the GPU jobs. Compare reviewed
 trees against each squash and preserve history.
 
-This checkpoint has 138 of 149 M2 rows, 42 of 44 M3 rows and 30 of
+This checkpoint has 139 of 150 M2 rows, 42 of 44 M3 rows and 30 of
 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
@@ -204,13 +209,17 @@ blockers. The installed X11 singlet passed with the same full-model
 check. All 24 portable Debian tests, Ruff, precommit, make check
 (164 Python cases), six browser runs and locked release tests passed.
 
-**Next for the editor.** [U149](https://github.com/david-hoffman/meridian-optics/issues/400)
-reproduced two different indices displayed as `1.500000` in the
-Medium cell at 1280 × 820. The selected readout and saved numbers
-were exact. Check the shortened text on each side of 1.5 at both
-widths. Require visible omissions, preserved signs and exponents,
-full-precision accessible values and unchanged files through Undo,
-Redo, Save As and reopen. Use the I44 example below.
+**Next for the editor.** [U150](https://github.com/david-hoffman/meridian-optics/issues/402)
+follows the I44 and U149 trial. When only one radial node transmits,
+every azimuth can cross the axis at the same plane. A sampled near-zero
+minimum can hide substantial aberration over the pupil. Keep the
+sampled answer and warn at the point of use. Check cached refocus,
+unresolved rays and the CLI export. For the singlet with one ring
+at 48.759503 mm an independent meridional integral gives 16.139378 µm
+RMS. With 4 rings and a 2.5 mm front clear radius exactly a quarter
+of the power passes, yet the 49.054781 mm sampled focus still has
+1.973269 µm RMS across that aperture.
+
 Keep the Quick Focus and Analysis layout in designer review.
 I05 follows I04, W02 follows I05 and W03 follows W02.
 Standalone references do not pass those gates.
@@ -465,6 +474,33 @@ the near-critical CPU retry. Mesa and SwiftShader each completed
 2,236,928 rays with 12 retries and no status mismatches. The
 independent retry check found a maximum coordinate difference of
 3.1551 × 10⁻¹⁸ m. Physical evidence is still missing. Routing stays off.
+
+### U149 · Show hidden digits in the prescription
+
+The [critical-angle comparison](docs/editing.md#u149--read-a-shortened-number)
+showed that 1.49999999 and 1.50000001 painted identical Medium
+cells despite different ray counts. A headless egui test reproduced
+the collision. Preserve a decimal prefix and show an ellipsis before
+any exponent. A second test caught a missing minus sign when the
+minimum-width cell could fit only an ellipsis at the normal size.
+Use smaller type only when even the shortest useful prefix needs it.
+The selected readout uses round-trip scientific notation for long
+expansions. Full editable text remains in AccessKit and on the clipboard.
+
+At 1280 × 820 the new release X11 test verified different Medium cell
+pixels, exact copy and AT-SPI, both RMS values, an exact image match
+on the first Undo and a failed trace on the second. The detector sweep
+and grazing tests passed. Two additional X11 runs at both 1280 × 820
+and 1024 × 642 verified Undo and Redo twice, both Save As models, the
+unmodified source, reopened 482.374 µm RMS and journal cleanup. The
+compact screenshots were byte-identical across runs. AT-SPI reported
+the usual cache warnings. One X client also logged an XIO error as
+the private display shut down after the last assertion. The final
+repeat passed. All 290 enabled Linux workbench tests passed in debug
+and release with two opt-in tests excluded. The pinned Rust format
+and Clippy checks, Ruff and independent reviews passed. Staged
+precommit, make check with 166 Python cases, six offline browser
+cases and the locked workspace release suite passed.
 
 ### Designer review
 

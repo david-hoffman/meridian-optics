@@ -14,6 +14,8 @@ checks the rendered RMS circles and saved lens across upgrade and rollback.
 when part of a row is visible under a column heading.
 [Build a lens by keyboard at 2×](docs/debian-pilot.md#u148--build-and-reorder-a-lens-at-2)
 and verify the corrected row order after rollback.
+[Read a long index in a narrow cell](docs/editing.md#u149--read-a-shortened-number)
+and see how the last digits change the transmitted ray count.
 The [Mac trial](docs/macos-local-install.md)
 replaced and restored two same-version apps. Use the [offline 200-row
 check](Desktop-check.html) for the long prescription. Real desktop input,

@@ -145,6 +145,8 @@ to the built-in example. Save your work before discarding any edits.
    paste a tab-separated rectangle or enter units such as `0.0051 m`.
    For a flat surface enter [`Inf`, `Infinity` or `∞`](../../docs/editing.md#u138--enter-a-plane-radius)
    in Radius. The cell displays **Plane** after you press Enter.
+   An [ellipsis in a number](../../docs/editing.md#u149--read-a-shortened-number)
+   marks hidden digits. Select the cell to read the full value below the grid.
    [Typing across cells](../../docs/long-prescription.md#u61--rapid-entry-across-cells)
    gives each committed value its own undo step. [Undo before saving](../../docs/long-prescription.md#u71-and-u73--undo-before-saving)
    checks both the clipboard and the saved lens. **Unsaved** also covers
