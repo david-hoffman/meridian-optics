@@ -557,9 +557,10 @@ impl Bench {
                             if ui
                                 .add_enabled(
                                     !self.table.editing() && !self.editor.has_draft(),
-                                    Button::new("Imaging study")
+                                    Button::new("Crown and achromat examples")
                                         .shortcut_text(ctx.format_shortcut(&STUDY)),
                                 )
+                                .on_hover_text("Start with the crown singlet. Pin it and choose Achromat to compare, or use Open to inspect a saved study.")
                                 .clicked()
                             {
                                 ui.close();

@@ -166,6 +166,8 @@ jobs:
           test -f "$capture/lens-study-samples.png"
           test -f "$capture/lens-study-reopened.png"
           test -f "$capture/lens-study-menu.png"
+          test -f "$capture/study-editor-compact.png"
+          test -f "$capture/study-menu-compact.png"
           test -f "$capture/lens-study-stop.png"
           mkdir -p target/linux-smoke
           cp "$capture/"*.png target/linux-smoke/

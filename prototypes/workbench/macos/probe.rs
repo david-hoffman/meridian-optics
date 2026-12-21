@@ -343,7 +343,7 @@ const CONSTRUCT: &[Step] = &[
         "56.981 µm",
     ]),
     Capture("paired-study"),
-    Find("Back to lens"),
+    Find("Back to editor"),
     Pointer(true),
     Pointer(false),
     BackAtLens,
@@ -1053,6 +1053,8 @@ impl eframe::App for Probe {
                 assert!(!bench.blocked() && bench.current() && bench.files.path().is_none());
                 assert!(!bench.editor.has_draft() && !bench.table.editing());
                 assert!(visible_text(ctx, "+ Insert").is_some());
+                let cell = bench.table.selected_cell_id().expect("No selected cell");
+                assert!(ctx.memory(|m| m.has_focus(cell)));
                 assert_eq!(bench.editor.design().revision(), before.revision());
                 assert_eq!(bench.editor.design().to_json(), before.to_json());
                 check_result(bench, "constructed");

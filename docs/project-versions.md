@@ -4,7 +4,7 @@ Meridian reads both supported [prescription formats](prescriptions.md)
 directly. Opening, editing and saving a 1.0 project keeps it at 1.0. There
 is no automatic upgrade or downgrade. The CLI validates and analyzes both
 formats. The workbench edits 1.0 projects. For 1.1, choose
-[File → Imaging study](imaging-study.md) to inspect a read-only project
+[File → Crown and achromat examples → Open…](imaging-study.md) to inspect a read-only project
 or use the CLI for exports.
 
 | Operation | Result |
@@ -30,10 +30,10 @@ cargo run --locked -- study-copy examples/singlet.json --out study-lens.json
 cargo run --locked -- analyze study-lens.json --out study-results
 ```
 
-In the workbench, open **File → Imaging study → Open…** and choose
+In the workbench, open **File → Crown and achromat examples → Open…** and choose
 `study-lens.json`. The detector receives 2,048 rays. The on-axis
 geometric RMS radius is **39.263 µm**. This constant-index singlet
-has no catalog glass to substitute. **Back to lens** returns to the
+has no catalog glass to substitute. **Back to editor** returns to the
 previous editable project, including unsaved changes.
 
 ![Single-field study of the copied singlet with all 2048 detector hits](screenshots/study-copy.png)

@@ -54,7 +54,7 @@ and reduces the F-line ray coordinates independently to check both RMS
 radii. The probe unpins, changes the selection to +3° and all lines,
 then opens the exported study.json. The paired capture is taken only
 after the saved +6° F selection, role labels, fresh calculation message
-and both radii return. It then chooses **Back to lens**. The prescription,
+and both radii return. It then chooses **Back to editor**. The prescription,
 revision, undo and dirty state must survive before the save and reopen
 checks continue. The package pilot and manual picker checks are unchanged.
 
@@ -63,7 +63,9 @@ checks continue. The package pilot and manual picker checks are unchanged.
 The automatic run captures twelve frames. It keeps one unsaved
 two-surface lens through three visits to the imaging workspace. Each
 return must restore the same prescription, revision, current result,
-Undo state and empty file binding. The ordinary save then writes the
+Undo state and empty file binding. The probe also checks egui focus on the
+selected cell at each return. This is an app-local focus check. Native
+VoiceOver still needs a listener. The ordinary save then writes the
 original version 1.0 design.
 
 * **Study this lens** uses Command + Option + I. The test expects

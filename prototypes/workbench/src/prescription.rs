@@ -321,6 +321,10 @@ impl Table {
         }
     }
 
+    pub(super) fn selected_cell_id(&self) -> Option<Id> {
+        self.selected_surface.map(|row| cell_id(row, self.col))
+    }
+
     pub(super) fn return_to_lens(&mut self) {
         self.preedit.clear();
         self.focus_restored = true;
@@ -991,9 +995,9 @@ impl Table {
         if enabled
             && !self.editing()
             && std::mem::take(&mut self.focus_restored)
-            && let Some(row) = self.selected_surface
+            && let Some(id) = self.selected_cell_id()
         {
-            ui.memory_mut(|m| m.request_focus(cell_id(row, self.col)));
+            ui.memory_mut(|m| m.request_focus(id));
         }
         if let Some(action) = finish {
             self.finish(ui.ctx(), editor, action);
@@ -2529,6 +2533,83 @@ mod tests {
         p.table.structure(&mut p.editor, 1, Command::Delete);
         assert_eq!(p.editor.design().surface_id(1), "rear");
         assert_eq!(p.editor.design().stop(), 0);
+    }
+
+    #[test]
+    fn returning_from_a_study_reveals_the_selected_cell_after_plots_only() {
+        for (width, button) in [(510., true), (770., false), (1280., true), (1280., false)] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let mut bench = crate::Bench::new(&ctx).unwrap();
+            let draw = |bench: &mut crate::Bench, width, events| {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 570.))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run(input, |ctx| bench.paint(ctx))
+                    .platform_output
+                    .accesskit_update
+                    .unwrap()
+            };
+            bench.editor.stage(1, Column::Radius, "-51").unwrap();
+            bench.editor.commit().unwrap();
+            bench.submit();
+            let data = bench.editor.design().to_json().to_owned();
+            bench.table.select(1, Column::Gap as usize);
+            bench.show_plots = true;
+            draw(&mut bench, 510., vec![]);
+            if button {
+                bench.study_lens(&ctx);
+            } else {
+                bench.open_study(&ctx);
+            }
+            let tree = draw(&mut bench, width, vec![]);
+            let event = if button {
+                let back = tree
+                    .nodes
+                    .iter()
+                    .find(|(_, n)| n.label() == Some("Back to editor"))
+                    .unwrap();
+                let bounds = back.1.bounds().unwrap();
+                let x_range = |label| {
+                    tree.nodes
+                        .iter()
+                        .find(|(_, n)| n.label() == Some(label) || n.value() == Some(label))
+                        .unwrap_or_else(|| panic!("missing {label} at {width}"))
+                        .1
+                        .bounds()
+                        .unwrap()
+                };
+                let export = x_range("Export…");
+                assert!(x_range("Read-only").x1 < export.x0 && export.x1 < bounds.x0);
+                Event::AccessKitActionRequest(accesskit::ActionRequest {
+                    action: accesskit::Action::Click,
+                    target: back.0,
+                    data: None,
+                })
+            } else {
+                key(Key::Escape)
+            };
+            draw(&mut bench, width, vec![event]);
+            assert!(!bench.study.as_ref().unwrap().open);
+            draw(&mut bench, width, vec![]);
+            let tree = draw(&mut bench, width, vec![]);
+            let label = tree
+                .nodes
+                .iter()
+                .find(|(id, _)| *id == tree.focus)
+                .and_then(|(_, n)| n.label());
+            assert_eq!(
+                label,
+                Some("Surface 2 · rear · Gap mm"),
+                "width {width}, button {button}"
+            );
+            assert_eq!(bench.editor.design().to_json(), data);
+            assert!(bench.editor.can_undo() && bench.dirty());
+            draw(&mut bench, width, vec![key(Key::Enter)]);
+            assert!(bench.table.editing());
+        }
     }
 
     #[test]
