@@ -614,6 +614,16 @@ Keep regular installed Mac bundle recovery open.
   rejected two example test entries in the pinned core manifest.
   Run both example suites explicitly in `make check` alongside the
   benchmark. The manifest and packaging checks remain unchanged.
+* [W27](docs/field-illumination.md) on `development/field-illumination`
+  checks the area map of a tilted beam on the virtual exit plane.
+  At slope +0.05 the chief crossed at −0.091 µm, the illuminated
+  area center was +3.598 µm and the power center was +2.556 µm.
+  Independent rim and launch-disk integrals and a complex-step
+  derivative checked three fields. Removing or transposing the shear,
+  shifting the launch disk, adding a cosine and using uniform exit
+  irradiance all failed. See [#331](https://github.com/david-hoffman/meridian-optics/issues/331).
+  W02 still needs clipped and non-invertible pupil cases. W03 needs
+  wavelength-specific traces for dispersive designs.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
