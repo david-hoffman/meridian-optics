@@ -160,3 +160,76 @@ fn tab_keeps_the_destructive_button_focused_until_deliberate_enter() {
     press(&mut b, &ctx, Key::Enter);
     assert!(b.confirm.is_none() && b.untitled == Untitled::Starter && !b.dirty());
 }
+
+#[test]
+fn open_by_path_returns_to_the_rejected_entry_until_a_project_replaces_it() {
+    let (mut b, ctx) = dirty();
+    let before = b.editor.design().to_json().to_owned();
+    b.table.return_to_lens();
+    frame(&mut b, &ctx, vec![]);
+    press(&mut b, &ctx, Key::Enter);
+    frame(&mut b, &ctx, vec![Event::Paste("0".into())]);
+    press(&mut b, &ctx, Key::Enter);
+    let rejected = frame(&mut b, &ctx, vec![]);
+    let entry = rejected.focus;
+    assert!(rejected.nodes.iter().any(|(id, node)| *id == entry
+        && node.role() == Role::TextInput
+        && node.invalid() == Some(egui::accesskit::Invalid::True)));
+
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/blank.json")
+        .canonicalize()
+        .unwrap();
+    let missing = project.with_file_name("missing-u128.json");
+    for path in [None, Some(&missing), Some(&project)] {
+        open(&mut b, &ctx, Action::Open(true));
+        press(&mut b, &ctx, Key::Tab);
+        press(&mut b, &ctx, Key::Enter);
+        frame(&mut b, &ctx, vec![]);
+        assert_ne!(frame(&mut b, &ctx, vec![]).focus, entry);
+        assert!(b.dialogs.pending());
+        if let Some(path) = path {
+            frame(
+                &mut b,
+                &ctx,
+                vec![Event::Paste(path.to_str().unwrap().into())],
+            );
+            press(&mut b, &ctx, Key::Enter);
+        } else {
+            press(&mut b, &ctx, Key::Escape);
+        }
+        assert!(!b.dialogs.pending());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while b.files.busy() {
+            assert!(std::time::Instant::now() < deadline);
+            frame(&mut b, &ctx, vec![]);
+            std::thread::yield_now();
+        }
+        frame(&mut b, &ctx, vec![]);
+        let settled = frame(&mut b, &ctx, vec![]);
+        assert!(!b.blocked());
+        if path == Some(&project) {
+            assert_eq!(b.files.path(), Some(project.as_path()));
+            assert_eq!(
+                b.editor.design().to_json(),
+                Design::load(STARTER, 1).unwrap().to_json()
+            );
+            assert!(!b.dirty() && !b.table.editing() && !b.editor.has_draft());
+            assert_ne!(settled.focus, entry);
+            assert!(!settled.nodes.iter().any(|(id, _)| *id == entry));
+        } else {
+            if path.is_some() {
+                assert!(b.files.report().unwrap().ends_with("Open · not-found"));
+            }
+            assert_eq!(settled.focus, entry);
+            let (_, node) = settled.nodes.iter().find(|(id, _)| *id == entry).unwrap();
+            assert_eq!(node.value(), Some("0"));
+            assert_eq!(node.invalid(), Some(egui::accesskit::Invalid::True));
+            assert!(b.table.editing() && b.dirty());
+            assert_eq!(b.editor.design().to_json(), before);
+            let draft = b.editor.draft().unwrap();
+            assert_eq!(draft.text, "0");
+            assert!(!draft.diagnostics.is_empty());
+        }
+    }
+}

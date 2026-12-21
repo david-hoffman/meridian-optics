@@ -294,6 +294,11 @@ impl Bench {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             Action::Open(typed) => {
+                // Only an enabled edit field consumes this request. Cancellation
+                // and errors keep the old table, while load replaces it on success.
+                if self.table.editing() {
+                    self.table.resume_edit();
+                }
                 if typed {
                     self.dialogs.open_path(ctx)
                 } else {

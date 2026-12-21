@@ -45,7 +45,10 @@ came from the study at step 68 on `28f05f7`, after the constructed lens
 passed. It was entirely transparent. The [unchanged rerun](https://github.com/david-hoffman/meridian-optics/actions/runs/50700930812/job/156453055542)
 passed all 29 captures. Both study images had 31,017 header pixels.
 The [new capture check](prototypes/workbench/macos/README.md#u109--which-paint-preceded-the-readback)
-on `development/capture-paint` observes the intervening renderer
+merged in [#301](https://github.com/david-hoffman/meridian-optics/pull/301)
+as `2f36e86`, matching the reviewed `8148c8a` tree. Six PR checks and
+four post-merge checks passed. Both [Mac jobs](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7898523334)
+matched all 29 requests. It observes the intervening renderer
 callback for each pending read. All 48 Linux captures across four
 workflows passed. The study image matched the earlier build exactly
 at 1,024 × 642. A missing callback, stale frame, dimension mismatch,
@@ -138,7 +141,8 @@ No recordings or private speech tools are part of the repository.
 
 [U127](docs/screen-reader.md#u127--hear-which-action-could-discard-your-edits)
 merged in [#300](https://github.com/david-hoffman/meridian-optics/pull/300)
-as `8b71a72`, matching the reviewed `288e7ea` tree. Six checks passed.
+as `8b71a72`, matching the reviewed `288e7ea` tree. Six PR checks and
+four post-merge checks passed.
 It focuses Keep editing on entry to the unsaved changes prompt. A delayed
 accessibility click from a previous prompt no longer targets the
 current buttons. X11 retained the invalid radius of 0 on Escape and
@@ -148,6 +152,16 @@ status message supplies the warning in that case. From a field the
 button description alone avoids duplicate speech. The private Linux
 audio test completed all eight targets. Listening and VoiceOver remain
 open under U23.
+
+[U128](docs/path-entry.md#u128--return-to-an-unfinished-edit)
+on `development/open-draft-focus` returns keyboard focus to a live
+prescription draft when Open is cancelled or fails. The original
+Debian 13 X11 build lost focus on cancellation, a missing file and a
+version 1.1 study. The fixed build copied the exact rejected pair and
+Escape returned to −50 mm at 1,280 × 820 and 510 × 570. The scripted
+sequence retained the same recovery bytes until successful Open.
+All 235 enabled workbench tests passed in debug and release. Two
+opt-in probes stayed excluded. Repeat native dialogs on real desktops.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
 confirms file outcomes through a persistent accessibility status.
