@@ -30,12 +30,16 @@ a local file, native controls or physical display checks.
 See [#319](https://github.com/david-hoffman/meridian-optics/issues/319).
 
 [U134](docs/storage.md#u134--exit-just-after-replacing-the-project)
-on `development/save-interruption` tests the other side of the U104
-rename. For both schemas on Debian 13, exit before folder sync left
+merged in [#323](https://github.com/david-hoffman/meridian-optics/pull/323)
+as `f33de92` with the reviewed `3ac89b3` tree. All six PR checks passed.
+For both schemas on Debian 13, exit before folder sync left
 the +0.25 mm edit visible and the +0.125 mm checkpoint separate.
 The stale handle failed and a fresh replacement kept both backups.
 Moving the exit to the earlier backup sync failed the new test.
-See [#321](https://github.com/david-hoffman/meridian-optics/issues/321).
+In an [X11 interruption](https://github.com/david-hoffman/meridian-optics/issues/321#issuecomment-7901715323),
+the project held 48 mm while the older checkpoint restored
+48.62540776710226 mm. In another run the checkpoint had caught up.
+The normal Linux smoke run also passed with 84 captures.
 Repeat on installed desktops with a separate recovery profile.
 Power loss and cross-version migration remain outside this check.
 
@@ -245,8 +249,9 @@ covers one revision and no mutation before Enter. The combined
 workbench suite passed 241 tests with two opt-in probes excluded.
 
 Next, use the [offline walkthrough](Desktop-check.html) to collect
-physical desktop evidence together. Continue W02 pupil weighting and
-W03 spectral checks while awaiting those results. Keep the toolkit decision,
+physical desktop evidence together. Continue W02 illumination beyond
+the axial singlet and W03 spectral convergence while awaiting those
+results. Keep the toolkit decision,
 desktop redistribution, native Mac approval and U23 listening open.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
@@ -574,8 +579,27 @@ Keep regular installed Mac bundle recovery open.
   Reversal conjugated the transfer at 250 cycles/mm. A separate
   correlation checked all 64 asymmetric bins. The 2,048² release
   case retained 90.5953% within 4 µm. See [#314](https://github.com/david-hoffman/meridian-optics/issues/314).
-  Keep W02 and W03 open for traced pupil weights, spectral sampling
-  on common physical axes and desktop presentation.
+  The supplied-field solver also supports W24.
+* [W24](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
+  on `development/spectral-diffraction` sums detected energies at one
+  physical pixel pitch. Opposite tilts in two colors cancelled transfer
+  at 250 cycles/mm with weights 13 and 16. The continuum balance
+  left 0.000083 residual at k = 32. Direct field and correlation sums
+  checked all 64 bins of a separate asymmetric pair. Reject unresolved
+  weighted pixel contributions. See [#322](https://github.com/david-hoffman/meridian-optics/issues/322).
+* [W25](docs/singlet-contrast.md) on the same branch carries annular
+  flux to the traced virtual pupil of the axial singlet. On Debian 13
+  independent overlap integrals gave +0.034560 at paraxial focus,
+  +0.113623 at minimum RMS and −0.005983 at 48.75 mm, all at
+  100 cycles/mm. The finest FFT agreed within 0.000060. The coarsest
+  grid missed the reversal with no phase warning. See [#324](https://github.com/david-hoffman/meridian-optics/issues/324).
+  Keep W02 and W03 open. Next compare a finite field against an
+  independent flux calculation and test spectral refinement before
+  showing results for the saved comparison lenses.
+  The [first Linux packaging check](https://github.com/david-hoffman/meridian-optics/actions/runs/50730132791/job/156541890914)
+  rejected two example test entries in the pinned core manifest.
+  Run both example suites explicitly in `make check` alongside the
+  benchmark. The manifest and packaging checks remain unchanged.
 * **M5 and M6** depend on the earlier gates. No optimizer, fabrication
   tolerance prediction or release candidate is qualified. Keep Lab
   research parked. Signing and publication require separate authorization.
@@ -583,7 +607,10 @@ Keep regular installed Mac bundle recovery open.
   matched the guarded sweep over 2,236,928 rays with 12 CPU retries on
   software Vulkan and hosted Metal. One launch differed in the native
   trigonometric inputs. Fixed inputs reproduced all 36 terminal
-  coordinates bit for bit. [G02](https://github.com/david-hoffman/meridian-optics/issues/6)
+  coordinates bit for bit. A fresh Debian 13 SwiftShader release sweep
+  with W24 matched all statuses. Six deferred rays passed and six
+  clipped at S10. The maximum singlet displacement was 0.004777 µm
+  rounded upward. [G02](https://github.com/david-hoffman/meridian-optics/issues/6)
   needs independently confirmed physical devices. Record driver and
   host, parity, failures, memory, first use and 30 warm trials on each.
   [G03](docs/compute.md) requires at least a 2× end-to-end p95 speedup

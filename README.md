@@ -62,7 +62,10 @@ The [100 mm comparison](docs/achromat.md) uses three wavelengths and four
 fields. At the same detector plane, adding a flint element reduces on-axis
 RMS radius from 20.86 to 1.03 µm. At 6° the radius enclosing half the
 geometric energy actually increases. Inspect both blur and contrast before
-drawing conclusions about resolution. Diffraction analysis is still planned.
+drawing conclusions about resolution. A separate [two-color diffraction
+example](docs/sampled-diffraction.md#w24--contrast-from-two-colors)
+shows how opposite shifts can cancel contrast. It uses idealized pupils.
+Diffraction from these two saved lenses remains open.
 
 ```sh
 cargo run --locked -- analyze examples/crown.json --out crown-run
@@ -92,6 +95,11 @@ To evaluate phase at the [exit pupil](docs/wavefront-reference.md#w20--phase-at-
 run `cargo run --locked -q -p meridian-core --example exit_pupil`.
 The singlet's virtual pupil is at z = 1.551724 mm. Two observation
 planes give the same projected phase to within 10⁻⁸ waves.
+
+[Compare contrast at three focus settings](docs/singlet-contrast.md).
+At 587.5618 nm the modeled singlet transfers about 11.36% of the
+modulation at 100 cycles/mm at minimum RMS. At 48.75 mm the stripes
+reverse contrast. This scalar calculation uses a traced on-axis pupil.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 

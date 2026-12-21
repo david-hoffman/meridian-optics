@@ -37,7 +37,7 @@ make lint-python
 ```
 
 Lint covers Python across the repository. The formatting check covers
-the staged-file and progress tools, the pupil and finite-source
+the staged-file and progress tools, the pupil, finite-source and singlet contrast
 references and the offline browser checks.
 Use `ruff format path/to/file.py` for new
 files and add them to the format list in the Makefile. Keep large

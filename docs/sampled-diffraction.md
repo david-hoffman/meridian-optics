@@ -87,5 +87,79 @@ illuminated horizontal or vertical neighbors. It cannot detect variation
 between samples or exclude energy wrapping from the edge. Input phase
 must be finite and the spacing of representable illuminated values must
 be at most 10⁻⁸ waves. The caller supplies the sampled field. W02 still
-needs a validated mapping and energy measure from traced rays. W03 still
-needs weighted spectra on common physical axes and desktop inspection.
+needs a validated mapping and energy measure from traced rays. W24 below combines supplied lines on common physical axes.
+
+## W24 · Contrast from two colors
+
+A lens can transfer contrast at each wavelength and lose it in the
+combined image. In this [two-color example](../crates/meridian-core/examples/spectral_diffraction.rs),
+a 4 µm period pattern shifts 1 µm to the right in blue light and 1 µm
+to the left in green light. The bright bands in one image line up
+with dark bands in the other.
+
+```sh
+cargo run --release --locked -p meridian-core --example spectral_diffraction
+cargo test --release --locked -p meridian-core --test spectral_pupil --example spectral_diffraction
+```
+
+### Put the lines on one grid
+
+Use a common image origin, orientation and detector plane. For each
+[Line](../crates/meridian-core/src/diffraction.rs), supply its own
+sampled pupil and a positive relative **detected energy**. Include the
+source spectrum, throughput, detector response and any wavelength
+integration weights in that energy. Omit dark lines. Each pupil shape
+gets unit integrated energy before weighting, so multiplying all its
+amplitudes by a constant cannot change the color balance.
+
+Choose the same padded side M for every line. Select pupil pitch d
+so that λ F / (M d) is common, with λ in the image medium. This also
+matches the OTF spacing. The solver checks pitch against the first
+line within eight binary64 machine epsilons relative. It cannot check
+the physical origin or orientation. Sample each field at the required
+pupil coordinates. Changing d in the metadata of an existing array
+would change the optical system.
+
+| Input | Blue | Green |
+| --- | ---: | ---: |
+| Vacuum wavelength | 450 nm | 500 nm |
+| Image index | 1.5 | 1.25 |
+| λ F / D | 1.5 µm | 2 µm |
+| Samples across diameter D | 8k | 6k |
+| Image shift (x, y) in µm | (+1, −0.5) | (−1, +0.5) |
+
+Both disks have D = 10 mm, F = 50 mm and M = 32k. For pupil position
+**p** in metres and shift **t** in metres use the phase ramp
+W = **p**·**t** / (λ F). One pixel spans 0.375 µm. The periodic width
+is 12k µm. The bin at (+3k, 0) always represents 250 cycles/mm.
+
+### Sum intensity before measuring contrast
+
+For mutually incoherent lines, normalize their energies to fractions
+wᵢ, then sum the W23 pixel masses with those fractions. One transform
+of that sum gives the complex OTF Σ wᵢ Hᵢ. **Take the magnitude last.**
+Recentering the individual images would erase the relative shifts.
+
+At k = 1 the lit disks have 52 and 32 cells. At a lag of three cells
+their overlaps are 28 and 14 cells. Including phase gives −7i/13 and
++7i/16. Detected energies in the ratio 13 to 16 therefore cancel the
+contrast exactly. With a ratio of 1 to 3 the expected transfer is
++0.1935096154 i and the central density is 0.08351592372 µm⁻².
+
+The [continuous disk](diffraction-reference.md) predicts magnitudes
+0.5339745414 and 0.3910022190. Their cancellation needs a blue energy
+fraction of 0.4227157219. Hold this fraction fixed and refine both
+pupils. The signed imaginary part changes from +0.024946 at k = 1 to
+−0.001761 at 8, −0.000429 at 16 and +0.000083 at 32. The residual can
+change sign as the sampled aperture edge changes.
+
+[Independent tests](../crates/meridian-core/tests/spectral_pupil.rs)
+compare every bin of a separate asymmetric pair with direct field
+sums and finite pupil correlations. A warning on either line flags
+the combined result. Incompatible axes, invalid weights and unresolved
+nonzero weighted pixel masses fail the calculation. At M = 2,048
+the field and compensated sums together use 128 MiB plus inputs and
+transform roots. The sum buffer is released before creating the
+output density. This example assumes supplied pupils and two discrete
+lines. W02 still needs traced pupil weights. W03 still needs spectral
+convergence on real designs and desktop presentation.
