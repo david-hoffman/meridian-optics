@@ -63,7 +63,7 @@ class FocusedPair(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sensor_y_m"):
             focus_pair.verify_pair(self.folder)
 
-    def test_rejects_a_mirrored_only_in_the_csv_fan(self):
+    def test_rejects_a_fan_sign_change_only_in_csv(self):
         path = self.current / "rays.csv"
         names, data = rows(path)
         sample = data[-1]
@@ -123,6 +123,40 @@ class FocusedPair(unittest.TestCase):
         mutate_json(self.marker, lambda model: reference(model["inputs"]["current"]))
         mutate_json(self.current / "prescription.json", reference)
         with self.assertRaisesRegex(ValueError, "current project"):
+            focus_pair.verify_pair(self.folder)
+
+    def test_rejects_duplicate_manifest_selection_even_if_last_value_is_valid(self):
+        original = self.marker.read_text(encoding="utf-8")
+        self.marker.write_text('{"line": 0,' + original.lstrip()[1:], encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "duplicate key"):
+            focus_pair.verify_pair(self.folder)
+
+    def test_invalid_number_cannot_stand_in_for_a_zero_weight_chief(self):
+        path = self.current / "rays.csv"
+        names, data = rows(path)
+        chief = data[512]
+        self.assertEqual(chief["kind"], "chief")
+        for value in ("NaN", "Infinity", "1e-999"):
+            with self.subTest(value=value):
+                chief["weight"] = value
+                write_rows(path, names, data)
+                with self.assertRaisesRegex(ValueError, "invalid weight"):
+                    focus_pair.verify_pair(self.folder)
+
+    def test_rejects_wrong_half_energy_radius_in_both_files(self):
+        path = self.folder / "metrics.csv"
+        names, data = rows(path)
+        # The first line has its own center and a different half-energy radius.
+        substitute = data[1]["ee50_m"]
+        data[0]["ee50_m"] = substitute
+        write_rows(path, names, data)
+        mutate_json(
+            self.folder / "reference/summary.json",
+            lambda model: model["fields"][0]["combined"].update(
+                ee50_m=float(substitute)
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "ee50_m"):
             focus_pair.verify_pair(self.folder)
 
     def test_reference_line_cannot_replace_the_selected_color(self):
