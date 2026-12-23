@@ -1,4 +1,4 @@
-# Meridian development state · 21 December 2026
+# Meridian development state · 23 December 2026
 
 ## Owner instruction · Pause after M2
 
@@ -19,6 +19,23 @@ retain the detailed experiments and integration records. Treat their
 branch lists, counts and next steps as historical.
 
 ### Desktop checks and next work
+
+**Local Mac · 23 December UTC.** At `5f18921`, the
+[M4 development Mac](docs/mac-m2-session.md) passed 41 automated
+captures at 2× and both same-version bundle pilots. A separate
+app-local driver verified keyboard and pointer construction, locked
+spots, mixed units, reorder, interrupted paste recovery, the 1.0/1.1
+Save destination and million-ray Cancel and Retry. The release check
+still blocks redistribution. The intermittent capture did not recur.
+M2 stays at **141 of 151**.
+
+**Next on Mac — U16.** Finish automation before inviting the owner.
+Start the [four-minute chooser](prototypes/workbench/macos/README.md#optional-manual-acceptance)
+only when they are ready. The first window timed out at Save As.
+Then take U23 and U111 one screen at a time. Check #254 for replies.
+Neither listener comprehension nor design approval is established.
+Keep [the physical and clean-install checks](#m2--evidence-and-remaining-work)
+open on both platforms. Leave the cloud schedule and M2 stopping point intact.
 
 [U136](docs/path-entry.md#u136--an-object-disappears-during-a-redraw)
 merged in [#335](https://github.com/david-hoffman/meridian-optics/pull/335)
