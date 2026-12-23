@@ -1,9 +1,16 @@
 """U95. Launch both local Apple pilots and rehearse a reversible replacement."""
 
+from contextlib import contextmanager
+import fcntl
 from hashlib import sha256
 import os
 from pathlib import Path
 import runpy
+import select
+import signal
+import stat
+import subprocess
+import sys
 import tempfile
 
 import apple_notices as notices
@@ -27,7 +34,89 @@ def replace(live, pending, backup):
         raise
 
 
-def rehearse(directory, stock, trial):
+def snapshot(work):
+    """Bind the U126 reader's checked draft, source and saved copy to their inodes."""
+    home = work / 'Home'
+    store = home / 'Library/Application Support/meridian-optics/recovery-v1'
+    if store.resolve() != store or any(p.stat().st_mode & 0o077 for p in (work, home, store)):
+        raise ValueError('Expected an isolated profile without links')
+    journal, = store.iterdir()
+    if not journal.match('meridian-*.draft') or journal.lstat().st_mode & 0o077:
+        raise ValueError('Expected one private recovery journal')
+
+    def identity(path):
+        m = path.lstat()
+        if not stat.S_ISREG(m.st_mode) or m.st_nlink != 1:
+            raise ValueError('Expected regular recovery fixtures without links')
+        return m.st_dev, m.st_ino, m.st_mtime_ns, m.st_ctime_ns, sha256(path.read_bytes()).digest()
+
+    return (journal, identity(journal), identity(work / 'Long singlet.json'),
+            identity(work / 'Recovered copy.json'))
+
+
+@contextmanager
+def watch_unlock(path):
+    # Darwin <sys/event.h> NOTE_FUNLOCK. Python does not always export this flag.
+    # Store::inspect takes a nonblocking flock and releases it by closing the file.
+    if sys.platform != 'darwin':
+        raise RuntimeError('Expected native macOS for the release scan')
+    unlock = 0x100
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as file, select.kqueue() as queue:
+        event = select.kevent(file.fileno(), filter=select.KQ_FILTER_VNODE,
+                              flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR, fflags=unlock)
+        queue.control([event], 0, 0)
+
+        def observed(timeout):
+            events = queue.control([], 1, timeout)
+            if not events:
+                return False
+            change, = events
+            if (change.ident != file.fileno() or change.filter != select.KQ_FILTER_VNODE
+                    or change.flags & (select.KQ_EV_ERROR | select.KQ_EV_EOF)
+                    or change.fflags != unlock):
+                raise RuntimeError('Unexpected journal notification')
+            return True
+
+        if observed(0):
+            raise RuntimeError('Unexpected event before observing the draft')
+        yield observed
+
+
+def check_monitor(directory):
+    """Verify the host's actual close notification before testing either app."""
+    with tempfile.NamedTemporaryFile(dir=directory) as test:
+        path = Path(test.name)
+        with watch_unlock(path) as observed:
+            path.read_bytes()
+            if observed(0):
+                raise RuntimeError('Ordinary read triggered a lock event')
+            with path.open('rb') as file:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if not observed(2):
+                raise RuntimeError('Missing Darwin flock close notification')
+
+
+def scan_release(binary, record):
+    """Interrupt a separate installed instance after it inspected the other build's draft."""
+    work, expected = record
+    if snapshot(work) != expected:
+        raise ValueError('Recovery fixture changed before startup')
+    env = {'HOME': str(work / 'Home'), 'TMPDIR': str(work), 'PATH': '/usr/bin:/bin'}
+    with watch_unlock(expected[0]) as observed, subprocess.Popen([binary], cwd=work, env=env) as child:
+        try:
+            if not observed(15) or child.poll() is not None:
+                raise RuntimeError('No draft unlock observed with a live release')
+        finally:
+            # Interrupt only this synthetic process. The normal quit trials are separate.
+            child.kill()
+            child.wait(timeout=5)
+        if child.returncode != -signal.SIGKILL:
+            raise RuntimeError('Expected to interrupt the release during recovery startup')
+    if snapshot(work) != expected:
+        raise ValueError('Recovery fixture changed during release startup')
+
+
+def rehearse(directory, stock, trial, records):
     directory.mkdir(mode=0o700)
     if (stock.source.name != 'meridian-workbench' or trial.source.name != stock.source.name
             or stock.version != trial.version or stock.digest == trial.digest
@@ -81,6 +170,12 @@ def rehearse(directory, stock, trial):
         inspect(updated)
         print(f'U95 {step} launch, quit, both payloads and two project files verified',
               flush=True)
+        if step != 'Stock':
+            writer = 'Stock' if updated else 'Private'
+            scan_release(live / 'Contents/MacOS/meridian-workbench', records[writer])
+            inspect(updated)
+            print(f'U03 U05 {step} release unlocked the {writer} probe draft. '
+                  'Source, journal and recovered copy unchanged after interruption.', flush=True)
         if step == 'Stock':
             replace(live, pending, backup)
         elif updated:
@@ -103,6 +198,7 @@ def cross_recovery(directory, stock, trial):
     directory.mkdir(mode=0o700)
     long = runpy.run_path(str(app.ROOT.parents[1] / 'tools/long_prescription.py'))
     copies = []
+    records = {}
     for label, writer, reader in [('Stock', stock, trial), ('Private', trial, stock)]:
         work = directory / label
         work.mkdir(mode=0o700)
@@ -110,11 +206,13 @@ def cross_recovery(directory, stock, trial):
         copies.append(smoke.check_recovery(writer, work, long, reader=reader))
         if digests() != before:
             raise ValueError('Recovery probe executable changed')
+        records[label] = work, snapshot(work)
     if copies[0] != copies[1]:
         raise ValueError('Recovered copies disagree between builds')
     print('U126 recovery probe SHA-256', *before)
     print('U126 both directions preserved the rejected row 200 gap, source and journal',
           'copy SHA-256', sha256(copies[0]).hexdigest(), flush=True)
+    return records
 
 
 def main():
@@ -126,9 +224,10 @@ def main():
         build = work / 'Private'
         build.mkdir(mode=0o700)
         trial = private_foundation.run(build, False)
-        cross_recovery(work / 'Recovery', smoke.TARGET / 'debug' / smoke.BINARY,
-                       build / 'frames/debug' / smoke.BINARY)
-        rehearse(work / 'Local session', stock, trial)
+        records = cross_recovery(work / 'Recovery', smoke.TARGET / 'debug' / smoke.BINARY,
+                                 build / 'frames/debug' / smoke.BINARY)
+        check_monitor(work)
+        rehearse(work / 'Local session', stock, trial, records)
     print('U95 local bundles removed. Redistribution review pending.')
 
 

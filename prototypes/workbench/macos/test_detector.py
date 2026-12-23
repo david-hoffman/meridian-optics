@@ -135,6 +135,18 @@ U109 best-rms masthead=0/1000 required>800"""
                 keep_completed(work, report, work / 'failed')
                 self.assertEqual([f.name for f in (work / 'failed').iterdir()], ['readback.txt'])
 
+    def test_consumed_error_cannot_pass_with_clear_read_flags(self):
+        line = 'U109 GL consumed next=1 site=painting error=0x500'
+        report = line + '\n' + self.first
+        with self.assertRaisesRegex(RuntimeError, 'painting'):
+            check_readback(report, 1)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            output = work / 'failed'
+            keep_completed(work, '\n'.join((line, line.replace('painting', 'private_filename'),
+                                             line + ' /private/path')), output)
+            self.assertEqual((output / 'readback.txt').read_text(), line + '\n')
+
     def test_each_requested_read_has_one_ordered_result(self):
         row = 'U109 GL read={} size=1024x642 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=other'
         first, second = row.format(1), row.format(2)

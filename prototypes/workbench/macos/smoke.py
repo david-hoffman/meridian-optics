@@ -41,6 +41,10 @@ def keep_completed(work, report, output, frames=AUTOMATED):
             rf'|{names} step=\d+ frame=\d+->\d+ pass=\d+->\d+ elapsed=[\d.]+(?:ns|µs|ms|s)'
             rf'|(?:readback|painted) {names} frame=\d+ size=\d+ × \d+ pass=\d+'
             rf'|{names} masthead=\d+/\d+ required>\d+'
+            r'|GL consumed next=\d+ site=(?:paint_mesh|painting|callback|prepare_painting'
+            r'|FRAMEBUFFER_SRGB|tex_parameter|tex_sub_image_2d|tex_image_2d|generate_mipmap'
+            r'|create_vertex_array|vertex_attrib_pointer_f32|enable_vertex_attrib_array'
+            r'|bind_vertex_array|bind_buffer|before_init|after_init|other) error=0x[0-9a-f]+'
             r'|GL read=\d+ size=\d+x\d+ framebuffer=-?\d+ buffer=0x[\da-f]+'
             r' before=0x[\da-f]+ after=0x[\da-f]+ result=(?:unchanged-A5|all-zero|other))')
         lines = [line for line in report.splitlines() if allowed.fullmatch(line)]
@@ -410,6 +414,9 @@ def check_recovery(binary, work, long, *, reader=None):
 
 
 def check_readback(report, count):
+    for line in report.splitlines():
+        if line.startswith('U109 GL consumed '):
+            raise RuntimeError(f'GL error before readback: {line}')
     reads = [line for line in report.splitlines() if line.startswith('U109 GL read=')]
     if len(reads) != count:
         raise RuntimeError(f'Expected {count} GL reads, got {len(reads)}')
@@ -426,7 +433,7 @@ def main():
                       help='on macOS, ask the operator to approve two fixture paths')
     mode.add_argument('--linux-control', action='store_true',
                       help='exercise the probe on a private Linux test display')
-    parser.add_argument('--readback', choices=('inspect', 'skip-ninth', 'zero-ninth'),
+    parser.add_argument('--readback', choices=('inspect', 'skip-ninth', 'zero-ninth', 'paint-error-ninth'),
                         help='instrument a temporary GL reader, optionally injecting a failed read')
     parser.add_argument('--failure-output', type=Path,
                         help='new directory for completed frames if an automated probe fails')

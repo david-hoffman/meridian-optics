@@ -1,4 +1,4 @@
-# Meridian development state · 21 December 2026
+# Meridian development state · 23 December 2026
 
 ## Owner instruction · Pause after M2
 
@@ -49,6 +49,28 @@ walkthrough on clean Linux and Mac desktops. U16 needs affirmative
 native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
+
+**U03, U05 and U109 · 23 December.** Keep these checks separate from
+the [local Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409).
+The [study-copy child](docs/project-versions.md#u03--interrupt-a-checked-study-copy)
+exited after linking the 1.1 file and before directory sync. The 1.0
+lens, its independent draft, the new study and the subsequent backup
+passed on Linux. The installed [Save destination check](docs/installed-singlet.md#u03--which-file-does-save-replace)
+passed in both directions on Debian 13. The [locked Linux source build](docs/installed-singlet.md#linux-source-run-on-23-december-2026)
+passed keyboard construction, Undo, Redo, the pinned comparison and both
+reopens at 39.263 and 13.108 µm under Xvfb. It also passed both file
+refusals and backup checks. Follow [#410](https://github.com/david-hoffman/meridian-optics/issues/410)
+for [recovery after rollback](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
+and [Mac release startup](docs/macos-local-install.md#u03-and-u05--discover-the-other-builds-draft).
+The Mac scan alone cannot establish interactive recovery.
+
+With an injected [paint error](docs/mac-readback.md#a-paint-error-can-escape-both-read-checks),
+the old GL read flags stayed clear. The new debug check stopped at
+painting with error 0x500 before read 9. The skipped read, zero result
+and paint fault each retained eight verified images. Preserve the
+first real Mac failure for [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
+Keep the physical walkthrough open. The separate package trial does
+not grant redistribution approval.
 
 **Recent integrations.** The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
@@ -1319,7 +1341,7 @@ requests, issues and CI before starting another branch.
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
-| [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
+| [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and three Linux fault controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, paint errors, target and byte classification. |
 | [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
 | U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat the [1.0 and 1.1 Save trial](docs/installed-singlet.md#u03--which-file-does-save-replace), insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |

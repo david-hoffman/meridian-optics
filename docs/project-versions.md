@@ -73,6 +73,21 @@ area rays, failed numerical calculations or a discrepancy prevent a
 copy. An afocal design can have a valid current spot without a unique
 best gap. This operation offers no general migration or downgrade.
 
+## U03 · Interrupt a checked study copy
+
+Run `cargo test --locked -p meridian-project --lib abrupt_exit_after_study_copy`.
+The [storage test](../crates/meridian-project/src/storage.rs) starts a
+child with a saved 1.0 lens, a separate +0.125 mm detector edit and the
+unfinished beam diameter `8.2e+ µm`. The child publishes a verified 1.1
+copy of the **saved** lens and exits just before syncing the directory.
+
+After that exit the parent opens the complete study and checks that a
+second creation at the same path fails. The original retains its inode
+and CRLF bytes. Recovery still offers the gap edit and the exact unfinished
+text. Saving the valid edit backs up the original and leaves the study
+unchanged. This covers a process exit with the filesystem still running.
+Device power loss remains outside the test.
+
 ## Why the version matters
 
 In 1.0, the specified diameter illuminates a uniform disk of parallel

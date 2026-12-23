@@ -40,6 +40,55 @@ filename in a writable directory.
 -50	49.152542372881356	Air	10
 ```
 
+## U05 · Repeat from a locked Linux source build
+
+Use the [X11 smoke prerequisites](../prototypes/workbench/README.md)
+and Debian's `/usr/bin/python3` with the AT-SPI bindings. From
+`prototypes/workbench` with the locked dependencies cached, run
+
+```sh
+cargo build --locked --offline --release
+AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --desktop-only \
+    --binary target/release/meridian-workbench
+```
+
+The driver opens a private Xvfb display and checks the running process
+against that executable. Starting from New, the keyboard steps above
+include Undo and Redo. Inspect `keyboard-pinned.png` in the printed
+evidence directory. After reopening the original, the driver refocuses,
+saves a second file named `Best focus · étude.json`, starts another New
+and reopens both by keyboard. Compare both complete files and spot sizes.
+
+The next part uses pointer and keyboard input. It exports an explicit
+1.1 copy, replays the study and checks recomputation with a 48 mm gap.
+The [Save destination check](#u03--which-file-does-save-replace) exercises
+both refusals and then replaces only a separate editable 1.0 project.
+The original and focused keyboard copies must retain their identities,
+modification times and bytes throughout. This mode does not install any
+package or operate a physical display.
+
+### Linux source run on 23 December 2026
+
+Debian 13 amd64, Rust 1.90.0 and software OpenGL at 1× passed the
+walkthrough with the locked workbench sources from `5f18921`. The
+application reported 2,048 of 2,048 hits on reopening each file at
+revision 1. The original gave 39.263 µm. The focused copy gave
+13.108 µm. The two spot radii were visible together at ±80 µm.
+
+![Keyboard comparison showing the pinned 39.263 µm spot in gold and the focused 13.108 µm spot in teal](screenshots/linux-m2-keyboard.png)
+
+| Local evidence | SHA-256 |
+| --- | --- |
+| Locked release executable | `3df5e045c09f7a21087ce64ce633558a6153bb742e6a26b9be6c00c0e18694de` |
+| Original singlet | `139cbd2d01cbdc52fae52eba8ed7be33313df5f7d8c6a8783c7e53b724e872bb` |
+| Focused copy | `3cb1815bbeb7ebd974f4b70b3945af352c58da4eab2f6bc0231045de5c714ac5` |
+
+The study re-export matched byte for byte. The changed gap and the
+separate saved edit each gave 45.825 µm. After both refusals Save
+replaced only the editable lens and retained an exact backup. The read-only
+study still gave 39.263 µm. The known AT-SPI cache warnings recurred.
+These Xvfb inputs leave physical use open.
+
 ## Repeat in a disposable Debian 13 container
 
 Follow the [U60 host and Docker precautions](debian-pilot.md#u60--clean-debian-13-runtime)

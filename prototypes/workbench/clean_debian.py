@@ -196,8 +196,8 @@ def check_singlet(raw, *, corrected=False, moved=False):
     check(json.loads(raw) == expected, 'Installed construction differs from the singlet')
 
 
-def installed_singlet(window):
-    """Build a new design in the same installed app that saved the upgrade copy."""
+def installed_singlet(window, *, capture=None):
+    """Build a singlet entirely by keyboard in the installed or source build."""
     smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
     check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
     wait = smoke['await_label']
@@ -241,8 +241,10 @@ def installed_singlet(window):
     window.key('ctrl+shift+f')
     wait(focused)
     labels('Unpin', 'Locked', 'Pinned 5 · 39.263 µm', focused, rays)
+    if capture:
+        capture('keyboard-pinned')
     tab_to(window, snapshot, 'cell', gap, reverse=True)
-    window.expect(smoke['BEST'])
+    focused_gap = window.expect(smoke['BEST'])
     window.key('ctrl+z')
     wait(original)
     tab_to(window, snapshot, 'cell', gap)
@@ -255,10 +257,11 @@ def installed_singlet(window):
     tab_to(window, snapshot, 'cell', gap)
     window.expect(smoke['INITIAL'])
     check(path.read_bytes() == raw, 'Reopening changed the constructed singlet')
-    print('Installed singlet constructed, compared, undone and reopened', flush=True)
+    print('Singlet constructed, compared, undone and reopened', flush=True)
+    return float(focused_gap)
 
 
-def installed_study(window, *, rollback):
+def installed_study(window, *, rollback, source_build=False):
     """Reopen the same manifest in both versions and exercise recomputation."""
     smoke = runpy.run_path(str(HERE / 'smoke-x11.py'))
     check(smoke['AT_SPI_PYTHON'] == '/usr/bin/python3', 'Missing installed accessibility check')
@@ -273,7 +276,7 @@ def installed_study(window, *, rollback):
     project['object']['kind'] = 'infinite_fields'
     project['imaging'] = {'fields': [{'angle_deg': 0, 'weight': 1}], 'reference_line': 0}
     original = root / 'Portable'
-    phase = 'Rollback' if rollback else 'Upgrade'
+    phase = 'Source' if source_build else 'Rollback' if rollback else 'Upgrade'
 
     def export(folder, expected, gap):
         check(not os.path.lexists(folder), 'Expected a fresh study destination')
@@ -513,7 +516,7 @@ def checked_launcher(stage):
 
 def installed_recovery(stage, name):
     harness = runpy.run_path(str(HERE / 'installed_recovery.py'))
-    harness['exercise'](PILOT, stage, name)
+    harness['exercise'](PILOT, stage, name, project_snapshot)
 
 
 def phase(stage, mode='focus'):
