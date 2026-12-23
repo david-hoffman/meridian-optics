@@ -87,16 +87,32 @@ The driver and journals stayed local.
   Escape and Save As reproduced the named recovery bytes. The original
   and interrupted checkpoint were unchanged.
 
-## U16, U23 and U111 · Attended checks still needed
+## U16 · Native file dialogs
 
 The stock probe cancelled both native sheets and composed, saved and
 reopened `Lens光学.json` through typed paths. A separate guarded test
 used the AppKit cancellation helper over an unsaved Best RMS change.
 Cancel Save As, Keep editing and Cancel Open each preserved the entire
 unsaved prescription. Undo restored 39.263 µm and Redo restored 13.108 µm.
-The [manual probe](../prototypes/workbench/macos/README.md#optional-manual-acceptance)
-passed five captures and the typed steps, then timed out after 240 s at
-Save As without an affirmative response. Neither approval was verified.
+
+The first [manual probe](../prototypes/workbench/macos/README.md#optional-manual-acceptance)
+timed out at Save As after 240 s. The second rejected an unexpected
+path before sending anything to the file worker. On a fresh run at
+`c1077e4` with unchanged workbench sources, the owner used the native
+panels one at a time. Both selections passed the exact path check.
+
+| Native choice | Detector gap | Undo | Probe result |
+| --- | ---: | --- | --- |
+| Save As → `Meridian.json` | 48.625407767 mm | Preserved | `Native Save As verified` |
+| Open → original `Bench 01.json` | 49.152542373 mm | Cleared | `Native Open verified` |
+
+The production picker and file worker ran in the test window. For each
+choice the project text on disk matched the editor exactly. All five
+frames passed and the temporary folder disappeared on exit. These
+choices complete U16 alongside the [Linux portal and typed path checks](path-entry.md).
+The Mac Unicode filename was tested through typed entry.
+
+## U23 and U111 · Attended checks still needed
 
 The release app opened in a separate private home. Native focus on the
 rear gap, entry and restored cell passed in the probe. There is no

@@ -27,12 +27,12 @@ app-local driver verified keyboard and pointer construction, locked
 spots, mixed units, reorder, interrupted paste recovery, the 1.0/1.1
 Save destination and million-ray Cancel and Retry. The release check
 still blocks redistribution. The intermittent capture did not recur.
-M2 stays at **141 of 151**.
+At `c1077e4` the owner completed [native Save As and Open](docs/mac-m2-session.md#u16--native-file-dialogs).
+Both project texts and Undo states matched. U16 brings M2 to **142 of 151**.
 
-**Next on Mac — U16.** Finish automation before inviting the owner.
-Start the [four-minute chooser](prototypes/workbench/macos/README.md#optional-manual-acceptance)
-only when they are ready. The first window timed out at Save As.
-Then take U23 and U111 one screen at a time. Check #254 for replies.
+**Next on Mac — U23 and U111.** Finish automation before inviting the
+owner. Explain the purpose of each check and guide one step at a time.
+Check #254 for replies.
 Neither listener comprehension nor design approval is established.
 Keep [the physical and clean-install checks](#m2--evidence-and-remaining-work)
 open on both platforms. Leave the cloud schedule and M2 stopping point intact.
@@ -67,10 +67,9 @@ at default CPU affinity. Keep physical presentation latency open.
 the first failing capture record the build identity, frame,
 read target, GL error flags and byte classification where available.
 Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
-Continue active U01 with the offline
-walkthrough on clean Linux and Mac desktops. U16 needs affirmative
-native Mac choices, U23 needs listeners, and U17 needs redistribution
-review for the selected channel. Keep G02 and GPU routing on hold
+Continue active U01 with the offline walkthrough on clean Linux and
+Mac desktops. U23 needs listeners and U17 needs redistribution review
+for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
 **Recent integrations.** The
@@ -266,8 +265,8 @@ series. Close only #405 with that PR. Keep #5 and #250 open.
 and [Mac diagnostics](https://github.com/david-hoffman/meridian-optics/issues/250)
 track follow-up evidence, including the final merge and CI results.
 
-This checkpoint has 141 of 151 M2 rows, 42 of 44 M3 rows and 30 of
-33 M4 rows done. These counts do not pass the gates.
+Before the attended Mac file check, `5f18921` had 141 of 151 M2 rows,
+42 of 44 M3 rows and 30 of 33 M4 rows done. These counts do not pass the gates.
 
 **Hosted Mac queue.** The [main check after #366](https://github.com/david-hoffman/meridian-optics/actions/runs/50773502266)
 twice ran zero steps on Mac. GitHub reported arm64 capacity limits.
@@ -743,8 +742,8 @@ Removal left the two journals, recovered files, originals and
 unrelated file intact. Candidate ELF SHA-256 was
 `c475dfe26eedf0ee28d4ad597897b7a50c12677ab0bfca7e772118ada3f504db`.
 The package stayed private. See [#405](https://github.com/david-hoffman/meridian-optics/issues/405)
-for the installed file-version checks. Physical input, affirmative Mac
-choices and listening remain open.
+for the installed file-version checks. Physical editing and listening
+remain open.
 
 ### Designer review
 
@@ -1339,7 +1338,7 @@ requests, issues and CI before starting another branch.
 | Task | Demonstrated | Next check |
 | --- | --- | --- |
 | [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md), X11 and Wayland navigation, focus across virtual outputs, AppKit history and input-method callbacks | Run the [offline walkthrough](Desktop-check.html) on physical Linux and Mac desktops. Check keyboards, clipboard, candidate placement while changing scale, selection, light and dark themes and responsiveness during a large trace. Record the toolkit decision. |
-| [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK Open and Save As](docs/path-entry.md), typed paths on both systems, native Mac cancellation | On macOS use the [manual fixture](prototypes/workbench/macos/README.md#optional-manual-acceptance) and verify both affirmative choices. |
+| [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and installed workflows remain under U01 and U03. |
 | [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
 | [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
 | [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |

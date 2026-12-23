@@ -37,7 +37,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
-| U16 | M2 | Blocked | U11 | File dialogs | Local Mac native cancellation preserved unsaved edits. Manual Save As timed out. Start macos/smoke.py --manual-native with the owner ready for both choices. #29. |
+| U16 | M2 | Done | U11 | File dialogs | GTK and AppKit Save As, Open, cancellation and typed paths passed. Checked file text and Undo on the Mac. See docs/mac-m2-session.md and docs/path-entry.md. #29. |
 | U145 | M2 | Done | U65,U119 | Nested KWin comparison | Stock and U65 clients matched focused spots and saved files on native Wayland under nested KWin. See docs/kde-blur.md. #376. |
 | U17 | M2 | Active | U06,U145 | Desktop notices | Mac release inputs and payloads verified. Gate still blocks on KDE blur, SDK terms and dispatch attribution. Review the intended channel. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |

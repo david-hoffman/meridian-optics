@@ -27,7 +27,8 @@ replaced and restored two same-version apps. If a capture fails,
 before repeating the trial. The [offline desktop
 walkthrough](Desktop-check.html#visit) includes a keyboard singlet,
 recovery, screen-reader checks and a downloadable million-ray lens.
-Real desktop input, speech, affirmative Mac file choices, redistribution
+The [native Mac file check](docs/mac-m2-session.md#u16--native-file-dialogs)
+verified Save As and Open. Physical editing, speech, redistribution
 and clean installations are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
 awaits designer review. In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
