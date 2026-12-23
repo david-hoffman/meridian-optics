@@ -1,5 +1,12 @@
 # U23 Linux screen-reader probe
 
+The owner parked U23 outside M2. Keep keyboard navigation and automated
+accessibility checks. When listening tests resume, use VoiceOver on macOS
+and Orca on Linux. Navigate to the rear radius by ear, identify the row,
+column, sign and units, then repeat the [row 200 error and correction](../Desktop-check.html).
+Record which values, errors and plot results were understandable in
+[#40](https://github.com/david-hoffman/meridian-optics/issues/40).
+
 The [current speech test](#u47--orca-speech-through-a-private-virtual-output)
 verifies Orca’s error messages, recovery, repeat edits and interruptions
 on a private virtual output. Listening tests and VoiceOver are still open.

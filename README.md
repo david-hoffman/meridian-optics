@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 141 of 151 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 142 of 149 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -36,8 +36,9 @@ In **Focus…**, [try one detector for all fields](docs/imaging-study.md#i36--fo
 and see which spots grow as the weighted radius falls.
 If the spot reports 100% sampled flux, [check the rim probes](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
 before assuming the aperture is clear.
-The editor supports on-axis constant-index projects. Spectral projects open read-only. A packaged
-alpha is still in development.
+The editor supports on-axis constant-index projects. Spectral projects open read-only.
+The desktop alpha is available as [source](prototypes/workbench/README.md#run-from-source).
+From the repository root, use the pinned Rust toolchain to build and launch it.
 
 ```sh
 cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml
@@ -151,4 +152,4 @@ with Playwright to exercise the three offline pages in Chromium.
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)
 - [Contribution and agent handoff](AGENTS.md) · [MIT license](LICENSE)
 
-The headless workflow passed Linux and macOS CI. The separate [200-row grid experiment](prototypes/grid/README.md) uses synthetic data. Desktop qualification and packaging are still open.
+The headless workflow passed Linux and macOS CI. The separate [200-row grid experiment](prototypes/grid/README.md) uses synthetic data. Physical desktop qualification is in progress. [Binary distribution](docs/workbench-licenses.md) is deferred.

@@ -104,9 +104,10 @@ checkpoint, tries to recover a discarded name and rejects multiline
 paste. It checks that modified Space cannot submit and plain Space
 saves the corrected project. With XIM it also cancels one Pinyin
 candidate, commits 光学 and verifies the file `Étalon光学.json` against
-the original example. These runs exercise the X11 input path. Physical
-macOS input methods, VoiceOver and affirmative system sheet selection
-still require separate tests.
+the original example. These runs exercise the X11 input path.
+The [Mac file check](mac-m2-session.md#u16--native-file-dialogs) verified
+both native selections separately. Physical macOS input methods and
+VoiceOver still require separate tests.
 
 ## U52 error and selection contrast
 

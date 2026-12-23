@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
@@ -37,7 +38,7 @@ def check_board(page: Page) -> None:
         expect(page.locator(f'button[value="{stage}"] small')).to_have_text(
             f"{done}/{len(rows)}"
         )
-    for status in ("Ready", "Done"):
+    for status in ("Ready", "Parked", "Done"):
         page.locator("#filter").select_option(status)
         expected = [
             t["id"]
@@ -82,18 +83,21 @@ def check_board(page: Page) -> None:
 def check_desktop(page: Page) -> None:
     with TemporaryDirectory(prefix="Row 200 ") as folder:
         compare_files(page, Path(folder))
-        check_installed_steps(page, Path(folder))
+        check_desktop_steps(page, Path(folder))
 
 
-def check_installed_steps(page: Page, folder: Path) -> None:
-    visit = page.get_by_role("region", name="On each installed desktop")
+def check_desktop_steps(page: Page, folder: Path) -> None:
+    visit = page.get_by_role("region", name="On each Linux and Mac desktop")
+    expect(visit.get_by_text("Build the workbench from source")).to_be_visible()
     for summary in visit.locator("summary").all():
         summary.press("Enter")
     rows = visit.get_by_label("Copy both rows with their tabs")
     expect(rows).to_be_visible()
     expect(rows).to_have_value("50\t5\t1.5\t10\n-50\t49.152542372881356\tAir\t10")
     expect(visit.get_by_text("Reopen the saved lens")).to_be_visible()
-    expect(visit.get_by_text("With Orca or VoiceOver", exact=False)).to_be_visible()
+    expect(
+        visit.get_by_text("keyboard focus and selection in both themes")
+    ).to_be_visible()
     expect(visit.get_by_text("File → Save recovery copy")).to_be_visible()
     expect(visit.get_by_text("File → Open project…")).to_be_visible()
     with page.expect_download() as pending:
@@ -108,6 +112,7 @@ def check_installed_steps(page: Page, folder: Path) -> None:
     report = visit.get_by_label("One report per desktop")
     expect(report).to_be_visible()
     expect(report).to_have_js_property("readOnly", True)
+    expect(report).to_have_value(re.compile("source revision, build and launch"))
     expect(page.locator("#summary")).to_have_text("Both files matched byte for byte.")
 
 
@@ -198,7 +203,9 @@ def check_comparison(page: Page) -> None:
     choose("0°")
     expect(rms).to_have_text(["20.86 µm", "1.03 µm"])
     detector.focus()
-    detector.press("ArrowDown")
+    # Headless Chromium on macOS leaves even a plain select unchanged
+    # on ArrowDown. Type the unique first letter of “Paraxial d line”.
+    detector.press("p" if sys.platform == "darwin" else "ArrowDown")
     expect(detector).to_have_value("paraxial_d")
     expect(rms).to_have_text(["25.12 µm", "1.38 µm"])
     detector.select_option(value="on_axis")

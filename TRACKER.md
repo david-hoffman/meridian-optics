@@ -13,6 +13,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | F07 | M0 | Done | F06 | README progress | Six tests cover M0–M6 gates, tracker counts and alternative text. CI checks both outputs. #256. |
 | F08 | M0 | Done | F04,F07,U100 | Offline browser workflows | Playwright exercised three pages at two widths. Seven negative controls failed as expected. See docs/development.md. #319. |
 | F09 | M0 | Done | F08 | Standalone local files | The offline browser reloaded the focus bookmark, compared actual JSON files and caught five isolated faults. See docs/development.md. #326. |
+| F10 | M0 | Done | F09 | Mac offline keyboard check | Headless Chromium on macOS selected Paraxial by typing p. All six cases passed with the same detector and spot checks. See docs/development.md. |
 | D01 | M1 | Done | F03 | Prescription v1 | examples/singlet.json round-trips with units, weights, IDs, object, stop and sensor. meridian-project tests reject bad versions and identify row and field. #1. |
 | D02 | M1 | Done | D01 | Compile a design | Design retains IDs and revision. Compiled SI surfaces and mixed-ray results equal the built-in fixture in prescription.rs. #1. |
 | D07 | M1 | Done | F02 | Sphere tangencies | 200 signed axial ties plus adjacent floats, oblique tangent and near-plane controls pass. See docs/batch.md. #7. |
@@ -28,7 +29,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
-| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Run Desktop-check.html on physical Linux and Mac desktops. Check 200 rows, keyboard, IME, scaling, clipboard, speech and a dense trace. Record go or switch. #5. |
+| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Mac AppKit view tests passed at 2×. See docs/mac-m2-session.md. Check physical input, clipboard, composition, scale changes and dense response on both desktops. Record go or switch. #5. |
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
@@ -36,9 +37,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U12 | M2 | Done | D06 | Latest analysis worker | Eight worker tests cover stale completion, cancellation, one pending request, focus-only reuse and shutdown. See docs/worker.md. #21. |
 | U13 | M2 | Done | D06 | Linked optical views | Signed sag, calibrated views, clipped endpoints and selection checked against 19,957 independent rays. See docs/linked-views.md. #23. |
 | U15 | M2 | Done | U12 | Responsive cancellation | Pupil, fit and projection passes check every 4,096 samples or sooner. Pre-change bits and focus cache survive interrupt and retry tests. #28. |
-| U16 | M2 | Blocked | U11 | File dialogs | Linux dialogs and native Mac cancellation passed. AppKit approval requires a person. Use macos/smoke.py --manual-native on a Mac. #29. |
+| U16 | M2 | Done | U11 | File dialogs | GTK and AppKit Save As, Open, cancellation and typed paths passed. Checked file text and Undo on the Mac. See docs/mac-m2-session.md and docs/path-entry.md. #29. |
 | U145 | M2 | Done | U65,U119 | Nested KWin comparison | Stock and U65 clients matched focused spots and saved files on native Wayland under nested KWin. See docs/kde-blur.md. #376. |
-| U17 | M2 | Active | U06,U145 | Desktop notices | Verified the pending-review release check. Review KDE blur, SDK-derived code and dispatch attribution for the final package. #33. |
 | U18 | M2 | Done | U09,U11,U12,U15 | Integrated desktop evaluation | Linux editing, clipping, saves and reopening passed. Five hosted Mac frames checked focus, undo, dark and narrow views. #34. |
 | U19 | M2 | Done | U09 | First paint precision | Opening the full-precision example leaves revision 1 and no undo entry. Tests cover first render, repeated frames, undo and reopen. #35. |
 | U20 | M2 | Done | U12 | Through-focus RMS | 13,247 projections agree within 0.000000000021 µm with an independent high-precision pair calculation. See docs/focus-curve.md. #36. |
@@ -46,7 +46,6 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U22 | M2 | Done | U06 | Candidate input | Fcitx 5 XIM Pinyin selection and cancellation passed in the grid on Linux X11. See docs/ime.md. #39. |
 | U127 | M2 | Done | U117,U121 | Focus the safe choice | Keep editing preserved a live draft. Orca read each pending action and both choices. See docs/screen-reader.md. #299. |
 | U136 | M2 | Done | U64,U86 | Removed accessibility nodes | Interrupted role lookup discarded partial labels and focus. Fresh X11 reads passed while other errors still failed. See docs/path-entry.md. #333. |
-| U23 | M2 | Active | U06,U127,U136,U141 | Screen reader workflow | Orca repeated edits and AppKit cell focus passed. U47 verified synthesized playback. Check intelligibility and VoiceOver. See docs/screen-reader.md. #40. |
 | U24 | M2 | Done | U06 | Font fallback | Local font fallback restored both Han characters. Checked missing files and both UI families. See docs/ime.md. #41. |
 | U25 | M2 | Done | U11 | Recovery journal | Linux crash and restart restored the valid model and rejected paste into an unsaved copy. See docs/recovery.md. #43. |
 | U26 | M2 | Done | U12,U13,U15 | Dense workbench | Bounded marks retain real IDs. A million-ray run measured 42 ms Cancel and 848 ms Retry. See docs/foreground.md. #44. |
@@ -157,9 +156,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | Both debug probes classify reads. Linux faults retained eight verified frames. Inspect the first failed Mac read and GL errors in docs/mac-readback.md. #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Cause remains open. Preserve the first failed read and earlier frames per docs/mac-readback.md. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
-| U111 | M2 | Active | U25,U41 | Designer feedback | Original Mac review complete in #254. Review U137 and the revised focus, plot status and recovery screens with the designer before closing. |
+| U111 | M2 | Active | U25,U41 | Designer feedback | Original review in #254. Finish automation before showing focus, cancellation and recovery one at a time. Record the designer’s decisions there. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |
 | U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
@@ -175,7 +174,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
 | U146 | M2 | Done | U07,U60,U145 | Installed Wayland launch | Checked the RMS circle and scale bar, saved and reopened the same singlet through upgrade and rollback, and verified purge. See docs/debian-pilot.md. #382. |
-| U05 | M2 | Open | U03,U04,U17,U32,U33,U60,U69,U91,U99,U146 | Installable alpha | Test a Linux bundle and macOS app on clean desktops using the workbench demo, including keyboard-only operation. See #405 for the installed file checks. |
+| U05 | M2 | Open | U03,U04,U32,U33,U60,U69,U91,U99,U146 | Desktop alpha from source | Build from the locked source on Linux and macOS. Complete the desktop walkthrough on both, including keyboard-only operation, spot comparison, saving and reopening. See #405 for file checks. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
@@ -258,7 +257,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |
 | R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
-| R03 | M6 | Open | R02 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization, and test install, upgrade and rollback. |
+| U17 | M6 | Parked | U06,U145 | Desktop notices | Deferred until binary distribution. Review KDE blur, Apple SDK terms and dispatch attribution for the intended channel before shipping a bundle. Keep the release check. #33. |
+| R03 | M6 | Open | R02,U17 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization. Test clean installs without development tools, interrupted installation, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
 | G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
@@ -266,6 +266,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | G07 | GPU | Done | G06 | Fixed launch replay | One native x input differed across Linux and macOS. All 36 fixed S10 hit coordinates matched bitwise. See prototypes/gpu/README.md. #219. |
 | G02 | GPU | Blocked | G01,G04 | Device experiment | Software sweep passed in PR #31. Repeat on physical Vulkan and Metal hosts. No qualifying adapters available here. See prototypes/gpu. #6. |
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
+| U23 | Lab | Parked | U06,U127,U136,U141 | Screen reader workflow | Deferred by the owner. Orca playback and Mac native focus passed. Independent navigation and intelligibility with VoiceOver and Orca still need listeners. #40. |
 | L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
 | L02 | Lab | Parked | L01 | Non-sequential transport | Prototype a separate scene solver for sources, detectors, scattering, ghosts and stray light with energy accounting. |
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
