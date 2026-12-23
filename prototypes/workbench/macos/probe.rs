@@ -679,6 +679,7 @@ struct Probe {
     wait_since: Option<Instant>,
     step: usize,
     handled: bool,
+    close_logged: bool,
     constructed_paint: Option<Paint>,
     requested_image: Option<ImageRequest>,
     image: Option<Arc<egui::ColorImage>>,
@@ -687,6 +688,7 @@ struct Probe {
 impl eframe::App for Probe {
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         self.bench.on_exit(gl);
+        println!("U109 shutdown=on-exit");
     }
 
     fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
@@ -940,6 +942,9 @@ impl eframe::App for Probe {
                 self.bench.execute(ctx, super::Action::Quit);
             } else {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            if !std::mem::replace(&mut self.close_logged, true) {
+                println!("U109 shutdown=close-requested");
             }
             return;
         };
@@ -2056,10 +2061,13 @@ pub fn run(
                 wait_since: None,
                 step: 0,
                 handled: false,
+                close_logged: false,
                 constructed_paint: None,
                 requested_image: None,
                 image: None,
             }))
         }),
-    )
+    )?;
+    println!("U109 shutdown=returned");
+    Ok(())
 }

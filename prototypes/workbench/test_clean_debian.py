@@ -442,7 +442,7 @@ class WaylandDisplay(unittest.TestCase):
 class InstalledRecovery(unittest.TestCase):
     def test_host_cannot_start_a_recovery_session(self):
         with self.assertRaisesRegex(RuntimeError, 'clean pilot'):
-            recovery.exercise({}, 'upgrade', 'unverified')
+            recovery.exercise({}, 'upgrade', 'unverified', pilot.project_snapshot)
 
     def test_wrong_profile_or_model_cannot_verify_a_checkpoint(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -471,6 +471,22 @@ class InstalledRecovery(unittest.TestCase):
                     recovery.checkpoint(path, source, model)
             write(source=None)
             recovery.checkpoint(path, None, model)
+            with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                recovery.checkpoint(path, None, model, cancelled=True)
+            raw = b''
+            write(draft=None)
+            with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                recovery.checkpoint(path, None, model, cancelled=True)
+            write(source=None, draft=None)
+            recovery.checkpoint(path, None, model, cancelled=True)
+            path.write_bytes(path.read_bytes()[:-8])
+            with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                recovery.checkpoint(path, None, model, cancelled=True)
+            for field in ({'beam_len': 0}, {'stamp': {'id': 1}}):
+                write(source=None, draft=None, **field)
+                with self.assertRaisesRegex(RuntimeError, 'Wrong recovery'):
+                    recovery.checkpoint(path, None, model, cancelled=True)
+            write(source=None)
             path.chmod(0o644)
             with self.assertRaisesRegex(RuntimeError, 'private'):
                 recovery.checkpoint(path, None, model)

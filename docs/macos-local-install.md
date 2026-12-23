@@ -107,11 +107,30 @@ neighbouring Documents folder byte for byte. They are never opened by
 these three instances. The earlier bundled probe covers a typed save
 and reopen. The trial leaves the actual Applications folder untouched.
 
+### U03 and U05 · Discover the other build's draft
+
+After each of the Private and Restored normal quits, start the exact
+executable from the installed bundle directly in the other build's
+[U126 test home](recovery.md#u126--read-a-row-200-draft-with-the-other-mac-probe).
+The debug readers have already restored and verified those drafts.
+Use a separate temporary file first to check that an ordinary read is
+silent and closing a file locked with `flock` produces Darwin's
+`NOTE_FUNLOCK` event.
+
+Watch the one synthetic journal for that event while the release child
+is live. Interrupt only that child, then compare the identity, timestamps
+and digest of the journal, lens and recovered copy. Verify both bundles
+again. The log must show Private unlocking Stock's draft and Restored
+unlocking Private's. The notification identifies only the watched file.
+It shows a startup scan in the isolated profile. Even a rejected record
+can be unlocked, so the release recovery prompt and **Open a copy** still
+need a desktop check.
+
 Both builds are version 0.1.0. These two directory renames exercise
 local replacement and rollback in an isolated session. If the second
 rename fails the pilot attempts to restore the first directory. There
 is no crash-atomic installer here. Interruption between renames,
-migration across versions, existing recovery state and the experience
+migration across versions, interactive recovery and the experience
 on a clean Mac remain separate tests.
 
 ## Limits

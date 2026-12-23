@@ -330,6 +330,14 @@ After the journal publishes the edit, the harness verifies the running
 executable and its parentage before sending SIGKILL to that child.
 The newly installed build restores a copy. In a separate profile,
 repeat with the newer writer and the previous reader after rollback.
+
+Choose **Open a copy**, check the rejected paste and press Escape.
+The independent checkpoint must now contain the valid gap with no
+draft or source. Try **Save As** over the original. Require refusal,
+the unsaved status, the expected spot, both checkpoints, the original
+file identity and no backup. Save to a new name. Wait for the editor
+to show the new name and Saved before pressing New. Reopen by path and
+check revision 1, the full prescription, gap and all 2,048 rays.
 Check the saved files and both interrupted journals again after
 package removal. The profiles stay in the disposable container.
 
@@ -345,10 +353,15 @@ reproduced both saved files byte for byte.
 A repeat with the [U146 pair](#u146--focus-and-reopen-on-native-wayland)
 preserved 48.93712567890123 mm on upgrade and 47.68712567890123 mm
 on rollback.
-This exercises application interruption and subsequent package changes
-using journal v1 and lens schema 1.0 under Xvfb. Power loss, an interrupted
-installer, a schema change, macOS and physical desktop use are separate
-checks. The private pilots remain subject to the redistribution hold.
+
+Separately, a disposable variant of this pilot on 23 December used
+`dpkg --unpack` on each verified replacement. It observed
+`install ok unpacked 0~pilot2` on upgrade and `install ok unpacked 0~pilot1`
+on rollback. Checksums matched before and after `dpkg --configure`.
+Both recovered files reproduced the digests above after purge. The
+normal command continues to use apt. No package manager was killed.
+Installer interruption, clean-machine distribution and power loss
+remain outside this application recovery check.
 
 ### I21 · Reopen a spectral pair after rollback
 

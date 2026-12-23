@@ -270,3 +270,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | L02 | Lab | Parked | L01 | Non-sequential transport | Prototype a separate scene solver for sources, detectors, scattering, ghosts and stray light with energy accounting. |
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
 | L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
+
+## M2 verification in progress
+
+U03 and U05 remain Open pending their prerequisites. [#410](https://github.com/david-hoffman/meridian-optics/issues/410)
+tracks [interrupted study creation](docs/project-versions.md#u03--interrupt-a-checked-study-copy),
+[keyboard use from source](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build),
+[recovery after rollback](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
+and [Mac release startup](docs/macos-local-install.md#u03-and-u05--discover-the-other-builds-draft).
+For active U109, check [errors consumed during painting](docs/mac-readback.md#a-paint-error-can-escape-both-read-checks)
+before interpreting the flags on a failed Mac read.

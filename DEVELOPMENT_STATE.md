@@ -1,4 +1,4 @@
-# Meridian development state · 21 December 2026
+# Meridian development state · 23 December 2026
 
 ## Owner instruction · Pause after M2
 
@@ -49,6 +49,28 @@ walkthrough on clean Linux and Mac desktops. U16 needs affirmative
 native Mac choices, U23 needs listeners, and U17 needs redistribution
 review for the selected channel. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
+
+**U03, U05 and U109 · 23 December.** Keep these checks separate from
+the [local Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409).
+The [study-copy child](docs/project-versions.md#u03--interrupt-a-checked-study-copy)
+exited after linking the 1.1 file and before directory sync. The 1.0
+lens, its independent draft, the new study and the subsequent backup
+passed on Linux. The installed [Save destination check](docs/installed-singlet.md#u03--which-file-does-save-replace)
+passed in both directions on Debian 13. The [locked Linux source build](docs/installed-singlet.md#linux-source-run-on-23-december-2026)
+passed keyboard construction, Undo, Redo, the pinned comparison and both
+reopens at 39.263 and 13.108 µm under Xvfb. It also passed both file
+refusals and backup checks. Follow [#410](https://github.com/david-hoffman/meridian-optics/issues/410)
+for [recovery after rollback](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
+and [Mac release startup](docs/macos-local-install.md#u03-and-u05--discover-the-other-builds-draft).
+The Mac scan alone cannot establish interactive recovery.
+
+With an injected [paint error](docs/mac-readback.md#a-paint-error-can-escape-both-read-checks),
+the old GL read flags stayed clear. The new debug check stopped at
+painting with error 0x500 before read 9. The skipped read, zero result
+and paint fault each retained eight verified images. Preserve the
+first real Mac failure for [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
+Keep the physical walkthrough open. The separate package trial does
+not grant redistribution approval.
 
 **Recent integrations.** The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
