@@ -37,6 +37,12 @@ Neither listener comprehension nor design approval is established.
 Keep [the physical and clean-install checks](#m2--evidence-and-remaining-work)
 open on both platforms. Leave the cloud schedule and M2 stopping point intact.
 
+**F10 · Mac verification.** The [offline browser check](docs/development.md#offline-browser-checks)
+now uses the first letter of Paraxial on macOS. The original Down Arrow
+step left even a plain HTML select unchanged in headless Chromium.
+All six cases passed on the M4 with the same numerical assertions.
+No product controls or optical references changed.
+
 [U136](docs/path-entry.md#u136--an-object-disappears-during-a-redraw)
 merged in [#335](https://github.com/david-hoffman/meridian-optics/pull/335)
 as `f3cd2f9` with the reviewed `c8aaee2` tree. All six PR checks passed.

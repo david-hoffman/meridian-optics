@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
@@ -198,7 +199,9 @@ def check_comparison(page: Page) -> None:
     choose("0°")
     expect(rms).to_have_text(["20.86 µm", "1.03 µm"])
     detector.focus()
-    detector.press("ArrowDown")
+    # Headless Chromium on macOS leaves even a plain select unchanged
+    # on ArrowDown. Type the unique first letter of “Paraxial d line”.
+    detector.press("p" if sys.platform == "darwin" else "ArrowDown")
     expect(detector).to_have_value("paraxial_d")
     expect(rms).to_have_text(["25.12 µm", "1.38 µm"])
     detector.select_option(value="on_axis")
