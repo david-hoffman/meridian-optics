@@ -41,13 +41,15 @@ def keep_completed(work, report, output, frames=AUTOMATED):
             rf'|{names} step=\d+ frame=\d+->\d+ pass=\d+->\d+ elapsed=[\d.]+(?:ns|µs|ms|s)'
             rf'|(?:readback|painted) {names} frame=\d+ size=\d+ × \d+ pass=\d+'
             rf'|{names} masthead=\d+/\d+ required>\d+'
+            r'|shutdown=(?:close-requested|on-exit|returned)'
             r'|GL consumed next=\d+ site=(?:paint_mesh|painting|callback|prepare_painting'
             r'|FRAMEBUFFER_SRGB|tex_parameter|tex_sub_image_2d|tex_image_2d|generate_mipmap'
             r'|create_vertex_array|vertex_attrib_pointer_f32|enable_vertex_attrib_array'
             r'|bind_vertex_array|bind_buffer|before_init|after_init|other) error=0x[0-9a-f]+'
             r'|GL read=\d+ size=\d+x\d+ framebuffer=-?\d+ buffer=0x[\da-f]+'
             r' before=0x[\da-f]+ after=0x[\da-f]+ result=(?:unchanged-A5|all-zero|other))')
-        lines = [line for line in report.splitlines() if allowed.fullmatch(line)]
+        lines = [line for line in report.splitlines()
+                 if line == 'Workbench probe complete' or allowed.fullmatch(line)]
         if not lines:
             return
         output.mkdir(mode=0o700, parents=True)

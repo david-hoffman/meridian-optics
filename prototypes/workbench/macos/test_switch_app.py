@@ -10,7 +10,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 import switch_app as switch
 
@@ -251,7 +251,8 @@ class SwitchTest(unittest.TestCase):
     def test_watch_rejects_stale_notifications_wrong_file_and_other_events(self):
         with patch.object(switch, 'select') as kernel, patch.object(sys, 'platform', 'darwin'):
             kernel.KQ_FILTER_VNODE, kernel.KQ_EV_ERROR, kernel.KQ_EV_EOF = -4, 0x4000, 0x8000
-            queue = kernel.kqueue.return_value.__enter__.return_value
+            # Darwin kqueue exposes control and close, without __enter__ or __exit__.
+            queue = kernel.kqueue.return_value = Mock(spec_set=['control', 'close'])
 
             def notification(changes, limit, timeout):
                 if changes or (not timeout and kind != 'stale'):
@@ -262,10 +263,17 @@ class SwitchTest(unittest.TestCase):
                                         fflags=2 if kind == 'other event' else 0x100)]
 
             queue.control.side_effect = notification
+            kind = 'unlock'
+            with switch.watch_unlock(self.stock.source) as observed:
+                self.assertTrue(observed(1))
+                queue.close.assert_not_called()
+            queue.close.assert_called_once_with()
             for kind in ('stale', 'other file', 'other event', 'error'):
+                queue.close.reset_mock()
                 with self.subTest(kind=kind), self.assertRaises(RuntimeError):
                     with switch.watch_unlock(self.stock.source) as observed:
                         observed(1)
+                queue.close.assert_called_once_with()
 
     def test_release_waits_for_matching_record_and_interrupts_only_its_child(self):
         (self.base / 'Long singlet.json').write_bytes(b'synthetic')

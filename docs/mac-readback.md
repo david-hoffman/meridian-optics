@@ -218,6 +218,23 @@ same paired header count. Skipping and zeroing read 9 still produced
 `unchanged-A5` and `all-zero`, respectively. Both stopped at zero header
 pixels and retained the eight preceding captures.
 
+## When all frames pass but the process times out
+
+In [the original job on 2320974](https://github.com/david-hoffman/meridian-optics/actions/runs/51258676666/job/158335252965)
+on Darwin 26.7.3 arm64, all 12 PNGs in the failed readback directory
+matched the stock images byte for byte. The ninth read used framebuffer
+0 and GL_BACK at 1,024 × 642. Both flags were clear and the paired
+header counted 31,908 pixels. The job printed \`Workbench probe complete\`
+and reported a subprocess timeout. See [the archive comparison](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7981355401).
+
+That marker means the last walkthrough step passed. The close request
+comes on a later update. For a future failure, look in \`readback.txt\`
+for the last \`U109 shutdown=\` marker. The probe records \`close-requested\`
+once after sending Close, \`on-exit\` after the workbench exit callback
+and \`returned\` when the native event loop returns successfully. None
+of these markers replaces a successful process exit. The timeout and
+all image checks still apply.
+
 ## Next Mac check
 
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)

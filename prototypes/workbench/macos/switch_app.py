@@ -1,6 +1,6 @@
 """U95. Launch both local Apple pilots and rehearse a reversible replacement."""
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import fcntl
 from hashlib import sha256
 import os
@@ -61,7 +61,8 @@ def watch_unlock(path):
     if sys.platform != 'darwin':
         raise RuntimeError('Expected native macOS for the release scan')
     unlock = 0x100
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as file, select.kqueue() as queue:
+    with (os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as file,
+          closing(select.kqueue()) as queue):
         event = select.kevent(file.fileno(), filter=select.KQ_FILTER_VNODE,
                               flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR, fflags=unlock)
         queue.control([event], 0, 0)

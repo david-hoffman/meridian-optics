@@ -114,6 +114,19 @@ U109 best-rms masthead=0/1000 required>800"""
                 run_window([sys.executable, '-c', f'print({self.first!r})'], work, work / 'log', failure=None)
             self.assertEqual(list(work.iterdir()), [work / 'log'])
 
+    def test_timeout_after_last_capture_still_fails_and_keeps_close_progress(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            (work / 'initial-160-100.rgb').write_bytes(bytes((20, 41, 63)) * 16000)
+            expected = self.first + '\nWorkbench probe complete\nU109 shutdown=close-requested\n'
+            report = expected + 'U109 shutdown=/private/path'
+            command = [sys.executable, '-c', f'import time; print({report!r}, flush=True); time.sleep(10)']
+            output = work / 'failed'
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run_window(command, work, work / 'probe.txt', frames=('initial',), failure=output, timeout=2)
+            self.assertEqual((output / 'readback.txt').read_text(), expected)
+            self.assertTrue((output / 'initial.png').is_file())
+
     def test_no_frame_on_partial_write_or_untrusted_file(self):
         for mode in ('short', 'symlink', 'hardlink', 'duplicate', 'failed'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
