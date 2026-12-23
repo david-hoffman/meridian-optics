@@ -26,10 +26,10 @@ replaced and restored two same-version apps. If a capture fails,
 [inspect the previous images and graphics log](docs/mac-readback.md#keep-the-first-failure)
 before repeating the trial. The [offline desktop
 walkthrough](Desktop-check.html#visit) includes a keyboard singlet,
-recovery, screen-reader checks and a downloadable million-ray lens.
+recovery, display checks and a downloadable million-ray lens.
 The [native Mac file check](docs/mac-m2-session.md#u16--native-file-dialogs)
-verified Save As and Open. Physical editing, speech, redistribution
-and clean installations are still open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
+verified Save As and Open. Physical editing and the full workflow on
+both platforms remain open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
 awaits designer review. In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
 [Wheel zoom](docs/linked-views.md#u140--zoom-a-locked-comparison)
@@ -121,11 +121,11 @@ Tasks vary in scope. The count does not estimate time remaining.
 | --- | --- | --- | --- |
 | M0 · Feasibility | Passed | Move the image plane on a fixed singlet. | CLI, interactive study and independent calculations agree to the stated precision on Linux. |
 | M1 · Headless design | Passed | Edit a text prescription, trace, refocus and export a bundle of results. | A clean Linux and macOS checkout reproduces the reference file and reports a deliberately invalid design precisely. |
-| M2 · Desktop alpha | Pending | Build that singlet without writing code. | Install, edit, undo, compare spots, save and reopen on both platforms without a development toolchain. |
+| M2 · Desktop alpha | Pending | Build that singlet without writing code. | Build the workbench from source on Linux and macOS. On both desktops, edit, undo, compare spots, save and reopen the lens. |
 | M3 · Imaging beta | Pending | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
 | M4 · Image quality | Pending | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
 | M5 · Design tools | Pending | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
-| M6 · Distribution | Pending | A new user installs, follows the tutorial, exports results and upgrades safely. | Both platform smoke tests, compatibility fixtures and numerical release report pass. |
+| M6 · Distribution | Pending | A new user installs, follows the tutorial, exports results and upgrades safely. | Review binary redistribution and verify clean installs without development tools on both platforms. Pass platform smoke tests, compatibility fixtures and the numerical release report. |
 | GPU · Parallel track | Parallel | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
 | Lab · Longer term | Parked | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
 
@@ -134,10 +134,11 @@ Tasks vary in scope. The count does not estimate time remaining.
 [TRACKER.md](TRACKER.md) owns status and dependencies. The [offline board](Meridian.html) is generated from it.
 Pick a ready task, update its row, attach tests and commit the result. Split tasks before work if they cannot be verified in one change. Record a reason and a path to unblock stalled work. The [agent guide](AGENTS.md) defines the handoff.
 
-Each milestone needs one saved example or demonstrable workflow, automated checks, a short user-facing explanation of limits and a recorded platform result. A local source build cannot certify installation on another OS. Dates and throughput estimates wait for measured development and hardware data.
+Each milestone needs one saved example or demonstrable workflow, automated checks, a short user-facing explanation of limits and a recorded platform result. Each platform needs its own evidence. Dates and throughput estimates wait for measured development and hardware data.
 
 ## Scope decisions
 
+- For M2, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
 - Start with sequential imaging through centered optics. Add explicit coordinate breaks, reflections and more surface families after the base sign convention survives independent comparisons.
 - Use open prescriptions, published equations and independently built UX. Native commercial file compatibility needs a rights and fidelity review. No proprietary catalog or application is required.
 - Keep local projects usable offline. No server, account, cloud compute or external telemetry is required. Python automation and GPU hardware stay optional.

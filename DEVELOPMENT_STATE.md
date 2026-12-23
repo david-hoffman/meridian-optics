@@ -7,8 +7,18 @@ The owner set the stopping point on 21 December 2026. Complete the
 record the evidence for both platforms and pause autonomous development
 when M2 passes. Leave M3 through M6 and the GPU decision for an explicit
 restart. This applies to fresh sessions too. Keep the existing four-hour
-automation unchanged. Until M2 passes, prioritize installed workflows and
+automation unchanged. Until M2 passes, prioritize desktop workflows and
 recovery. Keep the remaining engineering work already in review safe.
+
+**Owner scope update · 23 December 2026.** Distribute the desktop alpha
+as free and open-source software built [from source](prototypes/workbench/README.md#run-from-source).
+U05 accepts a local build on each physical desktop. Developer tools may
+be present. Keep file compatibility, interrupted writes and recovery in M2.
+Clean installs without development tools and installer interruption move
+to R03. U17 remains a prerequisite for distributing binaries. U23 is
+parked. Retain keyboard navigation and automated accessibility coverage.
+The cloud session owns U03, U05 and U109. The local Mac session covers
+U01, U02, U04 and the U111 review. Record Linux evidence separately.
 
 ## Current checkpoint
 
@@ -28,14 +38,13 @@ spots, mixed units, reorder, interrupted paste recovery, the 1.0/1.1
 Save destination and million-ray Cancel and Retry. The release check
 still blocks redistribution. The intermittent capture did not recur.
 At `c1077e4` the owner completed [native Save As and Open](docs/mac-m2-session.md#u16--native-file-dialogs).
-Both project texts and Undo states matched. U16 brings M2 to **142 of 151**.
+Both project texts and Undo states matched. Deferring U17 and U23 leaves
+**142 of 149** M2 tasks complete. Neither deferred task passed.
 
-**Next on Mac — U23 and U111.** Finish automation before inviting the
-owner. Explain the purpose of each check and guide one step at a time.
-Check #254 for replies.
-Neither listener comprehension nor design approval is established.
-Keep [the physical and clean-install checks](#m2--evidence-and-remaining-work)
-open on both platforms. Leave the cloud schedule and M2 stopping point intact.
+**Next on Mac — U01 and U111.** Finish automation before inviting the
+owner. Check #254 for replies and use one screen at a time for designer
+feedback. Keep the [physical desktop checks](#m2--evidence-and-remaining-work)
+open on both platforms. No listening session is needed for M2.
 
 **F10 · Mac verification.** The [offline browser check](docs/development.md#offline-browser-checks)
 now uses the first letter of Paraxial on macOS. The original Down Arrow
@@ -67,9 +76,8 @@ at default CPU affinity. Keep physical presentation latency open.
 the first failing capture record the build identity, frame,
 read target, GL error flags and byte classification where available.
 Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
-Continue active U01 with the offline walkthrough on clean Linux and
-Mac desktops. U23 needs listeners and U17 needs redistribution review
-for the selected channel. Keep G02 and GPU routing on hold
+Continue active U01 with the offline walkthrough on Linux and Mac
+desktops using the locked source build. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
 **Recent integrations.** The
@@ -319,8 +327,8 @@ Independent review, 30 targeted tests, pinned Ruff, make check
 
 **U01, U03 and U05 · #5.** The [offline walkthrough](Desktop-check.html#visit)
 now includes physical desktop steps, a keyboard singlet, a dense
-lens, named recovery, interrupted sessions, native file choices,
-listening and an outline for recording observations separately.
+lens, named recovery, interrupted sessions, native file choices
+and an outline for recording observations separately.
 On Debian 13 the text from the browser exactly reproduced the two
 tab-separated rows in the installed singlet test. A supplemental
 private run on `f50f6a5` used File → Save recovery copy at Best RMS.
@@ -422,7 +430,7 @@ Controls catch exchanged frames, stale radii and an absent quadrant.
 A repeat of the X11 recovery trial through the shared shell path
 also passed in both directions. The AT-SPI cache warning persists.
 The full installation pilot is opt-in. CI runs portable controls.
-Keep U05 and U17 open for physical and distribution checks.
+U05 needs physical checks. U17 is deferred to binary distribution.
 
 ### I37 · Chief angle
 
@@ -1215,9 +1223,8 @@ changed digest test preserved the prior notice file. Keep the release
 review open in [#33](https://github.com/david-hoffman/meridian-optics/issues/33).
 
 Next for U01 and U02, use the [offline walkthrough](Desktop-check.html)
-on clean installed Linux and Mac desktops and repeat the U135 move
-with physical input. Keep the toolkit decision, desktop redistribution,
-native Mac approval and U23 listening open. W28 and W30–W31 cover
+on physical Linux and Mac desktops and repeat the U135 move.
+Keep the toolkit decision open. W28 and W30–W31 cover
 the clipped boundary and dispersive reference cases separately.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
@@ -1305,7 +1312,7 @@ U118 added an initial status bar in flat review. The current pair
 is at stops 10 and 12. A saved study identifies the embedded media
 without retaining the trial history.
 
-**Next for U23** — Check whether a listener can choose the right folder
+**Deferred U23** — When resumed, check whether a listener can choose the right folder
 from the path alone, close the dialog and resume editing the same cell.
 Repeat with similar names, punctuation and non-ASCII characters.
 Keep independent listening and VoiceOver open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
@@ -1339,13 +1346,16 @@ requests, issues and CI before starting another branch.
 | --- | --- | --- |
 | [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md), X11 and Wayland navigation, focus across virtual outputs, AppKit history and input-method callbacks | Run the [offline walkthrough](Desktop-check.html) on physical Linux and Mac desktops. Check keyboards, clipboard, candidate placement while changing scale, selection, light and dark themes and responsiveness during a large trace. Record the toolkit decision. |
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and installed workflows remain under U01 and U03. |
-| [U23 · Speech](https://github.com/david-hoffman/meridian-optics/issues/40) | Orca read both F-line charts and the edited cell. The Mac probe saw native focus. | Test independent navigation with [Orca and VoiceOver](docs/screen-reader.md). Verify the listener can distinguish values, signs and units. Playback duration cannot establish intelligibility. |
-| [U17 · Redistribution](https://github.com/david-hoffman/meridian-optics/issues/33) | [Notices](docs/workbench-licenses.md), [Linux protocol audit](docs/kde-blur.md), [Apple inputs](docs/apple-bindings.md) and a [private Foundation build](docs/dispatch-updates.md) | Review the actual release graphs, SDK terms, bindings, dispatch attribution and payloads for the chosen channel. Keep the private changes local and preserve the release check. |
 | [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
 | [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Keep both open. Repeat the [1.0 and 1.1 Save trial](docs/installed-singlet.md#u03--which-file-does-save-replace), insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on installed desktops. Check migration and recovery in both installed builds. Repeat the [U134 private Linux trial](docs/storage.md#installed-linux-trial) on clean installed desktops. |
+| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Repeat insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on both desktops. Check the [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery with source builds. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
-| U05 · Installed workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Verify the whole workflow on clean installed desktops without development tools. Cross-build recovery with the same schema does not establish cross-version migration or installer crash safety. |
+| U05 · Desktop workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Build the locked source and verify the complete singlet workflow on physical Linux and Mac desktops. Include keyboard-only operation. |
+
+**Deferred by the owner.** [U17](https://github.com/david-hoffman/meridian-optics/issues/33)
+keeps the [binary release check](docs/workbench-licenses.md) in place for M6.
+[U23](https://github.com/david-hoffman/meridian-optics/issues/40) preserves the
+[Orca and VoiceOver evidence](docs/screen-reader.md) for a future listening review.
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the
 detector at both gaps. Moving from 49.152542 to 48.625408 mm reduces
@@ -1392,15 +1402,15 @@ Upgrade restored 48.93712567890123 mm and rollback 47.68712567890123 mm.
 The three original files, two journals, two recovered files and unrelated
 file survived removal. The detached spectral pair passed a second trial
 on the same launcher code. This interrupts the app in a software-rendered
-Linux container. Repeat with installed Mac bundles and physical desktops. Verify installer
-interruption and schema migration separately before closing U03 or U05.
+Linux container. Verify schema migration and recovery on both platforms
+under U03. Installer interruption belongs to R03.
 
 [U126](docs/recovery.md#u126--read-a-row-200-draft-with-the-other-mac-probe)
 also merged in #297. The [two Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/50699803019/job/156445802156)
 exchanged the interrupted row 200 edit in both directions. Their binaries
 had different hashes. Each produced the same canonical copy as the
 two Linux controls. Both U103 checks passed. These are test executables.
-Keep regular installed Mac bundle recovery open.
+Check regular source-build recovery separately from the probes.
 
 ## Independent development while hardware is unavailable
 
