@@ -46,6 +46,14 @@ owner. Check #254 for replies and use one screen at a time for designer
 feedback. Keep the [physical desktop checks](#m2--evidence-and-remaining-work)
 open on both platforms. No listening session is needed for M2.
 
+**U01, U02 and U04 · Mac input.** The locked source build passed.
+[AppKit view tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results)
+held the original spot at 39.263 µm through an invalid gap and a
+−51 mm rear radius edit. Both exits from the ray fan returned to that
+cell. Row 200 matched the canonical bytes after Redo. The events came
+from a test window. Keep physical input, clipboard, input methods,
+display changes and the toolkit decision open.
+
 **F10 · Mac verification.** The [offline browser check](docs/development.md#offline-browser-checks)
 now uses the first letter of Paraxial on macOS. The original Down Arrow
 step left even a plain HTML select unchanged in headless Chromium.
@@ -772,8 +780,8 @@ checks and six local offline browser cases passed.
 Keep the editor (U02), linked plots (U04) and imaging workspace (I04)
 requests there. No vendor software was run and no layout has been chosen.
 
-The Mac build predates U113–U115 and U132. Keep U111 open for review
-of those changes and the proposal. Show a cancelled trace separately
+The first designer review predates U113–U115 and U132. Keep U111 open
+for review of those changes and the proposal. Show a cancelled trace separately
 from the reset singlet, since both can display 39.263 µm. For recovery,
 show the pasted rear radius and incomplete gap together before asking
 which values took effect. The original question was unclear.
@@ -1211,7 +1219,7 @@ Debian 13 passed workbench Clippy, 267 tests (two opt-in probes excluded),
 warning persisted. Ruff, repository checks, six browser cases, locked
 release tests, precommit and independent numerical and UI review passed.
 [Pair of sweep examples sent for review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7908134358).
-Keep U111, VoiceOver and physical keyboard checks open.
+Keep U111 and physical keyboard checks open. VoiceOver is deferred.
 
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
@@ -1345,10 +1353,11 @@ requests, issues and CI before starting another branch.
 | Task | Demonstrated | Next check |
 | --- | --- | --- |
 | [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md), X11 and Wayland navigation, focus across virtual outputs, AppKit history and input-method callbacks | Run the [offline walkthrough](Desktop-check.html) on physical Linux and Mac desktops. Check keyboards, clipboard, candidate placement while changing scale, selection, light and dark themes and responsiveness during a large trace. Record the toolkit decision. |
-| [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and installed workflows remain under U01 and U03. |
+| [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and file safety remain under U01 and U03. |
 | [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
 | [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
-| U02 and U03 · Editor and files | [Transactional edits](docs/editing.md), [atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | Repeat insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on both desktops. Check the [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery with source builds. |
+| U02 · Editor | [Transactional edits](docs/editing.md) and [Mac input tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) | Verify insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo with physical input. |
+| U03 · Files | [Atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | The cloud session owns [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery checks with source builds. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
 | U05 · Desktop workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Build the locked source and verify the complete singlet workflow on physical Linux and Mac desktops. Include keyboard-only operation. |
 

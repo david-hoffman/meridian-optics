@@ -29,7 +29,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
-| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Local Mac 2× app-local checks passed. Verify physical keyboard, pointer, clipboard, input methods, scale changes and dense response on both desktops. Record go or switch. #5. |
+| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Mac AppKit view tests passed at 2×. See docs/mac-m2-session.md. Check physical input, clipboard, composition, scale changes and dense response on both desktops. Record go or switch. #5. |
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |

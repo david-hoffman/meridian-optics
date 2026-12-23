@@ -87,6 +87,58 @@ The driver and journals stayed local.
   Escape and Save As reproduced the named recovery bytes. The original
   and interrupted checkpoint were unchanged.
 
+## U01, U02 and U04 · Mac input and pinned results
+
+The regular workbench built from the locked source at `ab7f7b4` with
+`cargo build --locked --release --offline --manifest-path prototypes/workbench/Cargo.toml`.
+The scope update in `61f236c` left the workbench sources unchanged.
+
+Three disposable release processes ran the production editor and renderer
+in private test homes. The driver sent mouse and key events directly to
+its own AppKit view. The window library translated them into application
+events. The driver recorded selection, draft status, committed project
+text, plot revision, pin, range and optical values after each action.
+Copy output stayed in memory and a corrected long value used an app-local
+paste. These checks leave physical input and the system clipboard open.
+
+1. Open the example, pin the original, lock the scale and select the rear
+   radius. Press Right, type 0 and press Return. The Gap error stayed on
+   row 2. Command + Shift + F left the invalid draft and the entire
+   committed lens unchanged. Escape cleared the draft.
+2. Change the rear radius to −51 mm. Undo and Redo restored the exact
+   original and edited files in memory. Apply Best RMS and undo it.
+   The pin stayed at revision 1 with 2,048 hits and a locked ±80 µm
+   scale. The current plots matched lens revisions 1 through 6.
+
+| State | Rear radius | Detector gap | RMS radius |
+| --- | ---: | ---: | ---: |
+| Pinned original | −50 mm | 49.152542 mm | 39.263 µm |
+| [Edited lens](screenshots/mac-m2-edited.png) | −51 mm | 49.152542 mm | 13.004 µm |
+| Best RMS on the edited lens | −51 mm | 49.114016 mm | 12.725 µm |
+
+The command-line trace of both edited states agreed with the window at
+the recorded precision. The large change came from the radius edit.
+Refocusing then reduced the RMS radius by another 0.279 µm.
+
+3. In a fresh window edit the radius again. Press Command + Option + I
+   and choose [Ray fan](screenshots/mac-m2-ray-fan.png). The read-only
+   study showed 13.0040 µm. **Back to editor** returned to the rear radius.
+   Repeat at 770 × 600 points using Escape. Both returns copied `-51`,
+   kept the pin and preserved the unsaved prescription. Undo restored the
+   original.
+4. With the [long example](long-prescription.md), click the first radius
+   and press End then Right. Copy returned `49.152542372881356`. Change
+   to dark mode and resize to 770 × 600 points. A zero gap showed the
+   row 200 error without changing the 128-ray result. Cancel the draft,
+   paste `48.93712567890123 mm` and commit. Switch back to light mode at
+   1,280 × 820 points and undo and redo. The results alternated between
+   2.463 and 3.769 µm. Both edited states matched the canonical bytes
+   and the final copy retained all digits.
+
+The initial long run stopped before loading the lens because the local
+driver retained a cancellation-only file guard. The row test then used
+the same synthetic project as its startup fixture with the guard intact.
+
 ## U16 · Native file dialogs
 
 The stock probe cancelled both native sheets and composed, saved and
@@ -112,11 +164,12 @@ frames passed and the temporary folder disappeared on exit. These
 choices complete U16 alongside the [Linux portal and typed path checks](path-entry.md).
 The Mac Unicode filename was tested through typed entry.
 
-## U23 and U111 · Attended checks still needed
+## U111 · Designer review
 
 The release app opened in a separate private home. Native focus on the
 rear gap, entry and restored cell passed in the probe. There is no
-confirmed VoiceOver listening result. Desktop input permission was
+confirmed VoiceOver listening result. The owner deferred U23.
+Desktop input permission was
 unavailable. Physical keyboard, pointer, clipboard, input-method candidate
 placement, display transitions and attended responsiveness remain open.
 
