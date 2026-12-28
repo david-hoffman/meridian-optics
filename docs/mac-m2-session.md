@@ -1,4 +1,6 @@
-# M2 · Local Mac qualification on 23 December 2026 UTC
+# M2 · Local Mac qualification
+
+## Development Mac · 23 December 2026 UTC
 
 Tested source `5f18921a2ae66ddbb656e57c567e155c4c399e1b` on an Apple M4
 with 16 GiB of memory, macOS 27.3 (26C62), arm64 and one built-in
@@ -139,6 +141,28 @@ The initial long run stopped before loading the lens because the local
 driver retained a cancellation-only file guard. The row test then used
 the same synthetic project as its startup fixture with the guard intact.
 
+## Double Gauss review · 28 December 2026 UTC
+
+At `2320974` the designer used a private Mac build with a synthetic
+50 mm f/2.8 double Gauss. A local startup change opened the lens and
+recorded readiness at 2×. No driver operated the editor during this
+review. The six elements and central iris occupied 11 rows. The lens
+used constant indices at 587.5618 nm on axis. The initial spot had
+2,048 hits and a 22.855 µm RMS radius. The dense copy changed only the
+pupil sampling from 128 × 16 to 1,024 × 1,024.
+
+| Mac walkthrough | Owner report |
+| --- | --- |
+| U01 · Navigate the prescription, copy values, resize and switch themes | Done. Dark mode was hard to read. Increase contrast. |
+| U02 · Correct an invalid gap, use Undo and Redo, paste mixed units, insert and reorder | Good. |
+| U04 · Compare spots, move the detector, focus, change the aperture and try the dense copy | Good. The interface still felt responsive at 1,048,576 rays. |
+
+These are the designer’s overall judgments. The 200-row test and
+Cancel and Retry have separate automated evidence. The report does
+not establish a physical cancellation before completion, input-method
+candidate placement or transitions between displays. Linux needs its
+own evidence.
+
 ## U16 · Native file dialogs
 
 The stock probe cancelled both native sheets and composed, saved and
@@ -169,16 +193,20 @@ The Mac Unicode filename was tested through typed entry.
 The release app opened in a separate private home. Native focus on the
 rear gap, entry and restored cell passed in the probe. There is no
 confirmed VoiceOver listening result. The owner deferred U23.
-Desktop input permission was
-unavailable. Physical keyboard, pointer, clipboard, input-method candidate
-placement, display transitions and attended responsiveness remain open.
+Desktop input permission was unavailable for automated control.
 
 The first guided session overlapped automated windows. The owner found
 the instructions unclear and requested that automation finish first.
 Keep [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
-as the feedback record. Show one state at a time, explain its purpose
-and allow the owner to respond before moving on. No workflow decision
-or usability verdict came from that session.
+as the feedback record. No workflow decision came from that session.
+
+In the [later review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166465606)
+the designer found the workbench suitable for development and wanted a
+more flexible workspace in the future, citing Zemax and Optiland. The
+designer also asked how to change the ray count and requested removal
+of the sampling limit. The limit remains in place. The placement of
+focus and analysis, the previous result after cancellation and the
+recovered paste still need separate feedback.
 
 ## U05 · Local replacement
 

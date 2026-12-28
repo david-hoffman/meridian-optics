@@ -1,4 +1,4 @@
-# Meridian development state · 23 December 2026
+# Meridian development state · 28 December 2026
 
 ## Owner instruction · Pause after M2
 
@@ -41,18 +41,25 @@ At `c1077e4` the owner completed [native Save As and Open](docs/mac-m2-session.m
 Both project texts and Undo states matched. Deferring U17 and U23 leaves
 **142 of 149** M2 tasks complete. Neither deferred task passed.
 
-**Next on Mac — U01 and U111.** Finish automation before inviting the
-owner. Check #254 for replies and use one screen at a time for designer
-feedback. Keep the [physical desktop checks](#m2--evidence-and-remaining-work)
-open on both platforms. No listening session is needed for M2.
+**Local Mac · 28 December UTC.** On the [11-row double Gauss](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc)
+the owner reported U01 done and U02 and U04 good. Dark mode needs
+more contrast. The workbench felt responsive at 1,048,576 rays.
+The owner requested removal of the sampling limit and a more flexible
+workspace in the future. Neither change is part of this evidence update.
+
+**Next on Mac · U111.** Collect the three design decisions together in
+[#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166465606)
+using the existing captures. Keep automation separate from the review.
+The [physical desktop checks](#m2--evidence-and-remaining-work) still
+need independent Linux evidence.
 
 **U01, U02 and U04 · Mac input.** The locked source build passed.
 [AppKit view tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results)
 held the original spot at 39.263 µm through an invalid gap and a
 −51 mm rear radius edit. Both exits from the ray fan returned to that
 cell. Row 200 matched the canonical bytes after Redo. The events came
-from a test window. Keep physical input, clipboard, input methods,
-display changes and the toolkit decision open.
+from a test window. Input-method candidate placement, display changes
+and the toolkit decision remain open.
 
 **F10 · Mac verification.** The [offline browser check](docs/development.md#offline-browser-checks)
 now uses the first letter of Paraxial on macOS. The original Down Arrow
@@ -1352,13 +1359,13 @@ requests, issues and CI before starting another branch.
 
 | Task | Demonstrated | Next check |
 | --- | --- | --- |
-| [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md), X11 and Wayland navigation, focus across virtual outputs, AppKit history and input-method callbacks | Run the [offline walkthrough](Desktop-check.html) on physical Linux and Mac desktops. Check keyboards, clipboard, candidate placement while changing scale, selection, light and dark themes and responsiveness during a large trace. Record the toolkit decision. |
+| [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md) in a test window, X11 and Wayland navigation, AppKit input and [Mac owner feedback](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc) | Check candidate placement across scale changes, review dark contrast and run the [walkthrough](Desktop-check.html) on physical Linux. Record the toolkit decision. |
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and file safety remain under U01 and U03. |
 | [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
 | [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
-| U02 · Editor | [Transactional edits](docs/editing.md) and [Mac input tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) | Verify insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo with physical input. |
+| U02 · Editor | [Transactional edits](docs/editing.md), [Mac input tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) and a positive Mac owner review | Verify insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on physical Linux. |
 | U03 · Files | [Atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | The cloud session owns [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery checks with source builds. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale and labels the previous plot on the first move. | Repeat [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) with physical input. Check detector moves and dense traces. |
+| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale. The owner reported a responsive Mac at 1,048,576 rays. | Check [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder), detector moves and dense traces on physical Linux. Mac cancellation during a trace has automated evidence only. |
 | U05 · Desktop workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Build the locked source and verify the complete singlet workflow on physical Linux and Mac desktops. Include keyboard-only operation. |
 
 **Deferred by the owner.** [U17](https://github.com/david-hoffman/meridian-optics/issues/33)

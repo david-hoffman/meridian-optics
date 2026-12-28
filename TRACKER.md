@@ -29,7 +29,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
-| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Mac AppKit view tests passed at 2×. See docs/mac-m2-session.md. Check physical input, clipboard, composition, scale changes and dense response on both desktops. Record go or switch. #5. |
+| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Mac owner reported a responsive double Gauss at 1,048,576 rays and low dark-mode contrast. See docs/mac-m2-session.md. Check composition, scale changes and physical Linux use. Record go or switch. #5. |
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
@@ -158,7 +158,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
 | U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Cause remains open. Preserve the first failed read and earlier frames per docs/mac-readback.md. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
-| U111 | M2 | Active | U25,U41 | Designer feedback | Original review in #254. Finish automation before showing focus, cancellation and recovery one at a time. Record the designer’s decisions there. |
+| U111 | M2 | Active | U25,U41 | Designer feedback | Mac editor and sampling feedback in #254. Review focus placement, cancelled results and recovered edits with the designer. Record decisions there and verify required changes. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |
 | U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
