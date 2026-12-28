@@ -88,7 +88,7 @@ inspect the job log. The original header test still stops at the
 first bad frame. Inspect the [failure evidence](#keep-the-first-failure)
 alongside the job log.
 
-Each `U109 GL` line records the read number, dimensions, read framebuffer
+Each `U109 GL read=` line records the read number, dimensions, read framebuffer
 and buffer, one GL error flag immediately before and after the read
 and the resulting byte classification. The pre-read flag can include
 earlier renderer or target-query errors. A nonzero flag fails the
@@ -189,12 +189,59 @@ read returned transparent black. Each saved eight earlier images.
 Only **lens-study** differed from the normal instrumented run, in
 the same two columns.
 
+## A paint error can escape both read checks
+
+The debug painter in [egui_glow 0.33.3](https://docs.rs/crate/egui_glow/0.33.3/source/src/lib.rs)
+already calls `glGetError` after drawing. That call clears the returned
+error. Its log can be silent in a probe without a logger. Both flags
+around a subsequent read can therefore be clear. The temporary diagnostic
+now reports a nonzero result at that existing call and stops. It makes
+no extra GL query. The site names the check that observed the error.
+The offending command may have occurred earlier.
+
+On a private X11 display, from `prototypes/workbench`, run
+
+```sh
+python3 -B macos/smoke.py --linux-control --readback paint-error-ninth --failure-output target/paint-error
+```
+
+This control passes an invalid enum to `glEnable` before the painting
+check after eight reads. With only the new error report and stop omitted,
+the same injection on Linux passed all 12 frames. Both flags at read 9
+were clear. At 1,024 × 642 the paired header counted 31,907 of 41,088 pixels.
+With the check enabled, require **eight** preceding PNGs, no ninth read
+and `U109 GL consumed next=9 site=painting error=0x500` in `readback.txt`.
+An unrelated process failure does not satisfy this control.
+
+In a separate unmodified-paint run, all twelve reads passed with the
+same paired header count. Skipping and zeroing read 9 still produced
+`unchanged-A5` and `all-zero`, respectively. Both stopped at zero header
+pixels and retained the eight preceding captures.
+
+## When all frames pass but the process times out
+
+In [the original job on 2320974](https://github.com/david-hoffman/meridian-optics/actions/runs/51258676666/job/158335252965)
+on Darwin 26.7.3 arm64, all 12 PNGs in the failed readback directory
+matched the stock images byte for byte. The ninth read used framebuffer
+0 and GL_BACK at 1,024 × 642. Both flags were clear and the paired
+header counted 31,908 pixels. The job printed \`Workbench probe complete\`
+and reported a subprocess timeout. See [the archive comparison](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7981355401).
+
+That marker means the last walkthrough step passed. The close request
+comes on a later update. For a future failure, look in \`readback.txt\`
+for the last \`U109 shutdown=\` marker. The probe records \`close-requested\`
+once after sending Close, \`on-exit\` after the workbench exit callback
+and \`returned\` when the native event loop returns successfully. None
+of these markers replaces a successful process exit. The timeout and
+all image checks still apply.
+
 ## Next Mac check
 
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
 open. Compare the private Mac diagnostic with the stock control.
-Record the first failed buffer
+First look for `GL consumed` before the pending read. If the read ran,
+record the first failed buffer
 classification, read target and OpenGL errors. An unchanged fill
 would suggest a read that wrote nothing. A zero result would still
 leave drawing, target selection and the read operation to distinguish.
-Neither Linux fault reproduces the cause on macOS.
+The Linux injections leave the original Mac cause unresolved.

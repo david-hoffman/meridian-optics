@@ -114,6 +114,19 @@ U109 best-rms masthead=0/1000 required>800"""
                 run_window([sys.executable, '-c', f'print({self.first!r})'], work, work / 'log', failure=None)
             self.assertEqual(list(work.iterdir()), [work / 'log'])
 
+    def test_timeout_after_last_capture_still_fails_and_keeps_close_progress(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            (work / 'initial-160-100.rgb').write_bytes(bytes((20, 41, 63)) * 16000)
+            expected = self.first + '\nWorkbench probe complete\nU109 shutdown=close-requested\n'
+            report = expected + 'U109 shutdown=/private/path'
+            command = [sys.executable, '-c', f'import time; print({report!r}, flush=True); time.sleep(10)']
+            output = work / 'failed'
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run_window(command, work, work / 'probe.txt', frames=('initial',), failure=output, timeout=2)
+            self.assertEqual((output / 'readback.txt').read_text(), expected)
+            self.assertTrue((output / 'initial.png').is_file())
+
     def test_no_frame_on_partial_write_or_untrusted_file(self):
         for mode in ('short', 'symlink', 'hardlink', 'duplicate', 'failed'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
@@ -134,6 +147,18 @@ U109 best-rms masthead=0/1000 required>800"""
                         report = self.failed.replace('best-rms', 'initial')
                 keep_completed(work, report, work / 'failed')
                 self.assertEqual([f.name for f in (work / 'failed').iterdir()], ['readback.txt'])
+
+    def test_consumed_error_cannot_pass_with_clear_read_flags(self):
+        line = 'U109 GL consumed next=1 site=painting error=0x500'
+        report = line + '\n' + self.first
+        with self.assertRaisesRegex(RuntimeError, 'painting'):
+            check_readback(report, 1)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            work = Path(tmp)
+            output = work / 'failed'
+            keep_completed(work, '\n'.join((line, line.replace('painting', 'private_filename'),
+                                             line + ' /private/path')), output)
+            self.assertEqual((output / 'readback.txt').read_text(), line + '\n')
 
     def test_each_requested_read_has_one_ordered_result(self):
         row = 'U109 GL read={} size=1024x642 framebuffer=0 buffer=0x405 before=0x0 after=0x0 result=other'

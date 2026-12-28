@@ -12,6 +12,7 @@ Set AT_SPI_PYTHON to a Python executable with gi.repository.Atspi installed
 to also validate accessibility labels and focus (requires gdbus and at-spi2-core).
 Pass --blank-only to build a singlet and navigate a 200-row example,
 or --beam-only for beam editing.
+Pass --desktop-only with AT_SPI_PYTHON=/usr/bin/python3 for U05 and U03 from source.
 Pass --dense-pair-only with AT_SPI_PYTHON and a release build for two million-ray layers.
 Pass --rapid-only for queued edits, history and optional AT-SPI and discard checks.
 Pass --wheel-only for zoom, Fit and the locked before/after comparison.
@@ -3273,6 +3274,37 @@ def gtk_session(binary, shots):
             gtk_workflow(window, gtk)
 
 
+def desktop_session(window):
+    """U05 and U03 from source. Only the final file-version trial uses the mouse."""
+    trials = runpy.run_path(str(HERE / 'clean_debian.py'))
+    focused_gap = trials['installed_singlet'](window, capture=window.capture)
+    original = Path.cwd() / 'installed singlet.json'
+    before = trials['project_snapshot'](original)
+    focused = Path.cwd() / 'Best focus · étude.json'
+    check(not os.path.lexists(focused), 'Expected a new focused copy')
+    window.key('ctrl+shift+f')
+    await_label('RMS 13.108 µm')
+    window.path('ctrl+alt+s', focused)
+    await_label(focused.name)
+    verify_labels('Saved', 'RMS 13.108 µm')
+    saved = trials['project_snapshot'](focused)
+    expected = json.loads(before[-1])
+    expected['surfaces'][1]['gap'] = focused_gap
+    check(json.loads(saved[-1]) == expected, 'Unexpected focused model')
+    window.key('ctrl+n')
+    await_label('Afocal')
+    for path, rms in ((focused, 'RMS 13.108 µm'), (original, 'RMS 39.263 µm')):
+        window.path('ctrl+alt+o', path)
+        await_label(rms)
+        verify_labels(path.name, 'Saved', 'Revision 1', '2048 / 2048 rays', rms)
+        print('U05 keyboard reopened', path.name, rms, hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)
+    # The existing study check exports and verifies 1.1, then exercises
+    # refused Open, colliding Save As, guarded replacement and both reopens.
+    trials['installed_study'](window, rollback=False, source_build=True)
+    check(trials['project_snapshot'](original) == before
+          and trials['project_snapshot'](focused) == saved, 'Study changed a keyboard copy')
+
+
 def exercise(binary, shots, mode, ime, peer=''):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
@@ -3281,6 +3313,13 @@ def exercise(binary, shots, mode, ime, peer=''):
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
     if mode == 'gtk-portal':
         gtk_session(binary, shots)
+    if mode == 'desktop':
+        digest = executable_digest(binary)
+        with session(binary, shots) as window:
+            check(Path(f'/proc/{window.process.pid}/exe').samefile(binary), 'Wrong workbench process')
+            desktop_session(window)
+        check(executable_digest(binary) == digest, 'Workbench changed during desktop check')
+        print('U05 source executable SHA-256', digest, flush=True)
     if mode in ('all', 'sweep'):
         with session(binary, shots) as window:
             sweep_session(window)
@@ -3358,6 +3397,8 @@ def main():
     parser.add_argument('--binary', type=Path,
                         default=HERE / 'target/debug/meridian-workbench')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--desktop-only', dest='mode', action='store_const', const='desktop',
+                      help='Build and reopen a singlet by keyboard, then verify 1.0 and 1.1 files')
     mode.add_argument('--gtk-portal-only', dest='mode', action='store_const', const='gtk-portal',
                       help='Exercise native GTK Open and Save As in a private session')
     parser.add_argument('--portal-root', type=Path,
@@ -3424,6 +3465,10 @@ def main():
                 parser.error(f'Missing GTK portal executable {tool}')
     if args.mode == 'dense-pair' and not AT_SPI_PYTHON:
         parser.error('--dense-pair-only requires AT_SPI_PYTHON for the clipping and selection checks')
+    if args.mode == 'desktop':
+        if AT_SPI_PYTHON != '/usr/bin/python3' or args.ime:
+            parser.error('--desktop-only requires AT_SPI_PYTHON=/usr/bin/python3 without --ime')
+        required.append('gdbus')
     if args.ime:
         if args.mode in ('dense-pair', 'recovery', 'blank', 'study', 'glass', 'lens-study', 'rapid', 'reorder', 'wheel', 'sweep'):
             parser.error('--ime requires the beam or path workflow')

@@ -3,10 +3,14 @@
 from contextlib import redirect_stdout
 from hashlib import sha256
 import io
+import os
 from pathlib import Path
+import signal
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import switch_app as switch
 
@@ -52,14 +56,19 @@ class SwitchTest(unittest.TestCase):
             if change:
                 change(len(self.launches))
 
+        drafts = {'Stock': object(), 'Private': object()}
         with patch.object(switch.app, 'launch', side_effect=launch), \
+                patch.object(switch, 'scan_release') as scan, \
                 patch.object(switch.app, 'inspect', return_value='11.0'), \
                 patch.object(switch.app, 'resources', return_value={
                     'LICENSE': self.license, switch.NOTICE: b'standard text'}), \
                 patch.object(switch.notices, 'BODY_SHA256', sha256(b'private text').hexdigest()), \
                 patch('subprocess.run') as command, redirect_stdout(io.StringIO()):
-            switch.rehearse(self.workspace, self.stock, self.trial)
+            switch.rehearse(self.workspace, self.stock, self.trial, drafts)
             self.assertEqual(command.call_count, 2)
+            binary = self.payload / 'MacOS/meridian-workbench'
+            self.assertEqual(scan.call_args_list, [call(binary, drafts['Stock']),
+                                                   call(binary, drafts['Private'])])
 
     def test_stock_private_stock(self):
         self.run_trial()
@@ -144,7 +153,10 @@ class SwitchTest(unittest.TestCase):
             calls.append('private')
             return self.trial
 
-        def replace(folder, stock, trial):
+        drafts = object()
+
+        def replace(folder, stock, trial, records):
+            self.assertIs(records, drafts)
             self.assertIs(stock, self.stock)
             self.assertIs(trial, self.trial)
             self.assertFalse(folder.exists())
@@ -158,14 +170,17 @@ class SwitchTest(unittest.TestCase):
             self.assertEqual(trial_probe, folder.parent / 'Private/frames/debug/recovery-probe')
             self.assertTrue((folder.parent / 'Private').is_dir())
             calls.append('recovery')
+            return drafts
 
         with patch.object(switch.app, 'main', side_effect=standard), \
                 patch.object(switch.private_foundation, 'run', side_effect=private) as run, \
                 patch.object(switch.smoke, 'TARGET', self.base / 'target'), \
                 patch.object(switch.smoke, 'BINARY', 'recovery-probe'), \
                 patch.object(switch, 'cross_recovery', side_effect=recover) as recovery, \
+                patch.object(switch, 'check_monitor') as monitor, \
                 patch.object(switch, 'rehearse', side_effect=replace), redirect_stdout(io.StringIO()):
             switch.main()
+            monitor.assert_called_once()
             self.assertEqual(calls, ['standard', 'private', 'recovery', 'replacement'])
             recovery.assert_called_once()
             called_folder, called_stock, called_trial = recovery.call_args.args
@@ -202,11 +217,14 @@ class SwitchTest(unittest.TestCase):
             source = work / 'Long singlet.json'
             self.assertEqual(source.read_bytes(), long['fixture'](long['INITIAL']))
             calls.append((binary, reader, work, long['fixture'](long['EDITED'])))
+            self.checkpoint(work, calls[-1][-1])
             return calls[-1][-1]
 
         with patch.object(switch.smoke, 'check_recovery', side_effect=check):
-            switch.cross_recovery(self.base / 'recovery', stock, trial)
+            records = switch.cross_recovery(self.base / 'recovery', stock, trial)
 
+        self.assertEqual([records[key][0] for key in ('Stock', 'Private')],
+                         [c[2] for c in calls])
         self.assertEqual([(binary, reader) for binary, reader, _, _ in calls],
                          [(stock, trial), (trial, stock)])
         self.assertNotEqual(calls[0][2], calls[1][2])
@@ -214,6 +232,105 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(calls[1][2].parent, self.base / 'recovery')
         self.assertEqual(calls[0][3], calls[1][3])
         self.assertEqual((stock.read_bytes(), trial.read_bytes()), before)
+
+    def checkpoint(self, work, model):
+        home = work / 'Home'
+        home.mkdir(mode=0o700)
+        store = home / 'Library/Application Support/meridian-optics/recovery-v1'
+        store.mkdir(mode=0o700, parents=True)
+        journal = store / 'meridian-1.draft'
+        journal.write_bytes(b'checked by the reader')
+        journal.chmod(0o600)
+        (work / 'Recovered copy.json').write_bytes(model)
+        return journal
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Requires Darwin vnode notifications')
+    def test_distinguish_read_from_flock_close(self):
+        switch.check_monitor(self.base)
+
+    def test_watch_rejects_stale_notifications_wrong_file_and_other_events(self):
+        with patch.object(switch, 'select') as kernel, patch.object(sys, 'platform', 'darwin'):
+            kernel.KQ_FILTER_VNODE, kernel.KQ_EV_ERROR, kernel.KQ_EV_EOF = -4, 0x4000, 0x8000
+            # Darwin kqueue exposes control and close, without __enter__ or __exit__.
+            queue = kernel.kqueue.return_value = Mock(spec_set=['control', 'close'])
+
+            def notification(changes, limit, timeout):
+                if changes or (not timeout and kind != 'stale'):
+                    return []
+                fd = kernel.kevent.call_args.args[0]
+                return [SimpleNamespace(ident=fd + int(kind == 'other file'), filter=-4,
+                                        flags=0x4000 if kind == 'error' else 0,
+                                        fflags=2 if kind == 'other event' else 0x100)]
+
+            queue.control.side_effect = notification
+            kind = 'unlock'
+            with switch.watch_unlock(self.stock.source) as observed:
+                self.assertTrue(observed(1))
+                queue.close.assert_not_called()
+            queue.close.assert_called_once_with()
+            for kind in ('stale', 'other file', 'other event', 'error'):
+                queue.close.reset_mock()
+                with self.subTest(kind=kind), self.assertRaises(RuntimeError):
+                    with switch.watch_unlock(self.stock.source) as observed:
+                        observed(1)
+                queue.close.assert_called_once_with()
+
+    def test_release_waits_for_matching_record_and_interrupts_only_its_child(self):
+        (self.base / 'Long singlet.json').write_bytes(b'synthetic')
+        journal = self.checkpoint(self.base, b'copy')
+        record = self.base, switch.snapshot(self.base)
+        with patch.object(switch, 'watch_unlock') as watch, patch('subprocess.Popen') as start:
+            observed = watch.return_value.__enter__.return_value
+            child = start.return_value.__enter__.return_value
+            child.poll.return_value = None
+            child.returncode = -signal.SIGKILL
+            observed.return_value = False
+            with self.assertRaisesRegex(RuntimeError, 'unlock'):
+                switch.scan_release(self.stock.source, record)
+            child.kill.assert_called_once()
+            child.wait.assert_called_once_with(timeout=5)
+            watch.assert_called_once_with(journal)
+            start.assert_called_once_with([self.stock.source], cwd=self.base,
+                                          env={'PATH': '/usr/bin:/bin',
+                                               'TMPDIR': str(self.base),
+                                               'HOME': str(self.base / 'Home')})
+            observed.return_value = True
+            child.poll.return_value = 0
+            with self.assertRaises(RuntimeError):
+                switch.scan_release(self.stock.source, record)
+            child.poll.return_value = None
+            child.returncode = 0
+            with self.assertRaises(RuntimeError):
+                switch.scan_release(self.stock.source, record)
+            child.returncode = -signal.SIGKILL
+            switch.scan_release(self.stock.source, record)
+            child.kill.side_effect = lambda: journal.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                switch.scan_release(self.stock.source, record)
+            start.reset_mock()
+            with self.assertRaises(ValueError):
+                switch.scan_release(self.stock.source, record)
+            start.assert_not_called()
+
+    def test_checkpoint_must_be_unique_private_and_unlinked(self):
+        (self.base / 'Long singlet.json').write_bytes(b'synthetic')
+        journal = self.checkpoint(self.base, b'copy')
+        for problem in ('public', 'extra', 'link', 'symlink'):
+            with self.subTest(problem=problem):
+                journal.chmod(0o600)
+                if problem == 'public':
+                    journal.chmod(0o644)
+                if problem == 'extra':
+                    (journal.parent / 'other').touch()
+                if problem == 'link':
+                    os.link(journal, self.base / 'alias')
+                if problem == 'symlink':
+                    journal.rename(self.base / 'other')
+                    journal.symlink_to(self.base / 'other')
+                with self.assertRaises(ValueError):
+                    switch.snapshot(self.base)
+                (journal.parent / 'other').unlink(missing_ok=True)
+                (self.base / 'alias').unlink(missing_ok=True)
 
     def test_cross_recovery_rejects_non_executable_symlink_and_identical_inputs(self):
         stock, trial = self.recovery_fixture()
@@ -238,7 +355,9 @@ class SwitchTest(unittest.TestCase):
         def inconsistent(binary, work, long, *, reader=None):
             self.assertEqual((work / 'Long singlet.json').read_bytes(),
                              long['fixture'](long['INITIAL']))
-            return long['fixture'](long['EDITED']) + (b'' if binary == stock else b'changed')
+            model = long['fixture'](long['EDITED']) + (b'' if binary == stock else b'changed')
+            self.checkpoint(work, model)
+            return model
 
         with patch.object(switch.smoke, 'check_recovery', side_effect=inconsistent):
             with self.assertRaises(ValueError):

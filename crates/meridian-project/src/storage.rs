@@ -704,6 +704,80 @@ mod tests {
     }
 
     #[test]
+    fn abrupt_exit_after_study_copy_keeps_the_lens_and_its_draft() {
+        use crate::recovery::{SourceStatus, Store};
+        use std::sync::atomic::AtomicBool;
+
+        let _files = crate::FILE_TESTS.write().unwrap();
+        const CHILD: &str = "MERIDIAN_TEST_EXIT_AFTER_STUDY_COPY";
+        const COPY: &str = "étude.json";
+        const BEAM: &str = "8.2e+ µm";
+        let cancel = AtomicBool::new(false);
+        if std::env::var_os(CHILD).is_some() {
+            let here = interrupted_save_directory();
+            let (file, lens) = ProjectFile::open(here.join("étalon.json"), 1).unwrap();
+            let mut journal = Store::at(here.join("sessions")).unwrap().journal();
+            journal
+                .checkpoint_beam(&change_gap(&lens, 0.125), Some(file.path()), BEAM)
+                .unwrap();
+            // As in study-copy, convert the saved lens, never the unfinished edit.
+            let study = lens.verified_study_copy(2, &cancel).unwrap();
+            EXIT_BEFORE_SYNC.set(1); // New file linked, parent folder not yet synced.
+            ProjectFile::create(here.join(COPY), &study).unwrap();
+            unreachable!("the study copy did not reach its folder sync");
+        }
+
+        let dir = Fixture::new();
+        let path = dir.file();
+        let copy = dir.0.join(COPY);
+        let raw = ORIGINAL.replace('\n', "\r\n");
+        fs::write(&path, &raw).unwrap();
+        let (mut original, lens) = ProjectFile::open(&path, 1).unwrap();
+        run_interrupted_save(
+            &dir,
+            "abrupt_exit_after_study_copy_keeps_the_lens_and_its_draft",
+            CHILD,
+            74,
+        );
+        assert!(same_file(&original.handle, &File::open(&path).unwrap()).unwrap());
+        assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+        let expected = lens.verified_study_copy(2, &cancel).unwrap();
+        let (study, reopened) = ProjectFile::open(&copy, 3).unwrap();
+        assert_eq!(
+            reopened.prescription().schema,
+            Version { major: 1, minor: 1 }
+        );
+        assert_eq!(fs::read_to_string(&copy).unwrap(), expected.to_json());
+        assert_eq!(
+            ProjectFile::create(&copy, &expected).unwrap_err().kind(),
+            ErrorKind::AlreadyExists
+        );
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3); // Lens, study, sessions.
+
+        let sessions = Store::at(dir.0.join("sessions")).unwrap();
+        let catalog = sessions.scan().unwrap();
+        assert_eq!(catalog.active, 0);
+        assert!(catalog.invalid.is_empty());
+        assert_eq!(catalog.entries.len(), 1);
+        let entry = &catalog.entries[0];
+        assert_eq!(entry.status, SourceStatus::Unchanged);
+        let recovered = entry.restore(4).unwrap();
+        assert_eq!(recovered.beam_draft.as_deref(), Some(BEAM));
+        assert_eq!(
+            recovered.design.to_json(),
+            change_gap(&lens, 0.125).to_json()
+        );
+        let backup = original.save(&recovered.design).unwrap().unwrap();
+        assert_eq!(fs::read_to_string(backup).unwrap(), raw);
+        assert_eq!(
+            fs::read_to_string(path).unwrap(),
+            recovered.design.to_json()
+        );
+        assert!(same_file(&study.handle, &File::open(&copy).unwrap()).unwrap());
+        assert_eq!(fs::read_to_string(copy).unwrap(), expected.to_json());
+    }
+
+    #[test]
     fn abrupt_exit_after_rename_preserves_the_project_and_older_journal() {
         use crate::recovery::{SourceStatus, Store};
 
