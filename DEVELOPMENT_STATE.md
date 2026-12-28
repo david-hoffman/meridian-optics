@@ -119,6 +119,11 @@ first real Mac failure for [#250](https://github.com/david-hoffman/meridian-opti
 Keep the physical walkthrough open. The separate package trial does
 not grant redistribution approval.
 
+### Integration history
+
+The runs and follow-ups below describe earlier checkpoints. For the
+current scope and remaining work use the [M2 acceptance table](#m2--evidence-and-remaining-work).
+
 **Recent integrations.** The
 [detector sweep](https://github.com/david-hoffman/meridian-optics/pull/369)
 merged with the reviewed `66a9690` tree and six successful checks.
@@ -294,8 +299,8 @@ passed. All six checks succeeded. #407 merged as `055d8db` with the
 exact `014189d` tree and #400, #402 and #403 closed. Main runs
 50861009951 and 50861009583 started. Check their results.
 
-**Installed workflow and U109.** The next branch after #407 is
-`development/readback-evidence`. It includes the installed version
+**Installed workflow and U109.** After #407, the
+`development/readback-evidence` branch included the installed version
 checks (`279453a`, #405), the [desktop walkthrough](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-7917190930)
 (`453fd73`) and [evidence retention](https://github.com/david-hoffman/meridian-optics/issues/250#issuecomment-7917493256)
 (`d99abc4`). All three push checks passed, the last after a Mac
@@ -303,11 +308,8 @@ capacity retry. `ed01671` added the reviewed private debug reader.
 `cc835c8` integrated the two corrected X11 clicks. The combined tree
 passed make preview, pinned Ruff, staged precommit, make check
 (167 Python tests), all six browser cases and the locked release
-suite. The reviewed content already includes the exact #407
-tree. Compare the integration against `cc835c8` except for this
-checkpoint. Find the PR by head and check all six jobs before
-merging. Compare main with the PR tip and inspect both Mac readback
-series. Close only #405 with that PR. Keep #5 and #250 open.
+suite. [#408](https://github.com/david-hoffman/meridian-optics/pull/408)
+merged as `5f18921`. Keep #5 and #250 open.
 [The installed trial](https://github.com/david-hoffman/meridian-optics/issues/5)
 and [Mac diagnostics](https://github.com/david-hoffman/meridian-optics/issues/250)
 track follow-up evidence, including the final merge and CI results.
@@ -421,7 +423,7 @@ needs a genuine failed read.
 
 **Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
 on the physical desktops. Inspect the first failed Mac capture in
-#250. Obtain the remaining attended checks and channel review.
+#250. Keep binary distribution review deferred under U17.
 Keep the owner pause after M2 in force on every branch.
 
 The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323)
@@ -789,8 +791,8 @@ Removal left the two journals, recovered files, originals and
 unrelated file intact. Candidate ELF SHA-256 was
 `c475dfe26eedf0ee28d4ad597897b7a50c12677ab0bfca7e772118ada3f504db`.
 The package stayed private. See [#405](https://github.com/david-hoffman/meridian-optics/issues/405)
-for the installed file-version checks. Physical editing and listening
-remain open.
+for the installed file-version checks. Physical editing remains open on
+Linux. The owner deferred listening under U23.
 
 ### Designer review
 
@@ -1016,7 +1018,7 @@ Orca silently adopted the focused button from window focus, so a
 status message supplies the warning in that case. From a field the
 button description alone avoids duplicate speech. The private Linux
 audio test completed all eight targets. Listening and VoiceOver remain
-open under U23.
+deferred under U23.
 
 [U128](docs/path-entry.md#u128--return-to-an-unfinished-edit)
 merged in [#303](https://github.com/david-hoffman/meridian-optics/pull/303)
@@ -1051,7 +1053,7 @@ updates and unavailable storage. In two private Debian 13 runs Orca
 finished “Project saved” followed by the cleanup warning once. Two
 injected failures left the saved bytes intact. In a separate run a
 fresh edit replaced the warning and survived termination. All 236
-enabled workbench tests passed. Repeat with a listener and VoiceOver.
+enabled workbench tests passed. The VoiceOver repeat belongs to deferred U23.
 
 [U131](docs/recovery.md#u131--return-to-an-unfinished-edit)
 merged in [#313](https://github.com/david-hoffman/meridian-optics/pull/313)
@@ -1124,7 +1126,7 @@ the stop label. The corrected check validated the full name and
 the same [rendered frame](docs/screenshots/plane-radius.png).
 Both focal lengths read 100.000 mm and all 2,048 rays passed.
 See [#343](https://github.com/david-hoffman/meridian-optics/issues/343).
-Physical desktop input and screen reader listening remain open.
+Physical desktop input remains open on Linux. Listening is deferred.
 
 The full U138 X11 walkthrough finished with 100 captures and 180 AT-SPI
 checks. The existing cache warning recurred. [Shared with the designer](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7904816098).
@@ -1193,7 +1195,7 @@ with two opt-in probes excluded. The full private X11 session passed
 The separate wheel run also passed without AT-SPI. Precommit, Ruff,
 repository checks, six offline browser cases and release workspace tests
 passed. The browser check rejected a new tracker row added mid-run, then
-passed on the matching staged board and tracker. Keep human listening open.
+passed on the matching staged board and tracker. Human listening is deferred.
 The [Mac probe](https://github.com/david-hoffman/meridian-optics/actions/runs/50757001193/job/156626919553)
 in #354 still saw 32,286 header pixels and no GL error on read 9. U109
 remains open.
@@ -1213,7 +1215,7 @@ The [compact menu](docs/screenshots/study-menu-compact.png) fits at
 checks the file name after widening. Both return paths restored
 the unsaved radius, Copy and Undo, with identical saved bytes.
 The Mac probe now checks egui cell focus on all three study returns.
-It still needs separate native VoiceOver evaluation.
+The native VoiceOver evaluation is deferred under U23.
 On Debian 13 the targeted studies passed 44 captures and 56 AT-SPI
 checks. Clippy, 261 workbench tests (two opt-in probes excluded),
 Ruff, repository checks, six offline browser cases, release workspace
