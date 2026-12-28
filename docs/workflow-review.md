@@ -1,9 +1,28 @@
 # U137 · Focus the lens I am editing
 
-**Proposal for [designer review](https://github.com/david-hoffman/meridian-optics/issues/254).**
-Keep the prescription visible. Put **Quick Focus** beside the detector
-gap and open **Analysis** on the current lens. Give the example comparison
-its own explicit name. The layout is still open for review.
+## Designer decisions
+
+The [product owner completed U111](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323)
+on 28 December 2026. The three decisions below guide implementation.
+The screens show the Mac build used for review. The checks describe
+what to verify when each change lands.
+
+1. **Focus and analysis · U02, U04 and later I04.** Place Quick Focus
+   beside the detector controls. Keep the [prescription](screenshots/mac-m2-edited.png)
+   visible while inspecting the current lens. The [ray fan](screenshots/mac-m2-ray-fan.png)
+   currently replaces the editor. Verify that analysis windows can dock,
+   resize and detach, and that editing a radius updates the live fan.
+2. **Cancelled trace · U04.** Dim previous results and label them
+   prominently as outdated. In the [cancelled insert](screenshots/mac-m2-cancelled.png),
+   39.263 µm belongs to revision 3 while the lens is at revision 4.
+   Check both the plot and the status bar. Retry should restore normal
+   contrast and remove the warning only when the current result arrives.
+3. **Recovered paste · U02 and U03.** Show original and proposed values
+   side by side before applying. In the [recovered draft](screenshots/mac-m2-recovered.png),
+   compare −50 mm with −8.125 mm and 48.625408 mm with the incomplete
+   entry `42.8e+ µm`. Preserve the draft text and both original values
+   until the pair is valid and applied. Verify that Save As leaves the
+   original file unchanged.
 
 ## One task, four workflows
 
@@ -116,7 +135,7 @@ The [detector sweep](focus-curve.md#u144--explore-a-range-without-changing-the-l
 now supports editable near and far limits for a read-only inspection.
 The original inline curve still moves the detector on click.
 
-## What to check with the designer
+## Reference values for the review
 
 Meridian's [file workflow](prescriptions.md) gives these results with
 2,048 transmitted, equally weighted rays. Use a copy of the singlet,
@@ -130,12 +149,9 @@ could easily hide the improvement.
 | −51 | 49.152542 | 13.004 |
 | −51 | 49.114016 | 12.725 |
 
-Can the designer tell which gap will change, identify the active lens
-in the fan and return to the same row? Check a cancelled edit and a
-reset separately. Use the [recovery walkthrough](recovery.md) for the
-incomplete two-value paste. This comparison does not qualify those
-workflows. Record the review in [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
-before settling the layout.
+For the next comparison, check a cancelled edit and a reset separately.
+Use the [recovery walkthrough](recovery.md) for the incomplete two-value
+paste. Keep revised screens in [#254](https://github.com/david-hoffman/meridian-optics/issues/254).
 
 [landscape]: https://lambdares.com/hubfs/Support/support/oslo/oslo_tutorials/OSLO_Tutorial_Landscape_Lens.pdf
 [fields]: https://lambdares.com/support-posts/02-oslo-field-and-pupil-coordinates

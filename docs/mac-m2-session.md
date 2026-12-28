@@ -204,9 +204,17 @@ In the [later review](https://github.com/david-hoffman/meridian-optics/issues/25
 the designer found the workbench suitable for development and wanted a
 more flexible workspace in the future, citing Zemax and Optiland. The
 designer also asked how to change the ray count and requested removal
-of the sampling limit. The limit remains in place. The placement of
-focus and analysis, the previous result after cancellation and the
-recovered paste still need separate feedback.
+of the sampling limit. The limit remains in place.
+
+On 28 December the designer reviewed the Mac singlet captures and
+[approved all three choices](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323).
+Put Quick Focus beside the detector and allow live analysis windows
+to dock, resize and detach. Dim previous results after cancellation
+and label them outdated. Compare original and proposed values side by
+side before applying a recovered edit. This completes U111. The
+[implementation checks](workflow-review.md#designer-decisions) remain
+open. The review supplied the context for each screen and did not test
+whether a new user could interpret it unaided.
 
 ## U05 · Local replacement
 

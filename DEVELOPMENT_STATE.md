@@ -38,8 +38,7 @@ spots, mixed units, reorder, interrupted paste recovery, the 1.0/1.1
 Save destination and million-ray Cancel and Retry. The release check
 still blocks redistribution. The intermittent capture did not recur.
 At `c1077e4` the owner completed [native Save As and Open](docs/mac-m2-session.md#u16--native-file-dialogs).
-Both project texts and Undo states matched. Deferring U17 and U23 leaves
-**142 of 149** M2 tasks complete. Neither deferred task passed.
+Both project texts and Undo states matched. U17 and U23 remain deferred.
 
 **Local Mac · 28 December UTC.** On the [11-row double Gauss](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc)
 the owner reported U01 done and U02 and U04 good. Dark mode needs
@@ -47,11 +46,14 @@ more contrast. The workbench felt responsive at 1,048,576 rays.
 The owner requested removal of the sampling limit and a more flexible
 workspace in the future. Neither change is part of this evidence update.
 
-**Next on Mac · U111.** Collect the three design decisions together in
-[#254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166465606)
-using the existing captures. Keep automation separate from the review.
-The [physical desktop checks](#m2--evidence-and-remaining-work) still
-need independent Linux evidence.
+**U111 complete · 28 December UTC.** The designer approved all three
+[workflow decisions](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323).
+The [implementation checks](docs/workflow-review.md#designer-decisions)
+remain separate from the review. **143 of 149** M2 tasks are complete.
+Continue U01 on the physical desktops. The cloud session owns U03, U05
+and U109. U02 and U04 still need independent Linux evidence. See the
+[acceptance table](#m2--evidence-and-remaining-work). Keep the pause
+after M2 in force.
 
 **U01, U02 and U04 · Mac input.** The locked source build passed.
 [AppKit view tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results)
@@ -90,7 +92,7 @@ at default CPU affinity. Keep physical presentation latency open.
 **Next for M2.** Inspect [U109](docs/mac-readback.md) on Mac. For
 the first failing capture record the build identity, frame,
 read target, GL error flags and byte classification where available.
-Review the [U137 proposal](docs/workflow-review.md) with the designer in #254.
+Use the [U111 decisions](docs/workflow-review.md#designer-decisions) for follow-up.
 Continue active U01 with the offline walkthrough on Linux and Mac
 desktops using the locked source build. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
@@ -422,8 +424,8 @@ on the physical desktops. Inspect the first failed Mac capture in
 #250. Obtain the remaining attended checks and channel review.
 Keep the owner pause after M2 in force on every branch.
 
-The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346)
-collects the three open questions in one place. Check replies first.
+The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323)
+records the answers to the three remaining questions.
 Keep I05, W02 and W03 in dependency order for a future restart.
 
 ### U145 · Nested KWin
@@ -806,14 +808,14 @@ original gap. Reopening the refocused copy gave 12.725 µm at 49.114016 mm.
 with [#337](https://github.com/david-hoffman/meridian-optics/pull/337).
 Merged as `88ff3f2` with the reviewed `abc5c42` tree. All four PR
 checks and six local offline browser cases passed.
-Keep the editor (U02), linked plots (U04) and imaging workspace (I04)
-requests there. No vendor software was run and no layout has been chosen.
+No vendor software was run.
 
-The first designer review predates U113–U115 and U132. Keep U111 open
-for review of those changes and the proposal. Show a cancelled trace separately
-from the reset singlet, since both can display 39.263 µm. For recovery,
-show the pasted rear radius and incomplete gap together before asking
-which values took effect. The original question was unclear.
+The [second review](docs/mac-m2-session.md#u111--designer-review) covered the
+proposal and the revised Mac screens. The designer wants Quick Focus
+beside the detector, live analysis windows that can dock, resize and
+detach, dimmed results clearly marked outdated after cancellation and
+original and proposed values side by side during recovery. Keep #254
+as the feedback record for follow-up screens.
 
 ### Integration evidence
 
@@ -1248,7 +1250,8 @@ Debian 13 passed workbench Clippy, 267 tests (two opt-in probes excluded),
 warning persisted. Ruff, repository checks, six browser cases, locked
 release tests, precommit and independent numerical and UI review passed.
 [Pair of sweep examples sent for review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7908134358).
-Keep U111 and physical keyboard checks open. VoiceOver is deferred.
+The later U111 review is complete. Physical keyboard checks remain
+open on Linux. VoiceOver is deferred.
 
 The [U17 notice commands](docs/workbench-licenses.md#generate-and-check)
 in #346 verified 253 registry packages, one
@@ -1384,7 +1387,7 @@ requests, issues and CI before starting another branch.
 | [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md) in a test window, X11 and Wayland navigation, AppKit input and [Mac owner feedback](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc) | Check candidate placement across scale changes, review dark contrast and run the [walkthrough](Desktop-check.html) on physical Linux. Record the toolkit decision. |
 | [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and file safety remain under U01 and U03. |
 | [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
-| [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-7916954346) | The original Mac review informed [the proposal](docs/workflow-review.md). | Review the three revised screens with the owner, record feedback in #254 and verify any required changes. |
+| [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323) | The owner reviewed the Mac screens and approved three workflow choices. | Review complete. Use the [follow-up checks](docs/workflow-review.md#designer-decisions) when implementing the changes. |
 | U02 · Editor | [Transactional edits](docs/editing.md), [Mac input tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) and a positive Mac owner review | Verify insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on physical Linux. |
 | U03 · Files | [Atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | The cloud session owns [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery checks with source builds. |
 | U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale. The owner reported a responsive Mac at 1,048,576 rays. | Check [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder), detector moves and dense traces on physical Linux. Mac cancellation during a trace has automated evidence only. |

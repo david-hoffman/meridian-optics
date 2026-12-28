@@ -158,8 +158,8 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
 | U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Cause remains open. Preserve the first failed read and earlier frames per docs/mac-readback.md. #250. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
-| U111 | M2 | Active | U25,U41 | Designer feedback | Mac editor and sampling feedback in #254. Review focus placement, cancelled results and recovered edits with the designer. Record decisions there and verify required changes. |
-| U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit inform the Quick Focus and Analysis proposal in docs/workflow-review.md. Designer review remains with U111 in #254. |
+| U111 | M2 | Done | U25,U41 | Designer feedback | The designer approved Quick Focus placement and live analysis windows, dimmed outdated results and a side-by-side recovery preview. Decisions in #254. See docs/workflow-review.md for the remaining implementation checks. |
+| U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit informed the Quick Focus and Analysis proposal in docs/workflow-review.md. The designer reviewed it under U111 in #254. |
 | U112 | M2 | Done | U107 | History during a pending trace | The native probe checks the selected ray on plot 1 through four edits, then 2,048 rays on plot 5. See docs/foreground.md. #258. |
 | U113 | M2 | Done | U75 | Previous spot radius | Keyboard and pointer Retry kept pin 5 at 39.263 µm. The delta reappeared at +349.018 µm with plot 6. See docs/linked-views.md. #259. |
 | U114 | M2 | Done | U75 | Predicted best radius | The predicted 13.108 µm at 48.625408 mm matched both keyboard and pointer focus. Undo restored the singlet. See docs/build-singlet.md. #260. |

@@ -28,9 +28,10 @@ before repeating the trial. The [offline desktop
 walkthrough](Desktop-check.html#visit) includes a keyboard singlet,
 recovery, display checks and a downloadable million-ray lens.
 The [native Mac file check](docs/mac-m2-session.md#u16--native-file-dialogs)
-verified Save As and Open. Physical editing and the full workflow on
-both platforms remain open. The [Quick Focus and Analysis proposal](docs/workflow-review.md)
-awaits designer review. In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
+verified Save As and Open. The designer reviewed the [double Gauss on Mac](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc)
+and approved the [focus, analysis, cancellation and recovery changes](docs/workflow-review.md#designer-decisions).
+Implementation and full desktop qualification remain open.
+In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
 [Wheel zoom](docs/linked-views.md#u140--zoom-a-locked-comparison)
 keeps the two detector images at the same physical scale.
