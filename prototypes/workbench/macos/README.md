@@ -305,8 +305,8 @@ picker passed two positive flows and rejected twelve unexpected choices,
 including an immediate affirmative response in cancellation mode and
 alternative spellings of the requested paths. A system-call trace showed
 no access to the unexpected fixture. The hosted Mac passed automatic
-cancellation and typed paths. Manual affirmative Mac picker selections
-remain outstanding.
+cancellation and typed paths. The [attended M4 run](../../../docs/mac-m2-session.md#u16--native-file-dialogs)
+verified both affirmative selections on macOS 27.3.
 
 ## U109 · Investigate a missing window header
 

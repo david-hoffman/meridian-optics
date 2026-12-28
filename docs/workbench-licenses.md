@@ -1,6 +1,10 @@
 # U17 · Workbench dependency and asset notices
 
-**Binary redistribution remains under review.** The workbench has its own
+**Binary redistribution is deferred.** M2 uses [local source builds](../prototypes/workbench/README.md#run-from-source).
+U17 remains a prerequisite for a binary release candidate under R03.
+Preserve the notice and release checks for private package trials.
+
+The workbench has its own
 [manifest](../prototypes/workbench/Cargo.toml) and lockfile. Its notice file
 covers the normal and build dependencies of this prototype, including the
 12 external packages in the [core workspace](third-party.md).

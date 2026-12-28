@@ -27,11 +27,11 @@ The [generator](../tools/desktop_check.py) runs the independent
 optical comparison below and checks the edited CLI output against the
 digest observed on Linux at 1× and 2×. The Mac probes check the same
 digest for the copy and compare the Unicode copy with it byte for byte.
-Record the OS, build, display scales, input device and any focus or
-speech issues separately. These files cannot establish keyboard access,
+Record the OS, build, display scales, input device and any focus
+issues separately. These files cannot establish keyboard access,
 screen reader behavior or installation on a clean desktop.
 
-## U01 · Test the installed workbench on each desktop
+## U01 · Test the workbench on each desktop
 
 The [second part of the offline page](../Desktop-check.html#visit)
 includes the [keyboard singlet](installed-singlet.md#build-it-with-the-keyboard)
@@ -39,9 +39,9 @@ as two rows you can copy with their tabs. A new prescription uses
 2,048 rays. Its two focus checks are **39.263 and 13.108 µm**. The
 128-ray reference at the top of the page uses a different beam.
 
-Use a private test profile, disposable files and an approved local
-installation. Record the OS, build, installation method and first
-unexpected result. Keep development tools off the test desktop.
+Use a private test profile, disposable files and a
+[local source build](../prototypes/workbench/README.md#run-from-source).
+Record the OS, source revision, build and first unexpected result.
 The page also supplies the [million-ray input](foreground.md) and
 a report outline. Leave anything you could not observe untested.
 
@@ -51,9 +51,7 @@ a report outline. Leave anything you could not observe untested.
   The [Mac manual probe](../prototypes/workbench/macos/README.md#optional-manual-acceptance)
   runs separately on a development Mac. Typed paths and automated
   cancellations do not exercise an affirmative choice in a native sheet.
-* Report what a listener could follow with Orca or VoiceOver in
-  [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
-  Use [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
+* Use [#254](https://github.com/david-hoffman/meridian-optics/issues/254)
   for designer feedback on focus, previous plots and recovery.
 
 A [named recovery file](storage.md#saving-a-design) contains the valid

@@ -116,6 +116,15 @@ remain separate checks.
 | [Desktop check](../Desktop-check.html) | Downloaded row 200 lens, reversed files, a one-digit error, both exact matches, keyboard reset and reselection |
 | [Comparison](../Comparison.html) | Four detector criteria, on-axis and +6° RMS, fixed-scale clipping, keyboard changes, chart names, F-line fan and sample paging |
 
+On macOS 27.3 with Playwright 1.62.0 and headless Chromium 151.0.7922.34,
+Down Arrow left **Saved gap** selected on both a plain HTML select and
+the comparison page. Neither emitted input or change. Typing `p` on the
+focused menu selected **Paraxial d line** and fired both events.
+F10 uses this keyboard shortcut on macOS. The test still requires
+`paraxial_d` and the updated 25.12 and 1.38 µm radii. Other hosts use
+Down Arrow. This leaves native Mac menu arrow behavior untested.
+The board's 1 µm arrow steps run on every host.
+
 The first failed expectation stops the run. The last printed page and
 size identify the case. Inspect the corresponding template under
 `tools/` and regenerate the output. A clean run checks the displayed
