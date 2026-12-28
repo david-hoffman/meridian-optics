@@ -135,7 +135,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U130 | M2 | Done | U129,U118 | Distinguish recovery from Save | Orca played the confirmed Save and cleanup warning once each through two injected errors. See docs/recovery.md. #308. |
 | U131 | M2 | Done | U128 | Return from the recovery picker | Escape and Close returned focus and exact clipboard text to the rejected draft. Successful recovery replaced it. See docs/recovery.md. #310. |
 | U134 | M2 | Done | U104,U123 | Interrupted replacement after rename | Both schemas kept the published edit and older journal. Stale Save failed and a new replacement preserved both backups. See docs/storage.md. #321. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Open, Save As, atomic saves and crash recovery pass interrupted-write and migration tests. Check the active save destination across versions. #405. |
+| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Keep atomic save, migration and crash recovery checks. Linux saved only to the active 1.0 lens after two 1.1 refusals and recovered drafts both ways. Check the Mac reader separately. #405, #412. |
 | U132 | M2 | Done | U106,U113 | Focus sweep comparisons | A held slider and layout handle kept the same spot scale. Both hid the stale difference from the pin on the first move after settling. See docs/linked-views.md. #316. |
 | U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140,U141,U142,U143,U144,U150,U151 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
@@ -156,7 +156,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Cause remains open. Preserve the first failed read and earlier frames per docs/mac-readback.md. #250. |
+| U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Preserve the first failed read and earlier frames. A later recovery timeout has its own report in docs/mac-readback.md. #250, #412. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Done | U25,U41 | Designer feedback | The designer approved Quick Focus placement and live analysis windows, dimmed outdated results and a side-by-side recovery preview. Decisions in #254. See docs/workflow-review.md for the remaining implementation checks. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit informed the Quick Focus and Analysis proposal in docs/workflow-review.md. The designer reviewed it under U111 in #254. |
@@ -174,7 +174,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
 | U146 | M2 | Done | U07,U60,U145 | Installed Wayland launch | Checked the RMS circle and scale bar, saved and reopened the same singlet through upgrade and rollback, and verified purge. See docs/debian-pilot.md. #382. |
-| U05 | M2 | Open | U03,U04,U32,U33,U60,U69,U91,U99,U146 | Desktop alpha from source | Build from the locked source on Linux and macOS. Complete the desktop walkthrough on both, including keyboard-only operation, spot comparison, saving and reopening. See #405 for file checks. |
+| U05 | M2 | Open | U03,U04,U32,U33,U60,U69,U91,U99,U146 | Desktop alpha from source | The locked Linux build passed keyboard comparison, saving and reopening on Xvfb. Complete the same walkthrough on physical Linux and Mac desktops from source. #5, #412. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
@@ -281,3 +281,6 @@ tracks [interrupted study creation](docs/project-versions.md#u03--interrupt-a-ch
 and [Mac release startup](docs/macos-local-install.md#u03-and-u05--discover-the-other-builds-draft).
 For active U109, check [errors consumed during painting](docs/mac-readback.md#a-paint-error-can-escape-both-read-checks)
 before interpreting the flags on a failed Mac read.
+If all reads pass and the next process fails, compare [the reader
+state and saved frames](docs/mac-readback.md#when-the-recovery-reader-fails)
+for [#412](https://github.com/david-hoffman/meridian-optics/issues/412).

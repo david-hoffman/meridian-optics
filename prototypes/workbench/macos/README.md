@@ -157,6 +157,12 @@ to open a copy, cancel the rejected draft, save and reopen the lens.
 Check for `U103 verified` in the command output. Only the original
 walkthrough writes the twelve archived frames.
 
+For a reader failure, compare [the recovery and graphics reports](../../../docs/mac-readback.md#when-the-recovery-reader-fails).
+The disposable probe observes the actual **Open a copy** button response
+and returns its click result unchanged. Read `phase=release` for the
+click and `phase=ready` or `phase=timeout` for the four lens checks.
+The five-second wait for the recovered lens starts after release.
+
 ## U126 · Read a checkpoint from the other build
 
 Run `python3 -B macos/switch_app.py` from the workbench directory

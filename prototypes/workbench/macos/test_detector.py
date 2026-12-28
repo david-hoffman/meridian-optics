@@ -1,4 +1,4 @@
-"""U106, U109 and U112. Negative controls for the native probe reports."""
+"""U103, U106, U109 and U112. Negative controls for the native probe reports."""
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -7,9 +7,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
-from smoke import (ROOT, check_detector, check_history_report, check_readback,
-                   check_project_path_copies, check_project_path_report, keep_completed, run_window)
+from smoke import (AUTOMATED, ROOT, check_detector, check_history_report, check_readback,
+                   check_project_path_copies, check_project_path_report, keep_completed,
+                   run_reader, run_window)
 
 
 MERIDIAN = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))['meridian']
@@ -50,6 +52,87 @@ class DetectorReport(unittest.TestCase):
         rows[0] = 'U106 preview 48.088712585647315 39.896176033754'
         with self.assertRaisesRegex(RuntimeError, 'layout scale'):
             check_detector('\n'.join(rows), MERIDIAN)
+
+
+class RecoveryReport(unittest.TestCase):
+    state = ('U103 restore phase=timeout frame=87 pass=91 target=490.50,271.00 button=490.50,271.00'
+             ' action=enabled modal=true visible=true loading=false error=false discard=false'
+             ' recovered=false current=true rms=false rear=false')
+    noisy = ('private.json\nU109 shutdown=returned\n' + state + '\n' + state + ' private\n'
+             + state.replace('490.50,271.00', '../private') + '\n'
+             + state.replace('enabled', 'private') + '\n')
+
+    def test_success_logs_click_and_ready_without_creating_failure_directory(self):
+        click = self.state.replace('timeout', 'release').replace('enabled', 'clicked')
+        ready = ('U103 restore phase=ready frame=90 pass=94 target=490.50,271.00 button=none'
+                 ' action=absent modal=false visible=false loading=false error=false discard=false'
+                 ' recovered=true current=true rms=true rear=true')
+        stdout = f'{click}\nprivate.json\n{ready}\nU103 draft recovered\nWorkbench probe complete\n'
+        result = subprocess.CompletedProcess('reader', 0, stdout)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as console:
+            output = Path(tmp) / 'failed'
+            verify = Mock()
+            with patch('subprocess.run', return_value=result):
+                run_reader('probe', Path(tmp), {}, verify, report='', failure=output)
+            verify.assert_called_once_with()
+            self.assertEqual(console.getvalue().splitlines(), [click, ready])
+            self.assertFalse(output.exists())
+
+    def test_launch_and_file_failures_exclude_paths_and_propagate(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as console:
+            work = Path(tmp)
+            verify = Mock(side_effect=RuntimeError('private.json'))
+            with patch('subprocess.run', side_effect=OSError('private.json')), self.assertRaises(OSError):
+                run_reader('probe', work, {}, verify, report='', failure=work / 'launch')
+            verify.assert_not_called()
+            self.assertEqual((work / 'launch/recovery.txt').read_text(), 'U103 reader launch failed\n')
+            stdout = self.noisy + 'U103 draft recovered\nWorkbench probe complete\n'
+            result = subprocess.CompletedProcess('reader', 0, stdout)
+            with patch('subprocess.run', return_value=result), self.assertRaisesRegex(RuntimeError, 'private'):
+                run_reader('probe', work, {}, verify, report='', failure=work / 'files')
+            self.assertEqual((work / 'files/recovery.txt').read_text(),
+                             'U103 reader file check failed\n' + self.state + '\n')
+            self.assertNotIn('private', console.getvalue())
+
+    def test_reader_failure_after_twelve_good_reads(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as console:
+            work = Path(tmp)
+            output = work / 'failed'
+            report = []
+            for i, name in enumerate(AUTOMATED, 1):
+                report.append(f'U109 readback {name} frame={i} size=160 × 100 pass={i}')
+                report.append(f'U109 {name} masthead=1000/1000 required>800')
+                (work / f'{name}-160-100.rgb').write_bytes(bytes((20, 41, 63)) * 16000)
+            report = '\n'.join(report) + '\n'
+            (work / 'private.draft').write_bytes(b'private')
+            failure = subprocess.CalledProcessError(101, 'reader', output=self.noisy)
+            with patch('subprocess.run', side_effect=failure) as run, self.assertRaises(
+                    subprocess.CalledProcessError) as caught:
+                run_reader('probe', work, {}, self.fail, report=report, failure=output)
+            self.assertIs(caught.exception, failure)
+            run.assert_called_once_with(['probe', '--restore-checkpoint'], cwd=work, env={},
+                                        stdout=subprocess.PIPE, text=True, timeout=45, check=True)
+            self.assertEqual({p.name for p in output.iterdir()},
+                             {'readback.txt', 'recovery.txt', *(f'{name}.png' for name in AUTOMATED)})
+            self.assertEqual((output / 'readback.txt').read_text(), report)
+            self.assertEqual((output / 'recovery.txt').read_text(), 'U103 reader failed\n' + self.state + '\n')
+            self.assertIn(self.state, console.getvalue())
+            self.assertNotIn('private', console.getvalue())
+
+    def test_cross_reader_timeout_and_early_exit_preserve_first_failure(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            work = Path(tmp)
+            output = work / 'failed'
+            timeout = subprocess.TimeoutExpired('reader', 45, output=self.noisy.encode() + b'\xff')
+            with patch('subprocess.run', side_effect=timeout), self.assertRaises(subprocess.TimeoutExpired):
+                run_reader('probe', work, {}, self.fail, report='', failure=output)
+            self.assertEqual(list(output.iterdir()), [output / 'recovery.txt'])
+            first = (output / 'recovery.txt').read_text()
+            self.assertEqual(first, 'U103 reader timeout\n' + self.state + '\n')
+            partial = subprocess.CompletedProcess('reader', 0, 'U103 draft recovered\n')
+            with patch('subprocess.run', return_value=partial), self.assertRaisesRegex(RuntimeError, 'reopen'):
+                run_reader('probe', work, {}, self.fail, report='', failure=output)
+            self.assertEqual((output / 'recovery.txt').read_text(), first)
 
 
 class ReadbackReport(unittest.TestCase):

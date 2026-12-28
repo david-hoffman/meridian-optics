@@ -122,6 +122,7 @@ enum Step {
     InvalidGap,
     AwaitInterruption,
     OpenCopy,
+    CopyPointer(bool),
     RecoveredDraft,
     Detail(&'static str),
     BrowsingLast,
@@ -573,8 +574,8 @@ const CHECKPOINT: &[Step] = &[
 const RESTORE: &[Step] = &[
     Resize,
     OpenCopy,
-    Pointer(true),
-    Pointer(false),
+    CopyPointer(true),
+    CopyPointer(false),
     RecoveredDraft,
     Press(Key::Escape),
     RearGap(1),
@@ -593,6 +594,21 @@ const RESTORE: &[Step] = &[
 // A native selection can arrive in the very frame that opens the sheet.
 thread_local! {
     static TYPED_SUBMIT: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    static COPY_ACTION: std::cell::Cell<&'static str> = const { std::cell::Cell::new("absent") };
+}
+
+// The synthetic reader has a single journal. Observe its button response
+// without changing which clicks the picker accepts.
+pub(super) fn observe_copy(button: egui::Response) -> bool {
+    let clicked = button.clicked();
+    COPY_ACTION.set(if clicked {
+        "clicked"
+    } else if button.enabled() {
+        "enabled"
+    } else {
+        "disabled"
+    });
+    clicked
 }
 
 pub(super) fn guard_shell_choice(choice: &DialogResult) {
@@ -834,7 +850,7 @@ impl eframe::App for Probe {
                 raw.events.push(Event::PointerMoved(*pos));
                 return;
             }
-            Some(Pointer(pressed)) => {
+            Some(Pointer(pressed) | CopyPointer(pressed)) => {
                 let pos = self.pointer.expect("Missing pointer target");
                 raw.events.push(Event::PointerMoved(pos));
                 raw.events.push(Event::PointerButton {
@@ -902,6 +918,7 @@ impl eframe::App for Probe {
             Some(Submit(name)) => Some(*name),
             _ => None,
         });
+        COPY_ACTION.set("absent");
         self.bench.update(ctx, frame);
         TYPED_SUBMIT.set(None);
         // Keep clipboard and external commands local even on unexpected input.
@@ -1414,6 +1431,11 @@ impl eframe::App for Probe {
                     return;
                 }
                 assert!(visible_text(ctx, "Recover a session").is_some());
+                RestoreCheck::read(ctx, &self.bench).report(ctx, self, "target");
+            }
+            CopyPointer(pressed) => {
+                let phase = if *pressed { "press" } else { "release" };
+                RestoreCheck::read(ctx, &self.bench).report(ctx, self, phase);
             }
             AwaitInterruption | RecoveredDraft => {
                 let bench = &self.bench;
@@ -1425,16 +1447,21 @@ impl eframe::App for Probe {
                     // The restoration reply can arrive after the disabled
                     // document was painted. Wait for the restored grid and
                     // its matching metrics to reach the same visible frame.
-                    if bench.untitled != super::Untitled::Recovered
-                        || !bench.current()
-                        || visible_text(ctx, "RMS 3.769 µm").is_none()
-                        || visible_text(ctx, "rear").is_none()
-                    {
+                    let check = RestoreCheck::read(ctx, bench);
+                    if !(check.recovered && check.current && check.rms && check.rear) {
+                        let first = self.wait_since.is_none();
                         let elapsed = self.wait_since.get_or_insert_with(Instant::now).elapsed();
-                        assert!(elapsed < Duration::from_secs(5), "Missing recovered lens");
+                        let in_time = elapsed < Duration::from_secs(5);
+                        if !in_time {
+                            check.report(ctx, self, "timeout");
+                        } else if first {
+                            check.report(ctx, self, "waiting");
+                        }
+                        assert!(in_time, "Missing recovered lens");
                         ctx.request_repaint_after(Duration::from_millis(40));
                         return;
                     }
+                    check.report(ctx, self, "ready");
                     self.wait_since = None;
                 }
                 assert_eq!(bench.files.path().is_none(), restoring);
@@ -1635,6 +1662,52 @@ impl eframe::App for Probe {
             println!("Workbench probe complete");
         }
         ctx.request_repaint();
+    }
+}
+
+// U103. Sample the same pass we test. A painted label can outlive the
+// picker's state change, so report the current button and click separately.
+struct RestoreCheck {
+    recovered: bool,
+    current: bool,
+    rms: bool,
+    rear: bool,
+}
+
+impl RestoreCheck {
+    fn read(ctx: &Context, bench: &Bench) -> Self {
+        Self {
+            recovered: bench.untitled == super::Untitled::Recovered,
+            current: bench.current(),
+            rms: visible_text(ctx, "RMS 3.769 µm").is_some(),
+            rear: visible_text(ctx, "rear").is_some(),
+        }
+    }
+
+    fn report(&self, ctx: &Context, probe: &Probe, phase: &str) {
+        fn point(pos: Option<egui::Pos2>) -> String {
+            pos.map_or_else(|| "none".into(), |p| format!("{:.2},{:.2}", p.x, p.y))
+        }
+        let picker = probe.bench.recovery.as_ref().unwrap();
+        println!(
+            "U103 restore phase={phase} frame={} pass={} target={} button={} action={} \
+             modal={} visible={} loading={} error={} discard={} \
+             recovered={} current={} rms={} rear={}",
+            ctx.cumulative_frame_nr(),
+            ctx.cumulative_pass_nr(),
+            point(probe.pointer),
+            point(visible_text(ctx, "Open a copy")),
+            COPY_ACTION.get(),
+            ctx.memory(|m| m.top_modal_layer().is_some()),
+            picker.visible,
+            picker.loading,
+            picker.error.is_some(),
+            ctx.will_discard(),
+            self.recovered,
+            self.current,
+            self.rms,
+            self.rear,
+        );
     }
 }
 

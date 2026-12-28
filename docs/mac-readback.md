@@ -235,6 +235,55 @@ and \`returned\` when the native event loop returns successfully. None
 of these markers replaces a successful process exit. The timeout and
 all image checks still apply.
 
+## When the recovery reader fails
+
+In the [M4 handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8167214313)
+all 12 reads passed. The writer published the rejected row 200 edit
+before interruption. A separate reader timed out at `Missing recovered
+lens`. The original log cannot identify which condition was missing.
+This leaves both the timeout and the earlier transparent frame open.
+
+For a failed reader, preserve the first `-failed-smoke` directory.
+`readback.txt` and the validated PNGs belong to the earlier window.
+`recovery.txt` records a launch failure, a timeout, an unsuccessful
+exit, missing completion markers or a failed file check, followed by
+any available fixed diagnostic fields. A cross-build check has no
+graphics run of its own. Look for
+`macos-stock-writer-failed-smoke` or `macos-private-writer-failed-smoke`
+according to which probe wrote the journal.
+
+1. Compare `target` with `button`, the painted **Open a copy** label
+   center in logical points. Check `action` on press and release.
+   A stable position alone does not establish a click.
+2. Compare the top modal layer (`modal`) with the picker state
+   (`visible`, `loading`, `error`). On release the picker can already
+   be loading while the modal is still painted. Use frame, pass and
+   `discard` to identify a layout that did not reach the screen.
+3. On the same pass the reader checks the recovered document,
+   a current trace, the **RMS 3.769 µm** label and the **rear** row.
+   The five-second deadline and the 45-second process timeout are
+   independent. A ready frame still has to pass draft, copy, source
+   and journal verification.
+
+### Linux controls for the reader
+
+On Debian 13 under Xvfb at 1,024 × 642, the normal instrumented run
+reported `action=clicked` at release, then all four checks passed.
+Two disposable builds reproduced the five-second assertion after
+12 good reads. Run `--linux-control --readback inspect` in separate
+copies of the source with fresh failure directories for these tests.
+
+| One change to the test probe | Action at release | Picker at timeout | Recovered | Current | RMS | Rear |
+| --- | --- | --- | --- | --- | --- | --- |
+| Insert `Some(CopyPointer(false)) => return,` before the pointer arm in `raw_input_hook` | enabled | visible | no | yes | no | no |
+| In `RestoreCheck::read` search for a nonexistent RMS label | clicked | closed | yes | yes | no | yes |
+
+In the first case the trace was current for the document already open.
+In the second case the label lookup was deliberately wrong. Each
+failure kept 12 PNGs and both reports. The original runner lost
+all 12 frames on a missed release. By comparison, skipping read nine
+still stopped before recovery and kept eight PNGs and `readback.txt`.
+
 ## Next Mac check
 
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)

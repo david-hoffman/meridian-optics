@@ -31,8 +31,8 @@ AUTOMATED = FRAMES + ('constructed', 'lens-study', 'study', 'paired-study',
                       'glass-trial', 'row-200', 'rejected-path')
 
 
-def keep_completed(work, report, output, frames=AUTOMATED):
-    """U109. Keep the first failure separate from any successful probe output."""
+def keep_completed(work, report, output, frames=AUTOMATED, *, recovery=None):
+    """U109 and U103. Keep the first failure separate from successful output."""
     try:
         # Only these synthetic diagnostics. The rest of stdout can include paths.
         names = '(?:' + '|'.join(frames) + ')'
@@ -50,9 +50,15 @@ def keep_completed(work, report, output, frames=AUTOMATED):
             r' before=0x[\da-f]+ after=0x[\da-f]+ result=(?:unchanged-A5|all-zero|other))')
         lines = [line for line in report.splitlines()
                  if line == 'Workbench probe complete' or allowed.fullmatch(line)]
-        if not lines:
+        if not lines and not recovery:
             return
         output.mkdir(mode=0o700, parents=True)
+        if recovery:
+            with (output / 'recovery.txt').open('x', encoding='utf-8') as stream:
+                stream.write('\n'.join(recovery) + '\n')
+            print(f'U103 preserved reader diagnostics in {output}', flush=True)
+        if not lines:
+            return
         with (output / 'readback.txt').open('x', encoding='utf-8') as stream:
             stream.write('\n'.join(lines) + '\n')
         encode = runpy.run_path(str(ROOT.parent / 'grid/macos/smoke.py'))['png']
@@ -82,7 +88,7 @@ def keep_completed(work, report, output, frames=AUTOMATED):
         print(f'U109 preserved failure diagnostics in {output}', flush=True)
     except (OSError, ValueError) as error:
         # An existing destination or failed write must not mask the probe failure.
-        print(f'U109 could not save diagnostics: {error}', file=sys.stderr)
+        print(f'Could not save probe diagnostics: {error}', file=sys.stderr)
 
 
 def run_window(command, work, log, *, failure, frames=AUTOMATED, host=None, env=None, timeout=45):
@@ -124,7 +130,16 @@ def build(tmp, readback=None):
             continue
         link = src / relative
         link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(module)
+        if relative.as_posix() == 'restore.rs':
+            # Only in the disposable probe, observe the real button response.
+            picker = module.read_text(encoding='utf-8')
+            button = 'ui.button("Open a copy").clicked()'
+            if picker.count(button) != 1:
+                raise ValueError('Review the recovery probe before changing Open a copy')
+            link.write_text(picker.replace(button, 'super::probe::observe_copy(ui.button("Open a copy"))'),
+                            encoding='utf-8')
+        else:
+            link.symlink_to(module)
     # Insert one test-only check before a returned choice can reach Files.
     # A fast native response could arrive inside the very first update.
     original = (ROOT / 'src/main.rs').read_text(encoding='utf-8')
@@ -345,7 +360,49 @@ def check_history_report(report, backend):
         raise RuntimeError('Incomplete or out-of-order history during tracing')
 
 
-def check_recovery(binary, work, long, *, reader=None):
+def reader_lines(stdout):
+    # Only fixed fields from RestoreCheck::report. Neither error text nor
+    # file names belong in CI artifacts. A timed-out PIPE can return bytes.
+    if isinstance(stdout, bytes):
+        stdout = stdout.decode('utf-8', errors='replace')
+    point = r'(?:none|-?\d+\.\d{2},-?\d+\.\d{2})'
+    flags = ('modal', 'visible', 'loading', 'error', 'discard', 'recovered', 'current', 'rms', 'rear')
+    allowed = re.compile(
+        r'U103 restore phase=(?:target|press|release|waiting|ready|timeout)'
+        rf' frame=\d+ pass=\d+ target={point} button={point}'
+        r' action=(?:absent|enabled|disabled|clicked)'
+        + ''.join(f' {flag}=(?:true|false)' for flag in flags), re.ASCII)
+    return [line for line in (stdout or '').splitlines() if allowed.fullmatch(line)]
+
+
+def run_reader(binary, work, env, verify, *, report, failure):
+    def failed(reason, stdout):
+        lines = [f'U103 reader {reason}', *reader_lines(stdout)]
+        print(*lines, sep='\n', flush=True)
+        keep_completed(work, report, failure, recovery=lines)
+
+    try:
+        result = subprocess.run([binary, '--restore-checkpoint'], cwd=work, env=env,
+                                stdout=subprocess.PIPE, text=True, timeout=45, check=True)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        failed('timeout' if isinstance(error, subprocess.TimeoutExpired) else 'failed', error.stdout)
+        raise
+    except OSError:
+        failed('launch failed', '')
+        raise
+    if not {'U103 draft recovered', 'Workbench probe complete'}.issubset(result.stdout.splitlines()):
+        failed('incomplete', result.stdout)
+        raise RuntimeError('Probe did not restore, save and reopen the copy')
+    try:
+        verify()
+    except (OSError, RuntimeError):
+        failed('file check failed', result.stdout)
+        raise
+    for line in reader_lines(result.stdout):
+        print(line, flush=True)
+
+
+def check_recovery(binary, work, long, *, failure, reader=None, report=''):
     # Both native processes use the same disposable profile. The application
     # selects its ordinary OS-specific store and checks the journal checksum.
     source = work / 'Long singlet.json'
@@ -402,14 +459,13 @@ def check_recovery(binary, work, long, *, reader=None):
     if journal.read_bytes() != saved or source.read_bytes() != original:
         raise RuntimeError('Journal or original changed during interruption')
 
-    result = subprocess.run([reader or binary, '--restore-checkpoint'], cwd=work, env=env,
-                            stdout=subprocess.PIPE, text=True, timeout=45, check=True)
-    if not {'U103 draft recovered', 'Workbench probe complete'}.issubset(result.stdout.splitlines()):
-        raise RuntimeError('Probe did not restore, save and reopen the copy')
-    if (work / 'Recovered copy.json').read_bytes() != model or source.read_bytes() != original:
-        raise RuntimeError('Unexpected recovered copy or changed source')
-    if list(store.glob('meridian-*.draft')) != [journal] or journal.read_bytes() != saved:
-        raise RuntimeError('Recovery changed the interrupted journal or left a second record')
+    def verify():
+        if (work / 'Recovered copy.json').read_bytes() != model or source.read_bytes() != original:
+            raise RuntimeError('Unexpected recovered copy or changed source')
+        if list(store.glob('meridian-*.draft')) != [journal] or journal.read_bytes() != saved:
+            raise RuntimeError('Recovery changed the interrupted journal or left a second record')
+
+    run_reader(reader or binary, work, env, verify, report=report, failure=failure)
     if reader is None:
         print('U103 verified the rejected row 200 draft, recovered copy and original files')
     return model
@@ -509,7 +565,7 @@ def main():
             if clip.read_bytes() != original_clip:
                 raise RuntimeError('Inspecting a clipped ray changed the lens')
             frames['rejected-path'] = capture(work, 'rejected-path')
-            check_recovery(command[0], work, long)
+            check_recovery(command[0], work, long, report=report, failure=failure)
             check_history(command[0], work, backend)
             print('U100 verified the original and three canonical row 200 copies')
             frames['row-200'] = capture(work, 'row-200')

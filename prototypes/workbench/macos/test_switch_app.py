@@ -211,8 +211,10 @@ class SwitchTest(unittest.TestCase):
         before = stock.read_bytes(), trial.read_bytes()
         calls = []
 
-        def check(binary, work, long, *, reader=None):
+        def check(binary, work, long, *, reader=None, failure):
             self.assertTrue(work.is_dir())
+            label = 'stock' if binary == stock else 'private'
+            self.assertEqual(failure, switch.smoke.TARGET / f'macos-{label}-writer-failed-smoke')
             self.assertEqual(work.stat().st_mode & 0o077, 0)
             source = work / 'Long singlet.json'
             self.assertEqual(source.read_bytes(), long['fixture'](long['INITIAL']))
@@ -352,7 +354,7 @@ class SwitchTest(unittest.TestCase):
     def test_cross_recovery_rejects_mismatched_results_and_mutated_executables(self):
         stock, trial = self.recovery_fixture()
 
-        def inconsistent(binary, work, long, *, reader=None):
+        def inconsistent(binary, work, long, *, reader=None, failure):
             self.assertEqual((work / 'Long singlet.json').read_bytes(),
                              long['fixture'](long['INITIAL']))
             model = long['fixture'](long['EDITED']) + (b'' if binary == stock else b'changed')
@@ -363,7 +365,7 @@ class SwitchTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 switch.cross_recovery(self.base / 'inconsistent', stock, trial)
 
-        def mutating(binary, work, long, *, reader=None):
+        def mutating(binary, work, long, *, reader=None, failure):
             result = long['fixture'](long['EDITED'])
             stock.write_bytes(b'mutated')
             return result
