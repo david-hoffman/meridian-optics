@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Design study · Meridian Optics</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#112e3b;--muted:#506973;--line:#d4e0df;--sea:#006a59;--orange:#ac4a1b;--mint:#e8f7f0}
+body{margin:0;background:#f2f6f5;color:var(--ink);font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:white;border-bottom:1px solid var(--line)}
+main,.bar{max-width:1248px;margin:auto;padding:0 30px}
+main{padding-block:28px 50px}
+.bar,.brand,.row,.key,.controls,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.row{justify-content:space-between}
+.bar{min-height:64px}
+.brand{font-size:22px;font-weight:650;letter-spacing:-1px;gap:10px}
+.brand svg{width:35px}
+.divider{border-left:1px solid var(--line);margin-left:9px;padding-left:18px;color:var(--muted);font-size:15px;font-weight:500;letter-spacing:0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.16;font-weight:635;letter-spacing:-1px;overflow-wrap:anywhere}
+h2{font-size:19px;letter-spacing:-.4px;font-weight:650}
+h3{font-size:15px;font-weight:620}
+p,.sub,.legend{color:var(--muted)}
+p{margin-top:5px}
+.sub,.legend,footer{font-size:13px}
+.mono,output,td,.tag{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.tag{font-size:12px;letter-spacing:.8px;color:var(--muted)}
+button,select,summary,input{font:inherit;cursor:pointer;accent-color:var(--sea)}
+button,select{border:1px solid #9bb1b5;border-radius:8px;background:white;color:var(--ink);font-size:14px;padding:9px 13px;font-weight:560}
+button:hover,select:hover{border-color:var(--sea);background:var(--mint)}
+button.primary{background:var(--sea);color:white;border-color:var(--sea)}
+button.primary:hover{background:#004f42}
+:focus-visible{outline:3px solid #2b66b0;outline-offset:3px}
+.summary{margin-top:20px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;background:#112f3a;color:white;border-radius:14px;padding:19px 23px}
+.summary strong{font-weight:580;letter-spacing:-.7px;display:block;font-size:clamp(20px,2vw,28px);line-height:1.5}
+.summary small{color:#bcd4d9;font-size:13px}
+.summary .accent{color:#a5f2d4}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-block:16px}
+section{background:white;border-radius:14px;border:1px solid var(--line);padding:18px 21px;min-width:0}
+.full{grid-column:1/-1}
+.legend{margin:10px 0;gap:15px}
+.key{gap:6px}
+.key:before{content:"";width:10px;height:10px;border-radius:2px;background:var(--sea)}
+.key.original:before{background:#748994}
+.key.fixed:before{background:var(--orange)}
+.field{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:10px;margin:13px 0}
+.field strong{text-align:right;font-weight:550}
+.track{display:grid;grid-template-columns:1fr 66px;align-items:center;gap:8px;text-align:right;font-size:13px}
+.track i{height:10px;background:var(--sea);border-radius:0 3px 3px 0}
+.track.original i{background:#748994}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:right;padding:7px 5px;border-bottom:1px solid #e1e9e9}
+th{font-weight:550}
+td{font-size:13px}
+th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
+td:last-child,th:last-child{padding-right:0}
+thead th{color:var(--muted);font-size:13px}
+.scroll{overflow:auto;max-height:350px}
+.scroll th:first-child{min-width:100px}
+#sensitivities th:first-child{min-width:142px}
+#sensitivities th{white-space:nowrap}
+#sensitivities td{white-space:nowrap}
+#sensitivities{min-width:600px}
+#edges{margin-top:10px}
+#tradeoff{margin-top:16px}
+.scroll thead th{background:white;position:sticky;top:0}
+details{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}
+summary{font-size:14px;font-weight:600}
+.callout{border-left:3px solid var(--sea);padding:5px 12px;background:#edf8f4;margin-top:14px;color:#14564e;font-size:14px}
+.callout.warn{border-color:var(--orange);background:#fcf2ea;color:#843b1b}
+.yield{padding-top:14px}
+.yield strong{font-size:21px;font-weight:600;letter-spacing:-.5px}
+.gauge{background:#edf1f1;height:12px;position:relative;margin:7px 0;border-radius:4px}
+.gauge div{background:var(--sea);height:100%;border-radius:4px}
+.gauge.fixed div{background:var(--orange)}
+.gauge i{position:absolute;height:20px;border-inline:2px solid #112f3a;top:-4px}
+.gauge i:after{display:block;content:"";height:2px;margin-top:9px;background:#112f3a}
+#plot svg{display:block;width:100%;height:auto;margin-top:10px;cursor:crosshair}
+#plot text{font:12px system-ui,sans-serif;fill:var(--muted)}
+#trial{flex:1;min-width:60px}
+#reading{font-weight:580;color:var(--ink)}
+#download{padding-block:13px}
+#download p{margin-top:2px}
+#steps td:last-child{white-space:normal;max-width:340px;overflow-wrap:anywhere}
+footer{color:var(--muted);margin-top:20px}
+.controls{gap:8px}
+[hidden]{display:none!important}
+@media(max-width:920px){
+ .grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .summary{grid-template-columns:1fr 1fr;gap:12px}
+ main,.bar{padding-inline:16px}
+}
+@media(max-width:550px){
+ .bar{min-height:55px}.brand{font-size:19px}.brand svg{width:30px}.divider{display:none}
+ section{padding:14px}.summary{padding:14px}.summary strong{font-size:19px}
+ td,th,thead th{font-size:12px;padding:6px 3px}
+ .summary small{font-size:12px}.field{grid-template-columns:40px 1fr}
+ #plot text{font-size:16px}
+ button,select{font-size:13px;padding:8px}
+}
+</style>
+<header><div class="bar">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0d3739"/><path d="M15 5Q5 20 15 35Q25 20 15 5" fill="#9cf0ce"/><path d="M23 6Q16 20 23 34M4 13H14L36 20L14 27H4M4 20H36" stroke="#9cf0ce" fill="none" stroke-width="1.4"/></svg>Meridian<span class="divider">Design study</span></div>
+<span class="tag">Geometric · CPU f64</span>
+</div></header>
+<main>
+<noscript>Enable JavaScript to explore this offline design study.</noscript>
+<h1 id="name">Design study</h1>
+<p id="intro"></p>
+<p id="retained" hidden class="callout warn">No feasible step improved the original merit. The returned design and any yield estimates use the original prescription. The original may lie outside the requested pickup or solve bounds.</p>
+<div class="summary" id="summary"></div>
+<div class="grid">
+<section>
+<div class="row"><h2>Spot size by field</h2><span class="tag">RMS radius · µm</span></div>
+<div class="legend"><span class="key original">Original</span><span class="key">Candidate</span></div>
+<div id="fields"></div>
+<p class="sub" id="sampling"></p>
+<p class="callout" id="transmission"></p>
+<p id="tradeoff" hidden></p>
+</section>
+<section>
+<h2>What changed</h2>
+<p class="sub" id="solve"></p>
+<div class="scroll"><table id="comparison" aria-label="Before and after"></table></div>
+<p class="sub" id="status"></p>
+<p id="edges" class="sub" hidden></p>
+<details>
+<summary>Bounds, pickups and merit function</summary>
+<p id="bounds" class="sub"></p>
+<div class="scroll"><table id="variables" aria-label="Variable bounds in mm"></table></div>
+<p class="sub" id="pickups"></p>
+<p class="sub">Merit sums weight × ((measurement − target) / scale)² over the operands. Lower is better.</p>
+<div class="scroll"><table id="operands" aria-label="Merit function"></table></div>
+</details>
+<details><summary>Iteration history</summary>
+<p class="sub">Each row shows the merit retained after a damped least-squares step. Rejected changes leave the previous state intact.</p>
+<div class="scroll"><table id="steps" aria-label="Optimization steps"></table></div>
+</details>
+</section>
+<section class="full row" id="download">
+<div><h3>Working copy</h3><p role="status" class="sub" id="selection"></p></div>
+<div class="controls"><button id="apply">Apply candidate</button><button id="save" class="primary">Download original</button></div>
+</section>
+</div>
+<div id="tolerancing" hidden>
+<div class="row"><h2 id="yieldTitle">Fabrication yield · candidate</h2><span class="tag" id="seed"></span></div>
+<p id="limits"></p>
+<div class="grid">
+<section>
+<h2>Fixed gap vs. refocus</h2>
+<div id="yield"></div>
+<p class="sub">Black brackets show 95% Wilson intervals. Every trial counts toward yield, including failed traces. Means and sample deviations use valid readings only.</p>
+<div class="scroll"><table id="statistics" aria-label="Yield statistics"></table></div>
+<p id="warning" class="callout warn" hidden></p>
+</section>
+<section>
+<div class="row"><h2>Individual trials</h2><select id="detector" aria-label="Detector compensation"><option value="fixed">Fixed gap</option><option value="compensated">Refocused</option></select></div>
+<div id="plot"></div>
+<div class="controls"><label for="trial">Trial</label><input id="trial" type="range" min="1" step="1"><output id="index" for="trial"></output></div>
+<p id="reading" role="status"></p>
+<p class="sub">Click a point or use the slider’s arrow keys to inspect a draw. Both views share a scale. The dashed line marks the limit. Crosses indicate invalid trials.</p>
+</section>
+<section class="full">
+<div class="row"><h2>Fabrication errors and sensitivities</h2><span class="tag" id="draw"></span></div>
+<p class="sub">Each independent uniform draw lies between the negative and positive half-width. An index offset applies to every wavelength in the named medium. Both detector settings use the same draw.</p>
+<div class="scroll"><table id="sensitivities" aria-label="Selected error draw and slopes"></table></div>
+<p class="sub">Slopes give the change in RMS radius (µm) per mm or unit index. Linear σ combines the fine slopes in quadrature using each half-width divided by √3. Near best focus the linear estimate can miss second-order blur.</p>
+</section>
+</div>
+</div>
+<section>
+<h2>Repeat this study</h2>
+<p>Download the original prescription, optimization settings and any error model. Recompute with the same Meridian source. These files contain the full design.</p>
+<p id="command" class="mono sub" style="overflow-wrap:anywhere"></p>
+<div class="controls" style="margin-top:12px" id="exports"></div>
+</section>
+<footer>Centered geometric optics · fixed glasses and clear apertures. The tolerances and pass limit belong to this study. A modeled yield is conditional on the chosen distributions and sampling. Verify contrast separately before drawing conclusions about resolution.</footer>
+</main>
+<script id="data" type="application/json">@@STUDY@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("data").textContent);
+const {original,candidate,plan,optimization:run,tolerance_plan:errors,tolerance:results}=data;
+const {original:start,initial,best}=run;
+const retained=run.status==="original retained";
+const returned=retained?"Returned":"Candidate";
+const fields=original.imaging?.fields || [{angle_deg:0,weight:1}];
+const fmt=(v,n=4)=>v==null?"—":v!==0&&(Math.abs(v)<10**(-n)||Math.abs(v)>1e6)?v.toExponential(3):String(+v.toFixed(n));
+const pct=x=>(100*x).toFixed(1)+"%";
+const signed=x=>x>0?"+"+fmt(x,6):fmt(x,6);
+const units={m:1000,mm:1,um:0.001};
+function add(parent,tag,text="",style=""){
+  const el=document.createElement(tag);
+  if(style)el.className=style;
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function table(id,titles,rows){
+  const t=$(id);
+  t.replaceChildren();
+  const head=add(add(t,"thead"),"tr");
+  titles.forEach(s=>add(head,"th",s).scope="col");
+  const body=add(t,"tbody");
+  for(const row of rows){
+    const tr=add(body,"tr");
+    row.forEach((s,i)=>{
+      const cell=add(tr,i?"td":"th",s);
+      if(!i)cell.scope="row";
+    });
+  }
+}
+function download(name,value){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+"\n"],{type:"application/json"}));
+  a.download=name+".json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function workingCopy(active){
+  $("selection").textContent=active?"Candidate selected for download. Undo restores the original.":"Original selected. Applying the candidate only changes the download selection.";
+  $("apply").textContent=active?"Undo candidate":"Apply candidate";
+  $("save").textContent=active?"Download candidate":"Download original";
+  $("apply").onclick=()=>workingCopy(!active);
+  $("save").onclick=()=>active?download("candidate",candidate):download("original",original);
+}
+workingCopy(false);
+if(retained){
+  $("retained").hidden=false;
+  $("apply").hidden=true;
+  $("selection").textContent="Original retained. No change to apply.";
+  $("yieldTitle").textContent="Fabrication yield · original retained";
+}
+$("name").textContent=original.name;
+$("intro").textContent=fields.length+" field"+(fields.length===1?"":"s")+" · "+original.wavelengths.length+
+  " spectral line"+(original.wavelengths.length===1?"":"s")+" · "+plan.variables.length+" free parameter"+(plan.variables.length===1?"":"s")+" · glass choices locked";
+function headline(label,value,note,accent=false){
+  const cell=add($("summary"),"div");
+  add(cell,"small",label);
+  add(cell,"strong",value,accent?"accent":"");
+  add(cell,"small",note);
+}
+headline("Original RMS",fmt(start.rms_um,3)+" µm","Saved prescription");
+headline("Starting RMS",fmt(initial.rms_um,3)+" µm",plan.solve||plan.pickups.length?"After pickups and solve":"Before first step");
+headline(returned+" RMS",fmt(best.rms_um,3)+" µm","All fields and lines",true);
+headline("Merit",fmt(best.merit,5),"Originally "+fmt(start.merit,5));
+if(retained)document.querySelector(".legend .key:last-child").textContent=returned;
+const largest=Math.max(...start.fields_um,...best.fields_um);
+fields.forEach((field,i)=>{
+  const row=add($("fields"),"div","","field");
+  add(row,"strong",fmt(field.angle_deg)+"°");
+  const bars=add(row,"div");
+  for(const [s,label] of [[start,"original"],[best,"candidate"]]){
+    const v=s.fields_um[i],bar=add(bars,"div","","track "+label);
+    bar.setAttribute("aria-label",label+" RMS radius in µm");
+    add(bar,"i").style.width=(largest?100*v/largest:0)+"%";
+    add(bar,"span",fmt(v,3),"mono");
+  }
+});
+const analysis=original.analysis;
+$("sampling").textContent=analysis.rings+" equal-area rings × "+analysis.azimuths+" azimuths per field and traced line. Each spot uses its own centroid.";
+$("transmission").textContent="All sampled area rays transmitted · "+start.rays+" original / "+best.rays+" "+returned.toLowerCase()+". Any loss disqualifies a trial design.";
+$("solve").textContent=plan.solve?"Detector solve · "+(plan.solve.kind==="rms"?"common geometric RMS":"paraxial reference")+" within "+plan.solve.min_mm+" to "+plan.solve.max_mm+" mm.":"Detector gap set by the prescription or the design plan.";
+const increases=fields.map((field,i)=>({field,delta:best.fields_um[i]-start.fields_um[i]})).filter(item=>item.delta>1e-6);
+if(increases.length){
+  const worst=increases.reduce((a,b)=>a.delta>b.delta?a:b);
+  $("tradeoff").hidden=false;
+  $("tradeoff").textContent="Largest increase in blur at "+fmt(worst.field.angle_deg)+"° · RMS radius grew by "+fmt(worst.delta,3)+" µm.";
+}
+const properties=[
+  ["Rear gap (mm)",s=>fmt(s.gap_mm,6)],["EFL (mm)",s=>fmt(s.efl_mm,5)],
+  ["Axial color (µm)",s=>fmt(s.axial_color_um,5)]
+];
+const label=p=>p.surface+" "+p.kind;
+const coordinate=(p,lens)=>{
+  const row=lens.surfaces.find(s=>s.id===p.surface);
+  return units[lens.units.length]*(p.kind==="gap"?row.gap:row.shape.radius);
+};
+const rows=properties.map(([name,fn])=>[name,fn(start),fn(best)]);
+for (const {parameter:p} of [...plan.variables,...plan.pickups]){
+  if (p.surface===original.surfaces.at(-1).id && p.kind==="gap")continue;
+  rows.push([label(p)+" (mm)",fmt(coordinate(p,original),6),fmt(coordinate(p,candidate),6)]);
+}
+table("comparison",["Quantity","Original",returned],rows);
+$("status").textContent=run.status+" · "+run.history.filter(s=>s.accepted).length+" accepted steps in "+run.history.length+
+  " attempts · "+run.evaluations+" evaluations.";
+$("bounds").textContent="Variable lengths and scales in mm. Original revision "+start.revision+" · candidate revision "+best.revision+".";
+const active=plan.variables.filter((v,i)=>[v.min_mm,v.max_mm].some(edge=>Math.abs(best.values_mm[i]-edge)<=Number.EPSILON*Math.abs(edge)*4));
+if(!retained&&active.length){
+  $("edges").textContent="At bounds · "+active.map(v=>label(v.parameter)).join(", ")+".";
+  $("edges").hidden=false;
+}
+table("variables",["Variable","Min","Max","Scale"],plan.variables.map(v=>[label(v.parameter),v.min_mm,v.max_mm,v.scale_mm]));
+$("pickups").textContent=plan.pickups.map(p=>label(p.parameter)+" = "+p.factor+" × "+label(p.source)+" + "+p.offset_mm+" mm, within ["+p.min_mm+", "+p.max_mm+"] mm.").join(" ");
+const names={rms_um:"RMS (µm)",efl_mm:"EFL (mm)",axial_color_um:"Color (µm)",field_rms_um:"Field RMS (µm)"};
+table("operands",["Operand","Target","Scale","Weight",returned],plan.operands.map((p,i)=>[
+  names[p.metric]+(p.field==null?"":" · "+fields[p.field].angle_deg+"°"),p.target,p.scale,p.weight,fmt(best.operands[i],6)]));
+table("steps",["Step","Merit","Damping","Decision"],[["Start",fmt(initial.merit,7),"—","Initial design"],...run.history.map(s=>
+  [s.iteration,fmt(s.merit,7),fmt(s.damping,5),s.accepted?"Accepted":s.reason||"Rejected"])]);
+$("command").textContent="meridian optimize original.json plan.json"+(errors?" --tolerance tolerance.json":"")+" --out new-study";
+for(const [name,v] of [["original",original],["plan",plan],["tolerance",errors],["results",data]]){
+  if(v)add($("exports"),"button",name+".json").onclick=()=>download(name,v);
+}
+function yieldSummary(kind,title){
+  const s=results[kind],box=add($("yield"),"div","","yield");
+  const row=add(box,"div","","row");
+  add(row,"h3",title);
+  add(row,"strong",pct(s.yield_fraction));
+  const gauge=add(box,"div","","gauge "+kind);
+  add(gauge,"div").style.width=pct(s.yield_fraction);
+  const interval=add(gauge,"i");
+  interval.style.left=pct(s.wilson95[0]);
+  interval.style.width=pct(s.wilson95[1]-s.wilson95[0]);
+  add(box,"p",s.passed+" passed · "+(errors.trials-s.passed-s.failed)+" outside limit · "+s.failed+" failed · 95% interval "+s.wilson95.map(pct).join("–"),"sub");
+}
+const mode=$("detector"),trial=$("trial");
+const left=68,span=432;
+function inspect(){
+  const n=Number(trial.value)-1,kind=mode.value,draw=results.trials[n],r=draw[kind];
+  $("index").textContent=(n+1)+" / "+errors.trials;
+  $("draw").textContent="Trial "+(n+1)+" · "+(kind==="fixed"?"Fixed gap":"Refocused");
+  $("reading").textContent=r.failure?"Failed · "+r.failure:
+    (r.rms_um<=errors.limit_um?"Pass":"Outside limit")+" · "+fmt(r.rms_um,6)+" µm RMS at a rear gap of "+fmt(r.gap_mm,6)+" mm";
+  const items=errors.errors.map((e,i)=>{
+    const s=results.sensitivities[i],m=s[kind];
+    const name={index:"index",radius_mm:"radius (mm)",thickness_mm:"thickness (mm)"}[e.kind];
+    return [e.surface+" "+name,"±"+fmt(e.half_width,6),signed(draw.offsets[i]),fmt(s.step,7),
+      fmt(m.coarse,6),m.failure||fmt(m.fine,6)];
+  });
+  table("sensitivities",["Parameter","Range","Draw","Step h","Slope at h","Slope at h/2"],items);
+  const cursor=$("cursor");
+  const x=left+span*(n/Math.max(1,errors.trials-1));
+  cursor.setAttribute("x1",x);
+  cursor.setAttribute("x2",x);
+}
+function plot(){
+  const list=results.trials.map(t=>t[mode.value]);
+  // Keep the same scale when switching compensation, including failed draws.
+  const values=[errors.limit_um,...results.trials.flatMap(t=>[t.fixed.rms_um,t.compensated.rms_um]).filter(v=>v!=null)];
+  const hi=Math.max(...values),lo=Math.min(...values),pad=hi===lo?hi*.05:(hi-lo)*.1;
+  const high=hi+pad,low=Math.max(0,lo-pad);
+  const y=v=>12+172*(high-v)/(high-low);
+  const x=i=>left+span*i/Math.max(1,list.length-1);
+  const line=(v,color,dash)=>'<line x1="'+left+'" x2="'+(left+span)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>';
+  // Only numerical results are placed into SVG. Names and failure messages
+  // from the prescription pass through textContent.
+  let body="";
+  for(let j=0;j<=4;j++){
+    const v=low+(high-low)*j/4;
+    body+=line(v,"#d7e1e1","none")+'<text x="61" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,3)+'</text>';
+  }
+  body+=line(errors.limit_um,"#183140","6 4");
+  for(const [i,r] of list.entries()){
+    if(r.failure){
+      body+='<path d="M'+x(i)+' 196m-3 -3l6 6m0 -6l-6 6" stroke="#982e30" stroke-width="2"/>';
+    }else{
+      body+='<circle cx="'+x(i)+'" cy="'+y(r.rms_um)+'" r="2.6" fill="'+(r.rms_um<=errors.limit_um?"#007764":"#b34710")+'" opacity=".78"/>';
+    }
+  }
+  body+='<line id="cursor" y1="6" y2="202" stroke="#0f2938" stroke-width="1.7"/>';
+  body+='<text x="284" y="218" text-anchor="middle">Trial 1 to '+list.length+' · RMS radius (µm)</text>';
+  $("plot").innerHTML='<svg viewBox="0 0 522 230" role="img" aria-label="Radius by trial, in micrometres">'+body+'</svg>';
+  inspect();
+}
+if(results){
+  $("tolerancing").hidden=false;
+  $("seed").textContent=errors.trials+" trials · seed "+errors.seed;
+  $("limits").textContent="Pass at ≤ "+errors.limit_um+" µm all-field RMS. The compensator may shift the detector by up to ±"+errors.travel_mm+" mm from the nominal gap.";
+  yieldSummary("fixed","Fixed gap");
+  yieldSummary("compensated","Bounded refocus");
+  table("statistics",["RMS radius (µm)","Fixed","Refocused"],[
+    ["Nominal",...["fixed","compensated"].map(k=>fmt(results.nominal[k].rms_um,5))],
+    ...[["Mean","mean_um"],["Monte Carlo σ","sigma_um"],["Linear σ","linear_sigma_um"]].map(([name,key])=>
+      [name,fmt(results.fixed[key],6),fmt(results.compensated[key],6)])]);
+  const failed=results.trials.findIndex(t=>t.fixed.failure||t.compensated.failure);
+  if(failed>=0){
+    $("warning").hidden=false;
+    $("warning").textContent="Invalid trials reduce yield. Inspect trial "+(failed+1)+" or download results.json for all diagnostics.";
+  }
+  trial.max=errors.trials;
+  trial.value=failed>=0?failed+1:1;
+  mode.onchange=plot;
+  trial.oninput=inspect;
+  $("plot").onclick=event=>{
+    const point=new DOMPoint(event.clientX,event.clientY).matrixTransform($("plot").querySelector("svg").getScreenCTM().inverse());
+    trial.value=1+Math.round((point.x-left)/span*(errors.trials-1));
+    inspect();
+  };
+  plot();
+}
+</script>
+</html>

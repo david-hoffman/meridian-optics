@@ -5,6 +5,7 @@ mod export;
 pub mod focus;
 mod imaging_export;
 pub mod job;
+pub mod optimize;
 pub mod quality;
 #[cfg(unix)]
 pub mod recovery;
@@ -14,6 +15,7 @@ mod spectrum;
 #[cfg(unix)]
 pub mod storage;
 mod study_copy;
+pub mod tolerance;
 pub mod worker;
 
 use meridian_core::{Surface, System, spot::MAX_SAMPLES};

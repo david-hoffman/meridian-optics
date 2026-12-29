@@ -299,6 +299,73 @@ def check_quality(page: Page) -> None:
         )
 
 
+def check_design(page: Page) -> None:
+    """Compare the achromat, undo a selection and inspect paired trial 11."""
+    data = json.loads(page.locator("#data").text_content())
+    expect(page.locator("#name")).to_have_text("Cemented achromat · 100 mm")
+    expect(page.locator("#retained")).to_be_hidden()
+    for value in ["27.672 µm", "22.545 µm", "21.722 µm"]:
+        expect(page.locator("#summary")).to_contain_text(value)
+    expect(page.locator("#tradeoff")).to_contain_text("at 0°")
+    expect(page.locator("#edges")).to_contain_text("rear radius, front gap")
+    expect(page.locator("#transmission")).to_contain_text(
+        "6144 original / 6144 candidate"
+    )
+    page.locator("summary").first.press("Enter")
+    expect(page.locator("#variables tbody tr")).to_have_count(4)
+    expect(page.locator("#pickups")).to_contain_text("cement gap")
+    expect(page.locator("#operands")).to_contain_text("100")
+    page.locator("summary").last.click()
+    expect(page.locator("#steps tbody tr")).to_have_count(
+        len(data["optimization"]["history"]) + 1
+    )
+    page.locator("summary").last.click()
+
+    def download(button, expected):
+        with page.expect_download() as pending:
+            button.press("Enter")
+        require(
+            json.loads(pending.value.path().read_bytes()) == expected,
+            "Study download disagrees with the calculation",
+        )
+
+    page.locator("#apply").click()
+    expect(page.locator("#selection")).to_contain_text("Candidate selected")
+    download(page.locator("#save"), data["candidate"])
+    page.locator("#apply").press("Space")
+    expect(page.locator("#selection")).to_contain_text("Original selected")
+    download(page.locator("#save"), data["original"])
+    for name, key in [
+        ("plan", "plan"),
+        ("tolerance", "tolerance_plan"),
+        ("results", None),
+    ]:
+        download(
+            page.get_by_role("button", name=name + ".json", exact=True),
+            data[key] if key else data,
+        )
+
+    for value in ["171 passed", "255 passed", "60.8%", "99.9%"]:
+        expect(page.locator("#yield")).to_contain_text(value)
+    trial = page.locator("#trial")
+    trial.press("Home")
+    expect(page.locator("#reading")).to_contain_text("Outside limit")
+    page.locator("#detector").select_option("compensated")
+    expect(page.locator("#reading")).to_contain_text("Pass · 21.731919")
+    for _ in range(10):
+        trial.press("ArrowRight")
+    expect(page.locator("#reading")).to_contain_text("Outside limit · 22.006428")
+    expect(page.locator("#draw")).to_contain_text("Trial 11")
+    expect(page.locator("#sensitivities tbody tr")).to_have_count(7)
+    page.locator("#plot svg").click()
+    require(trial.input_value() != "11", "Trial selection did not follow the plot")
+    expect(page.locator("#draw")).to_contain_text("Trial " + trial.input_value() + " ·")
+    require(
+        page.locator("#sensitivities th").first.bounding_box()["width"] > 100,
+        "Error parameter names collapsed on a narrow screen",
+    )
+
+
 def run_page(
     browser: Browser,
     width: int,
@@ -354,6 +421,7 @@ def main() -> None:
         ("Desktop-check.html", check_desktop),
         ("Comparison.html", check_comparison),
         ("Quality.html", check_quality),
+        ("Design.html", check_design),
     ]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))

@@ -1,0 +1,15 @@
+{
+  "seed": 20261229,
+  "trials": 256,
+  "limit_um": 22,
+  "travel_mm": 0.15,
+  "errors": [
+    {"surface": "front", "kind": "radius_mm", "half_width": 0.05},
+    {"surface": "cement", "kind": "radius_mm", "half_width": 0.04},
+    {"surface": "rear", "kind": "radius_mm", "half_width": 0.5},
+    {"surface": "front", "kind": "thickness_mm", "half_width": 0.05},
+    {"surface": "cement", "kind": "thickness_mm", "half_width": 0.05},
+    {"surface": "front", "kind": "index", "half_width": 0.0002},
+    {"surface": "cement", "kind": "index", "half_width": 0.0002}
+  ]
+}

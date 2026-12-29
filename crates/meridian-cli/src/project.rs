@@ -1,3 +1,4 @@
+pub mod design_tools;
 mod quality;
 pub use quality::quality;
 mod focus;
@@ -8,12 +9,16 @@ pub use point::point_source;
 use meridian_project::{Design, MAX_BYTES, comparison::probe_warning};
 use std::{fs::File, io::Read, path::Path, sync::atomic::AtomicBool};
 
-fn load(file: &str) -> Result<Design, String> {
+fn read(file: &str) -> Result<String, String> {
     let mut text = String::new();
     File::open(file)
         .and_then(|f| f.take(MAX_BYTES as u64 + 1).read_to_string(&mut text))
         .map_err(|e| format!("{file}: {e}"))?;
-    Design::load(&text, 1).map_err(|e| format!("{file}: {e}"))
+    Ok(text)
+}
+
+fn load(file: &str) -> Result<Design, String> {
+    Design::load(&read(file)?, 1).map_err(|e| format!("{file}: {e}"))
 }
 
 pub fn validate(file: &str) -> Result<(), String> {

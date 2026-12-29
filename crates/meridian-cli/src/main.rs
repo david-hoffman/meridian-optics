@@ -7,6 +7,10 @@ const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
 const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
+meridian optimize DESIGN.json PLAN.json [--tolerance ERRORS.json] [--out NEW_DIRECTORY]
+    Optimize a copy and optionally estimate yield. Write JSON or a new offline study.
+meridian tolerance DESIGN.json ERRORS.json
+    Write a seeded fixed and refocused yield comparison for the given design as JSON.
 meridian quality DESIGN.json [--lag 8|32|64|128|256] [--gap-mm MM] [--report NEW.html]
     Axial diffraction JSON at one detector, or compare saved and trial detectors offline.
     The report uses common RMS focus unless a trial gap is given. Default lag is 64.
@@ -87,6 +91,12 @@ fn run() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| "Expected UTF-8 arguments"))
         .collect::<Result<Vec<_>, _>>()?;
     match args.as_slice() {
+        [command, file, plan, options @ ..] if command == "optimize" => {
+            return project::design_tools::optimize(file, plan, options);
+        }
+        [command, file, errors] if command == "tolerance" => {
+            return project::design_tools::tolerance(file, errors);
+        }
         [command, file, options @ ..] if command == "quality" => {
             return project::quality(file, options);
         }
