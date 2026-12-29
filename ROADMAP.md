@@ -2,11 +2,21 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**M4 image quality passed on 29 December 2026.** Development is paused
-after M4. M5 and later work require explicit owner authorization.
+**M5 design tools passed on 29 December 2026.** Development is paused
+after M5. M6 requires explicit owner authorization.
 The [native workbench](prototypes/workbench/README.md#run-from-source)
 builds from locked source on Linux and macOS. The owner approved
 Rust with egui/eframe for continued development.
+
+### Design tools acceptance
+
+The [achromat study](Design.html) reduces weighted RMS radius from
+27.67 to 21.72 µm. Check the tradeoff between the axis and +6° before
+adopting the change. With the example fabrication errors and a 22 µm
+limit, 171 of 256 trials pass with a fixed gap and 255 pass after
+bounded refocus. The [replay guide](docs/design-tools.md) covers
+the independent checks, numerical limits and recovery of the original.
+See [verification results](https://github.com/david-hoffman/meridian-optics/issues/421).
 
 ### Image quality acceptance
 
@@ -181,7 +191,7 @@ Tasks vary in scope. The count does not estimate time remaining.
 | M2 · Desktop alpha | Passed | Build that singlet without writing code. | [Source builds](#desktop-alpha-acceptance) on physical macOS and automated Linux (Xvfb/X11 and Wayland) demonstrate edit, undo, spot comparison, save and reopen. |
 | M3 · Imaging beta | Passed | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
 | M4 · Image quality | Passed | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
-| M5 · Design tools | Pending | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
+| M5 · Design tools | Passed | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
 | M6 · Distribution | Pending | A new user installs, follows the tutorial, exports results and upgrades safely. | Review binary redistribution and verify clean installs without development tools on both platforms. Pass platform smoke tests, compatibility fixtures and the numerical release report. |
 | GPU · Parallel track | Parallel | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
 | Lab · Longer term | Parked | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
@@ -195,7 +205,7 @@ Each milestone needs one saved example or demonstrable workflow, automated check
 
 ## Scope decisions
 
-- Through M4, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
+- Through M5, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
 - Start with sequential imaging through centered optics. Add explicit coordinate breaks, reflections and more surface families after the base sign convention survives independent comparisons.
 - Use open prescriptions, published equations and independently built UX. Native commercial file compatibility needs a rights and fidelity review. No proprietary catalog or application is required.
 - Keep local projects usable offline. No server, account, cloud compute or external telemetry is required. Python automation and GPU hardware stay optional.

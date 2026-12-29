@@ -252,9 +252,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W32 | M4 | Done | W31 | Spectral cutoffs | Measured all six limits. Only F contributes at 187.5 cycles/mm. Coarse sampling reversed both high-frequency crown F signs. See docs/dispersive-pupil.md. #365. |
 | W33 | M4 | Done | I35,W31,W32 | Contrast after geometric focus | Independent pupils and direct sums confirmed a reversal at 100 cycles/mm in the achromat. See docs/dispersive-pupil.md. #381. |
 | W03 | M4 | Done | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32,W33 | Diffraction analysis | Quality.html compares PSF, signed OTF and MTF by line and weight. Airy, cutoff, energy, sampling, alias and keyboard checks passed. See docs/image-quality.md. #419. |
-| O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
-| O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
-| O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |
+| O01 | M5 | Done | W01,W03 | Design variables | Bounded radius and gap variables, ordered pickups, detector solves and weighted operands reject invalid scales, conflicts, cycles and infeasible proposals. See docs/design-tools.md. #421. |
+| O02 | M5 | Done | O01 | Local optimization | Damped least squares recovered the 48.625408 mm singlet focus. Derivative, cancellation, bounds and immutable source checks passed. See docs/design-tools.md. #421. |
+| O03 | M5 | Done | O02 | Tolerancing | Compared linear and sampled radius, thickness and index errors. Independent replay verified 256 trials, bounded refocus and yield intervals. Invalid draws stay in the denominator. See docs/design-tools.md. #421. |
 | R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
 | U17 | M6 | Parked | U06,U145 | Desktop notices | Deferred until binary distribution. Review KDE blur, Apple SDK terms and dispatch attribution for the intended channel before shipping a bundle. Keep the release check. #33. |
@@ -272,13 +272,21 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
 | L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
 
+## Design tools accepted · 29 December 2026
+
+**M5 passed. All three tasks are done.** In [Design.html](Design.html)
+compare the original, refocused and optimized achromat, undo the
+selection and inspect the fixed and compensated trials. Reproduce the
+[measurements](docs/design-tools.md) from the saved prescriptions and
+plans. [#421](https://github.com/david-hoffman/meridian-optics/issues/421)
+records verification. Stop after M5. R01 needs new owner authorization.
+
 ## Image quality accepted · 29 December 2026
 
 **M4 passed. All 33 tasks are done.** The [offline comparison](Quality.html)
 shows why the common geometric focus can reverse on-axis contrast.
 See the [numerical checks](docs/image-quality.md) and
 [platform results](https://github.com/david-hoffman/meridian-optics/issues/419).
-Stop after M4. O01 requires a new owner instruction.
 
 ## Imaging beta accepted · 29 December 2026
 

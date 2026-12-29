@@ -1,0 +1,22 @@
+{
+  "variables": [
+    {"parameter": {"surface": "front", "kind": "radius"}, "min_mm": 38, "max_mm": 55, "scale_mm": 2},
+    {"parameter": {"surface": "cement", "kind": "radius"}, "min_mm": -55, "max_mm": -34, "scale_mm": 2},
+    {"parameter": {"surface": "rear", "kind": "radius"}, "min_mm": -850, "max_mm": -280, "scale_mm": 80},
+    {"parameter": {"surface": "front", "kind": "gap"}, "min_mm": 3, "max_mm": 5, "scale_mm": 0.5}
+  ],
+  "pickups": [
+    {
+      "parameter": {"surface": "cement", "kind": "gap"},
+      "source": {"surface": "front", "kind": "gap"},
+      "factor": -1, "offset_mm": 7, "min_mm": 2, "max_mm": 4
+    }
+  ],
+  "solve": {"kind": "rms", "min_mm": 88, "max_mm": 104},
+  "operands": [
+    {"metric": "rms_um", "target": 0, "scale": 20, "weight": 1},
+    {"metric": "efl_mm", "target": 100, "scale": 0.1, "weight": 1},
+    {"metric": "axial_color_um", "target": 0, "scale": 10, "weight": 1}
+  ],
+  "iterations": 70
+}

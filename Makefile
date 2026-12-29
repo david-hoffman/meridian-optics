@@ -22,6 +22,7 @@ check:
 	python3 -B tools/progress.py --check
 	python3 tools/comparison.py --check
 	python3 -B tools/quality_report.py --check
+	python3 -B tools/design_report.py --check
 	python3 -B tools/desktop_check.py --check
 
 preview:
@@ -29,6 +30,7 @@ preview:
 	python3 -B tools/progress.py
 	python3 tools/comparison.py
 	python3 -B tools/quality_report.py
+	python3 -B tools/design_report.py
 	python3 -B tools/desktop_check.py
 
 check-browser:
@@ -39,4 +41,4 @@ precommit:
 
 lint-python:
 	ruff check --no-cache .
-	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_clipped_pupil.py tools/pupil_fold_reference.py tools/test_dispersive_pupil.py tools/test_dispersive_contrast.py tools/dispersive_contrast_reference.py tools/test_common_focus.py tools/common_focus_reference.py tools/focus_pair.py tools/test_focus_pair.py tools/test_vignetted_focus.py tools/vignetted_chords.py tools/vignetted_focus.py tools/test_finite_source.py tools/test_conjugate.py tools/test_point_source.py tools/test_singlet_contrast.py tools/check_browser.py tools/test_image_quality.py tools/quality_report.py tools/test_comparison_planes.py prototypes/workbench/macos/readback.py
+	ruff format --no-cache --check tools/check_staged.py tools/test_staged.py tools/progress.py tools/test_progress.py tools/test_exit_pupil.py tools/test_clipped_pupil.py tools/pupil_fold_reference.py tools/test_dispersive_pupil.py tools/test_dispersive_contrast.py tools/dispersive_contrast_reference.py tools/test_common_focus.py tools/common_focus_reference.py tools/focus_pair.py tools/test_focus_pair.py tools/test_vignetted_focus.py tools/vignetted_chords.py tools/vignetted_focus.py tools/test_finite_source.py tools/test_conjugate.py tools/test_point_source.py tools/test_singlet_contrast.py tools/check_browser.py tools/test_image_quality.py tools/quality_report.py tools/design_report.py tools/test_design_tools.py tools/test_comparison_planes.py prototypes/workbench/macos/readback.py

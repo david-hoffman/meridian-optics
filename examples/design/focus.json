@@ -1,0 +1,9 @@
+{
+  "variables": [
+    {"parameter": {"surface": "rear", "kind": "gap"}, "min_mm": 47, "max_mm": 51, "scale_mm": 0.5}
+  ],
+  "operands": [
+    {"metric": "rms_um", "target": 0, "scale": 20, "weight": 1}
+  ],
+  "iterations": 32
+}

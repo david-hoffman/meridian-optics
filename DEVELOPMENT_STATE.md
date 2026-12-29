@@ -1,17 +1,46 @@
 # Meridian development state · 29 December 2026
 
-## Owner instruction · Pause after M4
+## Owner instruction · Pause after M5
 
-The owner authorized image quality after [M3](#m3-imaging-beta).
-**Stop after M4.** Do not start M5 or later work without explicit
-owner authorization. Keep the four-hour automation unchanged, GPU routing
-off, distribution source-only and all binary release safeguards in place.
+The owner authorized design tools after [M4](#m4-image-quality).
+**Stop after M5.** R01 is next in dependency order. Do not start M6
+without explicit owner authorization. Keep the four-hour automation
+unchanged, GPU routing off, distribution source-only and all binary
+release safeguards in place.
 
 ## Current checkpoint
 
-M0 through [M4](ROADMAP.md#image-quality-acceptance) have passed.
-All 33 M4 tasks are done. O01 is next in dependency order and remains
-on hold. [#419](https://github.com/david-hoffman/meridian-optics/issues/419)
+M0 through [M5](ROADMAP.md#design-tools-acceptance) have passed.
+All three M5 tasks are done. See [#421](https://github.com/david-hoffman/meridian-optics/issues/421)
+for independent review, integrated commit and Linux and macOS checks.
+
+**O01 and O02.** Follow the [study guide](docs/design-tools.md) to
+run a bounded local optimization, cancel or recover either prescription.
+The [offline report](Design.html) compares saved, refocused and optimized
+achromats. Weighted geometric RMS falls from 27.67 to 21.72 µm, but
+the axial spot grows. Check the field weights before applying the result.
+A retained original is explicitly labeled and cannot be applied as a
+candidate. The CLI and project API run the fit. The offline report
+selects a copy for download and the native workbench can reopen it.
+No file schema changed.
+
+**O03.** Independent Python replay checked all 1,792 fabrication
+offsets and 512 detector readings. At the illustrative 22 µm limit,
+171/256 passed at fixed gap and 255/256 with ±0.15 mm detector travel.
+First-order sensitivities understate scatter near best focus. Use
+the complete seeded study and its assumptions when quoting yield.
+
+**Verification.** Debian 13 checks include the locked workspace,
+the independent release replay, five offline pages at desktop and
+phone widths, and the native tests and X11 study. Live interruption
+before output preserved the source. The AT-SPI cache warning recurred,
+with the direct state and file preservation checks passing. Earlier
+M2 deferrals still apply.
+
+### M4 image quality
+
+All 33 M4 tasks passed in [#420](https://github.com/david-hoffman/meridian-optics/pull/420).
+[#419](https://github.com/david-hoffman/meridian-optics/issues/419)
 records the review, integrated commit and Linux and macOS CI results.
 
 **W01.** [Sequential conic batches](docs/conics.md#w01--trace-an-aspheric-lens)
@@ -2034,9 +2063,9 @@ a future restart and does not authorize new work.
   example tests, make check (152 Python tests), all six browser cases
   and the locked workspace release suite passed. See [#381](https://github.com/david-hoffman/meridian-optics/issues/381).
   Keep off-axis diffraction and the general product gates open.
-* **M5 and M6** depend on the earlier gates. No optimizer, fabrication
-  tolerance prediction or release candidate is qualified. Keep Lab
-  research parked. Signing and publication require separate authorization.
+* **M5** covers the [centered design study](docs/design-tools.md).
+  M6 is on hold. Keep Lab research parked. Signing and publication
+  require separate authorization.
 * **GPU** experiments run separately. The product uses the CPU. The [prototype](prototypes/gpu/README.md)
   matched the guarded sweep over 2,236,928 rays with 12 CPU retries on
   software Vulkan and hosted Metal. One launch differed in the native

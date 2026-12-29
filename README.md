@@ -2,11 +2,29 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 5 of 7 milestones passed · M5 · Design tools · 0 of 3 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 6 of 7 milestones passed · M6 · Distribution · 0 of 4 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
-**[Compare focus and contrast](Quality.html)** · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
+**[Optimize the achromat](Design.html)** · [Compare focus and contrast](Quality.html) · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
 Download an HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
+
+## Optimize the achromat
+
+**[M5 passed](ROADMAP.md#design-tools-acceptance).** Open the [design
+report](Design.html) to compare the original, refocused and optimized
+lens. Weighted RMS radius drops from 27.67 to 21.72 µm, at the cost of
+a larger spot on axis. Try trial 1 with and without detector motion,
+then inspect trial 11, which still misses the 22 µm limit after refocus.
+Use **Apply candidate** or **Undo candidate** to choose which prescription
+to download. The original stays available.
+
+To [reproduce the study](docs/design-tools.md), choose a new output directory.
+
+```sh
+cargo run --release --locked -- optimize examples/achromat.json examples/design/optimize.json \
+  --tolerance examples/design/tolerance.json --out my-study
+cargo run --release --locked -- tolerance my-study/candidate.json my-study/tolerance.json
+```
 
 ## Inspect image quality
 
@@ -155,12 +173,12 @@ aspheres. The project schemas still use planes and spheres.
 
 This source beta is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
 is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
-remains a known issue. Development is paused after M4. Off-axis diffraction,
-optimization and physical GPU qualification remain open. Do not rely on this beta for fabrication decisions.
+remains a known issue. Development is paused after M5. Off-axis diffraction
+and physical GPU qualification remain open. Do not rely on this beta for fabrication decisions.
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ and Make are used for developer checks and regenerating all four offline pages with `make preview`.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ and Make are used for developer checks and regenerating all five offline pages with `make preview`.
 
 ```sh
 cargo run --locked
@@ -176,7 +194,7 @@ make check
 See [developer checks](docs/development.md) for the optional pre-commit
 hook, Python linting and focused Rust tests with nextest. Git is needed
 for the hook fixtures in `make check`. Run [`make check-browser`](docs/development.md#offline-browser-checks)
-with Playwright to exercise the four offline pages in Chromium.
+with Playwright to exercise the five offline pages in Chromium.
 
 - [Roadmap and exit tests](ROADMAP.md) · [Tasks and prerequisites](TRACKER.md) · [Current handoff](DEVELOPMENT_STATE.md)
 - [Architecture decisions](docs/architecture.md) · [GPU feasibility and benchmarks](docs/compute.md)
