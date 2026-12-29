@@ -6,6 +6,41 @@ A small difference at the detector can conceal a much larger error at
 a previous interface. Start with the launch, follow each physical hit
 and compare the detector only if the ray transmitted.
 
+## I05 · Independent validation of the imaging beta
+
+**Accepted for the two M3 designs and five loss controls.** The
+[Python tracer](../tools/achromat_reference.py) qualifies as a second
+implementation. Independent review traced how each solver obtains its
+answers. Rust uses SI coordinates, vertex-relative quadratics, vector
+Snell refraction and centered exit-slope moments. Python reconstructs
+the radii, evaluates dispersion with decimal arithmetic, works in mm,
+intersects by closest approach, turns through signed angles and fits
+variances at three detector planes. It generates the reference before
+Rust runs. Shared inputs include the [glass coefficients](glass.md),
+pupil sampling and sign conventions.
+
+| Replay on Debian 13 | What was compared | Largest absolute difference |
+| --- | --- | --- |
+| I16 · [v1](../data/validation/v1) | 13,006 ray records, including 190 controls, and 45,062 surface hits | 2.602 × 10⁻¹⁷ m at stop, detector or fan |
+| [I20 and I22](#i20--check-the-desktop-comparison) | 12,816 rays, 32 metric rows, focus and distortion | 6.939 × 10⁻¹⁷ m in lengths and 2.503 × 10⁻¹³ percentage points |
+| [I38](#i38--replay-the-refocused-achromat) | 6,408 rays and 16 rows across two detector positions | 2.949 × 10⁻¹⁷ m in rays, 6.939 × 10⁻¹⁷ m in metrics and 3.030 × 10⁻¹³ percentage points |
+
+The on-axis, ±3° and +6° bundles include meridional probes and skew
+area rays at F, d and C. All outcomes and missing values agreed.
+The [loss controls](#loss-controls) distinguish physical clipping and
+total internal reflection from missed and singular aims. The two-field
+I38 optimum at **94.189363 mm** reduces weighted RMS from **50.357 to
+26.145 µm**, while the −3° spot grows. The reference and current
+detectors therefore have to be compared field by field.
+
+A separate reviewer also solved the implicit spheres by Newton iteration
+in z at 55 decimal digits. Across each surface, conserve the tangential
+part of optical momentum `p = nD`, then choose the forward normal
+component with the required transmitted index. The largest signed
+v1 minus review detector residual by magnitude was **−1.497 × 10⁻¹⁷ m**
+in y for the +6° achromat F area ray 443. Repeating at 72 digits agreed
+at the precision shown. The versioned inputs and budgets remain unchanged.
+
 ## Run locally
 
 From the repository root, run `cargo fetch --locked` once. The remaining
@@ -198,7 +233,7 @@ distortion in *both* current files fails by 1.187568 percentage points.
 
 This comparison is specific to the two clear fields at 32 × 16.
 It checks the export and geometric fit. Clipping, other designs,
-diffraction and the I05 product gate require separate evidence.
+and diffraction require separate evidence.
 
 ## Read a record
 
@@ -249,6 +284,18 @@ the square root of the mean of squared defined differences. Replaying
 the archived summaries allows four units in the last place for RMS
 rounding only. A fresh run is tested per component. A different worst
 key on a different host is possible.
+
+A component can cross zero, so a relative error alone is unsuitable.
+The 1 pm budget is 10⁻¹¹ of a 100 mm focal length and 10⁻⁶ of a
+1 µm radius. The aiming threshold of 2 × 10⁻¹² times stop radius
+is at most 1.6 × 10⁻¹⁴ m here. A transverse direction difference of
+10⁻¹² over 100 mm corresponds to about 0.1 pm near the axis. For
+the nonzero ideal heights of 5.24–10.52 mm, 10⁻⁹ percentage points
+of distortion corresponds to about 0.05–0.11 pm in height at fixed
+EFL. These limits apply to matched samples. Refining 32 × 16 to
+128 × 64 changes the [field-weighted RMS](achromat.md#precision-and-sampling)
+by about 1.74 nm and 0.34 nm respectively for the crown and doublet.
+That sampling effect dominates the floating-point differences.
 
 For the two examples, use a 10 mm beam, a stop at z = 0, a launch
 plane at −1 mm and detector at 103.39 mm. Each of four fields and
