@@ -2,11 +2,23 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**M5 design tools passed on 29 December 2026.** Development is paused
-after M5. M6 requires explicit owner authorization.
+**M5 design tools passed on 29 December 2026. M6 distribution is pending.**
+The owner authorized M6 engineering. Distribution remains source-only.
 The [native workbench](prototypes/workbench/README.md#run-from-source)
 builds from locked source on Linux and macOS. The owner approved
 Rust with egui/eframe for continued development.
+
+### Distribution qualification
+
+Use the [Python client](docs/python.md) to trace incident rays or
+[migrate a 1.0 lens](docs/project-versions.md#r02--migrate-with-an-exact-backup)
+with an exact backup. The [numerical release report](docs/release-report.md)
+and [dependency review](docs/distribution-review.md) distinguish the
+verified workflows from remaining release conditions. Track the binary
+review in [#33](https://github.com/david-hoffman/meridian-optics/issues/33),
+physical Linux in [#414](https://github.com/david-hoffman/meridian-optics/issues/414)
+and platform qualification in [#423](https://github.com/david-hoffman/meridian-optics/issues/423).
+Keep the M6 gate pending until the outstanding evidence is verified.
 
 ### Design tools acceptance
 
@@ -205,7 +217,7 @@ Each milestone needs one saved example or demonstrable workflow, automated check
 
 ## Scope decisions
 
-- Through M5, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
+- While distribution qualification is pending, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
 - Start with sequential imaging through centered optics. Add explicit coordinate breaks, reflections and more surface families after the base sign convention survives independent comparisons.
 - Use open prescriptions, published equations and independently built UX. Native commercial file compatibility needs a rights and fidelity review. No proprietary catalog or application is required.
 - Keep local projects usable offline. No server, account, cloud compute or external telemetry is required. Python automation and GPU hardware stay optional.

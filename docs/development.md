@@ -17,6 +17,7 @@ the default. An existing hook manager can call `make precommit` instead.
 ## Static checks
 
 The root `make check` uses Rustfmt and Clippy with warnings denied.
+The installed-wheel tests use Python 3.10+ with venv and pip to exercise the [optional Python client](python.md) offline.
 Grid, workbench and GPU prototypes have separate manifests and CI jobs.
 For instance, run these from `prototypes/workbench` after installing
 its native dependencies.

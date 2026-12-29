@@ -34,6 +34,20 @@ def replace(live, pending, backup):
         raise
 
 
+def interrupt_and_recover(live, backup, verify):
+    """Rehearse process death during a two-rename switch in the private root."""
+    if backup.exists() or backup.is_symlink():
+        raise FileExistsError(backup)
+    # Do the first rename in a separate process, leaving no exception
+    # handler to restore the previous build. Never launch a partial update.
+    child = 'import os, sys\nos.rename(sys.argv[1], sys.argv[2])\nos._exit(86)'
+    status = subprocess.call([sys.executable, '-I', '-c', child, live, backup], timeout=30)
+    if status != 86 or live.exists() or live.is_symlink():
+        raise RuntimeError('Expected interruption after moving the live bundle')
+    verify(backup)
+    backup.rename(live)
+
+
 def snapshot(work):
     """Bind the U126 reader's checked draft, source and saved copy to their inodes."""
     home = work / 'Home'
@@ -177,10 +191,14 @@ def rehearse(directory, stock, trial, records):
             inspect(updated)
             print(f'U03 U05 {step} release unlocked the {writer} probe draft. '
                   'Source, journal and recovered copy unchanged after interruption.', flush=True)
-        if step == 'Stock':
-            replace(live, pending, backup)
-        elif updated:
-            replace(live, backup, pending)
+        if step != 'Restored':
+            incoming, parked = (backup, pending) if updated else (pending, backup)
+            outgoing, info = (trial, update) if updated else (stock, original)
+            interrupt_and_recover(live, parked, lambda path: check(path, outgoing, info))
+            inspect(updated)
+            print(f'R03 {step} recovered after interruption, both builds and projects intact',
+                  flush=True)
+            replace(live, incoming, parked)
 
 
 def cross_recovery(directory, stock, trial):

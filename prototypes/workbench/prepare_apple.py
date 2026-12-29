@@ -8,7 +8,8 @@ import tempfile
 
 from notices import OBJC_MIT
 from prepare_linux import (
-    APP, ATSPI, ATSPI_SHA256, BUILD_FILES, ROOT, SHARED, STOCK_LOCK, STOCK_MANIFEST,
+    APP, APPLICATION_FILES, APPLICATION_TREES, ATSPI, ATSPI_SHA256, BUILD_FILES,
+    ROOT, SHARED, STOCK_LOCK, STOCK_MANIFEST, TEST_FILES,
     TARGET as LINUX, archive_files, cargo_home, checked, read, tree_digest,
 )
 
@@ -128,11 +129,9 @@ def stage(root, archive):
             output.write(data)
 
     # Trusted first-party sources only. Exclude .cargo, targets and private files.
-    for name in (*BUILD_FILES, "data/glass/records.csv", SHARED / "system_fonts.rs",
-                 "examples/blank.json", "examples/crown.json", "examples/singlet.json",
-                 "examples/achromat.json"):
+    for name in (*APPLICATION_FILES, *TEST_FILES):
         write(name, read(ROOT / name))
-    for folder in ("crates/meridian-core/src", "crates/meridian-project/src", APP / "src", ATSPI):
+    for folder in (*APPLICATION_TREES, ATSPI):
         source = ROOT / folder
         if source.resolve() != source or not source.is_dir():
             raise ValueError(f"Expected source directory {source}")

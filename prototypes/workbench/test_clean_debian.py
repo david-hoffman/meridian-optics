@@ -597,6 +597,27 @@ class PreparedLinux(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'changed'):
             package.read()
 
+    def test_interruption_rejects_wrong_state_or_changed_files_before_configuring(self):
+        resume = pilot.PILOT['interrupted_install']
+        deb = self.tmp / 'checked.deb'
+        item = Path('workbench')
+        expected = {item: self.sha(b'checked')}
+        package = pilot.PILOT['Package'](deb, '2', 'pilot', expected, self.sha(b'archive'))
+        for status, payload, data in (
+                ('install ok installed 2', b'checked', b'archive'),
+                ('install ok unpacked 1', b'checked', b'archive'),
+                ('install ok unpacked 2', b'changed', b'archive'),
+                ('install ok unpacked 2', b'checked', b'changed')):
+            with self.subTest(status=status, payload=payload, archive=data):
+                (self.tmp / item).write_bytes(payload)
+                deb.write_bytes(data)
+                with patch('subprocess.run', return_value=SimpleNamespace(
+                        returncode=86, stdout=status)) as run:
+                    with self.assertRaises(RuntimeError):
+                        resume(('private-dpkg',), ('query',), self.tmp, package)
+                    self.assertEqual(run.call_count, 2)
+                    self.assertEqual(run.call_args.args[0][0], 'query')
+
     def test_prepared_transport(self):
         def build(tmp, source, rev, *, root_owner):
             self.assertTrue(root_owner)

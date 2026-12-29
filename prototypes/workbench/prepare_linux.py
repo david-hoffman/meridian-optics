@@ -43,6 +43,8 @@ APPLICATION_FILES = (
     Path("examples/blank.json"), Path("examples/crown.json"), Path("examples/singlet.json"),
     Path("examples/achromat.json"),
 )
+# Unit tests embed this input. Older private release trees did not stage it.
+TEST_FILES = (Path("data/validation/critical-angle.json"),)
 APPLICATION_TREES = (Path("crates/meridian-core/src"), Path("crates/meridian-project/src"), APP / "src")
 WAYLAND = "src/platform_impl/linux/wayland"
 CHANGES = f"""Meridian U49 private Linux build. Modified winit 0.30.13.
@@ -223,7 +225,7 @@ def verify(root):
 def stage(root, archive, misc_archive):
     # Only the local sources needed for this application, its tests and
     # the U30 dependency. Never copy a Cargo target, configuration or binary.
-    files = list(APPLICATION_FILES)
+    files = [*APPLICATION_FILES, *TEST_FILES]
     for folder in (*APPLICATION_TREES, ATSPI):
         directory = ROOT / folder
         if directory.resolve() != directory or not directory.is_dir():

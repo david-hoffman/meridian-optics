@@ -172,6 +172,22 @@ def build(tmp, readback=None):
     subprocess.run(args, cwd=project, check=True)
 
 
+def walkthrough_inputs(work):
+    (work / 'Set 2').mkdir(mode=0o700)
+    long = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))
+    front = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_bytes())
+    front['surfaces'][0]['semi_diameter'] = 4
+    clip = work / 'Front clip.json'
+    original_clip = json.dumps(front).encode('utf-8')
+    with clip.open('xb') as stream:
+        stream.write(original_clip)
+    source = work / 'Long singlet.json'
+    original = long['fixture'](long['INITIAL'])
+    with source.open('xb') as stream:
+        stream.write(original)
+    return long, clip, original_clip, source, original
+
+
 def check_constructed(work):
     examples = ROOT.parents[1] / 'examples'
     starter = json.loads((examples / 'blank.json').read_bytes())
@@ -519,18 +535,7 @@ def main():
                   flush=True)
         else:
             command.append('--construct')
-            (work / 'Set 2').mkdir(mode=0o700)
-            long = runpy.run_path(str(ROOT.parents[1] / 'tools/long_prescription.py'))
-            front = json.loads((ROOT.parents[1] / 'examples/singlet.json').read_bytes())
-            front['surfaces'][0]['semi_diameter'] = 4
-            clip = work / 'Front clip.json'
-            original_clip = json.dumps(front).encode('utf-8')
-            with clip.open('xb') as stream:
-                stream.write(original_clip)
-            source = work / 'Long singlet.json'
-            original = long['fixture'](long['INITIAL'])
-            with source.open('xb') as stream:
-                stream.write(original)
+            long, clip, original_clip, source, original = walkthrough_inputs(work)
         log = tmp / 'probe.txt'
         variant = 'readback' if args.readback else 'stock'
         system = 'linux' if args.linux_control else 'macos'

@@ -58,19 +58,24 @@ an executable or a bundle.
    The manifest supplies the version and the Mach-O deployment target
    supplies `LSMinimumSystemVersion`. The local build number is 1.
    `plutil` checks the generated property list.
-3. A separate [launcher](../prototypes/workbench/macos/launch.m) requests
-   a fresh LaunchServices instance with an empty test home. It checks the
+3. Verify the existing arm64 executable signature with
+   `codesign --verify --strict` before staging. This local integrity
+   check cannot confirm Developer ID or notarization. A separate [launcher](../prototypes/workbench/macos/launch.m) requests
+   a fresh LaunchServices instance with a new test home and a PATH
+   containing only an empty directory. It checks the
    returned bundle identifier, application path and executable path.
    It waits for launch to finish and for the actual workbench to initialize
    its [recovery directory](recovery.md). It asks only that instance to quit,
    checks termination and verifies private directory permissions.
 4. A second temporary bundle contains the debug
    [window probe](../prototypes/workbench/macos/probe.rs) under a distinct
-   identifier. Its executable runs directly inside the bundle from an empty
-   working directory. The probe checks five frames, focus, undo, theme,
-   compact layout, native panel cancellation and saving and reopening
-   `Bench 01.json` through typed paths. Only the probe reads its own frames
-   and drives its controls. The release executable carries no test driver.
+   identifier. Its executable runs directly from the bundle with private
+   fixtures and an empty command search directory. The automated workflow
+   checks 12 frames, constructs the singlet, saves and reopens a lens and
+   verifies three study exports. Only the probe reads its own frames and
+   drives its controls. The release executable carries no test driver.
+   The host still has Xcode. The pilot cannot establish a clean installation
+   on a machine without developer tools.
 
 ## U95 · Replace and restore a local Mac build
 
@@ -106,6 +111,16 @@ quit. It also compares copies of the singlet and achromat in a
 neighbouring Documents folder byte for byte. They are never opened by
 these three instances. The earlier bundled probe covers a typed save
 and reopen. The trial leaves the actual Applications folder untouched.
+
+### R03 · Interrupt the replacement
+
+Before each upgrade and rollback, a separate process moves the live
+bundle to the backup location and immediately exits without cleanup.
+The supervisor checks the parked bundle against the recorded executable,
+property list and resources, restores it and verifies both builds and
+the neighboring documents before retrying the switch. A changed payload
+or occupied backup location fails the trial. This tests process loss
+between renames in the disposable root. It cannot simulate a power loss.
 
 ### U03 and U05 · Discover the other build's draft
 

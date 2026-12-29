@@ -1,14 +1,32 @@
 # Meridian development state · 29 December 2026
 
-## Owner instruction · Pause after M5
+## Current checkpoint · M6 distribution
 
-The owner authorized design tools after [M4](#m4-image-quality).
-**Stop after M5.** R01 is next in dependency order. Do not start M6
-without explicit owner authorization. Keep the four-hour automation
-unchanged, GPU routing off, distribution source-only and all binary
-release safeguards in place.
+The owner authorized M6 after [M5](#m5-design-tools). M0–M5 have
+passed. M6 is pending. Keep distribution source-only. Do not sign,
+notarize, publish or distribute binaries without separate authorization.
+Keep the four-hour automation unchanged and GPU routing off. Retain
+U109 diagnostics, the U111 decisions and the U23 deferral.
 
-## Current checkpoint
+**R01 and R02.** The [Python wheel](docs/python.md) submits ordered
+SI batches to the release CLI. Independent replay covered 12,952
+launches including 74 failed rays. The [migration command](docs/project-versions.md#r02--migrate-with-an-exact-backup)
+publishes a separate 1.1 study and byte-exact backup. Both supplied
+legacy designs preserved their area rays. Incompatible pupil conventions
+and malformed files are refused.
+
+**U17 and R03.** See the [target review](docs/distribution-review.md),
+[numerical and installation report](docs/release-report.md) and
+[platform evidence](https://github.com/david-hoffman/meridian-optics/issues/423).
+Private pilots exercise interrupted installation and rollback. The
+stock release check remains closed. [#33](https://github.com/david-hoffman/meridian-optics/issues/33)
+needs the applicable Apple terms and review of the final channel and
+payload. [#414](https://github.com/david-hoffman/meridian-optics/issues/414)
+needs physical Linux access. A Mac without development tools and approved
+signing and notarization evidence remain outstanding. Resume at these
+release conditions. Keep the distribution gate pending until verified.
+
+### M5 design tools
 
 M0 through [M5](ROADMAP.md#design-tools-acceptance) have passed.
 All three M5 tasks are done. See [#421](https://github.com/david-hoffman/meridian-optics/issues/421)
@@ -2064,7 +2082,7 @@ a future restart and does not authorize new work.
   and the locked workspace release suite passed. See [#381](https://github.com/david-hoffman/meridian-optics/issues/381).
   Keep off-axis diffraction and the general product gates open.
 * **M5** covers the [centered design study](docs/design-tools.md).
-  M6 is on hold. Keep Lab research parked. Signing and publication
+  M6 qualification is tracked above. Keep Lab research parked. Signing and publication
   require separate authorization.
 * **GPU** experiments run separately. The product uses the CPU. The [prototype](prototypes/gpu/README.md)
   matched the guarded sweep over 2,236,928 rays with 12 CPU retries on

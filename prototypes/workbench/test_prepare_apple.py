@@ -23,6 +23,8 @@ class Preparation(unittest.TestCase):
         with patch.dict(os.environ, {"CARGO_HOME": os.path.relpath(prep.cargo_home())}):
             second = prep.prepare(root.with_name("other"))
         self.assertEqual(prep.tree_digest(root), prep.tree_digest(second))
+        fixture = Path("data/validation/critical-angle.json")
+        self.assertEqual((root / fixture).read_bytes(), (prep.ROOT / fixture).read_bytes())
         self.assertFalse((root / prep.APP / "target").exists())
         self.assertFalse(any(p.name == ".cargo" or p.suffix == ".crate" for p in root.rglob("*")))
 

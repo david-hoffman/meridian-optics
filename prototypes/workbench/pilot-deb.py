@@ -346,6 +346,28 @@ def keyboard_trial(root, phase, pid, launcher):
     return window
 
 
+def interrupted_install(dpkg, query, root, package):
+    """Stop a disposable installer between dpkg's unpack and configure phases."""
+    # Let dpkg finish writing its private database. Exit the supervising
+    # process abruptly, then recover solely from the files and dpkg state.
+    child = """import os, subprocess, sys
+subprocess.run(sys.argv[1:], check=True)
+os._exit(86)
+"""
+    result = subprocess.run([sys.executable, '-I', '-c', child, *dpkg,
+                             '--unpack', package.archive], timeout=90)
+    check(result.returncode == 86, 'Installer missed the unpack checkpoint')
+    status = run(*query, '-W', '-f=${Status} ${Version}', PACKAGE)
+    check(status == 'install ok unpacked ' + package.version, 'Wrong interrupted version')
+    for path, expected in package.files.items():
+        payload = root / path
+        check(not payload.is_symlink() and digest(payload.read_bytes()) == expected,
+              f'Interrupted install changed {path}')
+    package.read()
+    run(*dpkg, '--configure', PACKAGE)
+    print('R03 recovered unpacked package', package.version, flush=True)
+
+
 def exercise(tmp, previous, candidate, *, menu=False):
     root = tmp / 'Installed optics'
     db = root / 'var/lib/dpkg'
@@ -392,7 +414,13 @@ def exercise(tmp, previous, candidate, *, menu=False):
             ('fresh', previous), ('upgrade', candidate), ('rollback', previous)):
         version, name, files = package.version, package.name, package.files
         package.read()
-        run(*dpkg, '--install', package.archive)
+        if phase == 'fresh':
+            run(*dpkg, '--install', package.archive)
+        else:
+            interrupted_install(dpkg, query, root, package)
+            for prior, content in saved.items():
+                check((projects / f'{prior} focus.json').read_bytes() == content,
+                      'Interrupted install changed a user project')
         status = run(*query, '-W', '-f=${Status} ${Version}', PACKAGE)
         check(status == 'install ok installed ' + version, 'Unexpected installed version')
         paths = [root / p.lstrip('/') for p in run(*query, '-L', PACKAGE).splitlines()]

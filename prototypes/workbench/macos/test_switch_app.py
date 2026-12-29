@@ -131,6 +131,21 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual((live / 'keep').read_bytes(), b'old')
         self.assertFalse(backup.exists())
 
+    def test_interruption_never_restores_an_unverified_bundle(self):
+        live, backup = self.base / 'Live', self.base / 'Parked'
+        live.mkdir()
+        backup.symlink_to(self.base / 'missing')
+        with self.assertRaises(FileExistsError):
+            switch.interrupt_and_recover(live, backup, self.fail)
+        self.assertTrue(live.is_dir())
+        backup.unlink()
+        verify = Mock(side_effect=ValueError('bad digest'))
+        with self.assertRaisesRegex(ValueError, 'bad digest'):
+            switch.interrupt_and_recover(live, backup, verify)
+        verify.assert_called_once_with(backup)
+        self.assertTrue(backup.is_dir())
+        self.assertFalse(live.exists())
+
     def test_existing_backup_is_never_replaced(self):
         live, pending, backup = (self.base / p for p in ['Live', 'Next', 'Prior'])
         live.mkdir()

@@ -296,6 +296,19 @@ impl ProjectFile {
         &self.path
     }
 
+    /// Publish the exact bytes read at Open (or last saved) at a fresh path.
+    /// Use the same snapshot as the linked design even if another process
+    /// has since replaced the source. This never changes the save target.
+    pub fn backup_as(&self, path: impl AsRef<Path>) -> io::Result<()> {
+        let path = resolve(path.as_ref())?;
+        Stage::write(&path, &self.original)?.publish_new(
+            &path,
+            &self.original,
+            DirectorySyncError::NewFile,
+        )?;
+        Ok(())
+    }
+
     // Version 1.0 samples the incident beam and 1.1 samples the projected
     // stop. Saving must never switch sampling conventions implicitly.
     fn require_same_schema(&self, design: &Design) -> io::Result<()> {
@@ -627,6 +640,27 @@ mod tests {
             StudyInput::open(&path).unwrap_err().to_string(),
             "project exceeds 8 MiB"
         );
+    }
+
+    #[test]
+    fn named_backup_is_an_exclusive_private_snapshot_of_the_validated_input() {
+        let _files = crate::FILE_TESTS.read().unwrap();
+        let dir = Fixture::new();
+        let raw = ORIGINAL.replace('\n', "\r\n");
+        fs::write(dir.file(), &raw).unwrap();
+        let (file, _) = ProjectFile::open(dir.file(), 1).unwrap();
+        fs::write(dir.file(), IMAGING).unwrap();
+        let backup = dir.0.join("backup.json");
+        let link = dir.0.join("alias");
+        symlink(&backup, &link).unwrap();
+        assert!(file.backup_as(&link).is_err());
+        assert!(!backup.exists());
+        file.backup_as(&backup).unwrap();
+        assert_eq!(fs::metadata(&backup).unwrap().mode() & 0o777, 0o600);
+        assert!(file.backup_as(&backup).is_err());
+        assert!(file.backup_as(dir.file()).is_err());
+        assert_eq!(fs::read_to_string(&backup).unwrap(), raw);
+        assert_eq!(fs::read_to_string(dir.file()).unwrap(), IMAGING);
     }
 
     #[test]

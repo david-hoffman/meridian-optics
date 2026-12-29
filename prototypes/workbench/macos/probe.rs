@@ -210,8 +210,8 @@ const TYPED: &[Step] = &[
     Reopened(COPY),
 ];
 
-// Only smoke.py requests this extension. The packaged and interactive
-// probes retain their original five frames and private fixture paths.
+// Automated source and bundle checks request the full construction workflow.
+// The interactive probe retains its own fixture paths.
 const CONSTRUCT: &[Step] = &[
     RestoreSize,
     Command(Key::N, Modifiers::NONE),

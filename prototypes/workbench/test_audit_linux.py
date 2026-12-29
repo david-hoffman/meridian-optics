@@ -38,7 +38,9 @@ class LinuxAudit(unittest.TestCase):
                 return git("rev-parse", "HEAD")
 
             git("init", "-q", "--object-format=sha1")
-            inputs = [*prep.APPLICATION_FILES, prep.APP / "Cargo.toml", prep.APP / "Cargo.lock"]
+            fixture = Path("data/validation/critical-angle.json")
+            self.assertEqual((root / fixture).read_bytes(), (prep.ROOT / fixture).read_bytes())
+            inputs = [*prep.APPLICATION_FILES, *prep.TEST_FILES, prep.APP / "Cargo.toml", prep.APP / "Cargo.lock"]
             for folder in prep.APPLICATION_TREES:
                 inputs.extend(p.relative_to(prep.ROOT) for p in (prep.ROOT / folder).rglob("*.rs"))
             for name in inputs:
@@ -51,7 +53,16 @@ class LinuxAudit(unittest.TestCase):
 
             with patch.dict(os.environ, GIT_DIR=str(scratch / "absent")):
                 self.assertEqual(check(), len(inputs))
-            for path in ("data/glass/records.csv", "examples/singlet.json",
+            # A historical release-only preparation had no test fixture.
+            (root / fixture).unlink()
+            (repository / fixture).unlink()
+            historical = snapshot()
+            self.assertEqual(check(historical), len(inputs) - 1)
+            for folder in (root, repository):
+                (folder / fixture).write_bytes((prep.ROOT / fixture).read_bytes())
+            with self.assertRaisesRegex(ValueError, "Missing application inputs"):
+                check(historical)
+            for path in ("data/glass/records.csv", fixture, "examples/singlet.json",
                          prep.APP / "src/main.rs", prep.APP / "Cargo.lock"):
                 staged = root / path
                 original = staged.read_bytes()
@@ -59,8 +70,12 @@ class LinuxAudit(unittest.TestCase):
                     staged.write_bytes(bytes([original[0] ^ 1]) + original[1:])
                     check()
                 staged.unlink()
-                with self.subTest(path=path, change="missing"), self.assertRaises(ValueError):
-                    check()
+                if path == fixture:
+                    # A release-only tree may omit this test-only file.
+                    self.assertEqual(check(), len(inputs) - 1)
+                else:
+                    with self.subTest(path=path, change="missing"), self.assertRaises(ValueError):
+                        check()
                 staged.write_bytes(original)
 
             rust = prep.APP / "src/main.rs"
