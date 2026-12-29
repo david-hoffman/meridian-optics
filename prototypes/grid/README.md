@@ -1,6 +1,6 @@
 # U01 · Native prescription grid experiment
 
-**Decision pending.** This standalone Rust prototype tests whether egui can handle a prescription with 200 rows on Linux and macOS. The repeated four-row group is synthetic. Edits live in memory and are lost on exit. The grid checks individual values only. It cannot validate a lens, trace rays, open project files or save edits.
+**Rust and egui approved for the [desktop alpha](../../ROADMAP.md#desktop-alpha-acceptance).** This standalone grid prototype exercises a prescription with 200 rows on Linux and macOS. The repeated four-row group is synthetic. Edits live in memory and are lost on exit. The grid checks individual values only. It cannot validate a lens, trace rays, open project files or save edits.
 
 ## Run it
 
@@ -56,7 +56,10 @@ On Debian 13 x86-64 with Rust 1.90.0 and eframe 0.33.3, formatting, strict Clipp
 | Accessibility | AccessKit exposed selection, bounds, text input and repair text. The native Linux adapter gave table cells no Value interface, so the description includes the value. AT-SPI reported focus on “Surface 200, Gap (mm)” and the new value `4.125`. The client warned about a missing GetItems cache while direct queries succeeded. Screen reader speech and table navigation remain unverified. |
 | Idle | In one Xvfb debug run after a one-second warmup, process user plus system time stayed at 70 ticks over six seconds sampled every two seconds at 100 ticks/s. This only checks for obvious continuous repainting on the static grid. |
 
-Before adoption repeat the walkthrough on macOS and physical Linux desktops. The Wayland check uses software rendering and a single virtual output. Check native IME candidate selection and cancellation, mixed-density monitor moves, missing glyphs, dark mode, Orca and VoiceOver. Measure interaction with live plots and a worker under load and test native file dialogs as described in [the workbench plan](../../docs/workbench.md). This proof covers single-cell editing. The design editor still needs unit conversion, transactions, multi-cell paste, undo and redo.
+The [integrated workbench](../workbench/README.md) adds unit conversion,
+transactions, multi-cell paste and Undo/Redo. Its [platform checks](../../docs/workbench.md#desktop-platform-checks)
+cover the editor with live plots and native dialogs. Physical Linux
+testing and independent screen reader listening remain deferred.
 
 ## Dependencies and redistribution
 

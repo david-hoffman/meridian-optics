@@ -37,7 +37,20 @@ For focus-only edits reuse the exit bundle. For a curvature edit invalidate the 
 
 ### U01–U05 · Desktop
 
-The [integrated evaluation](../prototypes/workbench/README.md) uses [egui/eframe](https://github.com/emilk/egui) with a native window, virtualized editable table and custom 2D plots in Rust. This allows one language and a common geometry model across editor and solver. Immediate-mode grid editing, text input, accessibility and power at idle remain under evaluation. Dedicated workers handle file access and optical calculations. The [optical worker](worker.md) prepares detector hits, the dense overview, layout paths and [through-focus fit](focus-curve.md) before delivering the completed revision. Viewport projection, interaction and painting run on the UI thread. Evaluate a native widget toolkit such as Qt 6 with a narrow Rust boundary if the [workbench tests](workbench.md) fail. Check licensing and packaging before adopting an alternative.
+**Decision · 29 December 2026.** The owner approved Rust with
+[egui/eframe](https://github.com/emilk/egui) for continued development.
+The [source alpha](../ROADMAP.md#desktop-alpha-acceptance) demonstrated
+keyboard editing in a virtualized grid, linked plots and file recovery
+on a physical Mac and automated Linux desktops. A single Rust model
+serves both the editor and solver. Keep the platform checks in
+[the workbench plan](workbench.md#desktop-platform-checks), including
+input methods, scaling and accessibility.
+
+Dedicated workers handle file access and optical calculations. The
+[optical worker](worker.md) prepares detector hits, the dense overview,
+layout paths and [through-focus fit](focus-curve.md) before delivering
+the completed revision. Viewport projection, interaction and painting
+run on the UI thread.
 
 The UI holds input focus and selections. The [project editor](editing.md) owns drafts and reversible commands. The [optical workers](worker.md) use separate instances of the same queue. Each worker accepts only its latest immutable request. Only the on-axis worker reuses exit states. The imaging worker recalculates all configured fields, wavelengths and weighted statistics. The read-only [study](imaging-study.md) keeps its own file loader, active request and prepared spot layers. It leaves the editor’s file, draft, recovery and undo state with the editable design. A renderer can use hardware graphics while simulation remains on CPU. Target x86-64 Linux and Apple silicon macOS for initial installers. Validate Linux Wayland and X11, macOS Retina scaling and real file dialogs. Set minimum OS versions from dependency and installer tests. Intel Mac and ARM Linux coverage will depend on available test hardware.
 

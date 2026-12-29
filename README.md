@@ -2,13 +2,18 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 2 of 7 milestones passed · M2 · Desktop alpha · 143 of 149 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 3 of 7 milestones passed · M3 · Imaging beta · 42 of 44 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
 Download either HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
 ## Try the native workbench
+
+**[M2 desktop alpha passed](ROADMAP.md#desktop-alpha-acceptance).**
+The owner accepted the physical Mac walkthrough and automated Linux
+checks on Xvfb/X11 and Wayland. Development is paused after M2.
+The progress bar shows M3 as the next pending milestone.
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
@@ -125,7 +130,10 @@ reverse contrast. This scalar calculation uses a traced on-axis pupil.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 
-This is experimental software. Desktop qualification, diffraction, optimization and physical GPU testing are still open. Do not rely on this prototype for fabrication decisions.
+This source alpha is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
+is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
+remains a known issue. Diffraction, optimization and physical GPU
+qualification remain open. Do not rely on this alpha for fabrication decisions.
 
 ## Build from source
 
