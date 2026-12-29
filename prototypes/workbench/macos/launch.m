@@ -40,7 +40,10 @@ int main(int argc, const char *argv[]) {
         config.allowsRunningApplicationSubstitution = NO;
         config.promptsUserIfNeeded = NO;
         config.addsToRecentItems = NO;
-        config.environment = @{@"HOME": home};
+        // R03. The launcher has its own build tools. Give the installed
+        // process a fresh home and no command search path to those tools.
+        config.environment = @{@"HOME": home,
+                               @"PATH": [home stringByAppendingPathComponent:@"Empty bin"]};
         __block NSRunningApplication *app;
         __block NSError *failure;
         __block BOOL completed = NO;

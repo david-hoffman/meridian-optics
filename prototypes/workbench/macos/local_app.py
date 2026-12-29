@@ -146,15 +146,21 @@ def launch(directory, bundle):
                     ROOT / 'macos/launch.m', '-o', helper], check=True)
     home = directory / 'Fresh Home'
     home.mkdir(mode=0o700)
+    (home / 'Empty bin').mkdir(mode=0o700)
     subprocess.run([helper, bundle, home], cwd=home, check=True, timeout=45)
     store = home / 'Library/Application Support/meridian-optics/recovery-v1'
     if not store.is_dir() or store.is_symlink() or store.stat().st_mode & 0o077:
         raise ValueError('Missing private recovery directory in the fresh test home')
-    print('Fresh LaunchServices instance initialized the private recovery store and quit.')
+    print('Fresh LaunchServices instance initialized the private recovery store and quit '
+          'with an empty PATH directory.')
 
 
 def launch_release(directory, source, version, files, digest):
     """Check the same linked executable and resources before launch and after normal quit."""
+    # Verify the arm64 linker's existing code signature. This is an
+    # integrity check only, with no signing, identity or network request.
+    subprocess.run(['/usr/bin/codesign', '--verify', '--strict', source], check=True)
+    print('R03 local executable integrity verified. Developer ID and notarization pending.')
     bundle, info = bundle_at(directory, source, version, files, release_hash=digest)
     launch(directory, bundle)
     verify(bundle, source, info, files, release_hash=digest)
@@ -172,11 +178,17 @@ def exercise(directory, version, files):
     probe, _ = bundle_at(directory, binary, version, files, probe=True)
     work = directory / 'Project Files'
     work.mkdir(mode=0o700)
-    smoke['run_window']([probe / 'Contents/MacOS' / binary.name], work, directory / 'probe.txt',
-                        env={'HOME': str(work), 'TMPDIR': str(work), 'PATH': '/usr/bin:/bin'},
-                        failure=smoke['TARGET'] / 'macos-bundle-failed-smoke', frames=smoke['FRAMES'])
+    smoke['walkthrough_inputs'](work)
+    empty = directory / 'Empty bin'
+    empty.mkdir(mode=0o700)
+    smoke['run_window']([probe / 'Contents/MacOS' / binary.name, '--construct'],
+                        work, directory / 'probe.txt',
+                        env={'HOME': str(work), 'TMPDIR': str(work), 'PATH': str(empty)},
+                        failure=smoke['TARGET'] / 'macos-bundle-failed-smoke')
     capture = runpy.run_path(str(ROOT.parent / 'grid/macos/smoke.py'))['capture']
-    frames = {name: capture(work, name) for name in smoke['FRAMES']}
+    frames = {name: capture(work, name) for name in smoke['AUTOMATED']}
+    smoke['check_constructed'](work)
+    smoke['check_export'](work)
     if frames['initial'] == frames['best-rms']:
         raise ValueError('Best RMS left the rendered workbench unchanged')
     print(f'Validated {len(frames)} bundled probe frames and the file workflow.')

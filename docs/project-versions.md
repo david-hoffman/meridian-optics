@@ -19,6 +19,52 @@ or use the CLI for exports.
 For an installed check, follow [which file Save replaces](installed-singlet.md#u03--which-file-does-save-replace)
 after a failed Open and a refused Save As.
 
+## R02 · Migrate with an exact backup
+
+To use a compatible 1.0 prescription in the imaging workspace on Linux
+or macOS, choose a new directory under a private, writable local folder.
+From the repository root run
+
+```sh
+cargo run --locked -- migrate examples/singlet.json --out singlet-study
+cmp examples/singlet.json singlet-study/backup.json
+cargo run --locked -- analyze singlet-study/project.json --out singlet-results
+cargo run --locked -- migrate examples/blank.json --out blank-study
+```
+
+Open `project.json` in **Imaging study**. Both examples keep the original
+2,048 area rays and their spot results. To return to editing, open the
+original 1.0 prescription or its independent `backup.json`. The latter
+preserves the exact bytes read at Open, including spacing and line endings.
+A concurrent change after Open stays in the source file. The migration
+uses a single snapshot for both outputs.
+
+This command applies the same [pupil and ray checks](#u80--create-a-checked-study-copy)
+as `study-copy`. It creates a private directory only after verification,
+then publishes the backup before the new study through the
+[local file protocol](storage.md). Existing destinations and source file
+symlinks are refused. An interruption or storage error can leave a partial
+directory. Keep the original, verify both outputs and choose a new
+directory for a retry.
+
+### Compatibility policy
+
+- Readers accept the exact 1.0 and 1.1 schemas. Keep a 1.0 file as-is
+  when its beam or stop prevents verified migration. No migration is
+  needed for 1.1. A change of version always requires a separate file.
+- Unknown versions, extra keys, duplicate fields, invalid optical data
+  and corrupt JSON fail validation. Keep an untouched copy when a newer
+  reader is required. Editing a version tag alone can change the physics.
+- Each UTF-8 prescription must fit 8 MiB before and after formatting.
+  Both versions support 1–4,096 interfaces and at most 1,048,576 area
+  samples in total. Version 1.1 also limits field and wavelength pairs
+  to 4,096 and spectral surface entries to 1,048,576. See the
+  [full limits and units](prescriptions.md). Saved views, analysis
+  bundles and recovery journals have separate formats.
+- Run `cargo test --locked -p meridian-cli --test migrate` to verify
+  reopening both supplied legacy examples, byte preservation, private
+  permissions, collision refusal and corrupt or incompatible inputs.
+
 ## U80 · Create a checked study copy
 
 For an unsaved edit, use [File → Study this lens](imaging-study.md#study-this-lens)

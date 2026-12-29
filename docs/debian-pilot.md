@@ -72,6 +72,18 @@ checkout. It cannot recover an executable's provenance from its ELF header.
    and launcher are gone, all three user documents retain their exact
    bytes and an unrelated file remains. Remove the temporary test directory.
 
+## R03 · Interrupt upgrade and rollback
+
+After the fresh install the private root pilot stops the installer
+process after `dpkg --unpack` returns and before configuration. The
+supervisor requires the expected unpacked status, version and file
+hashes, rechecks the archive and completes `dpkg --configure`.
+It checks the earlier user files before relaunch, reopens the lens and
+performs the same interruption on rollback. This boundary leaves a
+consistent package database. It does not test power failure during a
+database write. The separate [clean runtime](#u60--clean-debian-13-runtime)
+uses normal offline installation and removal.
+
 ## Evidence from 15 December 2026
 
 Debian 13 amd64, dpkg 1.22.22, Python 3.13.5, GIO 2.84.4, UID/GID

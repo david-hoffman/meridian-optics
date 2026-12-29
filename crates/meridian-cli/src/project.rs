@@ -1,4 +1,6 @@
+pub mod batch;
 pub mod design_tools;
+pub mod migrate;
 mod quality;
 pub use quality::quality;
 mod focus;

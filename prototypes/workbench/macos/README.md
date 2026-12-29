@@ -33,7 +33,8 @@ accessibility event and navigates to the first radius. It pastes
 after committing them. The worker must report 2,048 rays and 39.262813488 µm
 RMS. The harness saves the new prescription, starts another project and
 reopens the saved one. It checks each optical input and the recomputed
-result. The package pilot and manual acceptance keep the original five frames.
+result. The bundled probe also runs this workflow. Manual acceptance
+keeps the original five frames.
 
 ## I10, I11, I14 and I15 imaging study
 
@@ -63,7 +64,8 @@ then opens the exported study.json. The paired capture is taken only
 after the saved +6° F selection, role labels, fresh calculation message
 and both radii return. It then chooses **Back to editor**. The prescription,
 revision, undo and dirty state must survive before the save and reopen
-checks continue. The package pilot and manual picker checks are unchanged.
+checks continue. The bundled probe verifies the same exports. The manual
+picker checks are unchanged.
 
 ## U82 · Verify three study exports
 
@@ -111,8 +113,8 @@ separate Apple execution before attributing the result to macOS.
 
 The final step of the automated run opens an independently generated
 [200-surface singlet](../../../docs/long-prescription.md) after the
-constructed project and comparison checks. The default five-frame
-package probe and manual picker procedure do not load this fixture.
+constructed project and comparison checks. Both automated probes load
+this fixture. The manual picker procedure omits it.
 
 The test clicks the **air002** name, sends End and Right, then resizes
 to 770 × 600. It checks that the last gap stays entirely visible and
@@ -237,8 +239,8 @@ restore the same prescription and clear Undo.
 
 Run `python3 macos/smoke.py` on a Mac. The Linux control supplies
 the corresponding egui events and reports **Linux control**.
-Only the extended probe runs these steps. The bundled five-frame
-test and manual picker use their original file paths. The callbacks
+The automated source and bundle probes run these steps. The manual
+picker uses its original file paths. The callbacks
 exercise the app’s text client without opening a candidate window
 or changing the user’s input source. Check real candidate selection
 and placement separately under U01.

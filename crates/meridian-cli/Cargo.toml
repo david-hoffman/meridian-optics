@@ -12,4 +12,5 @@ path = "src/main.rs"
 [dependencies]
 meridian-core = { path = "../meridian-core" }
 meridian-project = { path = "../meridian-project" }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

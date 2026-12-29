@@ -7,6 +7,10 @@ const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
 const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
+meridian trace-batch DESIGN.json
+    Read one ordered SI ray batch from JSON on stdin and write the results as JSON.
+meridian migrate DESIGN.json --out NEW_DIRECTORY
+    Back up the original 1.0 bytes and create a verified 1.1 study in a fresh directory.
 meridian optimize DESIGN.json PLAN.json [--tolerance ERRORS.json] [--out NEW_DIRECTORY]
     Optimize a copy and optionally estimate yield. Write JSON or a new offline study.
 meridian tolerance DESIGN.json ERRORS.json
@@ -91,6 +95,10 @@ fn run() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| "Expected UTF-8 arguments"))
         .collect::<Result<Vec<_>, _>>()?;
     match args.as_slice() {
+        [command, file] if command == "trace-batch" => return project::batch::trace(file),
+        [command, file, flag, dir] if command == "migrate" && flag == "--out" => {
+            return project::migrate::migrate(file, dir);
+        }
         [command, file, plan, options @ ..] if command == "optimize" => {
             return project::design_tools::optimize(file, plan, options);
         }

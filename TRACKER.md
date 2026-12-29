@@ -255,10 +255,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | O01 | M5 | Done | W01,W03 | Design variables | Bounded radius and gap variables, ordered pickups, detector solves and weighted operands reject invalid scales, conflicts, cycles and infeasible proposals. See docs/design-tools.md. #421. |
 | O02 | M5 | Done | O01 | Local optimization | Damped least squares recovered the 48.625408 mm singlet focus. Derivative, cancellation, bounds and immutable source checks passed. See docs/design-tools.md. #421. |
 | O03 | M5 | Done | O02 | Tolerancing | Compared linear and sampled radius, thickness and index errors. Independent replay verified 256 trials, bounded refocus and yield intervals. Invalid draws stay in the denominator. See docs/design-tools.md. #421. |
-| R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
-| R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
-| U17 | M6 | Parked | U06,U145 | Desktop notices | Deferred until binary distribution. Review KDE blur, Apple SDK terms and dispatch attribution for the intended channel before shipping a bundle. Keep the release check. #33. |
-| R03 | M6 | Open | R02,U17 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization. Test physical Linux (#414), clean installs without development tools, interrupted installation, upgrade and rollback. |
+| R01 | M6 | Done | I05 | Automation | Optional offline Python wheel uses the same SI CLI batches. Ordered outputs, failed slots, units and independent replay run on Linux and macOS. See docs/python.md. #423. |
+| R02 | M6 | Done | O03,R01 | Stable project format | Both legacy examples migrate to a new directory with exact backups and unchanged rays. Tested corrupt and incompatible inputs. See docs/project-versions.md. #423. |
+| U17 | M6 | Blocked | U06,U145 | Desktop notices | Audited stock and prepared builds. Confirm Apple SDK terms for the intended channel and final payload before binary clearance. Keep the release guard. See docs/distribution-review.md. #33. |
+| R03 | M6 | Blocked | R02,U17 | Release candidate | Private install, interruption, rollback and numerical checks in docs/release-report.md. Needs U17, physical Linux, clean Mac, approved signing and notarization evidence. #414, #423. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
 | G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
@@ -272,6 +272,13 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
 | L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
 
+## Distribution qualification · 29 December 2026
+
+**M6 pending.** R01 and R02 cover the [Python wheel](docs/python.md)
+and [project compatibility](docs/project-versions.md). U17 and R03
+retain the [release conditions](docs/release-report.md). Preserve the
+source-only workflow until those checks pass.
+
 ## Design tools accepted · 29 December 2026
 
 **M5 passed. All three tasks are done.** In [Design.html](Design.html)
@@ -279,7 +286,7 @@ compare the original, refocused and optimized achromat, undo the
 selection and inspect the fixed and compensated trials. Reproduce the
 [measurements](docs/design-tools.md) from the saved prescriptions and
 plans. [#421](https://github.com/david-hoffman/meridian-optics/issues/421)
-records verification. Stop after M5. R01 needs new owner authorization.
+records verification.
 
 ## Image quality accepted · 29 December 2026
 

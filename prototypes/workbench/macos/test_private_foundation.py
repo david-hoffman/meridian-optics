@@ -121,6 +121,12 @@ class PrivateFoundation(unittest.TestCase):
 
         def command(args, *, cwd=None, check, **kwargs):
             self.assertTrue(check)
+            if args[0] == '/usr/bin/codesign':
+                self.assertEqual(args[1:], ['--verify', '--strict', binary])
+                calls.append('verify')
+                if issue == 'integrity':
+                    raise subprocess.CalledProcessError(1, args)
+                return
             if args[0] == '/usr/bin/plutil':
                 calls.append('lint')
                 self.assertEqual(args[1:], ['-lint', work / 'Meridian Optics.app/Contents/Info.plist'])
@@ -216,7 +222,8 @@ class PrivateFoundation(unittest.TestCase):
                 inspect.assert_called_once_with(binary)
                 body.assert_called_once_with(root)
                 self.assertIn(sha256(expected_notice).hexdigest(), self.log.getvalue())
-        self.assertEqual(calls, ['render'] if control else ['compile', 'callback', 'lint', 'launch', 'render'])
+        self.assertEqual(calls, ['render'] if control else
+                         ['compile', 'callback', 'verify', 'lint', 'launch', 'render'])
 
     def test_release_probe_then_separate_native_smoke(self):
         self.trial()
@@ -244,9 +251,9 @@ class PrivateFoundation(unittest.TestCase):
         for issue in ['debug library', 'debug binary', 'binary digest', 'library', 'source',
                       'probe executable', 'late library', 'late binary', 'late notice', 'empty', 'short',
                       'extra', 'hang', 'abort', 'invalid', 'missing', 'failed quit', 'staged notice',
-                      'staged executable', 'unexpected payload', 'license', 'manifest']:
+                      'staged executable', 'unexpected payload', 'license', 'manifest', 'integrity']:
             error = {'hang': subprocess.TimeoutExpired, 'abort': subprocess.CalledProcessError,
-                     'failed quit': subprocess.CalledProcessError}
+                     'failed quit': subprocess.CalledProcessError, 'integrity': subprocess.CalledProcessError}
             with self.subTest(issue=issue):
                 with self.assertRaises(error.get(issue, ValueError)):
                     self.trial(issue=issue)

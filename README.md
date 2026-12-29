@@ -2,11 +2,28 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 6 of 7 milestones passed · M6 · Distribution · 0 of 4 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 6 of 7 milestones passed · M6 · Distribution · 2 of 4 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Optimize the achromat](Design.html)** · [Compare focus and contrast](Quality.html) · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
 Download an HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
+
+## Automate and migrate a project
+
+Send explicit SI ray arrays to the local CLI with the
+[optional Python client](docs/python.md). Each output slot preserves
+its input ID, including clipped and failed rays. To convert a compatible
+1.0 project to a 1.1 imaging study, choose a new directory and run
+
+```sh
+cargo run --release --locked -- migrate examples/singlet.json --out my-study-copy
+cargo run --release --locked -- analyze my-study-copy/project.json --out my-results
+```
+
+The [migration](docs/project-versions.md#r02--migrate-with-an-exact-backup)
+keeps the editable source, writes an exact backup and checks every area
+ray before creating the study. [M6 distribution](docs/release-report.md)
+is pending. Use the source build.
 
 ## Optimize the achromat
 
@@ -172,13 +189,13 @@ for the detector coordinates and optical paths of three rays through two
 aspheres. The project schemas still use planes and spheres.
 
 This source beta is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
-is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
-remains a known issue. Development is paused after M5. Off-axis diffraction
+is pending. An [intermittent Mac test capture](docs/mac-readback.md)
+remains a known issue. Off-axis diffraction
 and physical GPU qualification remain open. Do not rely on this beta for fabrication decisions.
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ and Make are used for developer checks and regenerating all five offline pages with `make preview`.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ with venv and pip, and Make, are used for developer checks and regenerating all five offline pages with `make preview`.
 
 ```sh
 cargo run --locked

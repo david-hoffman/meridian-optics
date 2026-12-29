@@ -2,7 +2,7 @@
 
 **Binary redistribution is deferred.** M2 uses [local source builds](../prototypes/workbench/README.md#run-from-source).
 U17 remains a prerequisite for a binary release candidate under R03.
-Preserve the notice and release checks for private package trials.
+Preserve the notice and release checks for private package trials. See the [M6 target review](distribution-review.md) for the exact build variants and outstanding rights questions.
 
 The workbench has its own
 [manifest](../prototypes/workbench/Cargo.toml) and lockfile. Its notice file

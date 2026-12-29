@@ -48,7 +48,10 @@ def verify_application(root: Path, commit: str, *, repository: Path = prep.ROOT)
     if git("cat-file", "-t", commit).strip() != b"commit":
         raise ValueError("Expected a commit, not a tag or tree")
     manifest, lock = prep.APP / "Cargo.toml", prep.APP / "Cargo.lock"
-    fixed = (*prep.APPLICATION_FILES, manifest, lock)
+    # Older preparations contain only release inputs. Check every staged
+    # test fixture against the same commit, including its original bytes.
+    tests = [p for p in prep.TEST_FILES if (root / p).exists()]
+    fixed = (*prep.APPLICATION_FILES, *tests, manifest, lock)
     rows = git("ls-tree", "-rz", "--full-tree", commit, "--", *fixed, *prep.APPLICATION_TREES)
     expected = {}
     for row in rows.split(b"\0"):
