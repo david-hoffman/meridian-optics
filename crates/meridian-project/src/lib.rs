@@ -5,6 +5,7 @@ mod export;
 pub mod focus;
 mod imaging_export;
 pub mod job;
+pub mod quality;
 #[cfg(unix)]
 pub mod recovery;
 pub mod saved_study;

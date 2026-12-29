@@ -1,10 +1,13 @@
-//! Local profiles for centered conic bases and even powers of pupil height.
+//! Profiles and sequential CPU traces for centered conics with even polynomial sag.
 //! See docs/conics.md for geometry, signs, and the independent W04 controls.
 
 use crate::{cap_profile, radial_distance, unit};
 
 pub mod clearance;
 pub mod intersection;
+mod sequential;
+
+pub use sequential::{InvalidSystem, Stop, Surface, System, Trace};
 
 #[cfg(test)]
 mod transmission;
@@ -359,11 +362,15 @@ pub fn evaluate(
     let sag_m = numerator.value()?.quotient(r.sum(root.w).0).at(0)?;
     let mut factor = times_root(&dp, root).times(Term::new(2., 0));
     factor.push(sign);
-    let slope = factor.value()?;
+    let normal = normalize(x, y, factor.value()?, root.w)?;
+    Ok(Point { sag_m, normal })
+}
+
+fn normalize(x: f64, y: f64, slope: Term, w: Term) -> Result<[f64; 3], Error> {
     let xyz = [
         slope.product(Term::new(x, 0)).0,
         slope.product(Term::new(y, 0)).0,
-        Term::new(-root.w.m, root.w.e),
+        Term::new(-w.m, w.e),
     ];
     let exponent = xyz
         .iter()
@@ -378,8 +385,7 @@ pub fn evaluate(
     let scaled = [a.at(exponent)?, b.at(exponent)?, c.at(exponent)?];
     let length = Term::new(crate::dot(scaled, scaled).sqrt(), exponent);
     let [x, y, z] = xyz.map(|v| v.quotient(length).at(0));
-    let normal = [x?, y?, z?];
-    Ok(Point { sag_m, normal })
+    Ok([x?, y?, z?])
 }
 
 #[cfg(test)]

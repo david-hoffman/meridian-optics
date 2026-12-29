@@ -253,8 +253,7 @@ and three angles, and at most 1,048,576 samples. It rejects launch offsets
 that move by more than 10⁻¹² of the radius in either coordinate after
 rounding. A failed sample stops the projection and identifies the ray.
 No node is on the rim. A clear sample grid cannot prove absence of
-vignetting. A call with cancellation discards partial results. W02 still
-needs pupil weights for obscured regions and finite fields.
+vignetting. A call with cancellation discards partial results. [W02](image-quality.md) uses a clear axial exit disk.
 These launch-area coefficients cannot establish image contrast.
 
 ## W20 · Phase at the exit pupil

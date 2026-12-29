@@ -1,4 +1,83 @@
-# W04 · Independent reference for centered conic and polynomial surfaces
+# Centered conics and polynomial surfaces
+
+## W01 · Trace an aspheric lens
+
+Run the [two-surface example](../crates/meridian-core/examples/aspheric_lens.rs)
+from the repository root. The CSV gives the launch, detector intercept and
+optical path length (OPL) for each ray.
+
+```sh
+cargo run --release --locked -p meridian-core --example aspheric_lens
+cargo test --release --locked -p meridian-core --lib conic::
+python3 -B -m unittest discover -s tools -p test_image_quality.py -k aspheric_lens
+```
+
+This synthetic singlet combines the two [W04 profiles](#two-polynomial-checks).
+Both surfaces have a 6 mm clear radius. The lens has constant index 1.5 in
+air. Launch at z = −3 mm and observe at z = 26 mm.
+
+| Interface | Vertex z, mm | R, mm | K | A4, mm⁻³ | A6, mm⁻⁵ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Front | 0 | 20 | −1 | 10⁻⁴ | −8 × 10⁻⁷ |
+| Rear | 4 | −30 | 0.5 | 3 × 10⁻⁶ | −10⁻⁸ |
+
+| Ray | Launch xy, mm | Direction before normalization | Detector xy, mm | OPL, mm |
+| --- | --- | --- | --- | ---: |
+| 1 | 0, 0 | 0, 0, 1 | 0, 0 | 31 |
+| 2 | 3, 4 | 0, 0, 1 | −0.241004595686, −0.321339460915 | 31.074391273956 |
+| 3 | 3, 4 | 0.05, −0.03, 1 | 0.941647664986, −1.044600243476 | 31.077436357788 |
+
+The [independent check](../tools/test_image_quality.py) uses 80-digit
+decimal arithmetic, bisection in a 5 mm bracket for each hit, symmetric
+differences of explicit sag for the normals and tangential Snell continuity.
+The [Rust controls](../crates/meridian-core/src/conic/sequential/tests.rs)
+compare both skew hits, normals and refracted directions at W04 tolerances.
+They also check all 61 clear heights on the exact ellipsoid. For the three
+well-conditioned CSV rays the stricter 10⁻¹⁰ mm absolute budget allows
+roundoff in millimetre-scale intercepts near zero and accumulated path
+arithmetic. It amounts to 0.0000002 waves at 500 nm. On Linux the largest
+absolute detector and OPL differences were below 4 × 10⁻¹⁵ mm.
+
+### Using the CPU trace
+
+Construct [`meridian_core::conic::System`](../crates/meridian-core/src/conic/sequential.rs)
+from `conic::Surface` rows, launch z and detector z in **metres**.
+Each row wraps a standard surface plus K and [A4, A6] in m⁻³ and m⁻⁵.
+The constructor checks every pair of overlapping apertures, including
+both end planes, with W11. Clearance numbers the launch as sheet 0,
+the interfaces as sheets 1 through N and the detector as sheet N+1.
+
+Call `trace_batch` with rays on that launch plane and a cancellation
+flag. The CPU follows each row once, in order. The original plane and
+sphere kernel handles unmodified rows. For an asphere, W14 or W15
+selects the first incident or grazing contact and applies the physical
+aperture. The search extends at least to the detector. A power-of-two
+segment length keeps the binary64 direction components exact when
+scaling. The upper root bound supplies the hit and geometric length.
+The W04 implicit gradient uses the signed axial factor at each bound,
+avoiding a square root from rounded transverse coordinates near the rim.
+Both Snell results must agree on the status and, for transmission,
+within 10⁻¹² per unit direction component. A disagreement stops the
+ray as numerical. This test detects sensitivity to rounding the root.
+It gives no global error bound near grazing incidence or a critical angle.
+
+Each trace keeps its ray ID and confirmed interactions. On success the
+detector result contains xyz and the compensated sum of index times
+distance, all in metres. A stop names the zero-based surface or N for
+the final propagation. A clipped, grazing or totally internally reflected
+hit retains its position without an outgoing direction. An undecided
+polynomial interval returns `Stop::Unresolved` with distance bounds
+from the preceding point and the split count. Use `with_split_budget`
+to vary the default 256 splits per contact. Keep unresolved rays distinct
+from physical loss. Later rays keep their slots and cancellation discards
+the batch.
+
+This API is for sequential forward transmission with explicit launches.
+It does not model re-entry into a previous surface, reflections or
+automatic aiming. The saved formats, workbench, image quality command
+and GPU experiment continue to use their plane and sphere prescriptions.
+
+## W04 · Independent reference for centered conic and polynomial surfaces
 
 The [offline reference](../tools/conic_reference.py) defines a set of
 checks for W01. A clear aperture can exceed the magnitude of the
@@ -6,10 +85,6 @@ vertex radius. A surface can intersect a detector between the axis
 and the rim. Even a single ray can enter the same polynomial surface
 twice. The examples below distinguish these cases before extending
 the [sphere and plane engine](batch.md).
-
-Meridian's current project formats and CPU and GPU traces still
-support only planes and spheres. W01 and W02 depend on I05. The
-tests below establish reference values for the specified geometry.
 
 ## Geometry and signs
 
@@ -132,8 +207,7 @@ order starting with A4 in m⁻³ and A6 in m⁻⁵. For example,
 use `None` and `&[1e5, -8e8]` on a plane base to model A4 = 10⁻⁴ mm⁻³
 and A6 = −8×10⁻⁷ mm⁻⁵. Supply explicit zeroes
 between orders. This function does no aperture, intersection, clearance
-or refraction calculation. Saved formats, the editor and the tracer
-still admit only spheres and planes.
+or refraction calculation. See [W01](#w01--trace-an-aspheric-lens) for complete traces.
 
 ### Arithmetic and range
 
@@ -290,7 +364,7 @@ normal component. The largest transverse difference fell from five
 to two ulps with W09. Independent review matched every reference at
 480 bits. Sag and slope both vanished in 80 cases. Another 40 had
 zero slope alone. This check covers the local point evaluator.
-Ray intersections and root selection remain under W01.
+W12 and W13 below cover ray intersections and root selection.
 
 ## W11 · Clearance over the full aperture
 
@@ -391,7 +465,7 @@ include 37 clear pairs, 45 crossings and all 48 touches. Additional
 Rust tests exercise finite conic rims, hyperboloids, reversed radii
 and a narrow intervening stop. This check alone does not establish
 representable sag at every point, ray intersection or refraction.
-The saved formats and tracing paths still accept planes and spheres only.
+W01 checks clearance before tracing the submitted stack.
 
 ## W12 · Locate a pure conic contact on a segment
 
@@ -627,9 +701,7 @@ retained all misses. A4 and A6 scale inversely with the third and
 fifth powers of length. Regenerate both suites with the same command.
 
 The W13 search is a local CPU reference. W15 adds an aperture decision.
-Neither computes refraction or a full ray record. W01 still requires tracing integration,
-including surface and ray identifiers on unresolved paths. Project
-formats and GPU routing remain unchanged.
+W01 uses these results for refraction and retains surface and ray identifiers on unresolved paths.
 
 ## W14 · Test the aperture at the contact
 
@@ -712,7 +784,7 @@ The second run deliberately uses the same ratio a/abs(R) across
 conics. Positive K then puts the rim outside the domain. Neither
 a domain error nor a numerical failure is a physically lost ray.
 For W13 polynomial terms use the separate test at the isolated root in W15.
-Production tracing, saved designs and GPU routing remain unchanged.
+W01 uses both aperture tests in the sequential CPU trace.
 
 ## W15 · Clip the first polynomial contact
 
@@ -791,8 +863,7 @@ also reproduced the counts and bounds.
 
 For the W13 segments use half the absolute base radius, or 1 m for
 a plane. The same seven intervals remain unresolved. This reference
-supplies no refracted ray. Production tracing still uses planes and
-spheres.
+supplies no refracted ray. W01 preserves unresolved intervals in the ray result.
 
 ## W16 · Follow a contact through refraction
 
@@ -845,10 +916,8 @@ cargo test --release --locked -p meridian-core --lib conic::transmission
 
 These tests cover well-conditioned local refractions and specific
 failure controls. They do not bound errors near a tangent or a critical
-angle. Seven W15 intervals remain unresolved. W01 still needs a
-production decision for ambiguous events, including a diagnostic that
-identifies the ray and surface. Product tracing and project files
-continue to support planes and spheres.
+angle. W01 checks the agreement of the two endpoint refractions and
+reports ambiguous results separately from physical loss.
 
 On `f333c25`, [Linux](https://github.com/david-hoffman/meridian-optics/actions/runs/50658886775/job/156316995703)
 and [macOS](https://github.com/david-hoffman/meridian-optics/actions/runs/50658886775/job/156316995299)

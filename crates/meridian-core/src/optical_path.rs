@@ -86,7 +86,7 @@ pub fn trace(system: &System, launch: Ray, gap_m: f64) -> Result<Trace, SpotErro
     Ok(Trace { ray, detector })
 }
 
-fn add_segment(total: &mut Sum, index: f64, distance: f64) -> Result<(), SpotError> {
+pub(super) fn add_segment(total: &mut Sum, index: f64, distance: f64) -> Result<(), SpotError> {
     if distance <= 0.0 || !distance.is_normal() {
         return Err(SpotError::Numerical);
     }

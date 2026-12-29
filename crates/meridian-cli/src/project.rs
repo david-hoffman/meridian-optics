@@ -1,3 +1,5 @@
+mod quality;
+pub use quality::quality;
 mod focus;
 mod point;
 pub use focus::focus;

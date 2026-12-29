@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Image quality · Meridian Optics</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122f3b;--muted:#4d6772;--hair:#d4dfdf;--saved:#006d60;--trial:#ac4a1b;--navy:#102f3a}
+body{margin:0;background:#f3f7f6;color:var(--ink);font:15px/1.46 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,.bar{max-width:1250px;margin:auto;padding:0 30px}
+header{background:white;border-bottom:1px solid var(--hair)}
+.row,.bar,.brand,.controls,.scale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row,.bar,.controls{justify-content:space-between}
+.bar{height:62px}
+.brand{font-size:22px;font-weight:650;letter-spacing:-1px;gap:10px}
+.brand svg{width:35px}
+.divider{border-left:1px solid var(--hair);margin-left:9px;padding-left:18px;color:var(--muted);font-size:15px;font-weight:500;letter-spacing:0}
+main{padding-block:25px 50px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.16;font-weight:635;letter-spacing:-1px;overflow-wrap:anywhere}
+h2{font-size:18px;letter-spacing:-.35px;font-weight:640}
+p,.sub,.meta{color:var(--muted)}
+p{margin-top:5px}
+.sub,.meta,footer{font-size:13px}
+.meta,output,td,.readout{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.controls{margin:19px 0 12px;gap:18px}
+.controls label,.scale label{font-weight:580;font-size:14px}
+select,button,input{font:inherit;cursor:pointer;accent-color:var(--saved)}
+select,button{padding:7px 10px;background:white;color:var(--ink);border:1px solid #96adb2;border-radius:7px;max-width:100%}
+button:hover,select:hover{border-color:var(--saved);background:#edf8f6}
+:focus-visible{outline:3px solid #2d68ad;outline-offset:3px}
+#frequency{flex:1;min-width:90px}
+.scale{flex:1;max-width:570px}
+output{font-size:14px;min-width:13ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-block:16px}
+article,section{background:white;border-radius:14px;border:1px solid var(--hair);padding:17px 21px;min-width:0}
+article{padding:0;overflow:hidden}
+.plan{display:grid;grid-template-columns:1.05fr repeat(4,1fr);align-items:center;gap:8px;padding:13px 20px}
+.plan+.plan{border-top:1px solid var(--hair)}
+.plan strong{display:block;font-size:21px;letter-spacing:-.5px;font-weight:600}
+.plan span,.legend{font-size:13px;color:var(--muted)}
+.saved,.trial{font-weight:630}
+.saved{color:var(--saved)}
+.trial{color:var(--trial)}
+.saved:before,.trial:before{content:"";display:inline-block;vertical-align:middle;width:22px;border-top:3px solid;margin-right:7px}
+.trial:before{border-top-style:dashed}
+#finding{background:var(--navy);color:#f3fffb;padding:10px 20px;letter-spacing:.03px}
+#warning{margin-top:12px;border-left:4px solid #a6490b;padding:8px 15px;background:#fff0dd;color:#783909}
+.plot svg{display:block;width:100%;height:auto;margin-top:10px;overflow:visible}
+.plot text{font:13px system-ui,sans-serif;fill:var(--muted)}
+#transfer{cursor:crosshair}
+.legend{display:flex;gap:15px;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th,td{text-align:right;padding:5px 0;border-bottom:1px solid #e0e9e9}
+td{font-size:13px}
+th{font-weight:550}
+th:first-child{text-align:left}
+details{border-top:1px solid var(--hair);margin-top:13px;padding-top:10px}
+summary{cursor:pointer;font-weight:590}
+footer{margin-top:20px;color:var(--muted)}
+#exports{display:flex;gap:9px;flex-wrap:wrap}
+@media(max-width:850px){
+ .grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .scale{flex-basis:100%}
+ .plan{grid-template-columns:repeat(4,1fr);padding:10px 15px}
+ .plan>div:first-child{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+ .plan strong{font-size:18px}
+ main,.bar{padding-inline:16px}
+}
+@media(max-width:590px){
+ .bar{height:55px}.brand{font-size:19px}.brand svg{width:30px}.divider{display:none}
+ .plan{grid-template-columns:1fr 1fr}
+ .plan strong{font-size:19px}.plan span{font-size:12px}
+ .controls{gap:10px}.scale{gap:5px}.scale label{width:100%}
+ section{padding:14px}.plot text{font-size:16px}
+ .meta,td,table{font-size:12px}
+ #finding{padding:10px 15px;font-size:14px}
+}
+</style>
+<header><div class="bar">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0d3739"/><path d="M15 5Q5 20 15 35Q25 20 15 5" fill="#9cf0ce"/><path d="M23 6Q16 20 23 34M4 13H14L36 20L14 27H4M4 20H36" stroke="#9cf0ce" fill="none" stroke-width="1.4"/></svg>Meridian<span class="divider">Image quality</span></div>
+<span class="meta">0° AXIS · CPU f64</span></div></header>
+<main>
+<h1 id="name">Image quality</h1>
+<p>Compare two detector positions. The geometric fit uses all fields and colors. Diffraction uses only the optical axis.</p>
+<noscript>Enable JavaScript to inspect this offline report.</noscript>
+<div class="controls">
+<div><label for="spectrum">Spectrum</label> &nbsp;<select id="spectrum"><option value="-1">Weighted</option></select></div>
+<div class="scale"><label for="frequency">Spatial frequency</label>
+<input type="range" id="frequency" min="0" step="1"><output for="frequency" id="read"></output></div>
+</div>
+<article aria-label="Detector comparison">
+<div id="metrics"></div>
+<div role="status" id="finding"></div>
+</article>
+<p id="warning" hidden></p>
+<div class="grid">
+<section>
+<div class="row"><h2>Contrast transfer</h2>
+<select id="mode" aria-label="Transfer function"><option value="mtf">MTF</option><option value="otf">Signed OTF · real</option></select></div>
+<div id="transfer" class="plot"></div>
+<div class="legend"></div>
+<p class="sub">Click the plot or use the slider’s arrow keys to inspect shared frequency bins. A negative real transfer reverses bright and dark stripes.</p>
+</section>
+<section>
+<div class="row"><h2>Point spread</h2><label class="sub"><input id="log" type="checkbox" checked> Log density</label></div>
+<div id="psf" class="plot"></div>
+<div class="legend"></div>
+<p class="sub" id="psfNote"></p>
+</section>
+<section>
+<div class="row"><h2>Wavefront</h2><select id="phase" aria-label="Wavefront wavelength"></select></div>
+<div id="wave" class="plot"></div>
+<div class="legend"></div>
+<p class="sub">Unwrapped phase in waves relative to the chief ray. The reference sphere is centered at the on-axis detector point and passes through the center of each paraxial exit pupil.</p>
+</section>
+<section>
+<h2>Exit pupil and modes</h2>
+<p class="sub" id="basis"></p>
+<table id="modes" aria-label="Exit pupil and Zernike coefficients"></table>
+<p class="sub">Uniform exit disk with unit RMS basis 1, 2x, 2y, √3(2ρ² − 1). Both tilts vanish by symmetry. Diffraction retains the full phase.</p>
+</section>
+</div>
+<section>
+<h2>Sampling and reproducibility</h2>
+<p id="sampling"></p>
+<table id="limits" aria-label="Sampling checks"></table>
+<p class="sub">The alias test flags adjacent illuminated samples separated by at least half a wave. It can miss variation between samples. Padding separates pupil copies in the autocorrelation. It cannot resolve an undersampled phase or rim. Increase the lag and compare before relying on small values.</p>
+<details><summary>Model, weights and conventions</summary>
+<p id="weights"></p>
+<p>Scalar, monochromatic propagation from a centered, sampled clear pupil. Each color uses its own exit radius, refractive index and reference distance. The FFT treats propagation paraxially. The continuous incoherent cutoff is 2nR/(λF) for exit radius R and pupil-to-detector distance F. The weighted cutoff is the largest line cutoff.</p>
+<p>PSF integrates to one over the full two-dimensional periodic image. The plots are positive x cuts, with straight lines between samples. OTF is the normalized Fourier transform of intensity. Mix complex OTFs at common physical frequencies before taking the magnitude. A weighted spectrum has no single wavefront.</p>
+<p id="geometry"></p>
+</details>
+</section>
+<footer class="row">
+<div>Reproduce either detector with <code>meridian quality INPUT.json --lag <span id="lag"></span></code></div>
+<div id="exports"></div>
+</footer>
+</main>
+<script id="data" type="application/json">@@QUALITY@@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const pair = JSON.parse($("data").textContent);
+const [base, trial] = pair, lens = base.prescription;
+const colors = ["#006d60","#ac4a1b"];
+const spectrum = $("spectrum"), phase = $("phase"), frequency = $("frequency");
+const pretty = (x,n=4) => x===0 ? "0" : Math.abs(x)<10**(-n) || Math.abs(x)>=1e5 ? x.toExponential(2) : String(+x.toFixed(n));
+const pct = x => (x*100).toFixed(2)+"%";
+const signed = x => Math.abs(x)<1e-12 ? "≈ 0" : (x>0?"+":"")+pretty(x,6);
+const label = line => {
+  const nm=line.wavelength_m*1e9;
+  const mark=[[486.1327,"F"],[587.5618,"d"],[656.2725,"C"]].find(([v])=>Math.abs(v-nm)<1e-5);
+  return (mark ? mark[1]+" · " : "")+pretty(nm,5)+" nm";
+};
+$("name").textContent=lens.name;
+base.lines.forEach((line,i)=>{
+  spectrum.add(new Option(label(line),i));
+  phase.add(new Option(label(line),i));
+});
+phase.value=lens.imaging.reference_line;
+for(const el of document.querySelectorAll(".legend")){
+  el.innerHTML='<span class="saved">Saved</span><span class="trial">'+trial.label+'</span>';
+}
+pair.forEach((q,i)=>{
+  const button=document.createElement("button");
+  button.textContent=i?"Download trial JSON":"Download saved JSON";
+  button.onclick=()=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(q.prescription,null,2)+"\n"],{type:"application/json"}));
+    a.download=i?"trial.json":"saved.json";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  };
+  $("exports").append(button);
+});
+$("lag").textContent=base.lag;
+$("sampling").textContent=base.annuli+" radial intervals per line · lag "+base.lag+" · "+base.side+" × "+base.side+
+  " pupil padded to "+base.padded_side+" × "+base.padded_side+" · centered half-cell sampling";
+$("weights").textContent="Relative spectral weights — "+base.lines.map(l=>label(l)+" × "+l.weight).join(", ")+".";
+$("geometry").textContent="Geometric RMS about each field’s centroid uses "+lens.analysis.rings+" rings × "+lens.analysis.azimuths+
+  " azimuths per line and field, weighted by transmission. Axial samples all transmit. Rejections count area rays over all fields. Fields and weights — "+
+  lens.imaging.fields.map(f=>f.angle_deg+"° × "+f.weight).join(", ")+". The spectrum selector changes the axial results only.";
+// Both frequency steps are powers of two times the same scale. Read only
+// coincident physical samples, even if a trial crosses a grid boundary.
+const step=Math.max(...pair.map(q=>q.frequency_step_per_m));
+const stride=pair.map(q=>Math.round(step/q.frequency_step_per_m));
+const last=Math.min(...pair.map((q,i)=>Math.floor((q.weighted.otf.length-1)/stride[i])));
+frequency.max=last;
+frequency.value=Math.min(base.lag,last);
+const profiles=()=>pair.map(q=>+spectrum.value<0?q.weighted:q.lines[+spectrum.value].profile);
+const left=68, width=440, topY=12, height=192;
+let extent=0;
+function plot(id, series, xmax, ymin, ymax, axis, unit, marker, ytick=pretty) {
+  const x=v=>left+width*v/xmax, y=v=>topY+height*(ymax-v)/(ymax-ymin);
+  const line=(a,b,c,d,stroke)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+stroke+'"/>';
+  const text=(a,b,s,anchor="middle")=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'">'+s+'</text>';
+  let body="";
+  for(let i=0;i<=4;i++){
+    const v=xmax*i/4, w=ymin+(ymax-ymin)*i/4;
+    body+=line(x(v),topY,x(v),y(ymin),"#e0e9e9")+text(x(v),y(ymin)+22,pretty(v,2));
+    body+=line(left,y(w),x(xmax),y(w),"#dce6e6")+text(left-10,y(w)+4,ytick(w),"end");
+  }
+  if(ymin<=0 && ymax>=0)body+=line(left,y(0),x(xmax),y(0),"#7d949c");
+  body+=text(left+width/2,257,axis+" · "+unit);
+  series.forEach((points,i)=>{
+    let path="";
+    for(const [a,b] of points){
+      if(a>xmax*1.0000001)break;
+      path+=(path?"L":"M")+x(a).toFixed(3)+" "+y(b).toFixed(3);
+    }
+    body+='<path d="'+path+'" fill="none" stroke="'+colors[i]+'" stroke-linejoin="round" stroke-width="2.6"'+
+      (i?' stroke-dasharray="7 4"':'')+'/>';
+  });
+  if(marker!==undefined){
+    body+=line(x(marker),topY,x(marker),y(ymin),"#122f3b");
+    series.forEach((points,i)=>{
+      const value=points[+frequency.value*stride[i]][1];
+      body+='<circle cx="'+x(marker)+'" cy="'+y(value)+'" r="4.5" stroke="white" stroke-width="1.5" fill="'+colors[i]+'"/>';
+    });
+  }
+  $(id).innerHTML='<svg role="img" aria-label="'+axis+' · '+unit+'" viewBox="0 0 538 270">'+body+'</svg>';
+}
+function compareTable(id,rows){
+  $(id).innerHTML="<thead><tr><th>Quantity</th><th>Saved</th><th>"+trial.label+"</th></tr></thead><tbody>"+
+    rows.map(([title,fn])=>'<tr><th scope="row">'+title+'</th>'+pair.map((q,i)=>"<td>"+fn(q,i)+"</td>").join("")+"</tr>").join("")+"</tbody>";
+}
+function transfer(){
+  const selected=profiles(), signedMode=$("mode").value==="otf";
+  const f=+frequency.value*step/1e3;
+  $("read").textContent=pretty(f,5)+" cycles/mm";
+  frequency.setAttribute("aria-valuetext",$("read").textContent);
+  const values=selected.map((p,i)=>p.otf[+frequency.value*stride[i]][0]);
+  const mtfs=selected.map((p,i)=>p.mtf[+frequency.value*stride[i]]);
+  const cell=(label,value)=>"<div><span>"+label+"</span><strong>"+value+"</strong></div>";
+  $("metrics").innerHTML=pair.map((q,i)=>{
+    const axis=(+spectrum.value<0?q:q.lines[+spectrum.value]).axis_rms_m;
+    return '<div class="plan"><div><div class="'+(i?"trial":"saved")+'">'+q.label+'</div><span>Gap '+pretty(q.gap_m*1e3,6)+' mm</span></div>'+
+      cell("All-field RMS",pretty(q.field_rms_m*1e6,3)+" µm")+cell("Axial RMS",pretty(axis*1e6,3)+" µm")+
+      cell("Axial MTF",pct(mtfs[i]))+cell("Real OTF",signed(values[i]))+"</div>";
+  }).join("");
+  const change=(a,b)=>Math.abs(a-b)<1e-12?"is unchanged":b<a?"falls":"rises";
+  const changeText=($("warning").hidden?"":"Sampling warning · ")+"All-field RMS "+change(base.field_rms_m,trial.field_rms_m)+
+    ". Axial MTF "+change(mtfs[0],mtfs[1])+" at "+$("read").textContent+".";
+  const reversed=pair.filter((q,i)=>values[i]<-1e-12).map(q=>q.label);
+  $("finding").textContent=changeText+(reversed.length?" Contrast reversal at "+reversed.join(" and ")+".":"");
+  const series=selected.map((p,i)=>p.mtf.map((v,j)=>[j*pair[i].frequency_step_per_m/1e3,signedMode?p.otf[j][0]:v]));
+  const scale=step*base.lag/1e3;
+  extent=Math.max(f,Math.ceil(Math.max(...selected.map(p=>p.cutoff_per_m))/1e3/scale*2)*scale/2);
+  const lo=Math.min(...series.flat().map(p=>p[1]));
+  plot("transfer",series,extent,signedMode?Math.min(-.25,Math.floor(lo*4)/4):0,1,"Spatial frequency (cycles/mm)",signedMode?"Real OTF":"MTF",f);
+}
+$("transfer").onclick=event=>{
+  const svg=$("transfer").querySelector("svg");
+  const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  frequency.value=Math.round((p.x-left)/width*extent*1e3/step);
+  transfer();
+};
+function pointSpread(){
+  const selected=profiles(), log=$("log").checked;
+  const peak=Math.max(...selected.flatMap(p=>p.psf_per_m2))*1e-12;
+  const high=Math.ceil(Math.log10(peak)), low=high-6;
+  // Show 48 samples or the available half-image. Use a common physical scale.
+  const xmax=Math.max(...pair.map((q,i)=>q.pitch_m*1e6*Math.min(48,selected[i].psf_per_m2.length-1)));
+  const series=selected.map((p,i)=>p.psf_per_m2.map((v,j)=>[j*pair[i].pitch_m*1e6,
+    log?Math.max(low,Math.log10(v*1e-12)):v*1e-12]));
+  plot("psf",series,xmax,log?low:0,log?high:peak,"Radius (µm)","PSF (µm⁻²)",undefined,
+    log?v=>Number((10**v).toPrecision(3)).toString():v=>pretty(v,4));
+  $("psfNote").textContent="Center density "+selected.map(p=>pretty(p.psf_per_m2[0]*1e-12,7)).join(" → ")+
+    " µm⁻². "+(log?"Log display floor at 10^"+low+" µm⁻².":"Linear density scale.");
+}
+function wavefront(){
+  const line=q=>q.lines[+phase.value];
+  const series=pair.map(q=>line(q).waves), values=series.flat().map(p=>p[1]);
+  const lo=Math.min(0,...values),hi=Math.max(0,...values);
+  plot("wave",series,1,lo,hi===lo?1:hi,"Normalized exit radius ρ","Phase (waves)");
+  $("basis").textContent=label(line(base))+" · signed coefficients in waves";
+  compareTable("modes",[
+    ["Pupil z (mm)",q=>pretty(line(q).pupil_z_m*1e3,6)],
+    ["Rim R (mm)",q=>pretty(line(q).rim_m*1e3,6)],
+    ["Distance F (mm)",q=>pretty(line(q).distance_m*1e3,6)],
+    ["Image index n",q=>pretty(line(q).image_index,6)],
+    ["Pupil pitch (µm)",q=>pretty(line(q).pupil_pitch_m*1e6,5)],
+    ["Piston",q=>signed(line(q).piston)],
+    ["Tilt x / y",q=>line(q).tilt_x+" / "+line(q).tilt_y],
+    ["Defocus",q=>signed(line(q).defocus)],
+    ["RMS − piston",q=>pretty(line(q).without_piston,6)],
+    ["Residual RMS",q=>pretty(line(q).residual,6)]
+  ]);
+}
+function render(){
+  const selected=profiles();
+  phase.disabled=+spectrum.value>=0;
+  if(phase.disabled)phase.value=spectrum.value;
+  const warnings=[];
+  if(selected.some(p=>p.phase_alias_risk)) warnings.push("Phase alias risk. At least one pupil step spans half a wave or more.");
+  if(base.lag<32) warnings.push("Coarse grid. Even the sign of transfer can be wrong.");
+  const powers=+spectrum.value<0?pair.flatMap(q=>q.lines.map(l=>l.profile)):selected;
+  if(powers.some(p=>Math.abs(p.power_ratio-1)>.01)) warnings.push("Sampled pupil power differs by over 1% on at least one line.");
+  if(pair.some(q=>q.probe_warnings))warnings.push("A rim probe failed in a field with full sampled transmission. Refine the geometric sampling.");
+  if(!last)warnings.push("The grids share only the zero frequency.");
+  $("warning").textContent=warnings.join(" ")+" Refine the sampling before interpreting contrast.";
+  $("warning").hidden=!warnings.length;
+  transfer();
+  pointSpread();
+  wavefront();
+  compareTable("limits",[
+    ["Revision",q=>q.revision],
+    ["Detector z (mm)",q=>pretty(q.detector_z_m*1e3,6)],
+    ["All-field flux",q=>q.rejected && q.valid_flux>.99995?"<100%":pct(q.valid_flux)],
+    ["Rejected / launched",q=>q.rejected+" / "+q.launched],
+    ["Image pitch (µm)",q=>pretty(q.pitch_m*1e6,6)],
+    ["Step (cycles/mm)",q=>pretty(q.frequency_step_per_m/1e3,6)],
+    ["Cutoff (cycles/mm)",(q,i)=>pretty(selected[i].cutoff_per_m/1e3,3)],
+    ["Pupil power ratio",(q,i)=>pretty(selected[i].power_ratio,6)],
+    ["Image energy",(q,i)=>selected[i].energy.toFixed(6)],
+    ["Phase alias flag",(q,i)=>selected[i].phase_alias_risk?"Risk":"No flag"]
+  ]);
+}
+frequency.oninput=transfer;
+$("mode").onchange=transfer;
+$("log").onchange=pointSpread;
+phase.onchange=wavefront;
+spectrum.onchange=render;
+render();
+</script>
+</html>

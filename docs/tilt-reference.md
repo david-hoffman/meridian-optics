@@ -127,5 +127,5 @@ The program requires finite real inputs, positive wavelength and index,
 and representable scales and displacements. All seven points must satisfy
 0 ≤ q ≤ 2 for the W06 series. An unsupported point fails the whole
 reference. This scalar paraxial calculation assumes uniform illumination
-and a single planar pupil. W03 still needs traced phase, spectral
-combination on shared coordinates, and sampling and alias checks.
+and a single planar pupil. [W03](image-quality.md) combines traced lines on
+shared coordinates and checks sampling and aliasing.

@@ -232,7 +232,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W14 | M4 | Done | W12 | Pure conic aperture | Linux and macOS matched the independent radical calculation on all 3,623 cases. See docs/conics.md. #235. |
 | W15 | M4 | Done | W13,W14 | Polynomial aperture | Both hosts matched 245 boundary cases and 741 resolved W13 segments. Seven intervals stayed unresolved. See docs/conics.md. #238. |
 | W16 | M4 | Done | W04,W14,W15 | Refraction controls | Both bracket ends passed detector and optical path checks on Linux and Mac. All 61 clear heights focused at 25 mm. See docs/conics.md. #245. |
-| W01 | M4 | Open | I05,W04,W08,W09,W11,W12,W13,W14,W15,W16 | Aspheric surfaces | Trace conics and even polynomial sag. Verify sphere limit, normals, domain and non-convergence diagnostics. |
+| W01 | M4 | Done | I05,W04,W08,W09,W11,W12,W13,W14,W15,W16 | Aspheric surfaces | CPU batches trace conics and A4/A6 with sphere parity, signed normals, clearance and bounded failure diagnostics. Independent CSV replay passed. See docs/conics.md. #419. |
 | W17 | M4 | Done | W05,D03,D04 | CPU optical path | Verified 12,878 detector paths and 128 missing arrivals with the v1 cases. See docs/optics.md. #289. |
 | W18 | M4 | Done | W05,W17 | Signed phase on a plane | Verified 729 samples with a separate decimal tracer. Includes launch tilt, reference shift and a detector in glass. See docs/wavefront-reference.md. #291. |
 | W19 | M4 | Done | W05,W18 | Launch disk modes | Verified piston, signed tilts, defocus and residual RMS over uniform launch area with independent integration at 20 grids. See docs/wavefront-reference.md. #296. |
@@ -244,14 +244,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | W29 | M4 | Done | W28 | Folded pupil reference | Two clear rays at x = 2 mm have opposite signed area factors. The W25 profile rejected the fold at three sampling densities. See docs/field-illumination.md. #338. |
 | W30 | M4 | Done | W29,I03 | Dispersive pupils | F, d and C pupil traces agree with independent calculations. Freezing the d-line geometry reverses both F rim phases. See docs/dispersive-pupil.md. #340. |
 | W31 | M4 | Done | W30,W26 | Dispersive contrast | At 100 cycles/mm the crown reverses red contrast. Sampled pupil power, PSF density and signed transfer agree with independent integrals. See docs/dispersive-pupil.md. #342. |
-| W02 | M4 | Open | I05,W05,W17,W18,W19,W20,W21,W22,W25,W27,W28,W29 | Optical path and phase | Define reference sphere and pupil. Check piston, tilt, defocus and Zernike convention against known inputs. |
+| W02 | M4 | Done | I05,W05,W17,W18,W19,W20,W21,W22,W25,W27,W28,W29 | Optical path and phase | Traced pupil and detector reference sphere. Signed exit-area modes passed independent inverse-ray quadrature within 2 × 10⁻⁸ waves. See docs/image-quality.md. #419. |
 | W23 | M4 | Done | W06,W07 | Sampled diffraction | Checked a monochromatic PSF and complex OTF against direct sums, signed tilts, disk refinement and crop loss. See docs/sampled-diffraction.md. #314. |
 | W24 | M4 | Done | W23 | Incoherent spectral diffraction | Weighted PSF and complex OTF matched direct sums. Opposite shifts cancelled at 250 cycles/mm. See docs/sampled-diffraction.md. #322. |
 | W25 | M4 | Done | W20,W23 | Singlet pupil flux | Three traced singlet gaps agreed with radial and overlap integrals within 0.0001 in signed transfer. See docs/singlet-contrast.md. #324. |
 | W26 | M4 | Done | W24,W25 | Broadband singlet contrast | At 100 cycles/mm the midpoint reversed contrast and the full band preserved its sign. Separate quadratures checked both errors. See docs/singlet-contrast.md. #327. |
 | W32 | M4 | Done | W31 | Spectral cutoffs | Measured all six limits. Only F contributes at 187.5 cycles/mm. Coarse sampling reversed both high-frequency crown F signs. See docs/dispersive-pupil.md. #365. |
 | W33 | M4 | Done | I35,W31,W32 | Contrast after geometric focus | Independent pupils and direct sums confirmed a reversal at 100 cycles/mm in the achromat. See docs/dispersive-pupil.md. #381. |
-| W03 | M4 | Open | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32,W33 | Diffraction analysis | Show monochromatic and weighted PSF and MTF with units, padding and alias warnings. Validate Airy scale, cutoff, energy and convergence. |
+| W03 | M4 | Done | W02,W06,W07,W23,W24,W25,W26,W30,W31,W32,W33 | Diffraction analysis | Quality.html compares PSF, signed OTF and MTF by line and weight. Airy, cutoff, energy, sampling, alias and keyboard checks passed. See docs/image-quality.md. #419. |
 | O01 | M5 | Open | W01,W03 | Design variables | Express solves, pickups, bounds and weighted operands. Detect cycles, bad scales and impossible constraints. |
 | O02 | M5 | Open | O01 | Local optimization | Run a damped least-squares baseline. Check derivatives, recover a known optimum, cancel, compare and revert. |
 | O03 | M5 | Open | O02 | Tolerancing | For centered radius, thickness and index errors, compare linear sensitivities and seeded Monte Carlo with compensators, yield intervals and explicit failed trials. |
@@ -272,6 +272,14 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
 | L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
 
+## Image quality accepted · 29 December 2026
+
+**M4 passed. All 33 tasks are done.** The [offline comparison](Quality.html)
+shows why the common geometric focus can reverse on-axis contrast.
+See the [numerical checks](docs/image-quality.md) and
+[platform results](https://github.com/david-hoffman/meridian-optics/issues/419).
+Stop after M4. O01 requires a new owner instruction.
+
 ## Imaging beta accepted · 29 December 2026
 
 **M3 passed. All 44 imaging tasks are done.** The [paired study](docs/imaging-study.md#compare-the-two-examples)
@@ -279,7 +287,6 @@ restores both designs, the selected diagram, field, wavelength and detector
 positions. The [independent replay](docs/trace-evidence.md) covers every
 line and field, including data outside the selected plot.
 [Verification record](https://github.com/david-hoffman/meridian-optics/issues/416).
-Stop after M3 until the owner authorizes further development.
 
 ## Desktop alpha accepted · 29 December 2026
 

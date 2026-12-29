@@ -240,6 +240,65 @@ def check_comparison(page: Page) -> None:
     expect(rms).to_have_text(["20.86 µm", "1.03 µm"])
 
 
+def check_quality(page: Page) -> None:
+    """Inspect actual saved and RMS reports, including the sign lost by MTF."""
+    pair = json.loads(page.locator("#data").text_content())
+    expect(page.locator("#name")).to_have_text("Cemented achromat · 100 mm")
+    expect(page.locator("#warning")).to_be_hidden()
+    expect(page.locator("#read")).to_have_text("100 cycles/mm")
+    metrics = page.locator("#metrics")
+    for value in [
+        "27.672 µm",
+        "22.545 µm",
+        "30.26%",
+        "1.29%",
+        "+0.302618",
+        "-0.012941",
+    ]:
+        expect(metrics).to_contain_text(value)
+    expect(page.locator("#finding")).to_contain_text("Contrast reversal at Common RMS")
+    expect(page.locator("#sampling")).to_contain_text("256 × 256 pupil padded to 512")
+    expect(page.locator("#limits")).to_contain_text("0 / 6144")
+    expect(page.locator("#modes")).to_contain_text("+0.264948")
+    phase = page.locator("#phase")
+    phase.select_option("2")
+    expect(page.locator("#basis")).to_contain_text("656.2725 nm")
+    signed = page.locator("#transfer path").last
+    original = signed.get_attribute("d")
+    page.locator("#mode").select_option("otf")
+    require(signed.get_attribute("d") != original, "Signed transfer unchanged")
+    log = page.locator("#log")
+    log.press("Space")
+    expect(page.locator("#psfNote")).to_contain_text("Linear density")
+    spectrum = page.locator("#spectrum")
+    for i in ("0", "1", "2"):
+        spectrum.select_option(i)
+        expect(phase).to_be_disabled()
+        expect(phase).to_have_value(i)
+        for q, row in zip(pair, page.locator(".plan").all(), strict=True):
+            profile = q["lines"][int(i)]["profile"]
+            expect(row).to_contain_text(f"{profile['mtf'][64] * 100:.2f}%")
+    spectrum.select_option("-1")
+    expect(phase).to_be_enabled()
+    slider = page.locator("#frequency")
+    slider.press("ArrowRight")
+    expect(page.locator("#read")).to_have_text("101.5625 cycles/mm")
+    page.locator("#transfer svg").click()
+    require(slider.input_value() != "65", "Plot selection did not move")
+    slider.press("Home")
+    expect(page.locator("#read")).to_have_text("0 cycles/mm")
+    expect(metrics.get_by_text("100.00%", exact=True)).to_have_count(2)
+    page.locator("summary").press("Enter")
+    expect(page.locator("#weights")).to_contain_text("587.5618 nm × 2")
+    for i, q in enumerate(pair):
+        with page.expect_download() as pending:
+            page.locator("#exports button").nth(i).press("Enter")
+        require(
+            json.loads(pending.value.path().read_bytes()) == q["prescription"],
+            "Downloaded detector differs from its trace",
+        )
+
+
 def run_page(
     browser: Browser,
     width: int,
@@ -294,6 +353,7 @@ def main() -> None:
         ("Meridian.html", check_board),
         ("Desktop-check.html", check_desktop),
         ("Comparison.html", check_comparison),
+        ("Quality.html", check_quality),
     ]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))

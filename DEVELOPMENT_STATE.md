@@ -1,17 +1,44 @@
 # Meridian development state · 29 December 2026
 
-## Owner instruction · Pause after M3
+## Owner instruction · Pause after M4
 
-The owner authorized the imaging beta after [#415](https://github.com/david-hoffman/meridian-optics/pull/415).
-**M3 passed. Stop here.** Do not start M4 or later work without explicit
+The owner authorized image quality after [M3](#m3-imaging-beta).
+**Stop after M4.** Do not start M5 or later work without explicit
 owner authorization. Keep the four-hour automation unchanged, GPU routing
 off, distribution source-only and all binary release safeguards in place.
 
 ## Current checkpoint
 
-M0 through [M3](ROADMAP.md#imaging-beta-acceptance) have passed.
-All 44 M3 tasks are done. The next pending gate in the progress graphic
-is M4. Its earlier research remains on hold. [#417](https://github.com/david-hoffman/meridian-optics/pull/417)
+M0 through [M4](ROADMAP.md#image-quality-acceptance) have passed.
+All 33 M4 tasks are done. O01 is next in dependency order and remains
+on hold. [#419](https://github.com/david-hoffman/meridian-optics/issues/419)
+records the review, integrated commit and Linux and macOS CI results.
+
+**W01.** [Sequential conic batches](docs/conics.md#w01--trace-an-aspheric-lens)
+trace K, A4 and A6 with clearance and per-ray failure diagnostics. The
+independent 80-digit replay agreed within 4 × 10⁻¹⁵ mm for nine detector
+and optical path values. No file schema changed.
+
+**W02 and W03.** [Quality.html](Quality.html) compares the achromat at
+two detector gaps. Run the [same command](docs/image-quality.md#run-a-study)
+for other supported 1.1 projects. The all-field geometric fit reduces
+the radius but reverses axial transfer at 100 cycles/mm. An independent
+optical review verified exit-area modes, per-line phase, grid registration,
+complex mixing and the Airy controls. A review fixture exposed a false
+clipping error for weights 1, 3 and 6. The report now checks transmission
+on each line. Diffraction remains axial and scalar, with a clear
+monotonic sampled pupil. The native UI retains its geometric study.
+
+**Verification.** Debian 13 checks cover the locked release workspace,
+independent ray and diffraction comparisons, the native test suite
+and X11 study, and all four offline pages at desktop and phone widths.
+The native AT-SPI cache warning recurred. Direct checks of the study
+labels and restored settings passed. The M2 deferrals below still apply.
+
+### M3 imaging beta
+
+The [M3 comparison](ROADMAP.md#imaging-beta-acceptance) passed all 44 tasks.
+[#417](https://github.com/david-hoffman/meridian-optics/pull/417)
 merged as [`4fe1a87`](https://github.com/david-hoffman/meridian-optics/commit/4fe1a87b3a51d635cbbf86154101cf0f9fdd83be) with the reviewed
 `391b75f` tree. See [#416](https://github.com/david-hoffman/meridian-optics/issues/416) for the release checks
 and merged main runs.
