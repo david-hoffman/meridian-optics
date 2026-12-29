@@ -1,6 +1,6 @@
 # Desktop workbench
 
-The [provisional workbench](../prototypes/workbench/README.md) can open the example or [build the singlet](build-singlet.md) from a new project. This document describes the target desktop experience for Linux and macOS, including work still to do. The first milestone should let a new user answer a question in one sitting. **Where should I put the detector to get the smallest spot, and how do I know the answer is credible?**
+The [desktop alpha](../prototypes/workbench/README.md) can open the example or [build the singlet](build-singlet.md) from a new project. This document describes the target desktop experience for Linux and macOS, including work still to do. The first milestone should let a new user answer a question in one sitting. **Where should I put the detector to get the smallest spot, and how do I know the answer is credible?**
 
 ## First session
 
@@ -59,9 +59,12 @@ These scenarios are planned tests. Use the same numerical fixtures in the deskto
 4. **Compare an achromat** once dispersion and multiple fields are supported. Load an original two-glass example. Inspect the red, reference and blue focus offsets from one shared detector plane. Plot all three spots on the same scale with distinct symbols and labels. Switch fields, inspect the glass sources and export a reproducible table. Require an explicit action to refocus each wavelength independently.
 5. **Evaluate an optimization** in a later release. Lock glass choices, choose variable radii and thickness bounds, then run a merit function. Inspect before/after spot sizes, vignetting and constraint violations side by side. Cancel leaves the original untouched. Applying a candidate is one undoable change.
 
-## Platform checks before adopting a toolkit
+## Desktop platform checks
 
-Prototype Rust with egui/eframe against the actual grid, plots and long-running worker. Validate these behaviors on both Linux and macOS before committing to the toolkit.
+The owner approved Rust with egui/eframe for the workbench at
+[M2 acceptance](../ROADMAP.md#desktop-alpha-acceptance). Retain these
+checks for changes to the grid, plots and worker. Physical Linux
+testing is deferred to [R03](https://github.com/david-hoffman/meridian-optics/issues/414).
 
 - Use [platform command modifiers](https://docs.rs/egui/latest/egui/struct.Modifiers.html) for save, undo and redo. Verify copy and paste, keyboard-only operation, visible focus after scrolling, native file dialogs and input methods.
 - Use [worker-triggered repaint](https://docs.rs/egui/latest/egui/struct.Context.html#method.request_repaint) as results arrive. Measure interaction latency during a large trace and check idle CPU usage with an unchanged document.

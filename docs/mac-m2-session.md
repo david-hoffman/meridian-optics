@@ -1,5 +1,12 @@
 # M2 · Local Mac qualification
 
+The [owner’s corrected handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387)
+on 29 December confirms **U01–U05 complete on the physical M4**.
+The owner approved Rust with egui/eframe and requested higher dark-mode
+contrast. The [M2 acceptance record](../ROADMAP.md#desktop-alpha-acceptance)
+also covers Linux. The observations below distinguish hands-on use from
+automated events. Cross-display candidate placement remains unverified.
+
 ## Development Mac · 23 December 2026 UTC
 
 Tested source `5f18921a2ae66ddbb656e57c567e155c4c399e1b` on an Apple M4
@@ -7,7 +14,7 @@ with 16 GiB of memory, macOS 27.3 (26C62), arm64 and one built-in
 2,560 × 1,664 display. The native workbench reported 2 pixels per point.
 This was a development Mac with Xcode and SDK 27.3, Rust 1.90.0 and
 Python 3.13.12. The application version was 0.1.0, local build 1.
-All projects were synthetic. M2 remains pending.
+All projects were synthetic.
 
 ## U01, U02, U03 and U04 · What the window showed
 
@@ -160,8 +167,8 @@ pupil sampling from 128 × 16 to 1,024 × 1,024.
 These are the designer’s overall judgments. The 200-row test and
 Cancel and Retry have separate automated evidence. The report does
 not establish a physical cancellation before completion, input-method
-candidate placement or transitions between displays. Linux needs its
-own evidence.
+candidate placement or transitions between displays. The owner accepted
+the overall walkthrough with those limits recorded.
 
 ## U16 · Native file dialogs
 
@@ -246,7 +253,8 @@ classification `other`. Read 9 was the paired study at 2,560 × 1,640.
 All three paired images matched byte for byte and each counted 199,959
 header pixels of 262,400, above 12,800. These passing 2× controls leave
 the [intermittent failure](mac-readback.md#keep-the-first-failure)
-unexplained. Inspect the first failure directory and job log before any repeat.
+unexplained. The owner classified U109 as non-blocking. On recurrence,
+inspect the first failure directory and job log before any repeat.
 
 ## U17 · Verify the payload before channel review
 

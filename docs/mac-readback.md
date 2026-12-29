@@ -286,6 +286,10 @@ still stopped before recovery and kept eight PNGs and `readback.txt`.
 
 ## Next Mac check
 
+U109 is a **non-blocking known issue** for the desktop alpha. The owner
+accepted M2 with the diagnostics in place. If the failure recurs, retain
+the first artifact before any rerun and investigate using the steps below.
+
 Keep [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
 open. Compare the private Mac diagnostic with the stock control.
 First look for `GL consumed` before the pending read. If the read ran,

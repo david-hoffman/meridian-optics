@@ -1,34 +1,85 @@
-# Meridian development state · 28 December 2026
+# Meridian development state · 29 December 2026
 
 ## Owner instruction · Pause after M2
 
-The owner set the stopping point on 21 December 2026. Complete the
-[desktop alpha acceptance workflow](ROADMAP.md#milestones-and-exit-tests),
-record the evidence for both platforms and pause autonomous development
-when M2 passes. Leave M3 through M6 and the GPU decision for an explicit
-restart. This applies to fresh sessions too. Keep the existing four-hour
-automation unchanged. Until M2 passes, prioritize desktop workflows and
-recovery. Keep the remaining engineering work already in review safe.
-
-**Owner scope update · 23 December 2026.** Distribute the desktop alpha
-as free and open-source software built [from source](prototypes/workbench/README.md#run-from-source).
-U05 accepts a local build on each physical desktop. Developer tools may
-be present. Keep file compatibility, interrupted writes and recovery in M2.
-Clean installs without development tools and installer interruption move
-to R03. U17 remains a prerequisite for distributing binaries. U23 is
-parked. Retain keyboard navigation and automated accessibility coverage.
-The cloud session owns U03, U05 and U109. The local Mac session covers
-U01, U02, U04 and the U111 review. Record Linux evidence separately.
+**M2 passed. Autonomous development is paused.** Do not start M3 or
+other roadmap work until the owner explicitly authorizes a restart.
+This applies to fresh sessions. Leave the four-hour automation unchanged.
+Keep GPU routing off and retain the existing binary release safeguards.
 
 ## Current checkpoint
 
-M0 and M1 passed. **M2 desktop qualification is the next release gate.**
-The [tracker](TRACKER.md) owns task status. The [roadmap](ROADMAP.md)
-defines each demonstration and exit condition. [Earlier checkpoints](DEVELOPMENT_HISTORY.md)
-retain the detailed experiments and integration records. Treat their
-branch lists, counts and next steps as historical.
+M0, M1 and the [M2 source alpha](ROADMAP.md#desktop-alpha-acceptance)
+passed. The owner accepted physical macOS and automated Linux coverage
+on 29 December. Rust with egui/eframe is approved for continued
+development. The [tracker](TRACKER.md) records 148 completed M2 tasks
+and one parked known issue. The README shows the first pending gate,
+M3, even during the pause. The roadmap and task graph retain earlier
+work on later milestones.
 
-### Desktop checks and next work
+The acceptance review used `755ebba`, which includes the
+[Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409)
+and [recovery diagnostics](https://github.com/david-hoffman/meridian-optics/pull/413).
+See the [verified main runs](https://github.com/david-hoffman/meridian-optics/pull/413#issuecomment-8169617402)
+and the [corrected Mac handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387).
+The desktop alpha is available [from source](prototypes/workbench/README.md#run-from-source).
+Developer tools may be present. No release binaries or installers are approved.
+
+## M2 · Evidence and remaining work
+
+| Task | Physical Apple M4, macOS 27.3 | Automated Linux, Debian 13 |
+| --- | --- | --- |
+| [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | The [hands-on double Gauss review](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc) reported responsive interaction at 1,048,576 rays. AppKit tests exercised focus and row 200. | X11 and [native Wayland](docs/debian-pilot.md#u147--reopen-the-200-row-project) covered keyboard navigation, clipboard, focus and the last gap in a 200-row prescription. |
+| U02 · Editor | The owner confirmed mixed-unit paste, insert, reorder, correction and Undo/Redo. [Window trials](docs/mac-m2-session.md#u01u04--additional-native-window-trials) checked saved bytes. | [X11 paste](docs/editing.md#u133--paste-a-two-row-prescription) and the [Wayland 2× keyboard trial](docs/debian-pilot.md#u148--build-and-reorder-a-lens-at-2) verified invalid input, correction, reorder and reversible edits. |
+| U03 · Files | [Native Save As and Open](docs/mac-m2-session.md#u16--native-file-dialogs) passed. The [recovery checks](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8169009799) preserved the source and interrupted journal across builds. | The [Save check](docs/installed-singlet.md#u03--which-file-does-save-replace) refused both 1.1 collisions, updated only the active 1.0 lens and kept an exact backup. [Interrupted saves](docs/storage.md#u104--exit-just-before-replacing-the-project) and [recovery](docs/debian-pilot.md#u125--recover-an-interrupted-edit) passed. |
+| U04 · Linked views | The owner compared spots and moved the detector. [AppKit input](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) retained the pin. Automated tests covered Cancel and Retry. | [Failed-ray selection](docs/linked-views.md#u105--check-a-rejected-path-in-a-native-window), [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder) and [rapid history](docs/foreground.md#u112--keep-the-previous-ray-during-history) verified the visible result and its revision. |
+| U05 · Source workflow | The [owner confirmed U01–U05](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387). The keyboard and pointer trials reopened the same two singlet files as Linux. | [Xvfb/X11](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build) covered construction, Undo/Redo, pin, refocus, save and reopen. [Sway](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland) checked the rendered scales and persisted files without XWayland. |
+
+**Reproduction.** Build the [singlet](docs/build-singlet.md), pin the
+original spot and lock the scale. Best RMS moves the gap from 49.152542
+to 48.625408 mm. Both saved files reopen with 2,048 hits and respective
+RMS radii of 39.263 and 13.108 µm. The 29 December Xvfb repeat matched
+the [published executable and both file digests](docs/installed-singlet.md#linux-source-run-on-23-december-2026).
+Check the [version contract](docs/project-versions.md) before conversion.
+A checked study copy leaves the original in its own schema. The
+[interruption tests](docs/project-versions.md#u03--interrupt-a-checked-study-copy)
+exercise process exit and retry while the operating system stays up.
+
+**Wayland repeat · 29 December.** The same Linux release and the earlier
+`5c986f0` build passed the [private Sway trial](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland)
+on Sway 1.10.1 with XWayland disabled. The focused file and the 42,266-byte
+row 200 file each matched across fresh install, upgrade and rollback.
+At 2×, the keyboard trial rejected the bad paste, accepted the correction
+and verified the reordered prescription through Undo and Redo. After
+rollback it reopened at 3,421.323 µm with all 2,048 rays. The known
+AT-SPI cache warning appeared while direct focus and label checks passed.
+
+**U109 · Non-blocking known issue.** [#250](https://github.com/david-hoffman/meridian-optics/issues/250)
+stays open. If a Mac capture fails, keep the first artifact and inspect
+[the read target, errors and bytes](docs/mac-readback.md#keep-the-first-failure)
+before any repeat. The separate [recovery reader timeout](docs/mac-readback.md#when-the-recovery-reader-fails)
+followed 12 good reads. Neither original cause is established. No
+reproduction is required for M2 acceptance.
+
+**U111 · Review complete.** Preserve the [approved design decisions](docs/workflow-review.md#designer-decisions)
+and [feedback record](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323)
+for a future implementation. Place Quick Focus beside the detector and
+allow live analysis windows to dock, resize and detach. Dim and label
+outdated results after cancellation. Show original and proposed values
+side by side before applying recovered edits.
+
+**Deferred.** [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
+moves to R03 in M6 with clean installs and installer interruption.
+Keep higher dark-mode contrast and input-method candidate placement
+across displays visible as follow-ups. [U17](https://github.com/david-hoffman/meridian-optics/issues/33)
+remains a binary distribution requirement. [U23](https://github.com/david-hoffman/meridian-optics/issues/40)
+remains parked. Retain keyboard and automated accessibility checks.
+
+### Historical desktop checks
+
+The following entries and [earlier checkpoints](DEVELOPMENT_HISTORY.md)
+are historical. The owner decision and acceptance table above supersede
+earlier task counts, outstanding checks and instructions to continue.
 
 **Local Mac · 23 December UTC.** At `5f18921`, the
 [M4 development Mac](docs/mac-m2-session.md) passed 41 automated
@@ -45,15 +96,6 @@ the owner reported U01 done and U02 and U04 good. Dark mode needs
 more contrast. The workbench felt responsive at 1,048,576 rays.
 The owner requested removal of the sampling limit and a more flexible
 workspace in the future. Neither change is part of this evidence update.
-
-**U111 complete · 28 December UTC.** The designer approved all three
-[workflow decisions](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323).
-The [implementation checks](docs/workflow-review.md#designer-decisions)
-remain separate from the review. **143 of 149** M2 tasks are complete.
-Continue U01 on the physical desktops. The cloud session owns U03, U05
-and U109. U02 and U04 still need independent Linux evidence. See the
-[acceptance table](#m2--evidence-and-remaining-work). Keep the pause
-after M2 in force.
 
 **U01, U02 and U04 · Mac input.** The locked source build passed.
 [AppKit view tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results)
@@ -88,14 +130,6 @@ the Chinese input sample and preserved numeric metrics. In [twelve
 release processes](docs/dense-plots.md#u01--december-repeat-on-a-shared-linux-host),
 the million-ray clipped resize p95 ranged from 38.823 to 113.505 ms
 at default CPU affinity. Keep physical presentation latency open.
-
-**Next for M2.** Inspect [U109](docs/mac-readback.md) on Mac. For
-the first failing capture record the build identity, frame,
-read target, GL error flags and byte classification where available.
-Use the [U111 decisions](docs/workflow-review.md#designer-decisions) for follow-up.
-Continue active U01 with the offline walkthrough on Linux and Mac
-desktops using the locked source build. Keep G02 and GPU routing on hold
-until physical Vulkan and Metal measurements are available.
 
 **U03, U05 and U109 · 28 December.** The [M4 handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8167214313)
 records a five-second recovery timeout after 12 successful reads.
@@ -136,8 +170,7 @@ the old GL read flags stayed clear. The new debug check stopped at
 painting with error 0x500 before read 9. The skipped read, zero result
 and paint fault each retained eight verified images. Preserve the
 first real Mac failure for [#250](https://github.com/david-hoffman/meridian-optics/issues/250).
-Keep the physical walkthrough open. The separate package trial does
-not grant redistribution approval.
+The package trial covered local tests only.
 
 ### Integration history
 
@@ -440,11 +473,6 @@ faults failed on frame nine with the expected distinct results.
 The release build, notices and number of Mac runs are unchanged.
 A separate review and all 50 portable Mac tests passed. U109 still
 needs a genuine failed read.
-
-**Next for M2.** Follow the [acceptance table](#m2--evidence-and-remaining-work)
-on the physical desktops. Inspect the first failed Mac capture in
-#250. Keep binary distribution review deferred under U17.
-Keep the owner pause after M2 in force on every branch.
 
 The [designer review in #254](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323)
 records the answers to the three remaining questions.
@@ -1284,9 +1312,7 @@ release rejection in a disposable copy failed the new check. The
 changed digest test preserved the prior notice file. Keep the release
 review open in [#33](https://github.com/david-hoffman/meridian-optics/issues/33).
 
-Next for U01 and U02, use the [offline walkthrough](Desktop-check.html)
-on physical Linux and Mac desktops and repeat the U135 move.
-Keep the toolkit decision open. W28 and W30–W31 cover
+W28 and W30–W31 cover
 the clipped boundary and dispersive reference cases separately.
 
 [U118](docs/screen-reader.md#u118--hear-whether-the-project-was-saved-or-opened)
@@ -1379,11 +1405,6 @@ from the path alone, close the dialog and resume editing the same cell.
 Repeat with similar names, punctuation and non-ASCII characters.
 Keep independent listening and VoiceOver open in [#40](https://github.com/david-hoffman/meridian-optics/issues/40).
 
-**Next for U01 and U04** — Repeat [rapid edits](docs/foreground.md#u107--undo-and-redo-during-tracing)
-with a physical keyboard and a dense trace on Mac. Keep app-local input
-and controlled delays separate from desktop timing. Inspect live pull
-requests, issues and CI before starting another branch.
-
 ## Check existing work first
 
 * Keep original designs and review earlier saves from the prototype.
@@ -1402,23 +1423,7 @@ requests, issues and CI before starting another branch.
   data. Use synthetic projects in isolated test profiles. Never commit
   personal designs, local recordings, private builds or credentials.
 
-## M2 · Evidence and remaining work
-
-| Task | Demonstrated | Next check |
-| --- | --- | --- |
-| [U01 · Toolkit](https://github.com/david-hoffman/meridian-optics/issues/5) | [200 rows](docs/long-prescription.md) in a test window, X11 and Wayland navigation, AppKit input and [Mac owner feedback](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc) | Check candidate placement across scale changes, review dark contrast and run the [walkthrough](Desktop-check.html) on physical Linux. Record the toolkit decision. |
-| [U16 · File dialogs](https://github.com/david-hoffman/meridian-optics/issues/29) | [GTK](docs/path-entry.md) and [AppKit](docs/mac-m2-session.md#u16--native-file-dialogs) Save As, Open and cancellation. Typed paths on both systems. | Complete. Physical shortcuts and file safety remain under U01 and U03. |
-| [U109 · Capture](https://github.com/david-hoffman/meridian-optics/issues/250) | [Transparent ninth frame](docs/mac-readback.md) and two Linux controls | Inspect the first failing Mac job and its `*-failed-smoke` evidence before retrying. Check the build, target, errors and byte classification. |
-| [U111 · Designer review](https://github.com/david-hoffman/meridian-optics/issues/254#issuecomment-8166846323) | The owner reviewed the Mac screens and approved three workflow choices. | Review complete. Use the [follow-up checks](docs/workflow-review.md#designer-decisions) when implementing the changes. |
-| U02 · Editor | [Transactional edits](docs/editing.md), [Mac input tests](docs/mac-m2-session.md#u01-u02-and-u04--mac-input-and-pinned-results) and a positive Mac owner review | Verify insert, [reorder](docs/editing.md#u135--correct-a-rejected-row-move), [mixed-unit paste](docs/editing.md#u133--paste-a-two-row-prescription), invalid draft correction and Undo on physical Linux. |
-| U03 · Files | [Atomic files](docs/storage.md) and [desktop recovery](docs/recovery.md) through rejected paste and interruption | The cloud session owns [1.0 and 1.1 Save destination](docs/installed-singlet.md#u03--which-file-does-save-replace), migration, [interruption](docs/storage.md#installed-linux-trial) and recovery checks with source builds. |
-| U04 · Linked views | A [rejected ray](docs/linked-views.md) highlights the failing row. The [focus sweep](docs/linked-views.md#u132--compare-spots-during-a-focus-sweep) keeps the scale. The owner reported a responsive Mac at 1,048,576 rays. | Check [reorder and retry](docs/linked-views.md#u116--follow-the-aperture-through-a-reorder), detector moves and dense traces on physical Linux. Mac cancellation during a trace has automated evidence only. |
-| U05 · Desktop workflow | [Offline Debian](docs/installed-singlet.md) built, pinned, refocused, saved and reopened a singlet. [Mac pilots](docs/macos-local-install.md) launched, replaced and restored two 0.1.0 builds at one path. | Build the locked source and verify the complete singlet workflow on physical Linux and Mac desktops. Include keyboard-only operation. |
-
-**Deferred by the owner.** [U17](https://github.com/david-hoffman/meridian-optics/issues/33)
-keeps the [binary release check](docs/workbench-licenses.md) in place for M6.
-[U23](https://github.com/david-hoffman/meridian-optics/issues/40) preserves the
-[Orca and VoiceOver evidence](docs/screen-reader.md) for a future listening review.
+### Supporting desktop measurements
 
 For the [singlet](docs/build-singlet.md), 2,048 rays should reach the
 detector at both gaps. Moving from 49.152542 to 48.625408 mm reduces
@@ -1432,8 +1437,7 @@ Some redraws exceed one frame.
 In [U101](docs/long-prescription.md#u101--read-the-selected-radius-in-both-themes)
 the selected rear radius improved from 4.442:1 to 5.879:1 in the light
 palette and from 4.358:1 to 5.768:1 over the error fill. X11 at 1× and
-2× gave the same results. Repeat the theme changes with keyboard
-navigation on physical desktops. Check row 200 during a scale change.
+2× gave the same results. Retain theme and scale checks for physical Linux.
 In [U102](docs/foreground.md#u102--switch-the-palette-while-a-new-lens-is-tracing)
 three million-ray inserts showed the requested palette and previous
 result in the same tracing frame. X11 took 60.56–116.35 ms across six
@@ -1465,20 +1469,19 @@ Upgrade restored 48.93712567890123 mm and rollback 47.68712567890123 mm.
 The three original files, two journals, two recovered files and unrelated
 file survived removal. The detached spectral pair passed a second trial
 on the same launcher code. This interrupts the app in a software-rendered
-Linux container. Verify schema migration and recovery on both platforms
-under U03. Installer interruption belongs to R03.
+Linux container. Installer interruption belongs to R03.
 
 [U126](docs/recovery.md#u126--read-a-row-200-draft-with-the-other-mac-probe)
 also merged in #297. The [two Mac probes](https://github.com/david-hoffman/meridian-optics/actions/runs/50699803019/job/156445802156)
 exchanged the interrupted row 200 edit in both directions. Their binaries
 had different hashes. Each produced the same canonical copy as the
 two Linux controls. Both U103 checks passed. These are test executables.
-Check regular source-build recovery separately from the probes.
+The [source build checks](#m2--evidence-and-remaining-work) cover the regular application.
 
-## Independent development while hardware is unavailable
+## Earlier research and development
 
-The following research is background for a future restart. Follow the
-owner instruction at the top and stay on the M2 acceptance workflow.
+The following research predates the M2 pause. It is background for
+a future restart and does not authorize new work.
 
 * **M3** has [paired spectral studies](docs/imaging-study.md), portable
   exports and [independent replay](docs/trace-evidence.md) of 13,006
@@ -2004,9 +2007,9 @@ an incomplete directory after interruption.
 
 ## Resume from a fresh checkout
 
-1. Check the owner instruction at the top. If M2 has passed, leave
-   autonomous development paused until the owner explicitly resumes.
-   Read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
+1. Check the owner instruction at the top. Leave development paused
+   unless the owner has explicitly authorized a restart. After authorization,
+   read [AGENTS.md](AGENTS.md), this file, README, ROADMAP and TRACKER.
    Inspect `git status -sb`, `git branch -avv`, remote PRs, issues and
    current CI runs. Preserve any in-flight edits and use the latest verified
    branch. Never overwrite remote work or assume an earlier run covered a new commit.

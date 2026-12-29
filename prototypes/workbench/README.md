@@ -1,13 +1,14 @@
 # Focus a lens in the desktop workbench
 
-This native evaluation opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
+The desktop alpha opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
 It exercises real prescription edits, an asynchronous CPU trace and local
 files. Edit on-axis constant-index projects and open a separate read-only
 [imaging study](../../docs/imaging-study.md) for multi-field spectral projects.
 The offline [three-line comparison](../../docs/comparison.md) pairs the two
 built-in designs on the same scale.
-The toolkit and installers are still being evaluated. Keep the original
-design when experimenting.
+The owner approved Rust with egui/eframe for the
+[M2 source alpha](../../ROADMAP.md#desktop-alpha-acceptance).
+Binary distribution remains deferred. Keep the original design when experimenting.
 
 ## Inspect fields and wavelengths
 

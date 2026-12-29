@@ -2,9 +2,37 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**Current checkpoint** — M0 and M1 passed. Move the detector in the
-[offline focus lab](Meridian.html#focus) or run the [file workflow](docs/prescriptions.md).
-M2 is qualifying the [native workbench](prototypes/workbench/README.md).
+**M2 desktop alpha passed on 29 December 2026.** Development is paused
+after M2. M3 requires explicit authorization from the product owner.
+The [native workbench](prototypes/workbench/README.md#run-from-source)
+builds from locked source on Linux and macOS. The owner approved
+Rust with egui/eframe for continued development.
+
+### Desktop alpha acceptance
+
+Starting from a new lens, paste the two surfaces, undo and redo the edit,
+pin the spot and lock its scale. Best RMS moves the detector from
+49.152542 to 48.625408 mm. Reopening the two saved lenses reproduces
+**39.263 and 13.108 µm** RMS radius with 2,048 detector hits each.
+Use the [offline walkthrough](Desktop-check.html#visit) to repeat it.
+
+- **macOS.** The [corrected owner handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387)
+  confirms U01–U05 on the physical M4. The [session record](docs/mac-m2-session.md)
+  separates hands-on use, native file dialogs and automated input.
+- **Linux.** The owner accepted the [locked X11 build under Xvfb](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build)
+  and [native Wayland trials](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland).
+  These cover keyboard editing, linked plots, file protection and recovery.
+  [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
+  moves to the later R03 platform checks.
+- **Known issue.** An intermittent transparent Mac capture remains
+  unexplained. [U109](https://github.com/david-hoffman/meridian-optics/issues/250)
+  is non-blocking. Preserve the first failure and investigate on recurrence
+  using the [existing diagnostics](docs/mac-readback.md#keep-the-first-failure).
+
+### Demonstrations and earlier work
+
+Move the detector in the [offline focus lab](Meridian.html#focus) or
+run the [file workflow](docs/prescriptions.md).
 The [installed Debian trial](docs/installed-singlet.md) built, focused
 and reopened a singlet. The [file-version check](docs/installed-singlet.md#u03--which-file-does-save-replace)
 follows the Save destination after the editor rejects a study.
@@ -30,7 +58,7 @@ recovery, display checks and a downloadable million-ray lens.
 The [native Mac file check](docs/mac-m2-session.md#u16--native-file-dialogs)
 verified Save As and Open. The designer reviewed the [double Gauss on Mac](docs/mac-m2-session.md#double-gauss-review--28-december-2026-utc)
 and approved the [focus, analysis, cancellation and recovery changes](docs/workflow-review.md#designer-decisions).
-Implementation and full desktop qualification remain open.
+U111 completes the review. Implementation of those decisions is deferred.
 In the current grid, [enter a plane as infinity](docs/editing.md#u138--enter-a-plane-radius)
 or [drag a surface by its row number](docs/editing.md#u139--drag-a-surface-by-its-row-number).
 [Wheel zoom](docs/linked-views.md#u140--zoom-a-locked-comparison)
@@ -116,13 +144,14 @@ and [earlier results](DEVELOPMENT_HISTORY.md) for details.
 The README bar counts the M0–M6 gates marked **Passed** below.
 Update a gate only after verifying its release condition. The first
 pending gate shows its own task count from [the tracker](TRACKER.md).
+This identifies the next gate even while development is paused.
 Tasks vary in scope. The count does not estimate time remaining.
 
 | Stage | Gate | Demonstration | Release condition |
 | --- | --- | --- | --- |
 | M0 · Feasibility | Passed | Move the image plane on a fixed singlet. | CLI, interactive study and independent calculations agree to the stated precision on Linux. |
 | M1 · Headless design | Passed | Edit a text prescription, trace, refocus and export a bundle of results. | A clean Linux and macOS checkout reproduces the reference file and reports a deliberately invalid design precisely. |
-| M2 · Desktop alpha | Pending | Build that singlet without writing code. | Build the workbench from source on Linux and macOS. On both desktops, edit, undo, compare spots, save and reopen the lens. |
+| M2 · Desktop alpha | Passed | Build that singlet without writing code. | [Source builds](#desktop-alpha-acceptance) on physical macOS and automated Linux (Xvfb/X11 and Wayland) demonstrate edit, undo, spot comparison, save and reopen. |
 | M3 · Imaging beta | Pending | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
 | M4 · Image quality | Pending | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
 | M5 · Design tools | Pending | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
@@ -133,7 +162,7 @@ Tasks vary in scope. The count does not estimate time remaining.
 ## Working rules
 
 [TRACKER.md](TRACKER.md) owns status and dependencies. The [offline board](Meridian.html) is generated from it.
-Pick a ready task, update its row, attach tests and commit the result. Split tasks before work if they cannot be verified in one change. Record a reason and a path to unblock stalled work. The [agent guide](AGENTS.md) defines the handoff.
+After an explicit owner restart, pick a ready task, update its row, attach tests and commit the result. Split tasks before work if they cannot be verified in one change. Record a reason and a path to unblock stalled work. The [agent guide](AGENTS.md) defines the handoff.
 
 Each milestone needs one saved example or demonstrable workflow, automated checks, a short user-facing explanation of limits and a recorded platform result. Each platform needs its own evidence. Dates and throughput estimates wait for measured development and hardware data.
 

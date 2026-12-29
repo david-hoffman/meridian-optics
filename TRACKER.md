@@ -29,7 +29,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U06 | M2 | Done | D01 | Linux X11 grid | The 200-row prototype passed keyboard, pointer, clipboard, dead keys and focused-cell AT-SPI at 1× and 2×. See prototypes/grid. #5. |
 | U07 | M2 | Done | D01 | Linux Wayland grid | Native Sway without XWayland passed clipboard, virtual keyboard, pointer, focus, rollback and live scaling. See prototypes/grid. #5. |
 | U08 | M2 | Done | U06 | Clean X11 runtime | Ubuntu CI passed 1× and 2× X11 smoke tests at bb1af00 after adding libxkbcommon-x11-0. Keep it in Linux packaging. #15. |
-| U01 | M2 | Active | D01,U06,U07 | Desktop toolkit proof | Mac owner reported a responsive double Gauss at 1,048,576 rays and low dark-mode contrast. See docs/mac-m2-session.md. Check composition, scale changes and physical Linux use. Record go or switch. #5. |
+| U01 | M2 | Done | D01,U06,U07 | Desktop toolkit approved | Owner approved Rust with egui/eframe after the M4 walkthrough, X11 and native Wayland trials. Physical Linux testing moves to R03. #5, #414. |
 | U14 | M2 | Done | D02 | Exact mixed-unit editing | One decimal conversion preserves equivalent units, one-ULP changes and history. Independent check across 991 triplets. #24. |
 | U09 | M2 | Done | D02,U14 | Prescription transactions | Tested atomic TSV, units, structural edits, invalid drafts, focus previews and bounded undo and redo. See docs/editing.md. #18. |
 | U10 | M2 | Done | U06 | Native macOS frames | Inspected four arm64 frames at 1× with 200-row app-local editing and window resize in PR #25. Physical input still open under U01. #19. |
@@ -127,7 +127,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U149 | M2 | Done | U147,I44 | Visible precision | Verified shortened labels and exact clipboard, history and saved data on both sides of a critical angle. See docs/editing.md. #400. |
 | U150 | M2 | Done | U149,U144 | Single-ring focus | Verified sampling warnings, cached refocus and independent full-aperture checks in docs/spot.md. #402. |
 | U151 | M2 | Done | U150 | Refine the pupil | Doubled rings at a fixed detector, checked clipping, history, limits, recovery and reopening in docs/spot.md. #403. |
-| U02 | M2 | Open | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139,U147,U148,U149 | Prescription editor | Insert, paste, edit and reorder with units, inline errors and transactional undo and redo. Preserve invalid draft input. |
+| U02 | M2 | Done | U01,D02,U09,U18,U19,U39,U40,U43,U46,U54,U56,U59,U61,U66,U67,U68,U71,U73,U74,U76,U133,U135,U138,U139,U147,U148,U149 | Prescription editor | M4 review and automated Linux checks covered insertion, mixed-unit paste, invalid drafts, corrected reorder and exact Undo/Redo. See docs/editing.md and U148. |
 | U125 | M2 | Done | U60,U103 | Installed recovery | Upgraded and rolled-back Debian packages restored the rejected paste and exact gaps. Purge preserved the journals and files. See docs/recovery.md. #293. |
 | U126 | M2 | Done | U103,U95 | Mac probe recovery | Both directions between Mac probes produced the same row 200 copy as Linux. See docs/recovery.md. #295. |
 | U128 | M2 | Done | U127,U115 | Resume a draft after Open | Cancellation and two failures preserved the focused paste and checkpoint. Successful Open replaced both. See docs/path-entry.md. #302. |
@@ -135,9 +135,9 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U130 | M2 | Done | U129,U118 | Distinguish recovery from Save | Orca played the confirmed Save and cleanup warning once each through two injected errors. See docs/recovery.md. #308. |
 | U131 | M2 | Done | U128 | Return from the recovery picker | Escape and Close returned focus and exact clipboard text to the rejected draft. Successful recovery replaced it. See docs/recovery.md. #310. |
 | U134 | M2 | Done | U104,U123 | Interrupted replacement after rename | Both schemas kept the published edit and older journal. Stale Save failed and a new replacement preserved both backups. See docs/storage.md. #321. |
-| U03 | M2 | Open | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Keep atomic save, migration and crash recovery checks. Linux saved only to the active 1.0 lens after two 1.1 refusals and recovered drafts both ways. Check the Mac reader separately. #405, #412. |
+| U03 | M2 | Done | U02,U11,U16,U25,U31,U50,U63,U78,U80,U81,U90,U92,U103,U104,U108,U125,U126,U128,U129,U130,U131,U134 | Safe project storage | Both platforms verified Save As, guarded 1.0 and 1.1 destinations, exact backups, interrupted saves and recovery. See docs/project-versions.md and docs/recovery.md. #405, #412. |
 | U132 | M2 | Done | U106,U113 | Focus sweep comparisons | A held slider and layout handle kept the same spot scale. Both hid the stale difference from the pin on the first move after settling. See docs/linked-views.md. #316. |
-| U04 | M2 | Open | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140,U141,U142,U143,U144,U150,U151 | Linked layout and spot | Recompute in a worker. Select a failed ray, highlight its surface, scrub focus, cancel and reject stale results under rapid edits. |
+| U04 | M2 | Done | U02,D06,U12,U13,U15,U20,U21,U26,U27,U29,U34,U37,U41,U44,U45,U62,U72,U75,U79,U85,U86,U88,U105,U106,U107,U132,U140,U141,U142,U143,U144,U150,U151 | Linked layout and spot | Rejected rays identify the surface. Focus and pinned spots share a scale. Cancellation, retry and stale results passed native tests. See docs/linked-views.md and docs/mac-m2-session.md. |
 | U91 | M2 | Done | U69 | Xfce keyboard launch | Debian 13 opened the correct private release from Science after install, upgrade and rollback. Purge removed the entry and preserved all files. See docs/debian-pilot.md. #199. |
 | U92 | M2 | Done | U11,U50,U78 | Native GTK workflow | Both Linux builds preserved history through cancellation and reopened the exact saved lens using GTK on X11. See docs/path-entry.md. #201. |
 | U93 | M2 | Done | U53,U71 | AppKit history shortcuts | Standard and private Apple Silicon probes verified Command-Z and Shift-Command-Z through the saved gap on row 200. #203. |
@@ -156,7 +156,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U106 | M2 | Done | U13,U15,U34 | Detector drag | Both hosts matched five states against the displayed hits and an independent 70-digit calculation. #243. |
 | U107 | M2 | Done | U102 | Rapid edits during tracing | Linux X11 showed lens revisions 2 to 5 with plot revision 1. The final full frame matched the settled control. See docs/foreground.md. #246. |
 | U108 | M2 | Done | U25 | Recovery test isolation | All 26 storage and recovery tests passed 100 Linux runs with child launches isolated. Both CI hosts passed. #247. |
-| U109 | M2 | Active | U105 | Native capture diagnostics | Local M4 passed 41 captures at 2×. Preserve the first failed read and earlier frames. A later recovery timeout has its own report in docs/mac-readback.md. #250, #412. |
+| U109 | M2 | Parked | U105 | Known issue · intermittent Mac capture | Non-blocking for M2. Keep the first failed read, earlier frames and graphics diagnostics. Investigate on recurrence per docs/mac-readback.md. The later recovery timeout is separate. #250, #412. |
 | U110 | M2 | Done | U25 | Private file report | Explicit copy matched the preview by keyboard and pointer at 510 × 570. Success cleared it. See docs/storage.md. #252. |
 | U111 | M2 | Done | U25,U41 | Designer feedback | The designer approved Quick Focus placement and live analysis windows, dimmed outdated results and a side-by-side recovery preview. Decisions in #254. See docs/workflow-review.md for the remaining implementation checks. |
 | U137 | M2 | Done | U41,U81 | Compare optical design workflows | Four vendor reviews and a reproducible singlet edit informed the Quick Focus and Analysis proposal in docs/workflow-review.md. The designer reviewed it under U111 in #254. |
@@ -174,7 +174,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | U123 | M2 | Done | U104,U110 | Unconfirmed save | Repeated folder sync errors kept Undo and recovery dirty. A verified retry needed no new backup. See docs/storage.md. #276. |
 | U124 | M2 | Done | U84,U94 | Identify the glass in one chart | Orca read S2 N-F2 after unpinning. The reopened single chart retained the glass and F selection. See docs/screen-reader.md. #280. |
 | U146 | M2 | Done | U07,U60,U145 | Installed Wayland launch | Checked the RMS circle and scale bar, saved and reopened the same singlet through upgrade and rollback, and verified purge. See docs/debian-pilot.md. #382. |
-| U05 | M2 | Open | U03,U04,U32,U33,U60,U69,U91,U99,U146 | Desktop alpha from source | The locked Linux build passed keyboard comparison, saving and reopening on Xvfb. Complete the same walkthrough on physical Linux and Mac desktops from source. #5, #412. |
+| U05 | M2 | Done | U03,U04,U32,U33,U60,U69,U91,U99,U146 | Desktop alpha from source | Physical Mac and automated Linux passed keyboard editing, Undo, comparison and reopening at 39.263 and 13.108 µm with 2,048 hits. See docs/installed-singlet.md. #5, #413. |
 | I01 | M3 | Done | D02 | Glass and environment | Two pinned CC0 glasses pass F, d and C checks against 80-digit values, interval and digest tests. See docs/glass.md. #8. |
 | I02 | M3 | Done | D03,D04 | Field and pupil model | Finite and infinite fields hit internal stops. Fermat references verify chief, rim, skew, pupil and vignetting checks. See docs/field-validation.md. #10. |
 | I06 | M3 | Done | D05 | Weighted energy thresholds | Unequal weights and exact cumulative boundaries have regression tests in the imaging solver. #16. |
@@ -258,7 +258,7 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R01 | M6 | Open | I05 | Automation | Share the CLI batch path with optional Python wheels. Test both OSes and array order, units and failure parity. |
 | R02 | M6 | Open | O03,R01 | Stable project format | Migrate older examples with backups, test corrupted inputs and publish supported limits and compatibility policy. |
 | U17 | M6 | Parked | U06,U145 | Desktop notices | Deferred until binary distribution. Review KDE blur, Apple SDK terms and dispatch attribution for the intended channel before shipping a bundle. Keep the release check. #33. |
-| R03 | M6 | Open | R02,U17 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization. Test clean installs without development tools, interrupted installation, upgrade and rollback. |
+| R03 | M6 | Open | R02,U17 | Release candidate | Rebuild packages, audit dependencies and data rights, verify checksums, signing and notarization. Test physical Linux (#414), clean installs without development tools, interrupted installation, upgrade and rollback. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
 | G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
@@ -272,15 +272,17 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
 | L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
 
-## M2 verification in progress
+## Desktop alpha accepted · 29 December 2026
 
-U03 and U05 remain Open pending their prerequisites. [#410](https://github.com/david-hoffman/meridian-optics/issues/410)
-tracks [interrupted study creation](docs/project-versions.md#u03--interrupt-a-checked-study-copy),
-[keyboard use from source](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build),
-[recovery after rollback](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
-and [Mac release startup](docs/macos-local-install.md#u03-and-u05--discover-the-other-builds-draft).
-For active U109, check [errors consumed during painting](docs/mac-readback.md#a-paint-error-can-escape-both-read-checks)
-before interpreting the flags on a failed Mac read.
-If all reads pass and the next process fails, compare [the reader
-state and saved frames](docs/mac-readback.md#when-the-recovery-reader-fails)
-for [#412](https://github.com/david-hoffman/meridian-optics/issues/412).
+**M2 passed. Development is paused.** Of 149 M2 rows, 148 are done.
+[U109](https://github.com/david-hoffman/meridian-optics/issues/250) is
+parked as a non-blocking known issue. Preserve [the first failed capture](docs/mac-readback.md#keep-the-first-failure)
+and distinguish it from [a later reader failure](docs/mac-readback.md#when-the-recovery-reader-fails).
+A ready dependency graph does not authorize M3.
+
+The [owner's correction](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387)
+confirms U01–U05 on the physical M4. The owner accepted the
+[Linux keyboard and file checks on Xvfb/X11](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build)
+and [native Wayland trials](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland).
+See the [acceptance record](DEVELOPMENT_STATE.md#m2--evidence-and-remaining-work)
+for recovery, file compatibility, platform limits and deferrals.
