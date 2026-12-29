@@ -561,8 +561,11 @@ mod tests {
         let bytes = crate::saved_study::encode(
             current.prescription(),
             Some(reference.prescription()),
-            3,
-            Some(1),
+            crate::saved_study::StudyView {
+                field: 3,
+                line: Some(1),
+                diagram: crate::saved_study::Diagram::RayFan,
+            },
         )
         .unwrap();
         fs::write(&path, &bytes).unwrap();
@@ -571,6 +574,7 @@ mod tests {
             panic!("moved study mistaken for a prescription");
         };
         assert_eq!((record.field, record.line), (3, Some(1)));
+        assert_eq!(record.diagram, crate::saved_study::Diagram::RayFan);
         assert_eq!(record.current.to_json(), current.to_json());
         assert_eq!(record.reference.unwrap().to_json(), reference.to_json());
         assert_eq!(fs::read(dir.file()).unwrap(), bytes);
@@ -603,7 +607,8 @@ mod tests {
             );
         }
         let design = Design::load(IMAGING, 1).unwrap();
-        let mut bytes = crate::saved_study::encode(design.prescription(), None, 0, None).unwrap();
+        let mut bytes =
+            crate::saved_study::encode(design.prescription(), None, Default::default()).unwrap();
         bytes.resize(MAX_BYTES + 1, b' ');
         fs::write(&path, &bytes).unwrap();
         assert!(matches!(StudyInput::open(&path), Ok(StudyInput::Saved(_))));

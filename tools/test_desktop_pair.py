@@ -75,6 +75,17 @@ class DesktopPair(unittest.TestCase):
     def test_exported_pair_is_valid_and_uses_exact_outputs(self):
         self.assertIsNone(verify_pair(self.folder))
 
+    def test_replay_requires_a_diagram_only_for_version_two(self):
+        marker = self.folder / "study.json"
+        mutate_json(marker, lambda data: data.update(diagram="ray_fan"))
+        with self.assertRaisesRegex(ValueError, "diagram"):
+            verify_pair(self.folder)
+        mutate_json(marker, lambda data: data.update(format="meridian-study-2"))
+        verify_pair(self.folder)
+        mutate_json(marker, lambda data: data.pop("diagram"))
+        with self.assertRaisesRegex(ValueError, "diagram"):
+            verify_pair(self.folder)
+
     def test_rejects_duplicate_ray_id_in_unselected_d_line(self):
         path = self.folder / "current/rays.csv"
         fields, data = rows(path)

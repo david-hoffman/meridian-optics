@@ -2,8 +2,8 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**M2 desktop alpha passed on 29 December 2026.** Development is paused
-after M2. M3 requires explicit authorization from the product owner.
+**M2 desktop alpha passed on 29 December 2026.** The owner authorized
+M3 imaging beta verification. Stop after M3.
 The [native workbench](prototypes/workbench/README.md#run-from-source)
 builds from locked source on Linux and macOS. The owner approved
 Rust with egui/eframe for continued development.

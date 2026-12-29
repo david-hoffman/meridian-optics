@@ -105,8 +105,8 @@ area sample is blocked.
 
 [See a single wavelength in a compact window](screenshots/study-compact-fan.png).
 Reopening a study recomputes the probes from its embedded prescriptions.
-The chosen diagram is a view setting for the current visit. Returning
-to the editor and starting another study opens **Spot**.
+[Export](#export-a-comparison) while viewing **Ray fan** to return directly
+to the fans when you reopen the study. A new study starts on **Spot**.
 
 ## Compare the two examples
 
@@ -138,6 +138,12 @@ to the editor and starting another study opens **Spot**.
 | 0°, all | 20.856 | 1.026 | ±80 |
 | +6°, all | 61.419 | 58.092 | ±200 |
 | +6°, F | 89.363 | 56.981 | ±200 |
+| +6°, d | 53.062 | 58.965 | ±200 |
+| +6°, C | 38.250 | 57.430 | ±200 |
+
+Cycle through all three lines at +6°. The achromat has the smaller
+blue spot, but the crown has the smaller d and C spots here.
+Switch to **All** for the weighted result about the combined centroid.
 
 ![At six degrees the F-line spots and their centroids differ](screenshots/study-pair-six-f.png)
 
@@ -658,10 +664,15 @@ Spectral projects are read-only.
 3. Wait for **Recomputed from embedded prescriptions**. The workbench
    traces both designs again and restores the +6° field and F line.
    The reference crown should appear at left with its wider spot.
-   Check the RMS radii and the ±200 µm scale, then choose **Back to
-   lens** to return to your original edit.
+   Check the RMS radii and the ±200 µm scale.
+4. Switch to **Ray fan**, export to a second folder and reopen the two
+   records in turn. Both keep +6° F and the detector at z = 103.39 mm.
+   The second restores 21 departures per lens on a shared ±250 µm scale.
+   Choose **Back to editor** to return to your original edit.
 
 ![Recomputed crown and achromat comparison at the saved field and wavelength](screenshots/study-reopen-pair.png)
+
+![Reopened F-line fans at +6° with each detector and chief angle shown](screenshots/study-reopen-fan.png)
 
 A saved pair replaces the previous pin and current design together.
 A saved single replaces the current design and clears any previous pin.

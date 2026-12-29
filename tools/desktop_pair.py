@@ -23,6 +23,15 @@ def _record(path):
     return json.loads(path.read_bytes(), object_pairs_hook=_unique)
 
 
+def _study(folder):
+    saved = _record(folder / "study.json")
+    if saved["format"] == "meridian-study-1" and "diagram" not in saved:
+        return saved
+    if saved["format"] == "meridian-study-2" and saved.get("diagram") in ("spot", "ray_fan"):
+        return saved
+    raise ValueError("Unexpected study format or diagram")
+
+
 def _checked(data, digest, label):
     if sha256(data).hexdigest() != digest:
         raise ValueError(f"{label} differs from the v1 evidence")
@@ -41,8 +50,8 @@ def _verify(folder):
     _checked((ROOT / glass).read_bytes(), sources[glass], glass)
     tracer = "tools/achromat_reference.py"
     _checked((ROOT / tracer).read_bytes(), sources[tracer], tracer)
-    saved = _record(folder / "study.json")
-    expected = dict(format="meridian-study-1", index_base=0, field=3, line=0,
+    saved = _study(folder)
+    expected = dict(index_base=0, field=3, line=0,
                     reference="reference/summary.json", current="current/summary.json",
                     metrics="metrics.csv")
     if any(saved[key] != value for key, value in expected.items()) or set(saved["inputs"]) != ROLES.keys():

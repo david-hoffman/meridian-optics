@@ -15,7 +15,7 @@ does not filter the export.
 
 * **study.json** is written last. It contains the current prescription,
   the reference prescription when present and the view selection.
-  The version is `meridian-study-1`. Indices start at zero, so field 3
+  Indices start at zero, so field 3
   and line 0 mean +6° and F for the examples. A null line means all
   wavelengths. A null reference means there is only one design.
 * **metrics.csv** includes all fields. The combined row precedes the
@@ -39,6 +39,13 @@ project names, source descriptions and surface identifiers. Treat these
 files as private if the inputs are private.
 
 ## Restore the view
+
+**Spot** exports keep the original `meridian-study-1` format. These
+records always reopen as spots, even if a fan was on screen. **Ray fan**
+exports use `meridian-study-2`, which requires a string `diagram`
+(`ray_fan` or `spot`). Older readers reject version 2. To share with
+them, switch to Spot and export again. Both formats keep the same
+1.1 prescriptions, metrics and ray files. Neither saves window layout.
 
 Use **File → Crown and achromat examples**, then [open study.json](imaging-study.md#reopen-a-study).
 The file is self-contained. The workbench reads one bounded regular
@@ -102,6 +109,10 @@ fn save(crown: Design, doublet: Design) -> Result<(), JobError> {
     current.export_study(Path::new("study"), Some(&reference), 3, Some(0), &cancel)
 }
 ```
+
+To select the initial plot explicitly, pass a `saved_study::StudyView`
+with `field`, `line` and `diagram` to `export_study_view` in place
+of the two indices. `export_study` keeps the original Spot behavior.
 
 For interactive callers, `ComparisonWorker::with_snapshot` delivers the
 same immutable result to the background preparation callback. A clone

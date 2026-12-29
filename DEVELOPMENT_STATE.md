@@ -1,21 +1,37 @@
 # Meridian development state · 29 December 2026
 
-## Owner instruction · Pause after M2
+## Owner instruction · Complete M3 only
 
-**M2 passed. Autonomous development is paused.** Do not start M3 or
-other roadmap work until the owner explicitly authorizes a restart.
-This applies to fresh sessions. Leave the four-hour automation unchanged.
-Keep GPU routing off and retain the existing binary release safeguards.
+The owner authorized the imaging beta after [#415](https://github.com/david-hoffman/meridian-optics/pull/415).
+Stop after M3. Keep the four-hour automation unchanged, GPU routing
+off, distribution source-only and all binary release safeguards in place.
 
 ## Current checkpoint
 
 M0, M1 and the [M2 source alpha](ROADMAP.md#desktop-alpha-acceptance)
-passed. The owner accepted physical macOS and automated Linux coverage
-on 29 December. Rust with egui/eframe is approved for continued
-development. The [tracker](TRACKER.md) records 148 completed M2 tasks
-and one parked known issue. The README shows the first pending gate,
-M3, even during the pause. The roadmap and task graph retain earlier
-work on later milestones.
+passed. At `b0466bb` 42 of 44 M3 tasks were done.
+[I04 and I05](https://github.com/david-hoffman/meridian-optics/issues/416)
+cover the remaining workflow and independent validation.
+
+**I04.** The paired study, focus trials, immutable comparisons and
+portable export were already in place. On Debian 13 the new X11 test
+caught a lost Ray fan selection in the M2 build. It now verifies F, d
+and C at +6°, moves the two records away from their reports and checks
+both panels through Spot → Ray fan → Spot. Version 1 records open as
+Spot. [Version 2](docs/study-export.md#restore-the-view) adds the diagram
+without changing the lens schemas. Both readers recompute the optical
+results. The editor retains its unsaved changes and file binding.
+
+**I05.** Review the [independent replay](docs/trace-evidence.md),
+complete integration checks, review and merge, then verify main.
+Leave M4 and later milestones untouched.
+
+### M2 source acceptance
+
+The owner accepted physical macOS and automated Linux coverage on
+29 December. Rust with egui/eframe is approved for continued development.
+The [tracker](TRACKER.md) records 148 completed M2 tasks and one
+parked known issue.
 
 The acceptance review used `755ebba`, which includes the
 [Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409)

@@ -2,7 +2,9 @@
 //! study.json is the completion record for the whole set, including the
 //! selected field and spectrum. Every configured area sample is exported.
 use super::{table, write_comparison};
-use crate::{comparison::check_sampling, job::JobError, worker::ImagingSnapshot};
+use crate::{
+    comparison::check_sampling, job::JobError, saved_study::StudyView, worker::ImagingSnapshot,
+};
 use meridian_core::Cancelled;
 use std::{
     fs::{self, File},
@@ -182,6 +184,26 @@ impl ImagingSnapshot {
         line: Option<usize>,
         cancel: &AtomicBool,
     ) -> Result<(), JobError> {
+        self.export_study_view(
+            destination,
+            reference,
+            StudyView {
+                field,
+                line,
+                ..Default::default()
+            },
+            cancel,
+        )
+    }
+
+    /// Like [Self::export_study], with an explicit initial diagram.
+    pub fn export_study_view(
+        &self,
+        destination: &Path,
+        reference: Option<&Self>,
+        view: StudyView,
+        cancel: &AtomicBool,
+    ) -> Result<(), JobError> {
         let check = || -> Result<(), JobError> {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Cancelled.into());
@@ -189,8 +211,10 @@ impl ImagingSnapshot {
             Ok(())
         };
         check()?;
-        if field >= self.report().fields.len()
-            || line.is_some_and(|i| i >= self.design().wavelengths().len())
+        if view.field >= self.report().fields.len()
+            || view
+                .line
+                .is_some_and(|i| i >= self.design().wavelengths().len())
         {
             return Err("Selected field or wavelength outside the study".into());
         }
@@ -226,8 +250,7 @@ impl ImagingSnapshot {
         let bytes = crate::saved_study::encode(
             self.design().prescription(),
             reference.map(|s| s.design().prescription()),
-            field,
-            line,
+            view,
         )?;
         check()?;
         let mut record = output.file(destination.join("study.json"))?;

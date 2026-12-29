@@ -7,6 +7,7 @@ use meridian_project::{
     Design, DesignError,
     focus::FocusCriterion,
     job::JobError,
+    saved_study::StudyView,
     schema::{FieldSpec, Prescription},
     storage::StudyInput,
     worker::{ComparisonWorker, ImagingSnapshot},
@@ -91,8 +92,7 @@ pub(crate) struct LoadedStudy {
 
 pub(crate) struct Restored {
     pub reference: Option<Study>,
-    pub field: usize,
-    pub line: Option<usize>,
+    pub view: StudyView,
 }
 
 #[derive(Debug)]
@@ -261,8 +261,11 @@ fn load(source: Source) -> Result<(Arc<Design>, Trace), StudyError> {
         StudyInput::Saved(saved) => {
             let selection = Restored {
                 reference: None,
-                field: saved.field,
-                line: saved.line,
+                view: StudyView {
+                    field: saved.field,
+                    line: saved.line,
+                    diagram: saved.diagram,
+                },
             };
             Ok(match saved.reference {
                 Some(reference) => (
@@ -1090,7 +1093,14 @@ mod tests {
             job.start(dir.manifest(paired));
             let loaded = finish(&mut job, &wakes).unwrap();
             let saved = loaded.saved.unwrap();
-            assert_eq!((saved.field, saved.line), (3, paired.then_some(0)));
+            assert_eq!(
+                saved.view,
+                StudyView {
+                    field: 3,
+                    line: paired.then_some(0),
+                    ..Default::default()
+                }
+            );
             let verify = |study: &Study, text, expected_um: f64| {
                 assert_eq!(study.design().revision(), 1);
                 assert_eq!(
