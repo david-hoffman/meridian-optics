@@ -109,7 +109,7 @@ the sampled gains and derivatives. The area, power and largest local
 errors fall by roughly four per refinement. Extrapolating the last
 two grids as (4Q₆₄ − Q₃₂)/3 must recover each integral within 10⁻⁸
 in its own units. General clipping, folds, diffraction from this
-off-axis field and dispersive pupils remain open.
+off-axis field and its dispersive variants are outside the [axial workflow](image-quality.md).
 
 ## W28 · A thin crescent reverses the power centroid
 
@@ -204,8 +204,8 @@ within 10⁻¹⁰ mm. Reversing the slope reverses both x centroids.
 
 This fixture requires a convex projected front aperture containing
 the axis and a clear rear surface. It does not reconstruct the complex
-field of a tilted pupil or check whether the exit map folds. W02 and
-W03 remain open.
+field of a tilted pupil or check whether the exit map folds. The
+[image quality report](image-quality.md) requires a clear axial pupil.
 
 ## W29 · Two clear rays reach one pupil point
 

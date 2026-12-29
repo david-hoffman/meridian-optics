@@ -2,11 +2,29 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 4 of 7 milestones passed · M4 · Image quality · 30 of 33 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 5 of 7 milestones passed · M5 · Design tools · 0 of 3 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
-**[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
+**[Compare focus and contrast](Quality.html)** · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
-Download either HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
+Download an HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
+
+## Inspect image quality
+
+**[M4 passed](ROADMAP.md#image-quality-acceptance).** Open the
+[achromat comparison](Quality.html) at 100 cycles/mm. Moving the
+detector to common RMS focus reduces the all-field spot from 27.67
+to 22.54 µm. On axis, the sampled contrast falls from 30.26% to
+1.29% and the pattern reverses. Choose **Signed OTF · real** to
+see the change of sign. Switch colors to inspect the PSF and
+wavefront, then download either detector's prescription to retrace it.
+
+Generate an [offline report](docs/image-quality.md) for a saved
+1.1 study with an axial field and a clear first-surface stop.
+
+```sh
+cargo run --release --locked -- quality examples/crown.json --report crown.html
+cargo run --release --locked -- quality examples/achromat.json --report focus.html
+```
 
 ## Try the native workbench
 
@@ -14,7 +32,7 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 Compare the crown singlet and cemented achromat at −3°, 0°, +3° and +6°.
 Switch between F, d, C and their weighted mixture. The [independent
 replay](docs/trace-evidence.md) checks the saved examples and a refocused
-pair. Development is paused after M3.
+pair.
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
@@ -130,16 +148,19 @@ At 587.5618 nm the modeled singlet transfers about 11.36% of the
 modulation at 100 cycles/mm at minimum RMS. At 48.75 mm the stripes
 reverse contrast. This scalar calculation uses a traced on-axis pupil.
 
-For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
+The CPU library also [traces conics and even aspheres](docs/conics.md#w01--trace-an-aspheric-lens).
+Run `cargo run --release --locked -p meridian-core --example aspheric_lens`
+for the detector coordinates and optical paths of three rays through two
+aspheres. The project schemas still use planes and spheres.
 
 This source beta is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
 is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
-remains a known issue. Diffraction, optimization and physical GPU
-qualification remain open. Do not rely on this beta for fabrication decisions.
+remains a known issue. Development is paused after M4. Off-axis diffraction,
+optimization and physical GPU qualification remain open. Do not rely on this beta for fabrication decisions.
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.9+ and Make are used for developer checks and regenerating all three offline pages with `make preview`.
+Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ and Make are used for developer checks and regenerating all four offline pages with `make preview`.
 
 ```sh
 cargo run --locked
@@ -148,14 +169,14 @@ cargo run --locked -- --samples > rays.csv
 make check
 ```
 
-`--samples` outputs radial launch heights, exit heights, exit z relative to the rear vertex (all metres) and dimensionless slope. The final row is the marginal ray, excluded from RMS. The CLI accepts detector gaps of 0 through 100 mm.
+`--samples` outputs radial launch heights, exit heights, exit z relative to the rear vertex (all metres) and dimensionless slope. The final row is the marginal ray, excluded from RMS. The original singlet demo accepts detector gaps of 0 through 100 mm.
 
 ## Development
 
 See [developer checks](docs/development.md) for the optional pre-commit
 hook, Python linting and focused Rust tests with nextest. Git is needed
 for the hook fixtures in `make check`. Run [`make check-browser`](docs/development.md#offline-browser-checks)
-with Playwright to exercise the three offline pages in Chromium.
+with Playwright to exercise the four offline pages in Chromium.
 
 - [Roadmap and exit tests](ROADMAP.md) · [Tasks and prerequisites](TRACKER.md) · [Current handoff](DEVELOPMENT_STATE.md)
 - [Architecture decisions](docs/architecture.md) · [GPU feasibility and benchmarks](docs/compute.md)

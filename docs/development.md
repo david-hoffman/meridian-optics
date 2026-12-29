@@ -114,6 +114,7 @@ remain separate checks.
 | --- | --- |
 | [Board](../Meridian.html) | Tracker counts, Ready and Done filters, search, focus presets, 1 µm arrow steps, return navigation and bookmarked startup |
 | [Desktop check](../Desktop-check.html) | Downloaded row 200 lens, reversed files, a one-digit error, both exact matches, keyboard reset and reselection |
+| [Image quality](../Quality.html) | Saved and common RMS detectors, three spectral lines, signed transfer, PSF scale, wavefront, frequency selection and both prescription downloads |
 | [Comparison](../Comparison.html) | Four detector criteria, on-axis and +6° RMS, fixed-scale clipping, keyboard changes, chart names, F-line fan and sample paging |
 
 On macOS 27.3 with Playwright 1.62.0 and headless Chromium 151.0.7922.34,

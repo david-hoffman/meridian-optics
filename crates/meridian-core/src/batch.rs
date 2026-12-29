@@ -168,21 +168,7 @@ pub(super) fn trace_segments(
                 Err(reason) => return Outcome::Failed { surface, reason },
             };
         position = hit.position;
-        let outside = crate::radial_distance(position[0], position[1]) > s.semi_diameter;
-        // An oblique grazing position is only a double-root estimate.
-        // Only the axial test determines an exact contact at the rim.
-        let outgoing = if hit.grazing && (!outside || direction[0] != 0. || direction[1] != 0.) {
-            Err(Failure::Grazing)
-        } else if outside {
-            Err(Failure::Clipped)
-        } else {
-            let ratio = index / s.n_after;
-            if on_axis && ratio.is_finite() && ratio > 0. {
-                Ok(direction)
-            } else {
-                refract(direction, hit.normal, ratio)
-            }
-        };
+        let outgoing = transmit_cap(s, &hit, direction, index, on_axis);
         if let Some(ref mut points) = path {
             points.push(Interaction {
                 surface,
@@ -199,5 +185,31 @@ pub(super) fn trace_segments(
     Outcome::Transmitted {
         position,
         direction,
+    }
+}
+
+// Shared by the scalar tracer and conventional rows of an aspheric system.
+pub(super) fn transmit_cap(
+    s: Surface,
+    hit: &super::Hit,
+    direction: Vector,
+    index: f64,
+    on_axis: bool,
+) -> Result<Vector, Failure> {
+    let position = hit.position;
+    let outside = crate::radial_distance(position[0], position[1]) > s.semi_diameter;
+    // An oblique grazing position is only a double-root estimate.
+    // Only the axial test determines an exact contact at the rim.
+    if hit.grazing && (!outside || direction[0] != 0. || direction[1] != 0.) {
+        Err(Failure::Grazing)
+    } else if outside {
+        Err(Failure::Clipped)
+    } else {
+        let ratio = index / s.n_after;
+        if on_axis && ratio.is_finite() && ratio > 0. {
+            Ok(direction)
+        } else {
+            refract(direction, hit.normal, ratio)
+        }
     }
 }

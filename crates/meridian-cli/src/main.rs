@@ -7,6 +7,9 @@ const RINGS: usize = 128;
 const PUPIL_RADIUS: f64 = 0.005;
 const HELP: &str = "meridian analyze DESIGN.json --out NEW_DIRECTORY
     Trace a validated design and save a reproducible CPU bundle.
+meridian quality DESIGN.json [--lag 8|32|64|128|256] [--gap-mm MM] [--report NEW.html]
+    Axial diffraction JSON at one detector, or compare saved and trial detectors offline.
+    The report uses common RMS focus unless a trial gap is given. Default lag is 64.
 meridian focus DESIGN.json --criterion rms|paraxial [--out NEW.json]
     Preview one detector gap. Only --out creates a new prescription.
 meridian point-source DESIGN.json --distance-mm D --height-mm Y --radius-mm R
@@ -84,6 +87,9 @@ fn run() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| "Expected UTF-8 arguments"))
         .collect::<Result<Vec<_>, _>>()?;
     match args.as_slice() {
+        [command, file, options @ ..] if command == "quality" => {
+            return project::quality(file, options);
+        }
         [command, file, options @ ..] if command == "point-source" => {
             return project::point_source(file, options);
         }

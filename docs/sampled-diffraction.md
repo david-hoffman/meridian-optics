@@ -86,8 +86,8 @@ The alias warning flags a difference of at least half a wave between
 illuminated horizontal or vertical neighbors. It cannot detect variation
 between samples or exclude energy wrapping from the edge. Input phase
 must be finite and the spacing of representable illuminated values must
-be at most 10⁻⁸ waves. The caller supplies the sampled field. W02 still
-needs a validated mapping and energy measure from traced rays. W24 below combines supplied lines on common physical axes.
+be at most 10⁻⁸ waves. The caller supplies the sampled field. [W02](image-quality.md)
+maps the traced axial pupil and checks its power. W24 below combines supplied lines on common physical axes.
 
 ## W24 · Contrast from two colors
 
@@ -163,5 +163,5 @@ transform roots. The sum buffer is released before creating the
 output density. This example assumes supplied pupils and two discrete
 lines. [W26](singlet-contrast.md#w26--can-one-wavelength-predict-the-sign)
 checks a continuous spectral band on the traced axial singlet.
-W02 still needs field-dependent pupil weights. W03 still needs
-dispersive designs and desktop presentation.
+The [offline report](image-quality.md) covers axial dispersive designs.
+Off-axis diffraction requires a field-dependent pupil model.

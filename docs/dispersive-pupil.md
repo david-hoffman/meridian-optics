@@ -235,8 +235,8 @@ and 187.5 cycles/mm. Both signs are wrong even though all missing
 colors have vanished. For L = 32, 64, 128 and 256 the largest
 absolute errors at the three added frequencies were below 0.001896,
 0.000239, 0.000166 and 0.000090. The W31 bounds apply separately to
-each complex response. This on-axis scalar check leaves the general
-wavefront and diffraction workflows open.
+each complex response. The [image quality report](image-quality.md) uses the
+same axial scalar convention and flags coarse sampling.
 
 ## W33 · Axial contrast after common focus
 
