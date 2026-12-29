@@ -97,8 +97,28 @@ Continue active U01 with the offline walkthrough on Linux and Mac
 desktops using the locked source build. Keep G02 and GPU routing on hold
 until physical Vulkan and Metal measurements are available.
 
-**U03, U05 and U109 · 23 December.** Keep these checks separate from
-the [local Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409).
+**U03, U05 and U109 · 28 December.** The [M4 handoff](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8167214313)
+records a five-second recovery timeout after 12 successful reads.
+The [reader report](docs/mac-readback.md#when-the-recovery-reader-fails)
+now distinguishes the button response, picker state and four lens
+checks. Keep the first failure. The M4 timeout and the transparent
+frame in #250 both remain unexplained. See [#412](https://github.com/david-hoffman/meridian-optics/issues/412).
+The [hosted Mac check on the #409 head](https://github.com/david-hoffman/meridian-optics/actions/runs/52403029994/job/162105846501)
+passed all three recovery walkthroughs and both cross-build reads.
+Both instrumented runs at 1× had 12 clear reads. Each paired header
+counted 31,908 of 41,088 pixels.
+
+On Debian 13 the [locked build](docs/installed-singlet.md#u05--repeat-from-a-locked-linux-source-build)
+again passed the keyboard comparison and reopened both files at
+39.263 and 13.108 µm with 2,048 hits each. After both 1.1 refusals,
+Save updated only the active 1.0 lens and kept an exact backup.
+The same release and the [earlier build](docs/debian-pilot.md#u125--recover-an-interrupted-edit)
+at `5c986f0` recovered each other's invalid draft and full-precision
+edit. Both saved identical bytes. These Xvfb runs leave physical
+desktop acceptance open.
+
+**U03, U05 and U109 · 23 December.** See the
+[local Mac qualification](https://github.com/david-hoffman/meridian-optics/pull/409).
 The [study-copy child](docs/project-versions.md#u03--interrupt-a-checked-study-copy)
 exited after linking the 1.1 file and before directory sync. The 1.0
 lens, its independent draft, the new study and the subsequent backup

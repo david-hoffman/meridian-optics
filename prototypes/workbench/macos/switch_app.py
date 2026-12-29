@@ -204,7 +204,8 @@ def cross_recovery(directory, stock, trial):
         work = directory / label
         work.mkdir(mode=0o700)
         (work / 'Long singlet.json').write_bytes(long['fixture'](long['INITIAL']))
-        copies.append(smoke.check_recovery(writer, work, long, reader=reader))
+        failure = smoke.TARGET / f'macos-{label.lower()}-writer-failed-smoke'
+        copies.append(smoke.check_recovery(writer, work, long, reader=reader, failure=failure))
         if digests() != before:
             raise ValueError('Recovery probe executable changed')
         records[label] = work, snapshot(work)
