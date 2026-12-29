@@ -1,6 +1,6 @@
 //! A single active, immutable study export. Keep this job alive across frames
 //! and poll it through cancellation so the caller can report a late success.
-use meridian_project::{job::JobError, worker::ImagingSnapshot};
+use meridian_project::{job::JobError, saved_study::StudyView, worker::ImagingSnapshot};
 use std::{
     io,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -16,8 +16,7 @@ use std::{
 pub(crate) struct ExportRequest {
     pub current: ImagingSnapshot,
     pub reference: Option<ImagingSnapshot>,
-    pub field: usize,
-    pub line: Option<usize>,
+    pub view: StudyView,
     pub destination: PathBuf,
 }
 
@@ -41,11 +40,10 @@ impl StudyExportJob {
     ) -> io::Result<()> {
         self.launch(
             move |cancel| {
-                request.current.export_study(
+                request.current.export_study_view(
                     &request.destination,
                     request.reference.as_ref(),
-                    request.field,
-                    request.line,
+                    request.view,
                     cancel,
                 )?;
                 Ok(request.destination)
@@ -148,8 +146,11 @@ mod tests {
         let request = |destination| ExportRequest {
             current: current.clone(),
             reference: Some(reference.clone()),
-            field: 2,
-            line: Some(1),
+            view: StudyView {
+                field: 2,
+                line: Some(1),
+                diagram: meridian_project::saved_study::Diagram::RayFan,
+            },
             destination,
         };
         let (wake, ready) = mpsc::channel();
@@ -175,6 +176,10 @@ mod tests {
         let record = fs::read_to_string(path.join("study.json")).unwrap();
         let saved = meridian_project::saved_study::SavedStudy::parse(&record).unwrap();
         assert_eq!((saved.field, saved.line), (2, Some(1)));
+        assert_eq!(
+            saved.diagram,
+            meridian_project::saved_study::Diagram::RayFan
+        );
         assert!(saved.reference.is_some());
         fs::remove_dir_all(root).unwrap();
     }

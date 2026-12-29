@@ -6,7 +6,10 @@ use crate::{
     study_job::{Phase, Source, Study, StudyJob},
 };
 use eframe::egui::{self, Align, Color32, Context, Key, Layout, Modifiers, RichText, Ui, vec2};
-use meridian_project::comparison::{SamplingMismatch, check_sampling};
+use meridian_project::{
+    comparison::{SamplingMismatch, check_sampling},
+    saved_study::{Diagram, StudyView},
+};
 use std::sync::Arc;
 
 #[path = "sampling_trial.rs"]
@@ -411,8 +414,15 @@ impl Bench {
                 ctx,
                 current.snapshot(),
                 reference,
-                study.field,
-                study.line,
+                StudyView {
+                    field: study.field,
+                    line: study.line,
+                    diagram: if study.ray_fan {
+                        Diagram::RayFan
+                    } else {
+                        Diagram::Spot
+                    },
+                },
             ));
             ctx.request_repaint();
             return;
@@ -491,8 +501,9 @@ impl Workspace {
                         comparison: None,
                     });
                     self.restored = true;
-                    self.field = saved.field;
-                    self.line = saved.line;
+                    self.field = saved.view.field;
+                    self.line = saved.view.line;
+                    self.ray_fan = saved.view.diagram == Diagram::RayFan;
                 } else if self.start_on_axis {
                     self.start_on_axis = false;
                     self.field = fields.iter().position(|f| f.angle_deg == 0.).unwrap_or(0);

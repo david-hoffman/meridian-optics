@@ -215,10 +215,10 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | I41 | M3 | Done | I39,I40,I42,D05 | Preview a finite object | Verified both signs, saved and best planes, three units, dark and virtual outcomes. See docs/point-source.md. #394. |
 | I43 | M3 | Done | I42 | Unresolved area samples | Verified retained rays, withheld focus, field weights, stale plots and recovery in docs/batch.md and docs/focus-curve.md. #397. |
 | I44 | M3 | Done | I43,D07 | Critical refraction | Verified both signed limits, rotation, CPU retries and saved diagnostics near total reflection. See docs/batch.md. #398. |
-| I04 | M3 | Open | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,I39,I40,I41,I43,I44,U82,U84,D10,D11,D12 | Imaging workspace | Link comparison plots, wavelength controls and report export. Restore settings when reopening both sample designs. |
+| I04 | M3 | Done | I03,U05,I08,I09,I10,I11,I12,I13,I14,I15,I18,I19,I21,I23,I24,I26,I27,I28,I29,I31,I32,I33,I34,I35,I36,I37,I39,I40,I41,I43,I44,U82,U84,D10,D11,D12 | Imaging workspace | Compared both designs on X11, checked F, d and C, focus, export and restored Spot and Ray fan views. See docs/imaging-study.md. #416. |
 | I16 | M3 | Done | I03 | Independent ray records | Archived 13,006 ray records, 45,062 physical hits, signed residuals, missing values and first failures. See docs/trace-evidence.md. #99. |
 | I38 | M3 | Done | I16,I20,I22,I36,I37 | Replay refocused study | Both exports reproduced 6,408 rays and 16 metric rows at two planes. Signed fans and distortion checked in docs/trace-evidence.md. #387. |
-| I05 | M3 | Open | I04,I16,I20,I22,I38 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
+| I05 | M3 | Active | I04,I16,I20,I22,I38 | Independent validation | Publish versioned reference traces, differences and tolerances against a second implementation including off-axis rays. |
 | W04 | M4 | Done | D03,D04 | Independent asphere reference | Checked the three ray fixtures, two incident roots and 305 ideal rays with independent methods. See docs/conics.md. #105. |
 | W05 | M4 | Done | D03,D04 | Wavefront conventions | Verified signed rim phase, tilt and defocus, piston removal and convergence against continuous integrals. See docs/wavefront-reference.md. #119. |
 | W06 | M4 | Done | W05 | Circular pupil diffraction | Verified the first dark radius, energy and incoherent MTF with independent quadrature and five sampling refinements. See docs/diffraction-reference.md. #129. |
@@ -274,11 +274,11 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 
 ## Desktop alpha accepted · 29 December 2026
 
-**M2 passed. Development is paused.** Of 149 M2 rows, 148 are done.
+**M2 passed.** Of 149 M2 rows, 148 are done.
 [U109](https://github.com/david-hoffman/meridian-optics/issues/250) is
 parked as a non-blocking known issue. Preserve [the first failed capture](docs/mac-readback.md#keep-the-first-failure)
 and distinguish it from [a later reader failure](docs/mac-readback.md#when-the-recovery-reader-fails).
-A ready dependency graph does not authorize M3.
+The owner authorized M3 only. Stop after the imaging beta.
 
 The [owner's correction](https://github.com/david-hoffman/meridian-optics/issues/5#issuecomment-8170350387)
 confirms U01–U05 on the physical M4. The owner accepted the

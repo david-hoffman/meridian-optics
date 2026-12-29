@@ -5,7 +5,7 @@ use crate::{
 };
 use eframe::egui::{self, Context, Ui};
 use meridian_core::Cancelled;
-use meridian_project::worker::ImagingSnapshot;
+use meridian_project::{saved_study::StudyView, worker::ImagingSnapshot};
 use std::{
     future::Future,
     io,
@@ -25,8 +25,7 @@ impl Wake for Repaint {
 pub(super) struct Export {
     current: ImagingSnapshot,
     reference: Option<ImagingSnapshot>,
-    field: usize,
-    line: Option<usize>,
+    view: StudyView,
     path: PathEntry,
     job: StudyExportJob,
     picker: Option<Pin<Box<dyn Future<Output = Option<rfd::FileHandle>>>>>,
@@ -48,14 +47,12 @@ impl Export {
         ctx: &Context,
         current: ImagingSnapshot,
         reference: Option<ImagingSnapshot>,
-        field: usize,
-        line: Option<usize>,
+        view: StudyView,
     ) -> Self {
         Self {
             current,
             reference,
-            field,
-            line,
+            view,
             path: PathEntry::new(ctx, String::new()),
             job: StudyExportJob::default(),
             picker: None,
@@ -120,8 +117,7 @@ impl Export {
         let request = ExportRequest {
             current: self.current.clone(),
             reference: self.reference.clone(),
-            field: self.field,
-            line: self.line,
+            view: self.view,
             destination: PathBuf::from(self.path.text()),
         };
         if let Err(e) = self.job.start(request, move || wake.request_repaint()) {
@@ -210,7 +206,7 @@ impl Export {
         ui.add(egui::Label::new(format!("Current   ·   {name}")).truncate())
             .on_hover_text(name);
         ui.add_space(6.);
-        ui.label("Includes the full prescriptions, ray coordinates, metrics and diagnostics. Uses the original detector positions.");
+        ui.label("Includes the full prescriptions, ray coordinates, metrics and diagnostics. Keeps each displayed detector position.");
         ui.add_space(10.);
         if self.job.is_busy() {
             let stopping = self.job.is_cancelling();
@@ -280,7 +276,7 @@ mod tests {
     fn dialog(ctx: &Context) -> Export {
         let design = Design::load(include_str!("../../../examples/crown.json"), 1).unwrap();
         let snapshot = ImagingSnapshot::compute(Arc::new(design), &AtomicBool::new(false)).unwrap();
-        Export::new(ctx, snapshot, None, 0, None)
+        Export::new(ctx, snapshot, None, StudyView::default())
     }
 
     fn frame(ctx: &Context, dialog: &mut Export, events: Vec<Event>) {

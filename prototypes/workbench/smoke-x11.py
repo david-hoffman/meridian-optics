@@ -2140,6 +2140,13 @@ def study_session(w, *, sync_failure=None):
     six_f = ('89.363 µm', '56.981 µm', 'F  486.1327 nm',
              'Δy vs all lines', '−2.453 µm', '+0.273 µm')
     pair('study-pair-six-f', 3, 0, 200, 512, *six_f)
+    # RMS about each line's own centroid, from the 512 v1 area hits per role.
+    w.key('ctrl+Down')
+    pair('study-pair-six-d', 3, 1, 200, 512, '53.062 µm', '58.965 µm', 'd  587.5618 nm')
+    w.key('ctrl+Down')
+    pair('study-pair-six-c', 3, 2, 200, 512, '38.25 µm', '57.43 µm', 'C  656.2725 nm')
+    w.key('ctrl+Up', 'ctrl+Up')
+    verify_labels(*six_f)
 
     def inspect_fans(source, compact=False):
         size = (510, 570) if compact else (1280, 820)
@@ -2178,8 +2185,9 @@ def study_session(w, *, sync_failure=None):
         check(panels(restored) == baseline, f'Fans did not restore the plots in {source}')
         verify_labels('Shared scale', '±200 µm on both axes', *six_f,
                       absent=('Δy ±250 µm',))
+        return chiefs
 
-    inspect_fans('study-pair-six-f')
+    six_f_chiefs = inspect_fans('study-pair-six-f')
 
     def export(path, paired, prefix='study-export'):
         if sync_failure and path == both:
@@ -2275,9 +2283,35 @@ def study_session(w, *, sync_failure=None):
                            for x in (175, 797)]
             check(left > right + 0.02, 'Expected the wider crown F spot on the left')
             w.key('ctrl+shift+d')
-            verify_labels('Recomputed from embedded prescriptions', 'Δy ±250 µm',
-                          'F  486.1327 nm', '21 departures')
-            w.key('ctrl+shift+d')
+            verify_labels(recomputed, selection, *six_f_chiefs)
+            fan_folder = Path.cwd() / 'Ray fan pair'
+            w.path('ctrl+shift+e', fan_folder)
+            await_label('Study exported')
+            runpy.run_path(str(HERE.parents[1] / 'tools/desktop_pair.py'))['verify_pair'](fan_folder)
+            fan = (fan_folder / 'study.json').rename(portable / 'fan.json')
+            original[fan] = snapshot(fan)
+            expected = dict(json.loads(record.read_bytes()),
+                            format='meridian-study-2', diagram='ray_fan')
+            check(json.loads(fan.read_bytes()) == expected,
+                  'Switching to Ray fan changed the study inputs or lost the diagram')
+            # Each record must replace the previous diagram, even with identical optics.
+            w.key('Return', 'ctrl+shift+d', 'ctrl+shift+r', 'ctrl+Left', 'ctrl+Down')
+            verify_labels('Pin reference', 'Geometric spot', 'd  587.5618 nm')
+            w.path('ctrl+alt+o', fan)
+            await_label(six_f_chiefs[0])
+            w.capture('study-reopen-fan')
+            verify_labels(recomputed, selection, 'Unpin', *six_f_chiefs,
+                          absent=('±200 µm on both axes',))
+            w.path('ctrl+alt+o', record)
+            await_label('±200 µm on both axes')
+            verify_labels(recomputed, selection, *six_f, absent=six_f_chiefs)
+            w.capture('study-reopen-spot')
+            for x in (129, 751):
+                region = f'180x180+{x}+432'
+                spot = w.fingerprint('study-reopen-pair', region)
+                curve = w.fingerprint('study-reopen-fan', region)
+                check(curve[0] < 0.45 and curve != spot == w.fingerprint('study-reopen-spot', region),
+                      'Expected Spot → Ray fan → Spot on both reopened plots')
         else:
             study('study-reopen-single', recomputed, selection, 'Pin reference',
                   'Cemented achromat · 100 mm', '56.981 µm', '±150 µm on both axes')

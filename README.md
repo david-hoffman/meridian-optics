@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 3 of 7 milestones passed · M3 · Imaging beta · 42 of 44 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 3 of 7 milestones passed · M3 · Imaging beta · 43 of 44 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -12,8 +12,7 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 
 **[M2 desktop alpha passed](ROADMAP.md#desktop-alpha-acceptance).**
 The owner accepted the physical Mac walkthrough and automated Linux
-checks on Xvfb/X11 and Wayland. Development is paused after M2.
-The progress bar shows M3 as the next pending milestone.
+checks on Xvfb/X11 and Wayland. M3 imaging beta verification is underway.
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
@@ -34,7 +33,8 @@ Use **File → Crown and achromat examples** to [inspect color correction](docs/
 without replacing the lens you are editing. Pin **Crown** and switch to
 **Achromat** to compare [both spots at one scale](docs/screenshots/study-pair-axis.png).
 [Export the pair and reopen it](docs/imaging-study.md#reopen-a-study)
-from one portable file to recompute both designs at the same selection.
+from one portable file to recompute both designs at the saved field and
+wavelength in **Spot** or [**Ray fan**](docs/screenshots/study-reopen-fan.png).
 In **Fields…**, [change the field angles and weights on a copy](docs/imaging-study.md#i32--try-different-fields).
 Use **Spectrum…** to [choose the spectral weights and reference line](docs/imaging-study.md#i33--change-spectral-weights-and-the-reference-line).
 In **Focus…**, [try one detector for all fields](docs/imaging-study.md#i36--focus-a-study-copy)

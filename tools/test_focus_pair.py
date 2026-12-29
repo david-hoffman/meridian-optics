@@ -54,6 +54,16 @@ class FocusedPair(unittest.TestCase):
             before, {f: f.read_bytes() for f in self.folder.rglob("*") if f.is_file()}
         )
 
+    def test_fan_replay_requires_a_valid_diagram(self):
+        mutate_json(
+            self.marker,
+            lambda data: data.update(format="meridian-study-2", diagram="ray_fan"),
+        )
+        focus_pair.verify_pair(self.folder)
+        mutate_json(self.marker, lambda data: data.update(diagram="unknown"))
+        with self.assertRaisesRegex(ValueError, "diagram"):
+            focus_pair.verify_pair(self.folder)
+
     def test_unselected_field_and_line_cannot_keep_a_hit_from_the_saved_plane(self):
         path = self.current / "rays.csv"
         names, current = rows(path)

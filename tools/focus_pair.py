@@ -205,9 +205,8 @@ def _project(folder, role, z, trace, frozen, groups):
 
 def _verify(folder):
     original, frozen, recipe = _reference()
-    saved = desktop_pair._record(folder / "study.json")
+    saved = desktop_pair._study(folder)
     expected = dict(
-        format="meridian-study-1",
         index_base=0,
         field=1,
         line=2,

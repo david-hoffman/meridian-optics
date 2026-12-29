@@ -1,6 +1,6 @@
 # Focus a lens in the desktop workbench
 
-The desktop alpha opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
+The workbench opens an untitled copy of the [M1 singlet](../../examples/singlet.json).
 It exercises real prescription edits, an asynchronous CPU trace and local
 files. Edit on-axis constant-index projects and open a separate read-only
 [imaging study](../../docs/imaging-study.md) for multi-field spectral projects.
@@ -51,7 +51,8 @@ study choose **Open** to inspect a version 1.1 project. **Export…**
 (Command/Control + Shift + E) writes the [full results](../../docs/study-export.md)
 for the displayed design or pair to a new folder. **Open…** inside
 the study accepts [study.json](../../docs/imaging-study.md#reopen-a-study)
-to retrace the designs at the saved field and wavelength. **Back to editor**
+to retrace the designs and restore the field, wavelength and Spot or
+Ray fan diagram. **Back to editor**
 or Escape returns to your editable project, including unsaved changes.
 See the [walkthrough](../../docs/imaging-study.md) for the scale, units,
 sampling and interpretation of the two designs. On Linux,
