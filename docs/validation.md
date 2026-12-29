@@ -112,4 +112,4 @@ quantities. At 128 annuli the [singlet budget](optics.md) allows 0.002 µm
 in radius and 0.000020 mm in gap against the denser calculation. These
 bounds apply only to the specified singlet. Near a clipping or critical
 boundary a different annulus count can change the survival fraction.
-Off-axis, dispersive and multi-element comparisons remain separate M3 work.
+See the [M3 reference traces](trace-evidence.md) for off-axis, dispersive and multi-element comparisons.

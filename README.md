@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 3 of 7 milestones passed · M3 · Imaging beta · 43 of 44 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 4 of 7 milestones passed · M4 · Image quality · 30 of 33 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Compare the singlet and achromat](Comparison.html)** · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -10,9 +10,11 @@ Download either HTML file and open it in a modern browser with JavaScript enable
 
 ## Try the native workbench
 
-**[M2 desktop alpha passed](ROADMAP.md#desktop-alpha-acceptance).**
-The owner accepted the physical Mac walkthrough and automated Linux
-checks on Xvfb/X11 and Wayland. M3 imaging beta verification is underway.
+**[M3 imaging beta passed](ROADMAP.md#imaging-beta-acceptance).**
+Compare the crown singlet and cemented achromat at −3°, 0°, +3° and +6°.
+Switch between F, d, C and their weighted mixture. The [independent
+replay](docs/trace-evidence.md) checks the saved examples and a refocused
+pair. Development is paused after M3.
 
 [![Native workbench with the singlet, calibrated layout, through-focus curve and detector samples](docs/screenshots/workbench.png)](prototypes/workbench/README.md)
 
@@ -42,7 +44,7 @@ and see which spots grow as the weighted radius falls.
 If the spot reports 100% sampled flux, [check the rim probes](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
 before assuming the aperture is clear.
 The editor supports on-axis constant-index projects. Spectral projects open read-only.
-The desktop alpha is available as [source](prototypes/workbench/README.md#run-from-source).
+The imaging beta is available as [source](prototypes/workbench/README.md#run-from-source).
 From the repository root, use the pinned Rust toolchain to build and launch it.
 
 ```sh
@@ -130,10 +132,10 @@ reverse contrast. This scalar calculation uses a traced on-axis pupil.
 
 For local [conic and even asphere profiles](docs/conics.md#w08--local-cpu-profile), the CPU library evaluates sag and unit normals in SI. Aspheres remain outside the project formats and ray tracer.
 
-This source alpha is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
+This source beta is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
 is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
 remains a known issue. Diffraction, optimization and physical GPU
-qualification remain open. Do not rely on this alpha for fabrication decisions.
+qualification remain open. Do not rely on this beta for fabrication decisions.
 
 ## Build from source
 
@@ -160,4 +162,4 @@ with Playwright to exercise the three offline pages in Chromium.
 - [Desktop workflows](docs/workbench.md) · [Optical tests](docs/optics.md) · [Upstream research](docs/references.md)
 - [Contribution and agent handoff](AGENTS.md) · [MIT license](LICENSE)
 
-The headless workflow passed Linux and macOS CI. The separate [200-row grid experiment](prototypes/grid/README.md) uses synthetic data. Physical desktop qualification is in progress. [Binary distribution](docs/workbench-licenses.md) is deferred.
+The headless workflow passed Linux and macOS CI. The separate [200-row grid experiment](prototypes/grid/README.md) uses synthetic data. The [M2 desktop acceptance](ROADMAP.md#desktop-alpha-acceptance) records the platform coverage. [Binary distribution](docs/workbench-licenses.md) is deferred.

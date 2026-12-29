@@ -1,17 +1,20 @@
 # Meridian development state · 29 December 2026
 
-## Owner instruction · Complete M3 only
+## Owner instruction · Pause after M3
 
 The owner authorized the imaging beta after [#415](https://github.com/david-hoffman/meridian-optics/pull/415).
-Stop after M3. Keep the four-hour automation unchanged, GPU routing
+**M3 passed. Stop here.** Do not start M4 or later work without explicit
+owner authorization. Keep the four-hour automation unchanged, GPU routing
 off, distribution source-only and all binary release safeguards in place.
 
 ## Current checkpoint
 
-M0, M1 and the [M2 source alpha](ROADMAP.md#desktop-alpha-acceptance)
-passed. At `b0466bb` 42 of 44 M3 tasks were done.
-[I04 and I05](https://github.com/david-hoffman/meridian-optics/issues/416)
-cover the remaining workflow and independent validation.
+M0 through [M3](ROADMAP.md#imaging-beta-acceptance) have passed.
+All 44 M3 tasks are done. The next pending gate in the progress graphic
+is M4. Its earlier research remains on hold. [#417](https://github.com/david-hoffman/meridian-optics/pull/417)
+merged as [`4fe1a87`](https://github.com/david-hoffman/meridian-optics/commit/4fe1a87b3a51d635cbbf86154101cf0f9fdd83be) with the reviewed
+`391b75f` tree. See [#416](https://github.com/david-hoffman/meridian-optics/issues/416) for the release checks
+and merged main runs.
 
 **I04.** The paired study, focus trials, immutable comparisons and
 portable export were already in place. On Debian 13 the new X11 test
@@ -19,12 +22,24 @@ caught a lost Ray fan selection in the M2 build. It now verifies F, d
 and C at +6°, moves the two records away from their reports and checks
 both panels through Spot → Ray fan → Spot. Version 1 records open as
 Spot. [Version 2](docs/study-export.md#restore-the-view) adds the diagram
-without changing the lens schemas. Both readers recompute the optical
-results. The editor retains its unsaved changes and file binding.
+without changing the lens schemas. The workbench retraces both
+versions from the embedded inputs. The editor retains its unsaved changes and file binding.
 
-**I05.** Review the [independent replay](docs/trace-evidence.md),
-complete integration checks, review and merge, then verify main.
-Leave M4 and later milestones untouched.
+**I05.** Independent scientific review accepted the [Python reference](docs/trace-evidence.md).
+Seven cases reproduced 13,006 ray records and 45,062 physical surface
+hits. The release exports passed both replay recipes. Reloading all four
+role prescriptions through the CLI reproduced every ray file byte for
+byte and every summary value except the local revision, which restarts
+at 1. No reference or tolerance changed.
+
+**Platforms.** On Debian 13, the [Xvfb/X11 study](prototypes/workbench/README.md#inspect-fields-and-wavelengths)
+passed keyboard and pointer changes, focus, corrupt inputs, retry,
+collisions and reopening. The native suite passed 295 tests with two
+opt-in probes excluded. The known AT-SPI cache warning recurred while
+direct label checks passed. GitHub Actions passed the Linux and macOS
+workbench and workspace checks, including the Mac application probes.
+The M2 physical Mac and Wayland evidence below remains applicable to
+the editor. No new physical testing was required.
 
 ### M2 source acceptance
 
