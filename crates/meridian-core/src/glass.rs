@@ -65,7 +65,8 @@ pub static N_F2: Glass = Glass {
     ],
 };
 
-pub const CATALOG: [&Glass; 2] = [&N_BK7, &N_F2];
+mod schott;
+pub use schott::CATALOG;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GlassError {
@@ -98,7 +99,7 @@ impl std::error::Error for GlassError {}
 
 /// Look up a new selection by exact catalog name.
 pub fn lookup(name: &str) -> Option<&'static Glass> {
-    CATALOG.into_iter().find(|glass| glass.name == name)
+    CATALOG.iter().copied().find(|glass| glass.name == name)
 }
 
 /// Resolve a saved selection without silently substituting another record.
@@ -156,7 +157,7 @@ mod tests {
         let mut rows = include_str!("../../../data/glass/records.csv")
             .lines()
             .skip(1);
-        for glass in CATALOG {
+        for &glass in &CATALOG[..2] {
             let fields: Vec<_> = rows.next().unwrap().split(',').collect();
             let number = |i: usize| fields[i].parse::<f64>().unwrap();
             assert_eq!(fields[0], glass.name);
@@ -188,6 +189,23 @@ mod tests {
             resolve("N-F2", N_BK7.source_sha256).unwrap_err(),
             GlassError::SourceMismatch
         );
+    }
+
+    #[test]
+    fn full_schott_catalog_matches_decimal_dispersion_and_closed_domains() {
+        for (&glass, reference) in CATALOG.iter().zip(schott::REFERENCE) {
+            let [lower, upper] = glass.wavelength_range_m;
+            let [f, d, c, blue, red] =
+                [F_M, D_M, C_M, lower, upper].map(|w| glass.index(w).unwrap());
+            assert!(blue > f && f > d && d > c && c > red && red > 1.);
+            let vd = (d - 1.) / (f - c);
+            for (i, x) in [f, d, c, vd, blue, red].into_iter().enumerate() {
+                near(x, reference[i], if i == 3 { 1e-11 } else { 2e-15 });
+            }
+            for w in [lower.next_down(), upper.next_up()] {
+                assert!(matches!(glass.index(w), Err(GlassError::OutOfRange { .. })));
+            }
+        }
     }
 
     #[test]

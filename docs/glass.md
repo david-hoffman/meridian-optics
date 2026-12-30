@@ -1,14 +1,22 @@
 # Glass selection and dispersion
 
+The offline catalog contains **101 SCHOTT N-series glasses**, covering
+every `N-*.yml` entry in the pinned optical glass directory. The two
+original records stay first. The remaining 99 follow in name order.
+[Compare their valid wavelengths, d-line indices and dispersion](../data/glass/schott.csv)
+before choosing a glass. Identical real-index fits for variants such as
+N-BK7 and N-BK7HT give identical modeled rays. The catalog contains
+no guarantee of current availability or transmission.
+
 A geometric trace can use **N-BK7** for a crown element and **N-F2** for a more dispersive flint. At the same curvature N-F2 bends blue light farther from the red ray. A designer can balance that extra dispersion with an element of opposite power.
 
 Select an exact name with `meridian_core::glass::lookup`. For a saved material, retain both `name` and `source_sha256` and call `resolve` before use. An unavailable record or digest mismatch is an error. Evaluate `glass.index(wavelength_m)` once per material and spectral line to fill the corresponding system's `n_after` values. The data are compiled into the library for offline use.
 
 ## Physical conventions
 
-Both records specify 293 K. We use the real catalog index relative to air, with ambient air defined as exactly 1 at every wavelength. Use the catalog wavelength directly, in metres at the API boundary. Do not divide it by the glass index. The model applies no air dispersion, pressure or humidity adjustment, thermal correction, absorption, melt variation or coating loss.
+All records specify 293 K. We use the real catalog index relative to air, with ambient air defined as exactly 1 at every wavelength. Use the catalog wavelength directly, in metres at the API boundary. Do not divide it by the glass index. The model applies no air dispersion, pressure or humidity adjustment, thermal correction, absorption, melt variation or coating loss.
 
-The [numeric extract](../data/glass/records.csv) contains the three pairs of Sellmeier coefficients for refractiveindex.info **formula 2**, with zero constant offset. For wavelength λ converted to micrometres the positive real index is
+Each [original](../data/glass/records.csv) and [additional record](../data/glass/schott.csv) contains the three pairs of Sellmeier coefficients for refractiveindex.info **formula 2**, with zero constant offset. For wavelength λ converted to micrometres the positive real index is
 
 ```text
 n = sqrt(1 + Σᵢ Bᵢ λ² / (λ² − Cᵢ))
@@ -19,7 +27,12 @@ The B terms are dimensionless. The C terms are already squared resonance wavelen
 
 ## Source and rights
 
-M. N. Polyanskiy, [Refractiveindex.info database of optical constants](https://doi.org/10.1038/s41597-023-02898-2), *Scientific Data* **11**, 94 (2024). The [database dedication](https://github.com/polyanskiy/refractiveindex.info-database/blob/e6d15e364f70de1cad8a96a20f75689f2fba8b21/LICENSE) and both individual files identify **CC0 1.0**. Each record cites the SCHOTT Zemax catalog 2017-01-20b. Meridian redistributes the selected numeric data from the CC0 database. The dedication grants no trademark rights. The distribution omits the manufacturer’s catalog files and data sheets.
+M. N. Polyanskiy, [Refractiveindex.info database of optical constants](https://doi.org/10.1038/s41597-023-02898-2), *Scientific Data* **11**, 94 (2024). The [database dedication](https://github.com/polyanskiy/refractiveindex.info-database/blob/e6d15e364f70de1cad8a96a20f75689f2fba8b21/LICENSE) and all 101 individual files identify **CC0 1.0**. Each record cites the SCHOTT Zemax catalog 2017-01-20b. Meridian redistributes the selected numeric data from the CC0 database. The dedication grants no trademark rights. The distribution omits the manufacturer’s catalog files and data sheets.
+
+[N-series sources](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/specs/schott/optical)
+use the CSV name plus `.yml`. Each row preserves the upstream coefficients
+and complete file hash. The original `records.csv` stays byte-for-byte
+unchanged so the independent M3 archives still verify.
 
 Pinned database revision `e6d15e364f70de1cad8a96a20f75689f2fba8b21`. Hashes cover every byte of each upstream YAML file, including data omitted from the extract.
 
@@ -30,14 +43,14 @@ Pinned database revision `e6d15e364f70de1cad8a96a20f75689f2fba8b21`. Hashes cove
 
 ## Independent calculation
 
-The [Python reference](../data/glass/reference.py) starts from the source decimals and evaluates Bᵢ / (1 − Cᵢ / λ²) at 80-digit precision. It also checks that the d-line index and Abbe number round to each source's published five and two decimal places. Run these checks from the repository root.
+The [Python reference](../data/glass/reference.py) starts from the source decimals and evaluates Bᵢ / (1 − Cᵢ / λ²) at 80-digit precision. It also checks that the d-line index and Abbe number round to the source values (five decimal places for nd, six for N-ZK7A, and two for Vd). Run these checks from the repository root.
 
 ```sh
 python3 data/glass/reference.py
 cargo test --locked -p meridian-core glass
 ```
 
-For a provenance audit, supply `--upstream PATH` to the Python command, where PATH is a local checkout of the pinned database. The script verifies the original license and YAML hashes, CC0 statements, formula, coefficients, temperature, bounds and published d-line values. The Rust tests compare the embedded data to the extract, check the two interval endpoints and reject the immediately adjacent out-of-range floating-point values.
+For a provenance audit, supply `--upstream PATH` to the Python command, where PATH is a local checkout of the pinned database. The script verifies the original license and YAML hashes, CC0 statements, formula, coefficients, temperature, bounds and published d-line values. The ordinary offline check also compares the generated [Rust table](../crates/meridian-core/src/glass/schott.rs) with both local CSVs. The Rust tests compare all 101 glasses with independently evaluated F/d/C indices, Vd and both interval endpoints. They reject the immediately adjacent out-of-range floating-point values. Regenerate the table after reviewing source changes with `python3 data/glass/reference.py --upstream PATH --write`. Cargo uses the committed table directly, without Python or network access.
 
 | Glass | F at 486.1327 nm | d at 587.5618 nm | C at 656.2725 nm | Vd |
 | --- | ---: | ---: | ---: | ---: |
