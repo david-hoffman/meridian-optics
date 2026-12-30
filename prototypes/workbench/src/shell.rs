@@ -694,6 +694,12 @@ impl Bench {
                                 ui.close();
                                 self.dialogs.location(ctx, self.files.path());
                             }
+                            if ui.add_enabled(!self.table.editing() && !self.editor.has_draft(),
+                                Button::new("Design studio…").shortcut_text(ctx.format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::D)))
+                            ).clicked() {
+                                ui.close();
+                                self.enter_studio(ctx);
+                            }
                             if let Some(report) = self.files.report() {
                                 ui.separator();
                                 ui.set_min_width(260.);

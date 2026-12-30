@@ -14,6 +14,7 @@ mod prescription;
 mod restore;
 mod shell;
 mod spectral_plot;
+mod studio;
 mod study;
 mod study_export;
 mod study_export_job;
@@ -78,6 +79,7 @@ enum Untitled {
 }
 
 struct Bench {
+    studio: Option<Box<studio::Studio>>,
     editor: Editor,
     table: Table,
     beam: Option<beam::Beam>,
@@ -138,6 +140,7 @@ impl Bench {
         )?;
         let design = Design::load(EXAMPLE, 1)?;
         let mut bench = Self {
+            studio: None,
             editor: Editor::new(design.clone()),
             table: Table::default(),
             beam: None,
@@ -622,6 +625,7 @@ impl Bench {
         if let Some(r) = &mut self.recovery {
             r.collect_background(
                 self.confirm.is_none()
+                    && self.studio.is_none()
                     && !self.study.as_ref().is_some_and(|s| s.open)
                     && self.beam.is_none()
                     && self.sweep.is_none()
@@ -647,6 +651,36 @@ impl Bench {
                 }
             }
             self.paint_study(ctx);
+            return;
+        }
+        if self.studio.is_none()
+            && ctx.input(|i| i.focused)
+            && !self.blocked()
+            && !self.table.editing()
+            && !self.editor.has_draft()
+            && self.preview.is_none()
+            && shell::pressed(
+                ctx,
+                egui::Key::D,
+                egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+            )
+        {
+            self.enter_studio(ctx);
+        }
+        if let Some(studio) = &mut self.studio {
+            let closing = ctx.input(|i| i.viewport().close_requested());
+            if closing {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            }
+            if studio.show(ctx, closing) {
+                let quit = studio.quit;
+                self.studio = None;
+                ctx.request_repaint();
+                if quit {
+                    self.ask(ctx, Action::Quit);
+                }
+            }
+            self.observe_editor(ctx);
             return;
         }
         // Resolve the old Save before another shortcut can open a dialog.
@@ -864,6 +898,9 @@ fn main() -> eframe::Result {
                 Err(err) => {
                     app.recovery_start_error = Some(restore::Warning::Unavailable(err.to_string()))
                 }
+            }
+            if std::env::args_os().any(|arg| arg == "--studio") && !app.blocked() {
+                app.enter_studio(&cc.egui_ctx);
             }
             Ok(Box::new(app))
         }),
