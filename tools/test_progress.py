@@ -17,13 +17,14 @@ ROADMAP = "\n".join(
             ("Export", "Pending"),
             ("Packages", "Pending"),
             ("Release", "Pending"),
+            *((f"Studio {i}", "Pending") for i in range(7, 13)),
         ]
     )
 )
 
 
 def tasks(extra=()):
-    result = [{"track": f"M{i}", "state": "Done"} for i in range(7)]
+    result = [{"track": f"M{i}", "state": "Done"} for i in range(13)]
     return (
         result
         + list(extra)
@@ -38,7 +39,7 @@ class ProgressTests(unittest.TestCase):
             tasks([{"track": "M2", "state": "Open"}]),
         )
         ET.fromstring(svg)
-        self.assertIn("2 of 7 milestones passed", svg)
+        self.assertIn("2 of 13 milestones passed", svg)
         self.assertIn("M2 · Desktop alpha", svg)
         self.assertIn("1 of 2 tasks done", svg)
         self.assertIn("&amp;", svg)
@@ -67,11 +68,11 @@ class ProgressTests(unittest.TestCase):
     def test_next_gate_and_task_changes(self):
         promoted = ROADMAP.replace("Pending", "Passed", 1)
         svg = progress.render(promoted, tasks([{"track": "M3", "state": "Blocked"}]))
-        self.assertIn("3 of 7 milestones passed", svg)
+        self.assertIn("3 of 13 milestones passed", svg)
         self.assertIn("M3 · Glass", svg)
         self.assertIn("1 of 2 tasks done", svg)
         self.assertIn(
-            "0 of 7 milestones passed",
+            "0 of 13 milestones passed",
             progress.render(ROADMAP.replace("Passed", "Pending"), tasks()),
         )
 
@@ -80,7 +81,7 @@ class ProgressTests(unittest.TestCase):
         svg = progress.render(ROADMAP, tasks())
         before = f"Intro\n{bar}\nDetails"
         updated = progress.update_readme(before, svg)
-        self.assertTrue(updated.startswith("Intro\n[![Meridian 1.0 · 2 of 7"))
+        self.assertTrue(updated.startswith("Intro\n[![Meridian 1.0 · 2 of 13"))
         self.assertTrue(updated.endswith("exit-tests)\nDetails"))
         self.assertEqual(progress.update_readme(updated, svg), updated)
         for source in ["no image", before + "\n" + bar]:
@@ -91,7 +92,7 @@ class ProgressTests(unittest.TestCase):
         roadmap = ROADMAP.replace("Pending", "Passed")
         svg = progress.render(roadmap, tasks())
         ET.fromstring(svg)
-        self.assertIn("7 of 7 milestones passed", svg)
+        self.assertIn("13 of 13 milestones passed", svg)
 
 
 if __name__ == "__main__":

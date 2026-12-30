@@ -258,6 +258,12 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | R01 | M6 | Done | I05 | Native ray batches | The CLI preserves units, order and failed slots. Compared 12,952 launches with independent references on Linux and macOS. The Python client is optional. #423. |
 | R02 | M6 | Done | O03 | Stable project format | Both legacy examples migrate to a new directory with exact backups and unchanged rays. Tested corrupt and incompatible inputs. See docs/project-versions.md. #423. |
 | R03 | M6 | Done | R02 | Source distribution | Locked Rust builds passed the singlet tutorial, export, reopen and rollback checks on cloud Linux and macOS CI. See docs/release-report.md. #423. |
+| P01 | M7 | Done | R03 | Spectral designer | Built the seven-row triplet from blank. Refocused 20.051 to 2.615 µm and reproduced the signed spots after reopen. See docs/studio.md. #426. |
+| P02 | M8 | Done | R03 | Spatial prescription | Checked an aspheric singlet, 90° mirror fold, axis changes and skew rays. See docs/studio-geometry.md. #426. |
+| P03 | M9 | Done | R03 | Field diffraction | Independent off-axis diffraction agreed within 0.00080 MTF on the 2° mirror. Verified neutral planes and warning controls. See docs/field-quality.md. #426. |
+| P04 | M10 | Done | R03 | Optimization and tolerance | Applied the 2.418 µm fit, replayed 32 trials with 4 fixed and 11 compensated passes and preserved the original. See docs/studio-controls.md. #426. |
+| P05 | M11 | Done | R03 | Exchange and production | Verified the 3D fold, edge thicknesses and restricted ZMX round trips. Checked 52 signed rays against Optiland. See docs/zmx.md. #426. |
+| P06 | M12 | Done | R03 | Coatings and physical optics | Verified dielectric stacks, polarized skew and mirror paths, direct Fourier propagation and a Gaussian beam. See docs/films.md. #426. |
 | G01 | GPU | Done | I03 | CPU workload baseline | All 960 warm trials matched the scalar output. Latency, throughput, memory, raw measurements and caveats in docs/benchmarks.md. #6. |
 | G04 | GPU | Done | G01 | GPU branch uncertainty | Two software Vulkan implementations passed guarded boundary and fallback cases. Scope limited to the research probe. #26. |
 | G05 | GPU | Done | G01,G04 | Hosted Metal parity | Apple Paravirtual device matched all 2,236,928 ray statuses with 12 CPU retries. Routing disabled. See prototypes/gpu/README.md. #108. |
@@ -267,10 +273,17 @@ One row per independently verifiable outcome. Status is **Done**, **Active**, **
 | G03 | GPU | Open | G02 | Routing decision | Publish parity and end-to-end timings. Enable only qualified workloads, showing precision and CPU retry reasons. |
 | U17 | Lab | Parked | U06,U145 | Binary redistribution review | Audited stock and prepared builds. Before binary distribution confirm Apple SDK terms, channel and final payload. Keep the release guard. See docs/distribution-review.md. #33. |
 | U23 | Lab | Parked | U06,U127,U136,U141 | Screen reader workflow | Deferred by the owner. Orca playback and Mac native focus passed. Independent navigation and intelligibility with VoiceOver and Orca still need listeners. #40. |
-| L01 | Lab | Parked | I05 | Folded and compound systems | Verify tilted and decentered coordinate frames, mirrors, prisms and multi-configuration zoom against reference layouts. |
+| L01 | Lab | Parked | I05 | Folded and compound systems | P02 covers tilted and decentered frames and folds. Prisms and multi-configuration zoom remain parked. |
 | L02 | Lab | Parked | L01 | Non-sequential transport | Prototype a separate scene solver for sources, detectors, scattering, ghosts and stray light with energy accounting. |
-| L03 | Lab | Parked | W03 | Physical optics | Compare Gaussian propagation, polarization and thin-film coating models against analytic cases before coupling them to ray traces. |
-| L04 | Lab | Parked | U05 | Wider exchange and platforms | Evaluate documented import formats, 3D CAD exchange, Windows packaging and compatibility reports with real user files. |
+| L03 | Lab | Parked | W03 | Physical optics | P06 covers homogeneous propagation and polarized ray transmission. Coupled vector diffraction and wider media remain parked. |
+| L04 | Lab | Parked | U05 | Wider exchange and platforms | P05 covers a sequential ZMX subset and 3D viewing. Wider file compatibility, CAD exchange and Windows remain parked. |
+
+## Design Studio · M7–M12
+
+**P01–P06 passed.** [Build a triplet](docs/studio.md), change focus,
+compare contrast and test a fit. The [verification record](https://github.com/david-hoffman/meridian-optics/issues/426)
+covers the numerical reviews, native checks and integration results.
+Distribution remains source-only. No additional milestone is active.
 
 ## Source distribution accepted · 30 December 2026
 

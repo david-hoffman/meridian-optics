@@ -108,9 +108,9 @@ main{padding-top:16px}.hero,.heading{flex-direction:column;align-items:stretch}#
 <noscript>Enable JavaScript for the board and focus experiment. The repository also contains ROADMAP.md and TRACKER.md.</noscript>
 <section id="roadmap">
 <div class="hero">
-<div><div class="eyebrow">M6 &nbsp; / &nbsp; Source builds passed</div>
+<div><div class="eyebrow">M12 &nbsp; / &nbsp; Native design studio</div>
 <h1>Optical design roadmap</h1>
-<p>Build the native workbench on Linux or macOS. Focus a lens, compare designs and export a study you can reopen.</p>
+<p>Build the native workbench on Linux or macOS. Design a triplet, compare image quality across fields and test the effect of fabrication errors.</p>
 <a class="primary" href="#focus">Try the focus experiment <span aria-hidden="true">→</span></a></div>
 <div id="art"></div>
 </div>
@@ -162,7 +162,7 @@ main{padding-top:16px}.hero,.heading{flex-direction:column;align-items:stretch}#
 const {tasks, stages, rays} = /*DATA*/;
 const $ = id => document.getElementById(id);
 const escapeText = s => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-let track = tasks.find(t => t.state==="Active")?.track || "M6";
+let track = tasks.find(t => t.state==="Active")?.track || "M12";
 function showTasks(){
   const q = $("query").value.toLowerCase().trim(), status = $("filter").value;
   const shown = tasks.filter(t => (track==="all" || t.track===track) &&

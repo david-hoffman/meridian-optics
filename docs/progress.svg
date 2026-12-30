@@ -1,37 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="634" height="128" viewBox="0 0 634 128" role="img" aria-labelledby="title">
-<title id="title">Meridian 1.0 · 7 of 7 milestones passed · All release milestones passed</title>
+<title id="title">Meridian 1.0 · 13 of 13 milestones passed · All release milestones passed</title>
 <rect width="634" height="128" rx="12" fill="#102637"/>
 <g font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#f1f7fc">
   <text x="20" y="31">Meridian 1.0</text>
-  <text x="614" y="31" text-anchor="end">7 of 7 milestones passed</text>
+  <text x="614" y="31" text-anchor="end">13 of 13 milestones passed</text>
   <g transform="translate(20 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M0</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(106 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M1</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(192 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M2</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(278 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M3</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(364 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M4</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(450 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M5</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
-<g transform="translate(536 47)">
-    <rect width="78" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
-    <text x="30" y="23" text-anchor="middle" fill="#102637">M6</text>
-    <path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/></g>
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M0</text>
+</g>
+<g transform="translate(66 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M1</text>
+</g>
+<g transform="translate(112 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M2</text>
+</g>
+<g transform="translate(158 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M3</text>
+</g>
+<g transform="translate(204 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M4</text>
+</g>
+<g transform="translate(250 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M5</text>
+</g>
+<g transform="translate(296 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M6</text>
+</g>
+<g transform="translate(342 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M7</text>
+</g>
+<g transform="translate(388 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M8</text>
+</g>
+<g transform="translate(434 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M9</text>
+</g>
+<g transform="translate(480 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M10</text>
+</g>
+<g transform="translate(526 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M11</text>
+</g>
+<g transform="translate(572 47)">
+    <rect width="42" height="32" rx="5" fill="#5ce3c4" stroke="#5ce3c4" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="#102637">M12</text>
+</g>
   <text x="20" y="111" fill="#9cdaff">All release milestones passed</text>
   <text x="614" y="111" text-anchor="end" fill="#d2e4f3" font-weight="400"></text>
 </g>

@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGES = {
     "M0": "Feasibility", "M1": "Headless design", "M2": "Desktop alpha",
     "M3": "Imaging beta", "M4": "Image quality", "M5": "Design tools",
-    "M6": "Distribution", "GPU": "GPU acceleration", "Lab": "Longer term",
+    "M6": "Distribution", "M7": "Spectral design", "M8": "Spatial geometry",
+    "M9": "Field diffraction", "M10": "Design controls", "M11": "Exchange",
+    "M12": "Physical optics", "GPU": "GPU acceleration", "Lab": "Longer term",
 }
 
 

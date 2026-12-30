@@ -2,7 +2,7 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 7 of 7 milestones passed · All release milestones passed](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 13 of 13 milestones passed · All release milestones passed](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Optimize the achromat](Design.html)** · [Compare focus and contrast](Quality.html) · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
@@ -23,6 +23,21 @@ from 39.263 to 13.108 µm. [Build the lens from scratch](docs/build-singlet.md)
 or [export and reopen a comparison](docs/imaging-study.md#reopen-a-study).
 The workbench and command line run without Python. See
 [offline builds and upgrades](#build-from-source) to keep a local copy.
+
+## Design a triplet
+
+Choose **File → Design studio** or add `-- --studio` to the launch
+command. [Build the Cooke triplet](docs/studio.md) or open its
+[Studio file](examples/studio/triplet.json). Compare three fields and
+three wavelengths. **Apply focus** reduces weighted RMS radius from
+20.051 to 2.615 µm. [Optimizing the front crown](docs/studio-controls.md)
+reduces it to 2.418 µm while increasing axial color.
+
+Inspect the [off-axis PSF and MTF](docs/field-quality.md), rotate a
+[folded asphere](docs/studio-geometry.md), try a [coating](docs/films.md)
+or [exchange a supported ZMX prescription](docs/zmx.md). Save a new
+Studio JSON to retain surface shapes, materials, geometry and films.
+Classic projects remain separate. Source builds run locally.
 
 ## Migrate a project
 
