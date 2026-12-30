@@ -2,28 +2,44 @@
 
 An open-source optical design workbench with a double-precision CPU engine and a file-based design workflow. Meridian is a working name. The initial target is sequential imaging on Linux and macOS, from a single lens through an optimized multi-element design.
 
-[![Meridian 1.0 · 6 of 7 milestones passed · M6 · Distribution · 2 of 4 tasks done](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
+[![Meridian 1.0 · 7 of 7 milestones passed · All release milestones passed](docs/progress.svg)](ROADMAP.md#milestones-and-exit-tests)
 
 **[Optimize the achromat](Design.html)** · [Compare focus and contrast](Quality.html) · [Singlet and achromat](Comparison.html) · [Roadmap and focus lab](Meridian.html) · [Milestones](ROADMAP.md) · [Task tracker](TRACKER.md) · [Architecture](docs/architecture.md)
 
 Download an HTML file and open it in a modern browser with JavaScript enabled. Each runs offline with no server, external assets or network requests. Repository hosting sites may show the source until you download it.
 
-## Automate and migrate a project
+## Run the native workbench
 
-Send explicit SI ray arrays to the local CLI with the
-[optional Python client](docs/python.md). Each output slot preserves
-its input ID, including clipped and failed rays. To convert a compatible
-1.0 project to a 1.1 imaging study, choose a new directory and run
+**[M6 passed for source builds](docs/release-report.md).** On Linux or
+macOS install [rustup](https://rustup.rs/) and the [platform prerequisites](prototypes/workbench/README.md#run-from-source).
+From the repository root, launch the Rust desktop app with
+
+```sh
+cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml
+```
+
+The app opens a singlet. Select **Best RMS** to bring the spot radius
+from 39.263 to 13.108 µm. [Build the lens from scratch](docs/build-singlet.md)
+or [export and reopen a comparison](docs/imaging-study.md#reopen-a-study).
+The workbench and command line run without Python. See
+[offline builds and upgrades](#build-from-source) to keep a local copy.
+
+## Migrate a project
+
+To convert a compatible 1.0 project to a 1.1 imaging study, choose new
+output directories and run
 
 ```sh
 cargo run --release --locked -- migrate examples/singlet.json --out my-study-copy
+cmp examples/singlet.json my-study-copy/backup.json
 cargo run --release --locked -- analyze my-study-copy/project.json --out my-results
 ```
 
 The [migration](docs/project-versions.md#r02--migrate-with-an-exact-backup)
 keeps the editable source, writes an exact backup and checks every area
-ray before creating the study. [M6 distribution](docs/release-report.md)
-is pending. Use the source build.
+ray before creating the study. Open `my-study-copy/project.json` in
+the imaging study. Inspect the exported `my-results/summary.json` and
+`my-results/rays.csv` alongside the saved prescription.
 
 ## Optimize the achromat
 
@@ -97,12 +113,7 @@ and see which spots grow as the weighted radius falls.
 If the spot reports 100% sampled flux, [check the rim probes](docs/imaging-study.md#i28--check-the-rim-when-the-spot-reports-100)
 before assuming the aperture is clear.
 The editor supports on-axis constant-index projects. Spectral projects open read-only.
-The imaging beta is available as [source](prototypes/workbench/README.md#run-from-source).
-From the repository root, use the pinned Rust toolchain to build and launch it.
-
-```sh
-cargo run --release --locked --manifest-path prototypes/workbench/Cargo.toml
-```
+See [Run the native workbench](#run-the-native-workbench) for launch instructions.
 
 [Check the reference traces](docs/trace-evidence.md) for the crown and
 doublet or inspect a particular launch, surface hit or signed detector
@@ -189,24 +200,47 @@ for the detector coordinates and optical paths of three rays through two
 aspheres. The project schemas still use planes and spheres.
 
 This source beta is experimental. [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
-is pending. An [intermittent Mac test capture](docs/mac-readback.md)
+is deferred. An [intermittent Mac test capture](docs/mac-readback.md)
 remains a known issue. Off-axis diffraction
 and physical GPU qualification remain open. Do not rely on this beta for fabrication decisions.
 
 ## Build from source
 
-Use a Linux or macOS machine with a system C linker and [rustup](https://rustup.rs/). The workspace selects Rust 1.90.0 and pins its [open-source dependencies](docs/third-party.md) in Cargo.lock. Run `cargo fetch --locked` once to populate the dependency cache for offline builds. Python 3.10+ with venv and pip, and Make, are used for developer checks and regenerating all five offline pages with `make preview`.
+The CLI and desktop app use Rust 1.90.0 and separate lockfiles. With
+[rustup](https://rustup.rs/) and a system C linker installed, run these
+commands at the repository root. The two fetches populate the dependency
+cache while online. The release builds then work offline.
+
+```sh
+cargo fetch --locked --target "$(rustc --print host-tuple)"
+cargo fetch --locked --manifest-path prototypes/workbench/Cargo.toml --target "$(rustc --print host-tuple)"
+cargo build --locked --offline --release
+cargo build --locked --offline --release --manifest-path prototypes/workbench/Cargo.toml
+```
+
+Launch `prototypes/workbench/target/release/meridian-workbench` in a desktop
+session or run `target/release/meridian` in a terminal. To upgrade, save
+and close the app, keep your projects outside the checkout and build the
+new revision in a second directory. Open a copy of a saved project and
+compare the results before retiring the old build. To roll back, close
+the new build and reopen the original with the previous build.
+Opening a project leaves its [format](docs/project-versions.md) unchanged.
+
+Try the command-line singlet demo from the repository root.
 
 ```sh
 cargo run --locked
 cargo run --locked -- --gap-mm 48.625
 cargo run --locked -- --samples > rays.csv
-make check
 ```
 
 `--samples` outputs radial launch heights, exit heights, exit z relative to the rear vertex (all metres) and dimensionless slope. The final row is the marginal ray, excluded from RMS. The original singlet demo accepts detector gaps of 0 through 100 mm.
 
 ## Development
+
+Developer checks (`make check`) and page generation (`make preview`) use
+Make and Python 3.10+ with venv and pip. The [optional Python client](docs/python.md)
+calls the same native CLI for ray batches.
 
 See [developer checks](docs/development.md) for the optional pre-commit
 hook, Python linting and focused Rust tests with nextest. Git is needed

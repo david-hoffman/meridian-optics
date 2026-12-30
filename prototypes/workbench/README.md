@@ -61,20 +61,33 @@ the debug workbench. The full walkthrough includes the same checks.
 
 ## Run from source
 
-Use the repository Rust toolchain and run these commands from this directory.
-On Linux the window needs a desktop session, OpenGL, the X11 keyboard library
-for X11 or a Wayland compositor, and a desktop portal or Zenity for the native
-file chooser. On macOS use a graphical session. No account or network service
-is required after fetching dependencies.
+Install [rustup](https://rustup.rs/) and use a graphical session.
+The repository selects Rust 1.90.0. Building and using the workbench
+requires no Python installation.
+
+- **Linux** needs a C toolchain, OpenGL and an X11 session with the X11
+  keyboard library or a Wayland compositor. Use a desktop portal or Zenity
+  for the native file chooser.
+- **macOS** needs a linker and SDK for the local build. Apple's Command Line
+  Tools provide both (`xcode-select --install` if missing).
+
+Run these commands from `prototypes/workbench`. The first command downloads
+the locked dependencies for this machine. Subsequent runs work offline.
 
 ```sh
-cargo fetch --locked
+cargo fetch --locked --target "$(rustc --print host-tuple)"
 cargo run --locked --offline --release
 ```
 
-The workbench has a separate manifest to keep the headless CPU workspace
-free of graphics dependencies. Review the [dependency and font
-audit](../../docs/workbench-licenses.md) before making a package.
+Follow the [singlet tutorial](../../docs/build-singlet.md) to check the
+first launch. The [CLI and desktop upgrade guide](../../README.md#build-from-source)
+covers both manifests. The workbench uses a separate lockfile to keep
+the headless CPU workspace free of graphics dependencies.
+
+### Private packaging checks
+
+Binary redistribution remains deferred under the [dependency and font
+audit](../../docs/workbench-licenses.md).
 
 For isolated local installation checks see the [Debian package
 pilot](../../docs/debian-pilot.md) and the [Apple Silicon app

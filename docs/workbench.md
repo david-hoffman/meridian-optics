@@ -64,7 +64,7 @@ These scenarios are planned tests. Use the same numerical fixtures in the deskto
 The owner approved Rust with egui/eframe for the workbench at
 [M2 acceptance](../ROADMAP.md#desktop-alpha-acceptance). Retain these
 checks for changes to the grid, plots and worker. Physical Linux
-testing is deferred to [R03](https://github.com/david-hoffman/meridian-optics/issues/414).
+testing is a [deferred hardware check](https://github.com/david-hoffman/meridian-optics/issues/414).
 
 - Use [platform command modifiers](https://docs.rs/egui/latest/egui/struct.Modifiers.html) for save, undo and redo. Verify copy and paste, keyboard-only operation, visible focus after scrolling, native file dialogs and input methods.
 - Use [worker-triggered repaint](https://docs.rs/egui/latest/egui/struct.Context.html#method.request_repaint) as results arrive. Measure interaction latency during a large trace and check idle CPU usage with an unchanged document.

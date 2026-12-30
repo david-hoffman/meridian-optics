@@ -2,23 +2,24 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**M5 design tools passed on 29 December 2026. M6 distribution is pending.**
-The owner authorized M6 engineering. Distribution remains source-only.
-The [native workbench](prototypes/workbench/README.md#run-from-source)
-builds from locked source on Linux and macOS. The owner approved
-Rust with egui/eframe for continued development.
+**All seven milestones passed.** On 30 December 2026 the owner accepted
+source distribution for M6, with cloud Linux and macOS CI as platform
+evidence. The native Rust workbench uses egui/eframe.
 
 ### Distribution qualification
 
-Use the [Python client](docs/python.md) to trace incident rays or
-[migrate a 1.0 lens](docs/project-versions.md#r02--migrate-with-an-exact-backup)
-with an exact backup. The [numerical release report](docs/release-report.md)
-and [dependency review](docs/distribution-review.md) distinguish the
-verified workflows from remaining release conditions. Track the binary
-review in [#33](https://github.com/david-hoffman/meridian-optics/issues/33),
-physical Linux in [#414](https://github.com/david-hoffman/meridian-optics/issues/414)
-and platform qualification in [#423](https://github.com/david-hoffman/meridian-optics/issues/423).
-Keep the M6 gate pending until the outstanding evidence is verified.
+[Build from the locked sources](README.md#build-from-source), follow the
+[singlet tutorial](docs/build-singlet.md) and [export and reopen a comparison](docs/imaging-study.md#reopen-a-study).
+A [compatible 1.0 lens](docs/project-versions.md#r02--migrate-with-an-exact-backup)
+can become a 1.1 study while retaining a byte-exact backup. Neither the
+desktop app nor the CLI requires Python.
+
+The [numerical report](docs/release-report.md) and
+[platform results](https://github.com/david-hoffman/meridian-optics/issues/423)
+cover the source workflow. Binary redistribution, signing and notarization
+are deferred. The [dependency review](docs/distribution-review.md) and
+[physical Linux follow-up](https://github.com/david-hoffman/meridian-optics/issues/414)
+remain separate from M6.
 
 ### Design tools acceptance
 
@@ -73,7 +74,7 @@ Use the [offline walkthrough](Desktop-check.html#visit) to repeat it.
   and [native Wayland trials](docs/debian-pilot.md#u146--focus-and-reopen-on-native-wayland).
   These cover keyboard editing, linked plots, file protection and recovery.
   [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
-  moves to the later R03 platform checks.
+  remains a deferred hardware check.
 - **Known issue.** An intermittent transparent Mac capture remains
   unexplained. [U109](https://github.com/david-hoffman/meridian-optics/issues/250)
   is non-blocking. Preserve the first failure and investigate on recurrence
@@ -204,7 +205,7 @@ Tasks vary in scope. The count does not estimate time remaining.
 | M3 · Imaging beta | Passed | Compare a singlet and an achromat at three wavelengths and several fields. | A second tracer corroborates the agreed cases. Anyone can reproduce the comparison from the saved projects. |
 | M4 · Image quality | Passed | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
 | M5 · Design tools | Passed | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
-| M6 · Distribution | Pending | A new user installs, follows the tutorial, exports results and upgrades safely. | Review binary redistribution and verify clean installs without development tools on both platforms. Pass platform smoke tests, compatibility fixtures and the numerical release report. |
+| M6 · Distribution | Passed | Build from source, follow the tutorial, export results and upgrade safely. | Locked Rust builds pass native workflows on cloud Linux and macOS CI. Verify compatibility, backup, rollback and the [numerical report](docs/release-report.md). |
 | GPU · Parallel track | Parallel | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
 | Lab · Longer term | Parked | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
 
@@ -217,7 +218,7 @@ Each milestone needs one saved example or demonstrable workflow, automated check
 
 ## Scope decisions
 
-- While distribution qualification is pending, distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). The owner deferred [binary redistribution review](docs/workbench-licenses.md) (U17) to M6 and [screen reader listening](docs/screen-reader.md) (U23) to the longer-term backlog. Retain keyboard navigation, accessibility regression tests and release safeguards.
+- Distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). Keep [binary redistribution review](docs/workbench-licenses.md) (U17) and [screen reader listening](docs/screen-reader.md) (U23) parked. Retain keyboard navigation, accessibility regression tests and release safeguards.
 - Start with sequential imaging through centered optics. Add explicit coordinate breaks, reflections and more surface families after the base sign convention survives independent comparisons.
 - Use open prescriptions, published equations and independently built UX. Native commercial file compatibility needs a rights and fidelity review. No proprietary catalog or application is required.
 - Keep local projects usable offline. No server, account, cloud compute or external telemetry is required. Python automation and GPU hardware stay optional.

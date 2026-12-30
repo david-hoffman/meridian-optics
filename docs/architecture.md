@@ -10,8 +10,8 @@
 ## Planned dependency direction
 
 ```text
-desktop       CLI       Python
-    └──────────┼──────────┘
+desktop       CLI ← optional Python client
+    └──────────┤
         application jobs   ← project files and material records
                │
      analyses and sampling

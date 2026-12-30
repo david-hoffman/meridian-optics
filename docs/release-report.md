@@ -1,15 +1,37 @@
-# M6 · Numerical and installation report
+# M6 · Source distribution and numerical report
 
-**Source builds only.** R01 and R02 add automation and safe project
-migration. [#423](https://github.com/david-hoffman/meridian-optics/issues/423)
-records the tested revisions, platform results and remaining release
-conditions. No binary, signing identity or notarization ticket is included.
+**Passed for source builds on 30 December 2026.** The owner accepted
+cloud Linux and macOS CI. [#423](https://github.com/david-hoffman/meridian-optics/issues/423)
+records the tested revisions and platform results. The Rust desktop app
+and CLI require no Python installation.
+
+## Repeat the native workflow
+
+1. [Build both locked manifests](../README.md#build-from-source). Launch the
+   workbench and follow the [singlet tutorial](build-singlet.md). At 2,048
+   hits, switching from **Paraxial** to **Best RMS** changes the RMS radius
+   from 39.263 to 13.108 µm. Save and reopen both designs.
+2. [Export a comparison](imaging-study.md#export-a-comparison) and reopen
+   `study.json`. Check the selected designs, field, line and detector
+   positions. Keep the entire export directory together.
+3. [Migrate a copy](project-versions.md#r02--migrate-with-an-exact-backup)
+   and compare the backup with the input. When changing revisions, use
+   separate checkouts and saved copies so the previous build can reopen
+   the original.
+
+The [Linux run](https://github.com/david-hoffman/meridian-optics/actions/runs/52641040853/job/162902623070)
+verified the exports and recovered both interrupted package changes.
+Additional cloud tests covered X11 and native Wayland at 1× and 2×.
+The [Apple Silicon run](https://github.com/david-hoffman/meridian-optics/actions/runs/52641040853/job/162918470315)
+verified 12 bundled probe frames, three exports and recovery in both
+directions. These runs used the application sources from
+[e011386](https://github.com/david-hoffman/meridian-optics/commit/e011386ce946c4cc55251c3eba24249a4ca4aa27).
 
 ## Reproduce the optical checks
 
-From the repository root use the [locked build](../README.md#build-from-source).
-The wheel test requires Python 3.10+ with venv and pip. It uses a fresh
-temporary environment and a local wheel without a package index.
+From the repository root run the Rust release tests. The additional
+developer checks use Python 3.10+ for independent references and to
+exercise the optional client in a fresh virtual environment with pip.
 
 ```sh
 cargo build --release --locked
@@ -64,11 +86,11 @@ sampling are much larger. No optical reference data changed.
   variants, licenses and data provenance. The [release check](workbench-licenses.md#generate-and-check)
   must still fail while rights questions are open.
 
-## Outstanding release conditions
+## Deferred binary distribution
 
-M6 needs the [physical Linux walkthrough](https://github.com/david-hoffman/meridian-optics/issues/414)
-and a clean Mac installation without developer tools. The [redistribution
-review](https://github.com/david-hoffman/meridian-optics/issues/33)
+The [physical Linux walkthrough](https://github.com/david-hoffman/meridian-optics/issues/414)
+and a clean Mac installer trial without developer tools remain deferred.
+The [redistribution review](https://github.com/david-hoffman/meridian-optics/issues/33)
 needs the applicable Apple agreement and final payload. For an authorized
 release, bind checksums and notices to the actual signed artifacts and
 verify their signing identity, notarization and platform acceptance.

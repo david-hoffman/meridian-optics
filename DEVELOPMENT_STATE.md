@@ -1,30 +1,28 @@
-# Meridian development state · 29 December 2026
+# Meridian development state · 30 December 2026
 
-## Current checkpoint · M6 distribution
+## Current checkpoint · M6 source distribution passed
 
-The owner authorized M6 after [M5](#m5-design-tools). M0–M5 have
-passed. M6 is pending. Keep distribution source-only. Do not sign,
-notarize, publish or distribute binaries without separate authorization.
-Keep the four-hour automation unchanged and GPU routing off. Retain
-U109 diagnostics, the U111 decisions and the U23 deferral.
+**M0–M6 passed. Stop here.** The owner accepted locked source builds,
+cloud Linux and macOS CI for M6. The [build guide](README.md#build-from-source)
+covers the native Rust workbench and CLI. Both run without Python. The
+existing Python client is optional. Keep the independent scientific tests.
 
-**R01 and R02.** The [Python wheel](docs/python.md) submits ordered
-SI batches to the release CLI. Independent replay covered 12,952
-launches including 74 failed rays. The [migration command](docs/project-versions.md#r02--migrate-with-an-exact-backup)
-publishes a separate 1.1 study and byte-exact backup. Both supplied
-legacy designs preserved their area rays. Incompatible pupil conventions
-and malformed files are refused.
+**R01–R03.** [PR #424](https://github.com/david-hoffman/meridian-optics/pull/424)
+added ordered CLI batches, project migration with an exact backup and
+private installation checks. The [report](docs/release-report.md) and
+[verification record](https://github.com/david-hoffman/meridian-optics/issues/423)
+cover 12,952 independent launches, 4,096 migrated area samples, export,
+reopen and rollback. The source acceptance change leaves the optics,
+project formats and reference values unchanged.
 
-**U17 and R03.** See the [target review](docs/distribution-review.md),
-[numerical and installation report](docs/release-report.md) and
-[platform evidence](https://github.com/david-hoffman/meridian-optics/issues/423).
-Private pilots exercise interrupted installation and rollback. The
-stock release check remains closed. [#33](https://github.com/david-hoffman/meridian-optics/issues/33)
-needs the applicable Apple terms and review of the final channel and
-payload. [#414](https://github.com/david-hoffman/meridian-optics/issues/414)
-needs physical Linux access. A Mac without development tools and approved
-signing and notarization evidence remain outstanding. Resume at these
-release conditions. Keep the distribution gate pending until verified.
+**Deferred.** Keep [U17](https://github.com/david-hoffman/meridian-optics/issues/33)
+and [physical Linux](https://github.com/david-hoffman/meridian-optics/issues/414)
+parked. A clean Mac installer test, final payload review, signing and
+notarization belong to a future binary release. Preserve the release
+guard. No signing, binary distribution or publication is authorized.
+Retain U109 diagnostics, the U111 decisions and the U23 deferral. Leave
+the four-hour automation unchanged, GPU routing off and Lab work parked.
+Wait for explicit owner authorization before starting new development.
 
 ### M5 design tools
 
@@ -174,7 +172,7 @@ outdated results after cancellation. Show original and proposed values
 side by side before applying recovered edits.
 
 **Deferred.** [Physical Linux testing](https://github.com/david-hoffman/meridian-optics/issues/414)
-moves to R03 in M6 with clean installs and installer interruption.
+remains deferred after M6 source acceptance.
 Keep higher dark-mode contrast and input-method candidate placement
 across displays visible as follow-ups. [U17](https://github.com/david-hoffman/meridian-optics/issues/33)
 remains a binary distribution requirement. [U23](https://github.com/david-hoffman/meridian-optics/issues/40)
@@ -2082,7 +2080,7 @@ a future restart and does not authorize new work.
   and the locked workspace release suite passed. See [#381](https://github.com/david-hoffman/meridian-optics/issues/381).
   Keep off-axis diffraction and the general product gates open.
 * **M5** covers the [centered design study](docs/design-tools.md).
-  M6 qualification is tracked above. Keep Lab research parked. Signing and publication
+  M6 source acceptance is recorded above. Keep Lab research parked. Signing and publication
   require separate authorization.
 * **GPU** experiments run separately. The product uses the CPU. The [prototype](prototypes/gpu/README.md)
   matched the guarded sweep over 2,236,928 rays with 12 CPU retries on
