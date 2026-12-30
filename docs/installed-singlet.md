@@ -237,7 +237,7 @@ manifest SHA-256 was `8d2f1a9a99222170e48cb2cb99a55acbe1c492930a002db9e4734c502a
 This exercises one on-axis input in two builds of the same format.
 The [M2 source alpha](../ROADMAP.md#desktop-alpha-acceptance) subsequently
 passed on physical macOS and automated Linux. Physical Linux testing
-is deferred to [R03](https://github.com/david-hoffman/meridian-optics/issues/414).
+is a [deferred hardware check](https://github.com/david-hoffman/meridian-optics/issues/414).
 This trial leaves multi-field comparisons on clean installations,
 schema migration and redistribution review outside its scope.
 

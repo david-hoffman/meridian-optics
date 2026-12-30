@@ -1,7 +1,7 @@
 # U17 · Workbench dependency and asset notices
 
-**Binary redistribution is deferred.** M2 uses [local source builds](../prototypes/workbench/README.md#run-from-source).
-U17 remains a prerequisite for a binary release candidate under R03.
+**Binary redistribution is deferred.** M6 accepts [local source builds](../prototypes/workbench/README.md#run-from-source).
+U17 remains a prerequisite for any future binary release.
 Preserve the notice and release checks for private package trials. See the [M6 target review](distribution-review.md) for the exact build variants and outstanding rights questions.
 
 The workbench has its own

@@ -1,6 +1,6 @@
 # U32 · Local Debian installation pilot
 
-**Distribution stays blocked by [U17](workbench-licenses.md).** The
+**Binary distribution stays blocked by [U17](workbench-licenses.md).** The
 [pilot](../prototypes/workbench/pilot-deb.py) tests a trusted, locally built
 workbench under a disposable package root. It has no export or publication
 mode. The desktop launcher, package database and application files stay

@@ -67,7 +67,7 @@ against the final payload, including generated constants and inline code.
 A successful launch and system framework references alone cannot settle
 the rights to distribute compiled SDK-derived material.
 
-For R03, distinguish a [clean Debian runtime](debian-pilot.md#u60--clean-debian-13-runtime)
+For a future binary release, distinguish a [clean Debian runtime](debian-pilot.md#u60--clean-debian-13-runtime)
 from a private prefix on a build host. A [fresh Mac profile](macos-local-install.md)
 still runs on a machine with developer tools. Verify a clean Mac and the
 [physical Linux workflow](https://github.com/david-hoffman/meridian-optics/issues/414)
