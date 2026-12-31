@@ -1,4 +1,4 @@
-# Meridian development state · 30 December 2026
+# Meridian development state · 31 December 2026
 
 ## Current checkpoint · M7–M12 passed
 
@@ -13,6 +13,10 @@ The best common gap is 78.435893 mm. Fitting the front crown improves
 weighted RMS from 2.615 to 2.418 µm and increases axial color. Keep both
 files to inspect the tradeoff. Studio JSON retains the working lens and
 selection. Classic 1.x files and the CLI remain available.
+
+F11 puts [Design Studio](README.md#run-the-native-workbench) first in the README.
+The Linux X11 release captures show the same saved triplet at 8° and
+587.5618 nm. Reopening the file reproduced the focus and selection.
 
 The review caught a diffraction dependence on transparent surfaces,
 a focus-loss rounding error and ambiguous ZMX inputs. Regression checks
