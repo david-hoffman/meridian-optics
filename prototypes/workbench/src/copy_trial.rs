@@ -16,7 +16,8 @@ pub(super) enum Trial {
 }
 
 pub(super) struct GlassTrial {
-    choices: Vec<(usize, &'static Glass)>,
+    // One entry per glass interface, independent of catalog size.
+    surfaces: Vec<(usize, usize)>,
     selected: usize,
     focus: bool,
     error: Option<String>,
@@ -31,19 +32,17 @@ enum Action {
 impl Workspace {
     pub(super) fn open_trial(&mut self, ctx: &Context) {
         let current = self.result.as_ref().unwrap();
-        let mut choices = Vec::new();
+        let mut surfaces = Vec::new();
         for (i, surface) in current.design().prescription().surfaces.iter().enumerate() {
-            if let Medium::Glass { name, .. } = &surface.medium {
-                for glass in CATALOG {
-                    if glass.name != name {
-                        choices.push((i, glass));
-                    }
-                }
+            if let Medium::Glass { name, .. } = &surface.medium
+                && let Some(index) = CATALOG.iter().position(|g| g.name == name)
+            {
+                surfaces.push((i, index));
             }
         }
         egui::Popup::close_all(ctx);
         self.trial = Some(Trial::Glass(GlassTrial {
-            choices,
+            surfaces,
             selected: 0,
             focus: true,
             error: None,
@@ -129,8 +128,20 @@ impl Trial {
 }
 
 impl GlassTrial {
+    fn count(&self) -> usize {
+        self.surfaces.len() * (CATALOG.len() - 1)
+    }
+
+    // Interleave the alternatives from each interface, skipping its own
+    // medium. This keeps both original crown/flint swaps at the top.
+    fn choice(&self, row: usize) -> (usize, &'static Glass) {
+        let (surface, current) = self.surfaces[row % self.surfaces.len()];
+        let slot = row / self.surfaces.len();
+        (surface, CATALOG[slot + usize::from(slot >= current)])
+    }
+
     fn source(&self, current: &Study) -> Source {
-        let (surface, glass) = self.choices[self.selected];
+        let (surface, glass) = self.choice(self.selected);
         Source::Trial {
             base: Arc::clone(current.snapshot().design()),
             surface,
@@ -150,7 +161,7 @@ impl GlassTrial {
         ui.heading("Try another glass");
         ui.add(egui::Label::new(display_text(&design.name, 100)).truncate());
         ui.add_space(8.);
-        if pinned == Some(false) || self.choices.is_empty() {
+        if pinned == Some(false) || self.surfaces.is_empty() {
             ui.label(if pinned == Some(false) {
                 "Unpin the reference before comparing a new glass."
             } else {
@@ -167,7 +178,7 @@ impl GlassTrial {
             };
         }
         ui.label("Choose the glass immediately after one surface.");
-        let count = self.choices.len();
+        let count = self.count();
         let previous = self.selected;
         if !busy {
             if pressed(ui.ctx(), Key::ArrowDown, Modifiers::NONE) {
@@ -186,7 +197,7 @@ impl GlassTrial {
             }
             scroll.show_rows(ui, row, count, |ui, visible| {
                 for i in visible {
-                    let (index, to) = self.choices[i];
+                    let (index, to) = self.choice(i);
                     let surface = &design.surfaces[index];
                     let Medium::Glass { name, .. } = &surface.medium else {
                         unreachable!()
@@ -218,7 +229,7 @@ impl GlassTrial {
             busy,
             &mut self.focus,
             self.error.as_deref(),
-            (count > 1).then_some("↑ ↓   Select surface"),
+            (count > 1).then_some("↑ ↓   Select change"),
         )
     }
 }
@@ -265,4 +276,31 @@ fn trial_buttons(
         });
     });
     action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trial_visits_every_substitution_once_without_changing_shortcuts() {
+        let trial = GlassTrial {
+            surfaces: vec![(1, 0), (2, 1), (5, CATALOG.len() - 1)],
+            selected: 0,
+            focus: true,
+            error: None,
+        };
+        assert_eq!(trial.choice(0).1.name, "N-F2");
+        assert_eq!(trial.choice(1).1.name, "N-BK7");
+        let mut seen = std::collections::HashSet::new();
+        for row in 0..trial.count() {
+            let (surface, to) = trial.choice(row);
+            assert!(seen.insert((surface, to.name)));
+        }
+        for (surface, skip) in trial.surfaces {
+            for (index, glass) in CATALOG.iter().enumerate() {
+                assert_eq!(seen.contains(&(surface, glass.name)), index != skip);
+            }
+        }
+    }
 }

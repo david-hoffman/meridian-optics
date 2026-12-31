@@ -152,6 +152,12 @@ impl Drop for Stage {
 
 impl Stage {
     fn write(dest: &Path, text: &str) -> io::Result<Self> {
+        let stage = Self::write_text(dest, text)?;
+        parse(text, 0)?;
+        Ok(stage)
+    }
+
+    fn write_text(dest: &Path, text: &str) -> io::Result<Self> {
         let path = dest.with_file_name(format!(".meridian-{}.tmp", unique()));
         let file = OpenOptions::new()
             .read(true)
@@ -166,7 +172,6 @@ impl Stage {
         if copy != text {
             return Err(invalid("project write did not read back exactly"));
         }
-        parse(&copy, 0)?;
         Ok(stage)
     }
 
@@ -192,6 +197,42 @@ impl Stage {
         sync_directory(dest).map_err(|e| Error::other(on_error(e)))?;
         Ok(handle)
     }
+}
+
+/// Studio projects and reports use the same durable, exclusive publication as Save As.
+pub(crate) fn publish_text(path: &Path, text: &str) -> io::Result<()> {
+    let path = resolve(path)?;
+    Stage::write_text(&path, text)?.publish_new(&path, text, DirectorySyncError::NewFile)?;
+    Ok(())
+}
+
+pub(crate) fn read_studio(path: &Path, zmx: bool) -> io::Result<String> {
+    let file = source(&resolve(path)?)?;
+    if !zmx {
+        return read(&file);
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > MAX_BYTES {
+        return Err(invalid("ZMX exceeds 8 MiB"));
+    }
+    if bytes.starts_with(&[255, 254]) || bytes.starts_with(&[254, 255]) {
+        if !bytes.len().is_multiple_of(2) {
+            return Err(invalid("Truncated ZMX text"));
+        }
+        let words = bytes[2..]
+            .chunks_exact(2)
+            .map(|v| {
+                if bytes[0] == 255 {
+                    u16::from_le_bytes([v[0], v[1]])
+                } else {
+                    u16::from_be_bytes([v[0], v[1]])
+                }
+            })
+            .collect::<Vec<_>>();
+        return String::from_utf16(&words).map_err(|_| invalid("Invalid UTF-16 ZMX"));
+    }
+    String::from_utf8(bytes).map_err(|_| invalid("Expected UTF-8 or UTF-16 ZMX with BOM"))
 }
 
 fn sync_directory(path: &Path) -> io::Result<()> {

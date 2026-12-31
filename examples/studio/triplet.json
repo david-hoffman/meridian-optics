@@ -1,0 +1,199 @@
+{
+  "format": "meridian-studio-1-mm-deg-nm",
+  "glasses": {
+    "N-BK7": "87da400af68251beaeb605a85fb949483fa082c609a5b1d78b4823cb9f4f65b8",
+    "N-F2": "85c50ba2f37383a07a3e7dd85cea8c25ef9c7e090500e73ac8398315fe6ddd0a"
+  },
+  "document": {
+    "lens": {
+      "name": "Cooke triplet",
+      "diameter": 10.0,
+      "fields": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          4.0,
+          1.0
+        ],
+        [
+          8.0,
+          1.0
+        ]
+      ],
+      "lines": [
+        [
+          486.1327,
+          1.0
+        ],
+        [
+          587.5618,
+          2.0
+        ],
+        [
+          656.2725,
+          1.0
+        ]
+      ],
+      "rows": [
+        {
+          "radius": 0.0,
+          "gap": 1.0,
+          "semi": 5.0,
+          "material": "AIR",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": 22.394,
+          "gap": 4.0,
+          "semi": 8.0,
+          "material": "N-BK7",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": -217.812,
+          "gap": 10.463,
+          "semi": 8.0,
+          "material": "AIR",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": -31.175,
+          "gap": 2.0,
+          "semi": 8.0,
+          "material": "N-F2",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": 20.858,
+          "gap": 15.0,
+          "semi": 8.0,
+          "material": "AIR",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": 87.881,
+          "gap": 4.0,
+          "semi": 11.0,
+          "material": "N-BK7",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        },
+        {
+          "radius": -30.832,
+          "gap": 79.0,
+          "semi": 11.0,
+          "material": "AIR",
+          "conic": 0.0,
+          "even": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tilt": [
+            0.0,
+            0.0
+          ],
+          "shift": [
+            0.0,
+            0.0
+          ],
+          "mirror": false,
+          "layers": []
+        }
+      ]
+    },
+    "field": 0,
+    "line": 1
+  }
+}

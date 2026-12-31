@@ -18,6 +18,7 @@ Pass --rapid-only for queued edits, history and optional AT-SPI and discard chec
 Pass --wheel-only for zoom, Fit and the locked before/after comparison.
 Pass --gtk-portal-only to exercise native Open and Save As on Debian.
 Pass --sweep-only to inspect through focus without moving the detector.
+Pass --studio-only to build, focus, exchange and reopen a triplet.
 Pass --study-only to inspect, export and reopen imaging studies.
 Use --study-sync-failure role or record for a one-shot storage fault and retry.
 Use --recovery-sync-failure with AT-SPI and strace to check recovery cleanup retries.
@@ -3339,12 +3340,97 @@ def desktop_session(window):
           and trials['project_snapshot'](focused) == saved, 'Study changed a keyboard copy')
 
 
+def studio_session(w):
+    """P01–P06. Exercise the native editor, linked views and new-only files."""
+    check(Path(os.environ['HOME']) == Path.cwd() / 'HOME',
+          'Studio trial requires the disposable profile')
+    original = Path.cwd() / 'Triplet.json'
+    focused = Path.cwd() / 'Refocused.json'
+    zmx = Path.cwd() / 'Review.zmx'
+    report = Path.cwd() / 'Review.txt'
+    w.key('ctrl+shift+d')
+    await_label('Cooke triplet')
+    w.click(128, 14)
+    w.click(147, 107)
+    w.key('ctrl+a')
+    w.paste('Cooke triplet')
+    w.click(79, 400)
+    w.click(72, 468)
+    w.paste('0 1 5 AIR\n22.394 4 8 N-BK7\n-217.812 10.463 8 AIR\n'
+            '-31.175 2 8 N-F2\n20.858 15 8 AIR\n87.881 4 11 N-BK7\n-30.832 79 11 AIR')
+    w.click(62, 574)
+    w.click(152, 63)
+    w.click(44, 175)
+    w.click(131, 175)
+    await_label('Weighted RMS  20.051 µm')
+    w.path('ctrl+s', original)
+    check(json.loads(original.read_text()) == json.loads(
+        (HERE.parents[1] / 'examples/studio/triplet.json').read_text()),
+        'Prescription from blank differs from the Cooke fixture')
+    w.click(240, 64)
+    w.click(144, 106)
+    w.click(430, 805)
+    await_label('Weighted RMS  2.615 µm')
+    w.capture('studio-spots')
+    w.path('ctrl+s', focused)
+    data = json.loads(focused.read_text())['document']
+    check((data['field'], data['line']) == (2, 1)
+          and isclose(data['lens']['rows'][-1]['gap'], 78.435892538294,
+                      rel_tol=0, abs_tol=1e-9), 'Lost selection or wrong focus')
+    w.click(317, 64)
+    w.capture('studio-layout')
+    w.click(412, 64)
+    if AT_SPI_PYTHON:
+        await_label('Strehl 0.90316')
+    else:
+        time.sleep(3)
+    w.capture('studio-diffraction')
+    w.click(770, 64)
+    w.click(50, 286)
+    w.submit_path(zmx)
+    wait_for(zmx.exists, 'No ZMX exchange')
+    w.click(54, 355)
+    w.submit_path(report)
+    wait_for(report.exists, 'No manufacturing report')
+    check('Element S06–S07' in report.read_text(), 'Missing rear lens')
+    for index, file in enumerate([zmx, focused]):
+        w.click(212, 14)
+        w.path('ctrl+o', file)
+        await_label('Weighted RMS  2.615 µm')
+        saved = Path.cwd() / f'Reopened-{index}.json'
+        w.path('ctrl+s', saved)
+        restored = json.loads(saved.read_text())['document']
+        check((restored['field'], restored['line']) == (2, 1), 'Selection changed')
+        if file == focused:
+            check(saved.read_bytes() == focused.read_bytes(), 'Studio replay changed')
+    w.click(315, 14)
+    w.click(323, 62)
+    w.capture('studio-fold')
+    w.path('ctrl+o', focused)
+    w.click(620, 62)
+    w.click(110, 152)
+    w.click(152, 186)
+    w.capture('studio-coating')
+    coated = Path.cwd() / 'Coated.json'
+    w.path('ctrl+s', coated)
+    added = json.loads(coated.read_text())['document']['lens']['rows'][1]['layers']
+    check(len(added) == 1 and added[0]['index'] == 1.38, 'Missing quarter wave coating')
+    w.key('ctrl+z')
+    w.click(520, 64)
+    await_label('Run optimization')
+    print('Studio triplet, focus, exports, replay and coatings verified', flush=True)
+
+
+
 def exercise(binary, shots, mode, ime, peer=''):
     # This entry point runs only inside xvfb-run and dbus-run-session.
     if AT_SPI_PYTHON:
         command('gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
                 '--object-path', '/org/a11y/bus', '--method',
                 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>')
+    if mode in ('all', 'studio'):
+        with session(binary, shots) as window:
+            studio_session(window)
     if mode == 'gtk-portal':
         gtk_session(binary, shots)
     if mode == 'desktop':
@@ -3457,6 +3543,8 @@ def main():
                         help='An older workbench for bidirectional --recovery-only with AT-SPI')
     mode.add_argument('--blank-only', dest='mode', action='store_const', const='blank',
                       help='Build the singlet from one plane and navigate the 200-row lens')
+    mode.add_argument('--studio-only', dest='mode', action='store_const', const='studio',
+                      help='Build a Cooke triplet, refocus, exchange, reopen and add a film')
     mode.add_argument('--study-only', dest='mode', action='store_const', const='study',
                       help='Inspect, export and reopen imaging studies alongside an edited lens')
     mode.add_argument('--study-sync-failure', dest='mode', choices=('role', 'record'),

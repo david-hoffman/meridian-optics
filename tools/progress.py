@@ -18,8 +18,8 @@ def render(roadmap, tasks):
             if status not in ("Passed", "Pending") or not states:
                 raise ValueError(f"Check the gate and tasks for {key}")
             rows.append((key, name, status, states))
-    if [row[0] for row in rows] != [f"M{i}" for i in range(7)]:
-        raise ValueError("Expected the ordered M0–M6 roadmap")
+    if [row[0] for row in rows] != [f"M{i}" for i in range(13)]:
+        raise ValueError("Expected the ordered M0–M12 roadmap")
     passed = sum(row[2] == "Passed" for row in rows)
     if any(row[2] != "Passed" for row in rows[:passed]):
         raise ValueError("A later gate passed before a prerequisite")
@@ -35,15 +35,10 @@ def render(roadmap, tasks):
         fill = "#5ce3c4" if i < passed else "#233e55"
         ink = "#102637" if i < passed else "#e8f1f9"
         stroke = "#87cfff" if i == passed else fill
-        mark = ""
-        if i < passed:
-            mark = '<path d="M54 16l4 4 8-9" fill="none" stroke="#102637" stroke-width="3"/>'
-        elif i == passed:
-            mark = '<circle cx="59" cy="16" r="5" fill="#87cfff"/>'
-        segments.append(f"""<g transform="translate({20 + i * 86} 47)">
-    <rect width="78" height="32" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="2"/>
-    <text x="{30 if mark else 39}" y="23" text-anchor="middle" fill="{ink}">{key}</text>
-    {mark}</g>""")
+        segments.append(f"""<g transform="translate({20 + i * 46} 47)">
+    <rect width="42" height="32" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="2"/>
+    <text x="21" y="22" text-anchor="middle" font-size="16" fill="{ink}">{key}</text>
+</g>""")
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="634" height="128" viewBox="0 0 634 128" role="img" aria-labelledby="title">
 <title id="title">Meridian 1.0 · {count} · {escape(current)}{(" · " + work) if work else ""}</title>
 <rect width="634" height="128" rx="12" fill="#102637"/>

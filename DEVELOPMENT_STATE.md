@@ -1,8 +1,34 @@
 # Meridian development state · 30 December 2026
 
-## Current checkpoint · M6 source distribution passed
+## Current checkpoint · M7–M12 passed
 
-**M0–M6 passed. Stop here.** The owner accepted locked source builds,
+**All 13 roadmap gates passed.** The [native Studio guide](docs/studio.md)
+starts with a blank prescription. P01–P06 cover the catalog and triplet,
+spatial geometry, field diffraction, optimization, tolerancing, 3D viewing,
+ZMX exchange, nominal manufacturing data, dielectric films, polarization
+and scalar propagation. The [verification record](https://github.com/david-hoffman/meridian-optics/issues/426)
+links the integration change, independent reviews and platform results.
+
+The best common gap is 78.435893 mm. Fitting the front crown improves
+weighted RMS from 2.615 to 2.418 µm and increases axial color. Keep both
+files to inspect the tradeoff. Studio JSON retains the working lens and
+selection. Classic 1.x files and the CLI remain available.
+
+The review caught a diffraction dependence on transparent surfaces,
+a focus-loss rounding error and ambiguous ZMX inputs. Regression checks
+cover these cases. Keep the near-focus and undersampling warnings.
+The optimizer accepts the centered uncoated 1.1 subset. Field diffraction
+is scalar. The polarized ray and Gaussian propagation are separate
+experiments. ZMX support is limited to the documented sequential subset.
+
+**Stop at M12.** No next ID is active. Preserve the four-hour automation,
+U109 diagnostics and U111 decisions. U17, U23, physical Linux and further
+Lab work remain parked. GPU routing stays off. Distribution is from source.
+Binary distribution, signing, notarization and publication remain deferred.
+
+### M6 source distribution passed
+
+**M0–M6 passed.** The owner accepted locked source builds,
 cloud Linux and macOS CI for M6. The [build guide](README.md#build-from-source)
 covers the native Rust workbench and CLI. Both run without Python. The
 existing Python client is optional. Keep the independent scientific tests.

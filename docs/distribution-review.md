@@ -37,7 +37,7 @@ separate installation with the workspace obligations above.
   The [optional CJK font](../prototypes/shared/system_fonts.rs) comes
   from the user's machine. Both pilots rely on host desktop libraries.
 - The application embeds Meridian's blank, singlet, [crown and
-  achromat](achromat.md) prescriptions. The [two optical records](glass.md#source-and-rights)
+  achromat](achromat.md) prescriptions. The [101 N-series records](glass.md#source-and-rights)
   derive from a CC0 1.0 extract at the pinned database revision.
   Retain the record names, source digests and validity ranges. No
   manufacturer catalog, data sheet or trademark permission is included.

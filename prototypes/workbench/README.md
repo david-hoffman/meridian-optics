@@ -10,6 +10,16 @@ The owner approved Rust with egui/eframe for the
 [M2 source alpha](../../ROADMAP.md#desktop-alpha-acceptance).
 Binary distribution remains deferred. Keep the original design when experimenting.
 
+## Design Studio
+
+Use **File → Design studio** or `cargo run --release --locked -- --studio`.
+[Build a Cooke triplet](../../docs/studio.md), edit glasses and fields,
+inspect field diffraction, optimize, measure sensitivity and save a copy.
+The [guide](../../docs/studio.md#files-and-calculations) explains which
+prescriptions fit the Studio, classic and ZMX formats. To check the
+triplet on Linux run `cargo build --locked`, then
+`AT_SPI_PYTHON=/usr/bin/python3 python3 -B smoke-x11.py --studio-only`.
+
 ## Inspect fields and wavelengths
 
 Choose **File → Study this lens** or press Control + Alt + I

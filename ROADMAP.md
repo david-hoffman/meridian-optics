@@ -2,9 +2,23 @@
 
 **First product goal** — Open a lens, change its prescription, understand the effect on the image and save a reproducible design on Linux or macOS. A collimated beam and a single spherical lens give us a result we can check by hand. The next design is a two-glass achromat that tests color correction and off-axis performance.
 
-**All seven milestones passed.** On 30 December 2026 the owner accepted
+**M0–M12 passed.** On 30 December 2026 the owner accepted
 source distribution for M6, with cloud Linux and macOS CI as platform
 evidence. The native Rust workbench uses egui/eframe.
+
+### Design Studio acceptance
+
+[Build a Cooke triplet from blank](docs/studio.md) or open the
+[saved example](examples/studio/triplet.json). Compare geometric spots,
+[wavefronts and directional MTF](docs/field-quality.md) at three fields.
+Refocus from 20.051 to 2.615 µm RMS. [Fit one radius](docs/studio-controls.md)
+to reach 2.418 µm and inspect the color penalty and compensated yield.
+
+Use the [folded asphere](docs/studio-geometry.md) for 3D inspection,
+[exchange a sequential ZMX subset](docs/zmx.md) and export a manufacturing
+review. [Inspect films and polarization](docs/films.md) along a ray and
+propagate a Gaussian in the exit medium. The [verification record](https://github.com/david-hoffman/meridian-optics/issues/426)
+covers independent calculations and automated platform evidence.
 
 ### Distribution qualification
 
@@ -191,7 +205,7 @@ and [earlier results](DEVELOPMENT_HISTORY.md) for details.
 
 ## Milestones and exit tests
 
-The README bar counts the M0–M6 gates marked **Passed** below.
+The README bar counts the M0–M12 gates marked **Passed** below.
 Update a gate only after verifying its release condition. The first
 pending gate shows its own task count from [the tracker](TRACKER.md).
 This identifies the next gate even while development is paused.
@@ -206,6 +220,12 @@ Tasks vary in scope. The count does not estimate time remaining.
 | M4 · Image quality | Passed | Check whether a sharper geometric spot also improves image contrast. | Wavefront, PSF and MTF pass analytic and sampling-convergence tests with conventions visible. |
 | M5 · Design tools | Passed | Optimize the achromat, then estimate yield under fabrication errors. | A seeded run reproduces its evidence and the original remains recoverable. |
 | M6 · Distribution | Passed | Build from source, follow the tutorial, export results and upgrade safely. | Locked Rust builds pass native workflows on cloud Linux and macOS CI. Verify compatibility, backup, rollback and the [numerical report](docs/release-report.md). |
+| M7 · Spectral design | Passed | Build a Cooke triplet in the native workbench. | Edit real glasses, fields and wavelengths, inspect spots, refocus and reproduce results from a saved project. |
+| M8 · Spatial geometry | Passed | Trace a tilted fold and an asphere. | Check surface intersections, breaks, decenter, reflection and physical paths. |
+| M9 · Field diffraction | Passed | Compare image contrast across the field. | Validate wavefront, PSF and tangential and sagittal MTF with independent calculations. |
+| M10 · Design controls | Passed | Improve a design and measure sensitivity. | Interactive optimization and tolerancing preserve the source and repeat the results. |
+| M11 · Exchange | Passed | Exchange a lens and inspect its layout. | Verify ZMX round trips, 3D inspection and manufacturing reports. |
+| M12 · Physical optics | Passed | Add a film stack, inspect polarization and propagate a beam. | Verify power, phase and diffraction against analytic cases. |
 | GPU · Parallel track | Parallel | Accelerate large geometric previews on qualified devices. | Meet the accuracy, failure and speed gates in [compute](docs/compute.md) or leave acceleration disabled. |
 | Lab · Longer term | Parked | Explore additional optical regimes. | Require a use case, public reference problem, cost estimate and separate decision before expanding scope. |
 
@@ -219,7 +239,7 @@ Each milestone needs one saved example or demonstrable workflow, automated check
 ## Scope decisions
 
 - Distribute free and open-source software as [source](prototypes/workbench/README.md#run-from-source). Keep [binary redistribution review](docs/workbench-licenses.md) (U17) and [screen reader listening](docs/screen-reader.md) (U23) parked. Retain keyboard navigation, accessibility regression tests and release safeguards.
-- Start with sequential imaging through centered optics. Add explicit coordinate breaks, reflections and more surface families after the base sign convention survives independent comparisons.
+- Preserve centered 1.x files. Use Studio for sequential coordinate breaks, reflections, even aspheres and coatings.
 - Use open prescriptions, published equations and independently built UX. Native commercial file compatibility needs a rights and fidelity review. No proprietary catalog or application is required.
 - Keep local projects usable offline. No server, account, cloud compute or external telemetry is required. Python automation and GPU hardware stay optional.
 - The largest schedule risks are silent optical convention errors, editing large prescriptions smoothly, redistributing material data and validating on real Mac hardware. Address these with fixtures, an early grid test, source records and a dual-platform release gate.

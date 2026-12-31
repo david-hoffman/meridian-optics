@@ -191,12 +191,7 @@ pub fn polychromatic(lines: &[Line<'_>]) -> Result<Image, Error> {
         energy.add(line.weight / max_weight);
     }
 
-    let roots: Vec<_> = (0..m / 2)
-        .map(|k| {
-            let (sin, cos) = (-TAU * k as f64 / m as f64).sin_cos();
-            [cos, sin]
-        })
-        .collect();
+    let roots = roots(m, false);
     let mut field = vec![[0., 0.]; m * m];
     let mut phase_alias_risk = false;
     if lines.len() == 1 {
@@ -222,7 +217,7 @@ pub fn polychromatic(lines: &[Line<'_>]) -> Result<Image, Error> {
     }
     let area = pitch_m * pitch_m;
     let mut psf_per_m2: Vec<_> = field.iter().map(|z| z[0] / area).collect();
-    forward_square(&mut field, m, &roots);
+    butterflies(&mut field, m, &roots);
     center(&mut psf_per_m2, m);
     center(&mut field, m);
     Ok(Image {
@@ -280,7 +275,7 @@ fn pixel_masses(
         field[(i / n) * m + i % n] = [a * cos, a * sin];
         power.add(a * a);
     }
-    forward_square(field, m, roots);
+    butterflies(field, m, roots);
     // Parseval fixes the scale from pupil power before either transform.
     let total = (m * m) as f64 * power.value;
     for z in field {
@@ -297,9 +292,43 @@ fn center<T>(data: &mut [T], m: usize) {
     }
 }
 
-// Unnormalized negative-sign radix-2 transform. Transpose after each
+fn roots(m: usize, inverse: bool) -> Vec<[f64; 2]> {
+    let sign = if inverse { TAU } else { -TAU };
+    (0..m / 2)
+        .map(|k| {
+            let (sin, cos) = (sign * k as f64 / m as f64).sin_cos();
+            [cos, sin]
+        })
+        .collect()
+}
+
+/// Transform a row-major complex field in place without shifting the origin.
+/// Entries are [real, imaginary], with DC at index 0. The forward transform
+/// uses a negative exponent. Only the inverse divides by `side²`. Use
+/// power-of-two sides from 2 through [MAX_SIDE]. Discard data on error.
+pub fn transform_square(data: &mut [[f64; 2]], side: usize, inverse: bool) -> Result<(), Error> {
+    if !(2..=MAX_SIDE).contains(&side) || !side.is_power_of_two() || side * side != data.len() {
+        return Err(Error::InvalidGrid);
+    }
+    if let Some(i) = data.iter().position(|z| z.iter().any(|x| !x.is_finite())) {
+        return Err(Error::InvalidSample(i));
+    }
+    if inverse {
+        let scale = 1. / data.len() as f64;
+        for value in data.iter_mut().flatten() {
+            *value *= scale;
+        }
+    }
+    butterflies(data, side, &roots(side, inverse));
+    if data.iter().flatten().any(|x| !x.is_finite()) {
+        return Err(Error::Numerical);
+    }
+    Ok(())
+}
+
+// Unnormalized radix-2 transform. Transpose after each
 // dimension so both sets of butterflies use contiguous rows.
-fn forward_square(data: &mut [[f64; 2]], m: usize, roots: &[[f64; 2]]) {
+fn butterflies(data: &mut [[f64; 2]], m: usize, roots: &[[f64; 2]]) {
     let shift = usize::BITS - m.trailing_zeros();
     for _ in 0..2 {
         for row in data.chunks_exact_mut(m) {
@@ -329,5 +358,44 @@ fn forward_square(data: &mut [[f64; 2]], m: usize, roots: &[[f64; 2]]) {
                 data.swap(y * m + x, x * m + y);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod transform_tests {
+    use super::*;
+
+    #[test]
+    fn complex_fft_sign_and_inverse_scale() {
+        let mut field = vec![[0., 0.]; 64];
+        field[3 * 8 + 2] = [1.5, -0.75];
+        let original = field.clone();
+        transform_square(&mut field, 8, false).unwrap();
+        for (i, [re, im]) in field.iter().copied().enumerate() {
+            let phase = -TAU * (2 * (i % 8) + 3 * (i / 8)) as f64 / 8.;
+            let (s, c) = phase.sin_cos();
+            assert!((re - 1.5 * c - 0.75 * s).abs() < 2e-14);
+            assert!((im - 1.5 * s + 0.75 * c).abs() < 2e-14);
+        }
+        transform_square(&mut field, 8, true).unwrap();
+        for (got, want) in field.iter().flatten().zip(original.iter().flatten()) {
+            assert!((got - want).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn fft_rejects_invalid_shape_and_sample() {
+        let mut field = [[0., 0.]; 16];
+        for side in [0, 1, 2, 3, usize::MAX] {
+            assert_eq!(
+                transform_square(&mut field, side, false),
+                Err(Error::InvalidGrid)
+            );
+        }
+        field[4][0] = f64::INFINITY;
+        assert_eq!(
+            transform_square(&mut field, 4, false),
+            Err(Error::InvalidSample(4))
+        );
     }
 }

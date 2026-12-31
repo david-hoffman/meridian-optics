@@ -14,6 +14,7 @@ pub mod schema;
 mod spectrum;
 #[cfg(unix)]
 pub mod storage;
+pub mod studio;
 mod study_copy;
 pub mod tolerance;
 pub mod worker;
